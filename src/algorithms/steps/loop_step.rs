@@ -5,19 +5,13 @@ use super::core::{
     StepVariables,
 };
 use super::read_scope::{sealed, ReadStep, ReadStepScope};
-use crate::algorithms::execution::{BatchExecutor, BatchPlan};
+use crate::algorithms::execution::BatchPlan;
 use anyhow::{anyhow, Result};
 use once_cell::sync::OnceCell;
 
 use serde_json::Value;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
-
-// JIT disabled temporarily due to Cranelift ARM64 compatibility issues
-// #[cfg(not(target_arch = "aarch64"))]
-// use crate::algorithms::execution::JitManager;
-// #[cfg(not(target_arch = "aarch64"))]
-// use std::sync::Mutex;
 
 /// Execution statistics for hot-path detection
 #[derive(Debug, Default)]
@@ -26,9 +20,6 @@ struct LoopExecutionStats {
     execution_count: AtomicU64,
     /// Total iterations executed across all runs
     total_iterations: AtomicU64,
-    #[allow(dead_code)]
-    /// Whether JIT compilation has been attempted
-    jit_attempted: AtomicU64,
 }
 
 /// Loop execution step that executes a sequence of steps multiple times.
@@ -37,7 +28,7 @@ struct LoopExecutionStats {
 /// loop body in Rust without crossing the FFI boundary for each step.
 ///
 /// Ordinary bodies use cached native steps. Supported numeric batch plans lower
-/// to checked kernels; unported plans retain only non-atomic compatibility.
+/// to checked kernels; malformed supplied plans never fall back to a body.
 /// JIT execution is disabled on every platform.
 pub struct LoopStep {
     /// Number of iterations
@@ -56,21 +47,9 @@ pub struct LoopStep {
     registry: &'static StepRegistry,
     /// Execution statistics for hot-path detection
     stats: LoopExecutionStats,
-    // Cached JIT compiled function (Tier 2) - disabled temporarily
-    // Mutex for interior mutability (compilation happens on first hot execution)
-    // #[cfg(not(target_arch = "aarch64"))]
-    // jit_cache: Mutex<Option<JitManager>>,
 }
 
 impl LoopStep {
-    /// Hot path threshold - after this many executions, try JIT compilation
-    #[allow(dead_code)]
-    const HOT_THRESHOLD: u64 = 100;
-
-    /// Minimum iterations to justify JIT compilation overhead
-    #[allow(dead_code)]
-    const MIN_ITERATIONS_FOR_JIT: usize = 10;
-
     /// Create a new loop step
     pub fn new(iterations: usize, body_json: Value, registry: &'static StepRegistry) -> Self {
         Self {
@@ -81,8 +60,6 @@ impl LoopStep {
             loop_vars: None,
             registry,
             stats: LoopExecutionStats::default(),
-            // #[cfg(not(target_arch = "aarch64"))]
-            // jit_cache: Mutex::new(None),
         }
     }
 
@@ -101,33 +78,8 @@ impl LoopStep {
             loop_vars: Some(loop_vars),
             registry,
             stats: LoopExecutionStats::default(),
-            // #[cfg(not(target_arch = "aarch64"))]
-            // jit_cache: Mutex::new(None),
         }
     }
-
-    // JIT compilation disabled temporarily
-    // /// Check if this loop should attempt JIT compilation
-    // #[allow(dead_code)]
-    // #[cfg(not(target_arch = "aarch64"))]
-    // fn should_attempt_jit(&self, batch_plan: &BatchPlan) -> bool {
-    //     false // JIT disabled
-    // }
-
-    // /// Try to compile the batch plan to native code (Tier 2)
-    // #[cfg(not(target_arch = "aarch64"))]
-    // fn try_jit_compile(
-    //     &self,
-    //     batch_plan: &BatchPlan,
-    // ) -> Option<crate::algorithms::execution::jit::CompiledFunction> {
-    //     None // JIT disabled
-    // }
-
-    // #[cfg(target_arch = "aarch64")]
-    // #[allow(dead_code)]
-    // fn try_jit_compile(&self, _batch_plan: &BatchPlan) -> Option<()> {
-    //     None // ARM64 not supported
-    // }
 
     /// A supplied malformed plan is never replaced silently by another program.
     fn batch_plan(&self) -> Result<Option<BatchPlan>> {
@@ -147,7 +99,6 @@ impl LoopStep {
                 self.batch_plan()?
                     .map(|plan| LoweredBatchPlan::compile(&plan))
                     .transpose()
-                    .map(Option::flatten)
             })
             .map(Option::as_ref)
     }
@@ -210,8 +161,8 @@ impl Step for LoopStep {
     }
 
     fn prepare_read_kernel(&self) -> Result<Option<Box<dyn ReadStep + '_>>> {
-        // Supplied plans keep their own strict lowering boundary; an unported
-        // plan must never be replaced with the JSON body, even at zero iterations.
+        // A supplied plan keeps its own strict lowering boundary and is never
+        // replaced with the JSON body, even at zero iterations.
         if self.body_json.get("batch_plan").is_some()
             || self.atomic_effect() == AtomicStepEffect::Unsupported
         {
@@ -240,12 +191,9 @@ impl Step for LoopStep {
         if self.lowered_batch()?.is_some() {
             return self.apply_read(ctx, &mut scope.read_scope());
         }
-        let legacy_plan = self.batch_plan()?;
         let body_steps = self.body_steps()?;
-        if legacy_plan.is_none() {
-            if let Some(prepared) = self.prepare_read_kernel()? {
-                return prepared.apply_read(ctx, &mut scope.read_scope());
-            }
+        if let Some(prepared) = self.prepare_read_kernel()? {
+            return prepared.apply_read(ctx, &mut scope.read_scope());
         }
         if ctx.property_batch.as_ref().is_some_and(|batch| {
             let effect = self.atomic_effect();
@@ -264,26 +212,6 @@ impl Step for LoopStep {
         self.stats
             .total_iterations
             .fetch_add(self.iterations as u64, Ordering::Relaxed);
-
-        // Try tiered execution (if batch plan available)
-        if let Some(batch_plan) = legacy_plan {
-            let node_count = scope.subgraph().node_count();
-
-            // Tier 2: JIT compilation disabled temporarily
-            // #[cfg(not(target_arch = "aarch64"))]
-            // {
-            //     if let Some(jit_func) = self.try_jit_compile(&batch_plan) {
-            //         ...JIT execution code...
-            //     }
-            // }
-
-            // Tier 1: Batch executor (interpreted execution)
-            let mut executor = BatchExecutor::new(node_count);
-
-            return executor
-                .execute_with_context(&batch_plan, self.iterations, ctx, scope)
-                .map_err(|e| anyhow!("Batch execution failed: {}", e));
-        }
 
         // Each nested frame refreshes reads after staged writes while sharing
         // variables and the owning batch. Certified root topology uses this same path.

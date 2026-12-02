@@ -224,3 +224,47 @@ fn node_edge_domain_confusion_and_late_errors_preserve_journal_ids_and_outputs()
         assert_eq!(store.graph().unwrap().pool().statistics().node_count, 6);
     }
 }
+
+#[test]
+fn node_pointer_compatibility_retains_values_and_explicit_projection_rejects_booleans() {
+    let mut graph = fixture(false);
+    graph
+        .set_node_attr(0, "flag".into(), V::Bool(true))
+        .unwrap();
+    let owner = graph.into_shared();
+    let view = owner.borrow().read_view().unwrap();
+    let selected = Subgraph::from_frozen_view(owner, view, "pointers".into());
+    let mut executor = BatchExecutor::new(5);
+    let mut variables = StepVariables::default();
+    let plan: BatchPlan =
+        serde_json::from_value(json!({"slot_count":3,"carried_slots":[],"instructions":[
+            {"type":"init_nodes","dst":0,"value":1.25},
+            {"type":"load_scalar","dst":1,"value":0.5},
+            {"type":"add","dst":2,"lhs":0,"rhs":1}
+        ]}))
+        .unwrap();
+    executor
+        .execute(&plan, 1, &mut StepScope::new(&selected, &mut variables))
+        .unwrap();
+    let pointers = executor.try_get_slot_pointers().unwrap();
+    assert_eq!(pointers.len(), 3);
+    for (pointer, expected) in pointers.into_iter().zip([1.25, 0.5, 1.75]) {
+        // The documented API grants five node rows while this owner/allocation lives.
+        let values = unsafe { std::slice::from_raw_parts(pointer, 5) };
+        assert_eq!(values, &[expected; 5]);
+    }
+    let plan: BatchPlan =
+        serde_json::from_value(json!({"slot_count":2,"carried_slots":[],"instructions":[
+            {"type":"load_node_attr","dst":0,"attr_name":"flag","default":0.}
+        ]}))
+        .unwrap();
+    executor
+        .execute(&plan, 1, &mut StepScope::new(&selected, &mut variables))
+        .unwrap();
+    assert!(executor
+        .try_get_slot_pointers()
+        .unwrap_err()
+        .to_string()
+        .contains("numeric"));
+    assert_eq!(executor.get_slot_pointers().len(), 2); // Preserve historical zero fallback.
+}

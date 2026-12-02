@@ -11,7 +11,6 @@ static STEP_VARIABLES_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 use crate::subgraphs::Subgraph;
 use crate::temporal::{TemporalIndex, TemporalSnapshot};
-use crate::traits::SubgraphOperations;
 use crate::types::{AttrName, AttrValue, EdgeId, NodeId};
 
 use super::super::{AlgorithmParamValue, AlgorithmParams, Context, CostHint};
@@ -570,7 +569,6 @@ impl StepValue {
 #[derive(Clone, Debug)]
 pub struct StepVariables {
     values: HashMap<String, Arc<StepValue>>,
-    neighbor_cache: Option<NeighborCache>,
     instance_id: u64,
 }
 
@@ -582,7 +580,6 @@ impl Default for StepVariables {
         }
         Self {
             values: HashMap::new(),
-            neighbor_cache: None,
             instance_id,
         }
     }
@@ -592,34 +589,11 @@ impl Drop for StepVariables {
     fn drop(&mut self) {
         if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
             eprintln!(
-                "[StepVariables::{}] Dropping (had {} variables, neighbor_cache={})",
+                "[StepVariables::{}] Dropping (had {} variables)",
                 self.instance_id,
-                self.values.len(),
-                self.neighbor_cache.is_some()
+                self.values.len()
             );
         }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct NeighborCache {
-    index: HashMap<NodeId, usize>,
-    adjacency: Vec<Vec<NodeId>>,
-}
-
-impl NeighborCache {
-    fn new(nodes: Vec<NodeId>, adjacency: Vec<Vec<NodeId>>) -> Self {
-        let mut index = HashMap::with_capacity(nodes.len());
-        for (idx, node) in nodes.iter().copied().enumerate() {
-            index.insert(node, idx);
-        }
-        Self { index, adjacency }
-    }
-
-    pub fn neighbors(&self, node: NodeId) -> Option<&[NodeId]> {
-        self.index
-            .get(&node)
-            .and_then(|&idx| self.adjacency.get(idx).map(|v| v.as_slice()))
     }
 }
 
@@ -897,36 +871,6 @@ impl<'a> StepScope<'a> {
 
     pub fn variables_mut(&mut self) -> &mut StepVariables {
         self.variables
-    }
-
-    pub(crate) fn neighbor_cache(&mut self) -> Result<&NeighborCache> {
-        if self.variables.neighbor_cache.is_none() {
-            let nodes: Vec<NodeId> = self.subgraph.nodes().iter().copied().collect();
-            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-                eprintln!(
-                    "[StepVariables::{}] Building neighbor_cache for {} nodes: {:?}",
-                    self.variables.instance_id,
-                    nodes.len(),
-                    if nodes.len() <= 10 {
-                        format!("{:?}", nodes)
-                    } else {
-                        format!("[{} nodes]", nodes.len())
-                    }
-                );
-            }
-            let mut adjacency = Vec::with_capacity(nodes.len());
-            for &node in &nodes {
-                let neighbors = self.subgraph.neighbors(node).map_err(|err| anyhow!(err))?;
-                adjacency.push(neighbors);
-            }
-            self.variables.neighbor_cache = Some(NeighborCache::new(nodes, adjacency));
-        } else if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[StepVariables::{}] Reusing existing neighbor_cache",
-                self.variables.instance_id
-            );
-        }
-        Ok(self.variables.neighbor_cache.as_ref().unwrap())
     }
 
     pub fn input(&self, _name: &str) -> Result<StepInput<'_>> {

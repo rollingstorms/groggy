@@ -89,8 +89,8 @@ Normalization divides by the signed sum, arithmetic mean, minimum or maximum.
 A divisor whose absolute value is at most epsilon rejects; checked execution
 does not clamp a negative or tiny divisor to epsilon. All inputs, intermediates
 and outputs must be finite. Empty sum normalization rejects; empty mean/min/max
-return empty maps. Legacy uncertified mixed plans retain their old interpreter
-behavior; this finite checked contract is explicit.
+return empty maps. Every declared serialized instruction now uses checked
+lowering; there is no fallback arithmetic/graph interpreter.
 
 ## Remaining boundary and cost
 

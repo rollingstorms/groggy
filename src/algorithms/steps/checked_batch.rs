@@ -1,4 +1,4 @@
-//! Compatibility lowering for the numeric subset of the legacy register plan.
+//! Checked lowering for serialized native register plans.
 //! There is no arithmetic interpreter here: operations use the checked kernels.
 use super::{
     aggregations::{NeighborAggType, NeighborAggregationStep},
@@ -58,9 +58,9 @@ fn slot(index: usize) -> String {
     format!("slot/{index}")
 }
 impl LoweredBatchPlan {
-    /// None means a valid plan contains a family not yet lowered. Malformed plans
-    /// are errors even when another instruction would require the legacy path.
-    pub(crate) fn compile(plan: &BatchPlan) -> Result<Option<Self>> {
+    /// Every declared instruction lowers to checked native kernels. Malformed
+    /// plans reject before any instruction or outer prefix executes.
+    pub(crate) fn compile(plan: &BatchPlan) -> Result<Self> {
         plan.validate()?;
         let mut operations = Vec::with_capacity(plan.instructions.len());
         for instruction in &plan.instructions {
@@ -353,7 +353,7 @@ impl LoweredBatchPlan {
             };
             operations.push(Operation::Native(native));
         }
-        Ok(Some(Self {
+        Ok(Self {
             operations,
             slot_count: plan.slot_count,
             carried: plan
@@ -361,7 +361,7 @@ impl LoweredBatchPlan {
                 .iter()
                 .map(|(a, b)| (slot(*a), slot(*b)))
                 .collect(),
-        }))
+        })
     }
 
     pub(crate) fn execute(
@@ -629,7 +629,7 @@ mod binding_tests {
             ]
         }))
         .unwrap();
-        let plan = LoweredBatchPlan::compile(&plan).unwrap().unwrap();
+        let plan = LoweredBatchPlan::compile(&plan).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = ReadStepScope::memory(&selected, &mut vars, false);
         let registers = plan.execute(&mut Context::new(), &mut scope, 2).unwrap();

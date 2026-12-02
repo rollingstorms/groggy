@@ -5,10 +5,10 @@
 //!
 //! Numeric plans lower to the same checked step kernels used by ordinary native
 //! execution. The private register frame retains typed values and shares staging,
-//! cancellation and error boundaries. Unported instruction families retain their
-//! non-atomic compatibility interpreter and are not certified for durable runs.
+//! cancellation and error boundaries. All declared serialized instruction forms
+//! share that lowering; there is no second numerical/graph interpreter.
 //!
-//! Both routes execute within Rust. A serialized register plan is not itself a
+//! Execution stays within Rust. A serialized register plan is not itself a
 //! promise of acceleration; see the checked batch benchmark for measured costs.
 
 pub mod batch_executor;
