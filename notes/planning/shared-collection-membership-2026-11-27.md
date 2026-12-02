@@ -61,4 +61,6 @@ samples, process timing output, wheel hashes and source/script pins are in the
 
 Manual cross-platform qualification was dispatched for this exact code source as
 [run 46078071480](https://github.com/rollingstorms/groggy/actions/runs/46078071480).
-Its final result and receipts are recorded separately when complete.
+It passed all 21 required jobs, 19 wheel combinations and source rebuilding,
+with publication skipped. The [CI receipt](../benchmarks/shared-collection-membership-ci-qualification-2026-11-27.json)
+verifies all 500 production sources and retains the distinct platform test scopes.

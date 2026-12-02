@@ -43,3 +43,14 @@ python notes/scripts/summarize_release_ci.py \
 
 Use a fresh output path. Validate the tool with
 `python -m pytest tests/tooling/test_release_ci_summary.py -q`.
+
+## Subsequent completed candidates — recorded 2026-12-02
+
+The collector also verified [membership run 46078071480](https://github.com/rollingstorms/groggy/actions/runs/46078071480)
+at `57cf0129` and [final normalization run 46079596058](https://github.com/rollingstorms/groggy/actions/runs/46079596058)
+at `1ffdf5eb`. Each passed 21 required jobs, 19 wheels and source rebuilding,
+with publication skipped and all 500 production sources verified against its
+local receipt. [Membership receipt](../benchmarks/shared-collection-membership-ci-qualification-2026-11-27.json)
+and [final normalization receipt](../benchmarks/normalization-final-controls-ci-qualification-2026-11-27.json)
+preserve their exact source and platform test scopes. Superseded run 46079465175
+was cancelled and is not counted as successful qualification.

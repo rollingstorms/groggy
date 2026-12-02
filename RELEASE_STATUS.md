@@ -1,6 +1,6 @@
 # Groggy 0.6.0 release qualification
 
-Updated 2026-11-27. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-02. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 
@@ -27,8 +27,11 @@ nonempty writes vary about −0.2% to +2.8% at measured source `57cf0129`. Large
 retains sample, allocator/RSS and workload limits.
 
 [Final artifact run 46079596058](https://github.com/rollingstorms/groggy/actions/runs/46079596058)
-is qualifying this exact code source; the earlier membership run qualifies its
-recorded source. Final evidence is recorded separately.
+passed all 21 required jobs and 19 wheel combinations plus source rebuilding
+for this exact code source; publication was skipped. The
+[final CI receipt](notes/benchmarks/normalization-final-controls-ci-qualification-2026-11-27.json)
+records platform scopes and all 500 production-source comparisons. The earlier
+membership run also passed for its recorded source.
 The remaining expanded scope is still **42 core rows plus nine deferred rows**.
 Native retained-history producers, remaining facade/IR/register/topology domains,
 certification, provenance and concurrency/service requirements remain open.

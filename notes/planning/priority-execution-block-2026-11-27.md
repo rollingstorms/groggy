@@ -60,8 +60,13 @@ There is no broad speed, production budget or billion-scale claim.
 
 Manual [membership CI run 46078071480](https://github.com/rollingstorms/groggy/actions/runs/46078071480)
 qualifies source `57cf0129`; [final normalization CI run 46079596058](https://github.com/rollingstorms/groggy/actions/runs/46079596058)
-qualifies `1ffdf5eb`. Final matrix evidence is recorded separately when complete;
-local gates alone do not certify every platform. Superseded control run 46079465175
+qualifies `1ffdf5eb`. Both completed successfully: each passed all 21 required
+jobs, 19 wheel combinations and source rebuilding, with publication skipped.
+[Membership CI receipt](../benchmarks/shared-collection-membership-ci-qualification-2026-11-27.json)
+and [final CI receipt](../benchmarks/normalization-final-controls-ci-qualification-2026-11-27.json)
+verify all 500 production sources. Linux Python 3.12 runs the full maintained
+Python/docs suites; other wheels run ownership/application checks and the source
+rebuild runs smoke. Final results were recorded on 2026-12-02. Superseded control run 46079465175
 was cancelled after the clipped-result guard changed source and is not counted
 as a successful qualification.
 

@@ -63,7 +63,10 @@ All 500 production sources match `1ffdf5eb5e15abcd5fdd564634a2bb826215830a`.
 and [final wheel receipt](../benchmarks/normalization-final-controls-wheel-qualification-2026-11-27.json).
 
 Final code [CI run 46079596058](https://github.com/rollingstorms/groggy/actions/runs/46079596058)
-is separate qualification evidence. The prior control candidate 46079465175 was
+passed all 21 required jobs, 19 wheel combinations and source rebuilding, with
+publication skipped. The [final CI receipt](../benchmarks/normalization-final-controls-ci-qualification-2026-11-27.json)
+verifies all 500 production sources and retains platform-specific test scopes.
+The prior control candidate 46079465175 was
 cancelled as superseded after the clipped-result guard changed production source;
 it is not counted as a successful gate. The existing normalization checklist item
 is completed more thoroughly; no new stable roadmap row was introduced.
