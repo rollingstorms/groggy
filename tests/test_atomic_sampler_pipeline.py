@@ -69,8 +69,9 @@ def child_body(iterations):
 
 @pytest.mark.parametrize("directed", [False, True])
 @pytest.mark.parametrize("iterations", [1, 2])
+@pytest.mark.parametrize("reemit", [False, True])
 def test_standalone_atomic_foreach_publishes_once_and_retains_each_child_pin(
-    tmp_path, directed, iterations
+    tmp_path, directed, iterations, reemit
 ):
     graph = fixture(directed)
     head = graph.current_state_id
@@ -80,15 +81,21 @@ def test_standalone_atomic_foreach_publishes_once_and_retains_each_child_pin(
             step(
                 "sample.for_each",
                 source="seeds",
-                target="mapped",
+                target="mapped" if reemit else "__sample_output__",
                 body=child_body(iterations),
             ),
-            step(
-                "sample.emit_subgraphs",
-                source="mapped",
-                target="__sample_output__",
-                mode="per_item",
-                induced=False,
+            *(
+                [
+                    step(
+                        "sample.emit_subgraphs",
+                        source="mapped",
+                        target="__sample_output__",
+                        mode="per_item",
+                        induced=False,
+                    )
+                ]
+                if reemit
+                else []
             ),
         ]
     )
@@ -101,11 +108,20 @@ def test_standalone_atomic_foreach_publishes_once_and_retains_each_child_pin(
         iterations,
     ]
     assert [s.node_ids.to_list() for s in samples] == [[0, 1], [1, 2], [2, 3]]
-    assert [s["score"].to_list() for s in samples] == [
-        [iterations, iterations],
-        [2 * iterations, iterations],
-        [2 * iterations, iterations],
-    ]
+    expected_samples = (
+        [
+            [iterations, 2 * iterations],
+            [2 * iterations, 2 * iterations],
+            [2 * iterations, iterations],
+        ]
+        if reemit
+        else [
+            [iterations, iterations],
+            [2 * iterations, iterations],
+            [2 * iterations, iterations],
+        ]
+    )
+    assert [s["score"].to_list() for s in samples] == expected_samples
     path = tmp_path / "sampler.gga"
     graph.save_archive(path)
     restored = Graph.load_archive(path)
@@ -113,7 +129,7 @@ def test_standalone_atomic_foreach_publishes_once_and_retains_each_child_pin(
     assert restored.read_view_at(19).node_attr(1, "score") == 0
     assert restored.read_view_at(20).node_attr(1, "score") == 2 * iterations
     graph.set_node_attr(0, "score", 99)
-    assert samples[0]["score"].to_list() == [iterations, iterations]
+    assert samples[0]["score"].to_list() == expected_samples[0]
 
 
 @pytest.mark.parametrize("use_ir", [False, True])
@@ -133,11 +149,15 @@ def test_public_build_sampler_flag_uses_shared_atomic_execution(use_ir, optimize
     assert [graph.get_node_attr(n, "score") for n in range(4)] == [7] * 4
 
 
-def test_explicit_sampler_constructor_and_inherited_from_steps_preserve_atomic_flag():
+def test_inherited_native_step_factory_preserves_atomic_flag():
     graph = fixture()
     builder = AlgorithmBuilder("source", use_ir=False)
     builder.emit_subgraphs(builder.iterate_nodes(), induced=False)
-    sampler = BuiltSampler.from_steps("copied", builder.steps, atomic=True)
+    sampler = BuiltSampler.from_native_steps(
+        "copied",
+        [step("sample.iterate_nodes", target="__sample_output__")],
+        atomic=True,
+    )
     before = graph.current_state_id
     assert len(graph.view().sample(sampler)) == 4
     assert graph.current_state_id == before

@@ -1051,6 +1051,11 @@ class BuiltSampler(BuiltAlgorithm):
         return errors, warnings
 
     def to_spec(self) -> Dict[str, Any]:
+        if self._native_steps:
+            spec = super().to_spec()
+            spec["id"] = "builder.sample_pipeline"
+            return spec
+
         alias_map: Dict[str, str] = {}
         encoded_steps: list[Dict[str, Any]] = []
         prev_output: Optional[str] = None
