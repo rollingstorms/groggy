@@ -54,8 +54,14 @@ allocation. The previous unsupported-plan fixture now supplies a genuinely
 malformed default rather than a supported edge load.
 
 The executable contract is in [checked numeric plans](../../docs/api/checked-numeric-loop-plans.md).
-Final qualification is recorded with the source receipt after gates. No new speed
+Final source `324590fc` passes **1,727 native tests** (53 ignored), **4,000
+packaged Python tests** (one skipped, 23 established warnings), **308 executable
+examples**, strict all-target Clippy, formatting and all source/artifact checks.
+[Local receipt](../benchmarks/checked-edge-registers-local-qualification-2026-12-02.json)
+and [wheel receipt](../benchmarks/checked-edge-registers-wheel-qualification-2026-12-02.json).
+The companion consolidation removed the redundant interpreter; register execution
+retains one checked implementation. Final CI is recorded separately. No new speed
 or allocation/RSS guarantee is claimed. The Python IR frontend still declines
 ambiguous edge-use compilation; broader facade/IR and alternate execution metadata
-remain in the existing parents. Stable checklist counts remain 217 checked / 51
-open (42 expanded-release rows and nine deferred); no new stable row is added.
+remain in the existing parents. Following policy closeout 30.2, current counts are 218 checked / 50 open
+(41 expanded-release rows and nine deferred); no stable row is added.

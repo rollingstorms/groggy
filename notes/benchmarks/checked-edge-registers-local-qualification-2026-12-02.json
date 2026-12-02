@@ -1,0 +1,51 @@
+{
+  "runtime": "324590fc436768d61a666efc4d42c3f93bacd6ad",
+  "date": "2026-12-02",
+  "scope": "Typed edge registers on all 38 declared serialized instruction forms; one checked native execution implementation after duplicate interpreter/private owner-cache retirement. Covers retained-history worker inputs from the earlier slice too. Local qualification only.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "07eb36aac2083e620370eac7117e4feae7ab65ef87e369cb04bcdd97e62e0a83",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1727,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 242,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "ignored_placeholder_retired": 1
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "maintained_passed": 4000,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 308,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "bd66504fabd76e4494b66915d3d37f119849890db8f841c6c8c679c8bb2cbfd4",
+    "qualification_receipt": "notes/benchmarks/checked-edge-registers-wheel-qualification-2026-12-02.json"
+  },
+  "performance": {
+    "prior_receipt": "notes/benchmarks/retained-temporal-performance-2026-12-02.json",
+    "scope": "No new edge-register or code-retirement speed/RSS/allocation claim. The linked history-capture baseline remains pinned to a65ccc96, not this newer source."
+  },
+  "platform_boundary": "Manual artifact qualification run 46983823638 targets this exact code source; its final result must be recorded separately. No publication or release tag.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "33a6ee7374c96f00eff921329428ab189ec4259243ca520463173be49c297e70",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-batch-consolidation-final-native.log": "3ecd157b08d978499fc14ffaf1b493b786d28fb4f2cf02acec010c5768367a5d",
+    "/tmp/groggy-batch-consolidation-final-clippy.log": "d5896e49da7d89a45f46f6905c4b0ef2cd88c4602c678a461b7592db0ed70aa7",
+    "/tmp/groggy-batch-consolidation-wheel-gates.log": "2bd303d2b79b3f8029961888a2dfa8e58db9dacf2fd9be2d8577598304ac4dc0"
+  }
+}

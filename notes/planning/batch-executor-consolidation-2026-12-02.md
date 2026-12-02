@@ -34,14 +34,17 @@ worker/memory/recovery matrix remain the behavior reference. A new direct pointe
 check verifies real node-shaped buffer values and explicit refusal of a raw boolean
 property projection. Comparison masks keep their existing numeric representation.
 One ignored empty placeholder test for the removed interpreter is retired; no
-working test is dropped. Final source, full gates and artifact receipts are recorded
-after qualification with the edge-register slice.
+working test is dropped. Final source `324590fc` passes **1,727 native / 4,000 packaged Python tests /
+308 executable examples**, strict all-target Clippy, formatting and all 500
+production/62 packaged Python-source comparisons. [Local receipt](../benchmarks/checked-edge-registers-local-qualification-2026-12-02.json)
+and [wheel receipt](../benchmarks/checked-edge-registers-wheel-qualification-2026-12-02.json).
+Final platform CI is recorded separately.
 
 ## Remaining existing requirements
 
 The current register instruction inventory is complete. Broader public facade/IR
 and alternate-plan metadata, standalone sampler entry points, custom/streaming
 execution, fixed-child/provisional topology, external/domain certification and
-A14/A15 decisions remain in their existing parent rows. Stable inventory stays
-217 checked / 51 open, with 42 expanded-release rows and nine deferred. Completing
+A14/A15 decisions remain in their existing parent rows. Following separate policy closeout 30.2, current inventory is
+218 checked / 50 open, with 41 expanded-release rows and nine deferred. Completing
 these finite components does not close unrelated requirements of a broad parent.
