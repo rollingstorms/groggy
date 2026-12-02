@@ -1,0 +1,51 @@
+{
+  "runtime": "a65ccc9605fda67c360a2e39c1ee832dce4d482d",
+  "date": "2026-12-02",
+  "scope": "All seven retained-history producers on immutable durable worker inputs; accepted state/Context lineage, frozen snapshot materialization, selected pending membership, no provisional history and canonical failure/recovery. Local qualification only.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "40ad794e2ca33e676b1de3991b45eef98db7be41512765efaa9b85159914171c",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1722,
+    "failed": 0,
+    "ignored": 54,
+    "suite_results": 241,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "maintained_passed": 3881,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 307,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "54eedfe9260f3cb91bc3647092a64b29dc1a5274c643326468f3d7e14c88ac4b",
+    "qualification_receipt": "notes/benchmarks/retained-temporal-wheel-qualification-2026-12-02.json"
+  },
+  "performance": {
+    "receipt": "notes/benchmarks/retained-temporal-performance-2026-12-02.json",
+    "scope": "Bounded one-node, 1/100/1000/10000 accepted-version history preparation and reconstruction baseline; no historical speedup, allocation/RSS, cross-platform or production SLA claim."
+  },
+  "platform_boundary": "Earlier CI qualifies pinned runtime 1ffdf5eb only. This source needs a separate final platform run. No package publication or release tag.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "33a6ee7374c96f00eff921329428ab189ec4259243ca520463173be49c297e70",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-temporal-final-native.log": "efb646e013d5305bbd3400fb9b223799726137e8e84955a6ed439b007d9465ba",
+    "/tmp/groggy-temporal-clippy.log": "dc9dee8bff0269d3112887b63bec3935eb16ab426c585d2a7f55e764182f86bf",
+    "/tmp/groggy-temporal-final-wheel-gates.log": "d3dfaedbd74f6147b76ac6e8a669b9ee65d39c88460e83a8a5c2e2168bc39dd1",
+    "/tmp/groggy-temporal-final-bench.log": "bffe821b6b279e1a4d4452efeec85a069a3709657e1411c04577ff8732ffc800"
+  }
+}

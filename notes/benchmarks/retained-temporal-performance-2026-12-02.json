@@ -1,0 +1,236 @@
+{
+  "capture": "Only programs requiring retained history capture accepted commit references; O(retained states) preparation metadata, shared delta values and frozen source groups. No raw pool/history writer transfer.",
+  "cases": [
+    {
+      "accepted_versions": 1,
+      "medians": {
+        "history_execute_ns": 7000,
+        "history_prepare_ns": 458,
+        "ordinary_prepare_ns": 375
+      },
+      "nodes": 1,
+      "samples": [
+        {
+          "history_execute_ns": 7041,
+          "history_prepare_ns": 1917,
+          "ordinary_prepare_ns": 583
+        },
+        {
+          "history_execute_ns": 9125,
+          "history_prepare_ns": 416,
+          "ordinary_prepare_ns": 417
+        },
+        {
+          "history_execute_ns": 9958,
+          "history_prepare_ns": 500,
+          "ordinary_prepare_ns": 583
+        },
+        {
+          "history_execute_ns": 7833,
+          "history_prepare_ns": 2125,
+          "ordinary_prepare_ns": 375
+        },
+        {
+          "history_execute_ns": 6417,
+          "history_prepare_ns": 625,
+          "ordinary_prepare_ns": 375
+        },
+        {
+          "history_execute_ns": 5041,
+          "history_prepare_ns": 417,
+          "ordinary_prepare_ns": 333
+        },
+        {
+          "history_execute_ns": 7000,
+          "history_prepare_ns": 417,
+          "ordinary_prepare_ns": 333
+        },
+        {
+          "history_execute_ns": 4958,
+          "history_prepare_ns": 458,
+          "ordinary_prepare_ns": 333
+        },
+        {
+          "history_execute_ns": 4375,
+          "history_prepare_ns": 416,
+          "ordinary_prepare_ns": 333
+        }
+      ]
+    },
+    {
+      "accepted_versions": 100,
+      "medians": {
+        "history_execute_ns": 43834,
+        "history_prepare_ns": 625,
+        "ordinary_prepare_ns": 334
+      },
+      "nodes": 1,
+      "samples": [
+        {
+          "history_execute_ns": 43125,
+          "history_prepare_ns": 625,
+          "ordinary_prepare_ns": 375
+        },
+        {
+          "history_execute_ns": 44250,
+          "history_prepare_ns": 625,
+          "ordinary_prepare_ns": 459
+        },
+        {
+          "history_execute_ns": 39792,
+          "history_prepare_ns": 584,
+          "ordinary_prepare_ns": 417
+        },
+        {
+          "history_execute_ns": 40625,
+          "history_prepare_ns": 584,
+          "ordinary_prepare_ns": 334
+        },
+        {
+          "history_execute_ns": 44500,
+          "history_prepare_ns": 750,
+          "ordinary_prepare_ns": 334
+        },
+        {
+          "history_execute_ns": 43834,
+          "history_prepare_ns": 750,
+          "ordinary_prepare_ns": 375
+        },
+        {
+          "history_execute_ns": 45625,
+          "history_prepare_ns": 833,
+          "ordinary_prepare_ns": 334
+        },
+        {
+          "history_execute_ns": 44750,
+          "history_prepare_ns": 625,
+          "ordinary_prepare_ns": 292
+        },
+        {
+          "history_execute_ns": 37208,
+          "history_prepare_ns": 500,
+          "ordinary_prepare_ns": 334
+        }
+      ]
+    },
+    {
+      "accepted_versions": 1000,
+      "medians": {
+        "history_execute_ns": 400458,
+        "history_prepare_ns": 3125,
+        "ordinary_prepare_ns": 541
+      },
+      "nodes": 1,
+      "samples": [
+        {
+          "history_execute_ns": 400458,
+          "history_prepare_ns": 3125,
+          "ordinary_prepare_ns": 583
+        },
+        {
+          "history_execute_ns": 410583,
+          "history_prepare_ns": 4458,
+          "ordinary_prepare_ns": 917
+        },
+        {
+          "history_execute_ns": 406667,
+          "history_prepare_ns": 4000,
+          "ordinary_prepare_ns": 541
+        },
+        {
+          "history_execute_ns": 404333,
+          "history_prepare_ns": 3125,
+          "ordinary_prepare_ns": 541
+        },
+        {
+          "history_execute_ns": 396959,
+          "history_prepare_ns": 5917,
+          "ordinary_prepare_ns": 1083
+        },
+        {
+          "history_execute_ns": 373791,
+          "history_prepare_ns": 3042,
+          "ordinary_prepare_ns": 584
+        },
+        {
+          "history_execute_ns": 402084,
+          "history_prepare_ns": 2708,
+          "ordinary_prepare_ns": 459
+        },
+        {
+          "history_execute_ns": 397125,
+          "history_prepare_ns": 2875,
+          "ordinary_prepare_ns": 500
+        },
+        {
+          "history_execute_ns": 378542,
+          "history_prepare_ns": 2792,
+          "ordinary_prepare_ns": 500
+        }
+      ]
+    },
+    {
+      "accepted_versions": 10000,
+      "medians": {
+        "history_execute_ns": 4210500,
+        "history_prepare_ns": 29458,
+        "ordinary_prepare_ns": 1042
+      },
+      "nodes": 1,
+      "samples": [
+        {
+          "history_execute_ns": 4216833,
+          "history_prepare_ns": 30083,
+          "ordinary_prepare_ns": 1375
+        },
+        {
+          "history_execute_ns": 4206292,
+          "history_prepare_ns": 29792,
+          "ordinary_prepare_ns": 917
+        },
+        {
+          "history_execute_ns": 4199042,
+          "history_prepare_ns": 29208,
+          "ordinary_prepare_ns": 1083
+        },
+        {
+          "history_execute_ns": 3959000,
+          "history_prepare_ns": 28208,
+          "ordinary_prepare_ns": 1166
+        },
+        {
+          "history_execute_ns": 4151209,
+          "history_prepare_ns": 28584,
+          "ordinary_prepare_ns": 958
+        },
+        {
+          "history_execute_ns": 4210500,
+          "history_prepare_ns": 28166,
+          "ordinary_prepare_ns": 750
+        },
+        {
+          "history_execute_ns": 4283333,
+          "history_prepare_ns": 29458,
+          "ordinary_prepare_ns": 1042
+        },
+        {
+          "history_execute_ns": 4448750,
+          "history_prepare_ns": 29583,
+          "ordinary_prepare_ns": 1166
+        },
+        {
+          "history_execute_ns": 4254833,
+          "history_prepare_ns": 30833,
+          "ordinary_prepare_ns": 1042
+        }
+      ]
+    }
+  ],
+  "scope": "One-node first-parent histories. Nine measurements after three warmups. Setup, pipeline compilation, journal initialization, acceptance and metadata checks excluded from timings. Preparation includes source validation. Temporal execution includes one full snapshot and one count index. No historical speedup, RSS/allocation, production budget or scale guarantee.",
+  "runtime": "a65ccc9605fda67c360a2e39c1ee832dce4d482d",
+  "date": "2026-12-02",
+  "benchmark_source": "benches/retained_temporal.rs",
+  "benchmark_source_sha256": "457f9776b0c69175ce4cac7bedd95c2c93aca9a1ca48c50780420e5f9c3ac471",
+  "production_source_tree_sha256": "40ad794e2ca33e676b1de3991b45eef98db7be41512765efaa9b85159914171c",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O"
+}

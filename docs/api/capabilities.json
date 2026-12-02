@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "1ffdf5eb5e15abcd5fdd564634a2bb826215830a",
+  "reviewed_runtime": "a65ccc9605fda67c360a2e39c1ee832dce4d482d",
   "updated": "2026-11-27",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/normalization-final-controls-local-qualification-2026-11-27.json",
+  "local_receipt": "notes/benchmarks/retained-temporal-local-qualification-2026-12-02.json",
   "features": [
     {
       "id": "graph-model",
@@ -925,7 +925,7 @@
         ]
       },
       "persistence": "Certified memory programs accept one delta; supported durable programs journal one acceptance, including explicitly attached computed columns. Read-only computations/outputs create no history.",
-      "limits": "Certified memory execution and supported durable programs share sealed native read kernels, one pending operation and one acceptance. Root topology loops, thirteen classic wrappers, all structural/aggregation/filtering steps, supported message blocks and declarative expressions, flow/residual/alias values, sampling masks, shared arithmetic/normalization and 35 loop instruction forms retain their documented domains. Ordinary bodies recursively prepare sealed children; workers make no registry or custom Step/Algorithm callbacks. Maps, columns, graph/table captures and aliases preserve immutable bindings with copy-on-write mutation. Computation alone creates no graph history; explicit attachment stages writeback. Expressions preserve incidence counts versus distinct-neighbor values, ordered async visibility and public ExprContext/StepInput/Expr.eval shapes. Predicates retain typed equality, exact mixed comparisons and stable ranks; masks never alter membership. Seeded sampling retains local RNG and selected IDs, rejecting oversized counts while capping reservoir requests. Normalization rejects invalid epsilon, NaN/reversed clip bounds, nonfinite inputs and unrepresentable intermediates; unbounded clip sides remain valid. Remaining: edge-aware registers, retained-history producers and unported entry points, standalone sampler facade and custom Rust mapping callbacks, fixed-child/provisional topology domains, remaining expression lowering/alternate plans/public IR, streaming and A14 naming/cache/run-history decisions. Selected adjacency rebuilding/sorting, output allocation and first aliased mutation remain costs. Bounded alias timings do not establish general latency, allocator/RSS or A15 production budgets. Extreme-value normalization requiring scaled intermediates remains outside the current finite f64 contract. Edge-weight scaling shares selected pending reads; omitted factor and legacy unit/nonnumeric behavior remain, while malformed/nonfinite explicit factors and numeric overflow reject. Community helper columns retain seeded/default-neighborhood/modularity/typed-vote definitions. Numerical decay preserves node/column/edge layouts and caller-supplied elapsed time; it makes no retained-history lookup. Signed min/mean normalization now shares the finite checked divisor contract in native maps and register plans; legacy uncertified plans retain their old interpreter. Four collection producers and certified foreach bodies share immutable selected worker reads, preserving legacy memory payload identity; fixed child topology stays guarded. Shortest-path maps, Yen node paths and seeded random walks share the same selected native kernels on workers; their checked weights, tie/RNG and output domains are unchanged. Collection adapters share immutable membership; empty foreach validates all selectors before preserving their pins without child-frame projection. Bounded matched memory-path timings/RSS are recorded separately. Normalization factories reject explicit malformed controls and validate epsilon/clip domains before atomic execution; valid defaults and alias precedence remain. Nonfinite clamped results reject before installation.",
+      "limits": "Certified memory execution and supported durable programs share sealed native read kernels, one pending operation and one acceptance. Root topology loops, thirteen classic wrappers, all structural/aggregation/filtering steps, supported message blocks and declarative expressions, flow/residual/alias values, sampling masks, shared arithmetic/normalization and 35 loop instruction forms retain their documented domains. Ordinary bodies recursively prepare sealed children; workers make no registry or custom Step/Algorithm callbacks. Maps, columns, graph/table captures and aliases preserve immutable bindings with copy-on-write mutation. Computation alone creates no graph history; explicit attachment stages writeback. Expressions preserve incidence counts versus distinct-neighbor values, ordered async visibility and public ExprContext/StepInput/Expr.eval shapes. Predicates retain typed equality, exact mixed comparisons and stable ranks; masks never alter membership. Seeded sampling retains local RNG and selected IDs, rejecting oversized counts while capping reservoir requests. Normalization rejects invalid epsilon, NaN/reversed clip bounds, nonfinite inputs and unrepresentable intermediates; unbounded clip sides remain valid. Remaining: edge-aware registers, unported entry points, standalone sampler facade and custom Rust mapping callbacks, fixed-child/provisional topology domains, remaining expression lowering/alternate plans/public IR, streaming and A14 naming/cache/run-history decisions. Selected adjacency rebuilding/sorting, output allocation and first aliased mutation remain costs. Bounded alias timings do not establish general latency, allocator/RSS or A15 production budgets. Extreme-value normalization requiring scaled intermediates remains outside the current finite f64 contract. Edge-weight scaling shares selected pending reads; omitted factor and legacy unit/nonnumeric behavior remain, while malformed/nonfinite explicit factors and numeric overflow reject. Community helper columns retain seeded/default-neighborhood/modularity/typed-vote definitions. Numerical decay preserves node/column/edge layouts and caller-supplied elapsed time; it makes no retained-history lookup. Signed min/mean normalization now shares the finite checked divisor contract in native maps and register plans; legacy uncertified plans retain their old interpreter. Four collection producers and certified foreach bodies share immutable selected worker reads, preserving legacy memory payload identity; fixed child topology stays guarded. Shortest-path maps, Yen node paths and seeded random walks share the same selected native kernels on workers; their checked weights, tie/RNG and output domains are unchanged. Collection adapters share immutable membership; empty foreach validates all selectors before preserving their pins without child-frame projection. Bounded matched memory-path timings/RSS are recorded separately. Normalization factories reject explicit malformed controls and validate epsilon/clip domains before atomic execution; valid defaults and alias precedence remain. Nonfinite clamped results reject before installation. All seven temporal snapshot/diff/window/lifecycle producers use captured immutable accepted records on durable workers, including Context-selected heads and nested fixed frames. Snapshot materialization/provenance and index head checks remain; provisional node history rejects. Full-owner diff reads do not expand selected durable write authority. History capture adds O(retained versions) reference metadata only to programs requiring it; bounded costs are recorded separately.",
       "evidence": {
         "contracts": [
           "docs/api/atomic-pipeline-capabilities.md",
@@ -934,7 +934,8 @@
           "docs/api/pipeline-endpoint-revisions.md",
           "docs/api/durable-pipelines.md",
           "docs/api/durable-pipeline-writeback.md",
-          "docs/api/checked-numeric-loop-plans.md"
+          "docs/api/checked-numeric-loop-plans.md",
+          "notes/planning/portable-retained-history-2026-12-02.md"
         ],
         "native_tests": [
           "tests/pipeline_endpoint_revisions.rs",
@@ -951,7 +952,8 @@
           "src/algorithms/steps/normalization.rs",
           "tests/durable_edge_weight_scale.rs",
           "tests/durable_community_steps.rs",
-          "tests/durable_decay_steps.rs"
+          "tests/durable_decay_steps.rs",
+          "tests/durable_temporal_steps.rs"
         ],
         "python_tests": [
           "tests/test_staged_revision_endpoints.py",
@@ -970,7 +972,8 @@
           "tests/test_normalization_safety.py",
           "tests/test_durable_edge_weight_scale.py",
           "tests/test_durable_community_steps.py",
-          "tests/test_durable_decay_steps.py"
+          "tests/test_durable_decay_steps.py",
+          "tests/test_durable_temporal_steps.py"
         ]
       },
       "python_exports": [

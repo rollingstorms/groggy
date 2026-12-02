@@ -9,6 +9,19 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Current execution follow-up — 2026-12-02
+
+[All seven retained-history producers](notes/planning/portable-retained-history-2026-12-02.md)
+now share immutable accepted records across memory and durable workers, including
+nested loops/foreach, Context-selected lineage, snapshot materialization, provisional
+history rejection and exact failure/recovery. Source **a65ccc96** passes **1,722 Rust /
+3,881 packaged Python tests / 307 examples**, strict Clippy and all source/artifact
+checks. [Local receipt](notes/benchmarks/retained-temporal-local-qualification-2026-12-02.json).
+Bounded history-capture costs are recorded in the component note. Earlier final CI
+below qualifies `1ffdf5eb`, not this newer source. Expanded scope remains **42 core
+rows plus nine deferred**; edge registers/frontends, fixed-child/provisional topology,
+certification, provenance and concurrency/service requirements remain open.
+
 ## Current execution follow-up — 2026-11-27
 
 [Seven completed priority slices](notes/planning/priority-execution-block-2026-11-27.md)

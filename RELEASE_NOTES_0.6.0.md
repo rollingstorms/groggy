@@ -57,6 +57,10 @@ Implemented capabilities, within their documented boundaries:
   scaling, shortest/Yen/walk primitives and signed min/mean normalization, using
   sealed native kernels and one checked publication. Memory collection identities
   are preserved; workers carry owner-free graph views.
+- All seven retained snapshot/diff/lifecycle/window step producers now run from
+  immutable accepted history on durable workers, including certified loops and
+  foreach. Pending writes remain separate; explicit history reads do not grant
+  new write authority or invent provisional lifecycles.
 - Typed pipeline values, atomic property programs and selected topology effects.
   Certified loads, initialization, arithmetic and attachments can follow staged
   topology using pending selected IDs and the same one-delta acceptance.

@@ -65,8 +65,30 @@ provisional rejection and no journal/ID effects. Older rejection fixtures now us
 invalid plans instead of treating supported history reads as unported kernels.
 The executable API example is in [durable pipelines](../../docs/api/durable-pipelines.md).
 
-Final source, local gates, artifact receipts and bounded history-capture costs are
-recorded after qualification. Earlier platform CI qualifies its own pinned source.
+Runtime `a65ccc9605fda67c360a2e39c1ee832dce4d482d` passes **1,722 Rust tests**
+(54 ignored), **3,881 packaged Python tests** (one skipped, 23 established warnings),
+**307 executable examples**, strict all-target Clippy, formatting, Python 3.8 syntax
+and all 500 production/62 packaged Python-source comparisons.
+[Local qualification](../benchmarks/retained-temporal-local-qualification-2026-12-02.json)
+and [wheel qualification](../benchmarks/retained-temporal-wheel-qualification-2026-12-02.json).
+Earlier platform CI qualifies its own pinned source; this source has no final
+cross-platform claim yet.
+
+[Cost baseline](../benchmarks/retained-temporal-performance-2026-12-02.json) uses
+one node and 1/100/1,000/10,000 accepted versions, with nine samples after three
+warmups. History preparation medians range from 0.46 to 29.46 microseconds;
+combined snapshot/count-index execution ranges from 7 microseconds to 4.21 ms.
+Ordinary preparation at the largest fixture is 1.04 microseconds and takes no
+history capture. Setup, journal initialization, publication and metadata checks
+are outside timing. This is a baseline, not a before/after speedup, allocation/RSS
+measurement, production budget or broad graph-scale guarantee.
+
+Full-owner diff values do not expand durable write authority: explicit attachment
+still validates the selected current frame. Tests reduce a global diff and
+broadcast the scalar into the selected rows; an empty selection remains readonly,
+and attaching an out-of-selection diff target rejects without journal effects.
+Legacy memory root-target rules are unchanged; wider adapter/domain certification
+remains within the existing parent requirements.
 
 ## Next existing priorities
 
