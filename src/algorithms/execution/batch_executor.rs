@@ -41,6 +41,8 @@ pub struct BatchExecutor {
 enum CheckedSlot {
     Values(Vec<AlgorithmParamValue>),
     Scalar(AlgorithmParamValue),
+    // The legacy pointer interface has node_count rows and cannot represent edges.
+    EdgeDomain,
 }
 
 #[allow(dead_code)]
@@ -126,6 +128,9 @@ impl BatchExecutor {
                                     })
                                     .collect::<Result<Vec<_>>>()?;
                                 Ok(CheckedSlot::Values(values))
+                            }
+                            Some(crate::algorithms::steps::StepValue::EdgeMap(_)) => {
+                                Ok(CheckedSlot::EdgeDomain)
                             }
                             _ => Err(anyhow!("Unsupported checked slot representation")),
                         }
@@ -221,7 +226,19 @@ impl BatchExecutor {
     /// 1. The BatchExecutor is not moved
     /// 2. No other methods that reallocate slots are called
     /// 3. The slot count matches what was allocated
+    ///
+    /// Returns no pointers if any retained register has the edge domain. Use
+    /// `try_get_slot_pointers` for an explicit error; edge rows are never reindexed
+    /// as node rows or supplied to a node-count JIT consumer.
     pub fn get_slot_pointers(&mut self) -> Vec<*mut f64> {
+        // Never expose edge-length buffers to a node-count JIT consumer.
+        if self.checked_slots.as_ref().is_some_and(|slots| {
+            slots
+                .iter()
+                .any(|slot| matches!(slot, CheckedSlot::EdgeDomain))
+        }) {
+            return Vec::new();
+        }
         if let Some(checked) = self.checked_slots.take() {
             self.slots = checked
                 .into_iter()
@@ -230,6 +247,7 @@ impl BatchExecutor {
                         CheckedSlot::Scalar(value) => {
                             numeric_slot_value(&value).map(|value| vec![value; self.node_count])
                         }
+                        CheckedSlot::EdgeDomain => return SlotData::FloatVec(Vec::new()),
                         CheckedSlot::Values(values) => values
                             .iter()
                             .map(numeric_slot_value)
@@ -255,6 +273,22 @@ impl BatchExecutor {
             .collect()
     }
 
+    /// Explicitly request the legacy node-shaped f64 pointer projection.
+    /// Edge registers have independent IDs/row counts and reject this projection.
+    /// The pointer lifetime rules of `get_slot_pointers` still apply.
+    pub fn try_get_slot_pointers(&mut self) -> Result<Vec<*mut f64>> {
+        if self.checked_slots.as_ref().is_some_and(|slots| {
+            slots
+                .iter()
+                .any(|slot| matches!(slot, CheckedSlot::EdgeDomain))
+        }) {
+            return Err(anyhow!(
+                "Edge registers cannot be projected into node-shaped JIT pointers"
+            ));
+        }
+        Ok(self.get_slot_pointers())
+    }
+
     /// Execute a single instruction
     fn execute_instruction(
         &mut self,
@@ -269,6 +303,9 @@ impl BatchExecutor {
             BatchInstruction::StoreNodeProp { src, var_name } => {
                 self.store_node_prop(*src, var_name, scope, context)
             }
+            BatchInstruction::LoadEdgeProp { .. } | BatchInstruction::StoreEdgeProp { .. } => Err(
+                anyhow!("Edge variable instructions require checked native lowering"),
+            ),
             BatchInstruction::LoadScalar { dst, value } => self.load_scalar(*dst, *value),
             BatchInstruction::BroadcastScalar { dst, scalar } => {
                 self.broadcast_scalar(*dst, *scalar)

@@ -102,7 +102,7 @@ def test_checked_plan_reads_pending_changes_and_keeps_tiny_nonzero_divisors(
                     "type": "load_edge_attr",
                     "dst": 0,
                     "attr_name": "weight",
-                    "default": 0.0,
+                    "default": "invalid",
                 }
             ],
             "slot_count": 1,
@@ -110,9 +110,7 @@ def test_checked_plan_reads_pending_changes_and_keeps_tiny_nonzero_divisors(
         },
     ],
 )
-def test_bad_or_unported_plan_is_rejected_before_an_atomic_prefix(
-    tmp_path, iterations, plan
-):
+def test_bad_plan_is_rejected_before_an_atomic_prefix(tmp_path, iterations, plan):
     graph = Graph()
     graph.add_node()
     path = tmp_path / "rejected.journal"

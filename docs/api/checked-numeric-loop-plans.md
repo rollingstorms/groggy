@@ -50,7 +50,8 @@ with TemporaryDirectory() as folder:
 ## Supported instruction inventory
 
 - `load_node_prop`, `store_node_prop`, `load_scalar`, `init_nodes`,
-  `load_node_attr`, `graph_node_count`, `graph_edge_count`, `broadcast_scalar`.
+  `load_node_attr`, `load_edge_attr`, `load_edge_prop`, `store_edge_prop`,
+  `graph_node_count`, `graph_edge_count`, `broadcast_scalar`.
 - `add`, `sub`, `mul`, `div`, `min`, `max`, `pow`.
 - `abs`, `sqrt`, `exp`, `log`, `clip`, `recip`.
 - `compare`, `where`, `reduce_scalar`, `mode_list`.
@@ -61,7 +62,7 @@ with TemporaryDirectory() as folder:
   spellings `fused_m_a_d_d` and `fused_a_x_p_y` remain accepted).
 
 
-These 35 instruction forms use native operand contracts. For example,
+These 38 instruction forms use native operand contracts. For example,
 `add/sub/mul/div` require a map operand; a scalar broadcast remains explicit.
 `mode_list` requires list-valued node inputs. Supplying a supported opcode does
 not make invalid input types valid. Legacy literal fields are already `f64`;
@@ -93,14 +94,35 @@ behavior; this finite checked contract is explicit.
 
 ## Remaining boundary and cost
 
-`load_edge_attr` remains outside this lowering.
-The edge-attribute instruction needs an edge-aware register result contract;
-ordinary `core.load_edge_attr` already works in durable programs. A plan containing
-an unlowered instruction stays uncertified for atomic/durable execution; its
-existing non-atomic compatibility route remains available. The disabled JIT is
-unchanged. Ordinary nested step-body loops still need a separate portable
-composition migration. There is no new pipeline naming, cache or run-history
-policy.
+`load_edge_attr` now binds an edge register containing the selected edge IDs and
+typed property values. It no longer creates an ambient variable named after the
+attribute while leaving a default scalar in the destination register. Explicit
+`load_edge_prop` imports a numeric edge-map variable; `store_edge_prop` exports an
+edge map or broadcasts a scalar to selected edge IDs. Neither changes graph
+properties: explicit `core.attach_edge_attr` remains the publication boundary.
+
+Node and edge registers retain separate domains, including when IDs happen to
+coincide. `load_node_prop`/`store_node_prop` never reinterpret an edge map as node
+rows. Mixed-domain operations use the same native errors as ordinary steps.
+Supported arithmetic, unary functions, comparison/where, reductions and normalization
+operate on edge maps through those shared kernels; node-neighbor routines retain
+their node-only contracts. `broadcast_scalar` remains node-shaped. A scalar can be
+exported to edges explicitly with `store_edge_prop`. Initial legacy registers remain
+zero-valued node maps; they are not implicitly edge maps before an edge assignment.
+
+The native `BatchExecutor` retains typed outputs and the existing node-shaped f64
+pointer facade. Edge registers cannot enter that facade: `get_slot_pointers()`
+returns no pointers and `try_get_slot_pointers()` returns an explicit error while
+an edge register remains. No edge-length allocation is handed to a node-count
+consumer. JIT execution remains disabled. New `BatchInstruction::LoadEdgeProp`
+and `StoreEdgeProp` variants require downstream exhaustive Rust matches to add arms;
+existing serialized instruction names and node result contracts remain.
+
+Ordinary recursively prepared loop bodies also run on durable workers. Remaining
+public facade/IR and alternate-plan metadata/lowering, streaming and custom effects
+retain their existing guards. The Python IR compiler still conservatively declines
+ambiguous edge-use lowering; explicit typed register plans are supported here.
+There is no change to naming, cache or run-history policy.
 
 The Python compiler keeps graph-default neighbor expressions on their ordinary
 native expression path: that direction depends on graph kind and must not be
@@ -177,3 +199,37 @@ Evidence: [native parity tests](../../tests/checked_batch_lowering.rs),
 [Python regressions](../../tests/test_checked_batch_lowering.py), and
 [numeric completion record](../../notes/planning/checked-batch-lowering-2026-11-24.md), and
 [topology completion record](../../notes/planning/checked-topology-plans-2026-11-24.md).
+
+## Explicit edge-register output
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from groggy import DurableGraph, Graph, GraphBatch, Pipeline
+from groggy.builder import step_pipeline
+
+with TemporaryDirectory() as folder:
+    graph = Graph()
+    initial = GraphBatch(effective_at=0)
+    initial.add_node()
+    initial.add_node()
+    initial.add_edge(0, 1, weight=3)
+    graph.writer().apply_batch(initial)
+    store = DurableGraph.create_from_graph(Path(folder) / "edges.journal", graph)
+    edge_plan = {"slot_count": 2, "carried_slots": [], "instructions": [
+        {"type": "load_edge_attr", "dst": 0, "attr_name": "weight", "default": 0.0},
+        {"type": "load_scalar", "dst": 1, "value": 2.0},
+        {"type": "mul", "dst": 0, "lhs": 0, "rhs": 1},
+        {"type": "store_edge_prop", "src": 0, "var_name": "scaled"},
+    ]}
+    program = step_pipeline("explicit edge registers", [
+        {"id": "iter.loop", "params": {
+            "body": [], "iterations": 1, "batch_plan": edge_plan}},
+        {"id": "core.attach_edge_attr", "params": {
+            "source": "scaled", "attr": "scaled", "effective_at": 10}},
+    ], atomic=True)
+    result = Pipeline([program]).run_durable(store)
+    assert result.edge_attr(0, "scaled") == 6.0
+    assert result.node_attr(0, "scaled") is None
+    store.close()
+```

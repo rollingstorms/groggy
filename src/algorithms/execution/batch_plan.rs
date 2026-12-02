@@ -25,6 +25,13 @@ pub enum BatchInstruction {
     /// Store a slot value back to a node property
     StoreNodeProp { src: SlotId, var_name: String },
 
+    /// Load an owned numeric edge map into a typed edge register.
+    LoadEdgeProp { dst: SlotId, var_name: String },
+
+    /// Export a typed edge register (or scalar broadcast) to an owned edge map.
+    /// This binds a variable; explicit graph attachment remains separate.
+    StoreEdgeProp { src: SlotId, var_name: String },
+
     /// Load a scalar value into a slot (broadcast to all nodes)
     LoadScalar { dst: SlotId, value: f64 },
 
@@ -400,8 +407,10 @@ impl BatchPlan {
             _ => {}
         }
         match instr {
-            BatchInstruction::LoadNodeProp { dst, .. } => check_slot(*dst, "dst"),
-            BatchInstruction::StoreNodeProp { src, .. } => check_slot(*src, "src"),
+            BatchInstruction::LoadNodeProp { dst, .. }
+            | BatchInstruction::LoadEdgeProp { dst, .. } => check_slot(*dst, "dst"),
+            BatchInstruction::StoreNodeProp { src, .. }
+            | BatchInstruction::StoreEdgeProp { src, .. } => check_slot(*src, "src"),
             BatchInstruction::LoadScalar { dst, .. } => check_slot(*dst, "dst"),
             BatchInstruction::InitNodes { dst, .. } => check_slot(*dst, "dst"),
             BatchInstruction::LoadNodeAttr { dst, .. } => check_slot(*dst, "dst"),

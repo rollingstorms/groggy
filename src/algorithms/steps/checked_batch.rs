@@ -9,9 +9,9 @@ use super::{
     read_scope::{ReadStep, ReadStepScope},
     transformations::UpdateInPlaceStep,
     BroadcastScalarStep, CollectNeighborValuesStep, CompareOp, CompareStep, FusedAXPY, FusedMADD,
-    FusedNeighborMulAgg, LoadNodeAttrStep, ModeListStep, ModeTieBreak, NeighborDirection,
-    NeighborModeUpdateStep, NodeColumn, NodeDegreeStep, RecipStep, ReduceScalarStep, ReductionOp,
-    UnaryOp, WhereStep,
+    FusedNeighborMulAgg, LoadEdgeAttrStep, LoadNodeAttrStep, ModeListStep, ModeTieBreak,
+    NeighborDirection, NeighborModeUpdateStep, NodeColumn, NodeDegreeStep, RecipStep,
+    ReduceScalarStep, ReductionOp, UnaryOp, WhereStep,
 };
 use crate::algorithms::{
     execution::batch_plan::{
@@ -43,6 +43,8 @@ enum Operation {
     Native(Native),
     Load { slot: String, name: String },
     Store { slot: String, name: String },
+    LoadEdges { slot: String, name: String },
+    StoreEdges { slot: String, name: String },
 }
 
 /// Constructed only from known native kernels, with metadata captured on the owner.
@@ -61,7 +63,6 @@ impl LoweredBatchPlan {
     pub(crate) fn compile(plan: &BatchPlan) -> Result<Option<Self>> {
         plan.validate()?;
         let mut operations = Vec::with_capacity(plan.instructions.len());
-        let mut supported = true;
         for instruction in &plan.instructions {
             let native = match instruction {
                 I::LoadNodeProp { dst, var_name } => {
@@ -78,6 +79,29 @@ impl LoweredBatchPlan {
                     });
                     continue;
                 }
+                I::LoadEdgeProp { dst, var_name } => {
+                    operations.push(Operation::LoadEdges {
+                        slot: slot(*dst),
+                        name: var_name.clone(),
+                    });
+                    continue;
+                }
+                I::StoreEdgeProp { src, var_name } => {
+                    operations.push(Operation::StoreEdges {
+                        slot: slot(*src),
+                        name: var_name.clone(),
+                    });
+                    continue;
+                }
+                I::LoadEdgeAttr {
+                    dst,
+                    attr_name,
+                    default,
+                } => Native::new(LoadEdgeAttrStep::new(
+                    slot(*dst),
+                    attr_name.clone().into(),
+                    V::Float(*default),
+                )),
                 I::LoadScalar { dst, value } => {
                     Native::new(InitScalarStep::new(slot(*dst), V::Float(*value)))
                 }
@@ -326,14 +350,10 @@ impl LoweredBatchPlan {
                         slot(*dst),
                     ))
                 }
-                _ => {
-                    supported = false;
-                    continue;
-                }
             };
             operations.push(Operation::Native(native));
         }
-        Ok(supported.then(|| Self {
+        Ok(Some(Self {
             operations,
             slot_count: plan.slot_count,
             carried: plan
@@ -354,6 +374,7 @@ impl LoweredBatchPlan {
             bail!("Batch loop cancelled");
         }
         let nodes = scope.ordered_nodes();
+        let edges = scope.ordered_edges();
         scope.with_executor(|mut executor, outer| {
             let mut locals = StepVariables::default();
             // Legacy registers begin as zero-valued node vectors.
@@ -382,6 +403,11 @@ impl LoweredBatchPlan {
                             .map(|value| locals.set_shared_value(slot, value)),
                         Operation::Store { slot, name } => {
                             store(&locals, outer, &nodes, slot, name)
+                        }
+                        Operation::LoadEdges { slot, name } => load_edges(outer, &edges, name)
+                            .map(|value| locals.set_shared_value(slot, value)),
+                        Operation::StoreEdges { slot, name } => {
+                            store_edges(&locals, outer, &edges, slot, name)
                         }
                     };
                     result.map_err(|e| {
@@ -518,9 +544,97 @@ fn store(
     Ok(())
 }
 
+fn load_edges(vars: &StepVariables, edges: &[usize], name: &str) -> Result<Arc<StepValue>> {
+    let map = vars
+        .edge_map(name)
+        .map_err(|_| anyhow!("LoadEdgeProp '{name}' requires an edge map"))?;
+    validate_map(map, edges, "LoadEdgeProp")?;
+    if map.len() == edges.len() {
+        return vars
+            .shared_value(name)
+            .ok_or_else(|| anyhow!("Missing edge variable '{name}'"));
+    }
+    let projected = edges.iter().map(|id| (*id, map[id].clone())).collect();
+    Ok(Arc::new(StepValue::EdgeMap(projected)))
+}
+fn store_edges(
+    locals: &StepVariables,
+    outer: &mut StepVariables,
+    edges: &[usize],
+    source: &str,
+    name: &str,
+) -> Result<()> {
+    match locals.value(source) {
+        Some(StepValue::EdgeMap(map)) => {
+            validate_map(map, edges, "StoreEdgeProp")?;
+            if map.len() == edges.len() {
+                let value = locals
+                    .shared_value(source)
+                    .ok_or_else(|| anyhow!("Missing edge slot '{source}'"))?;
+                outer.set_shared_value(name, value);
+            } else {
+                outer.set_edge_map(
+                    name,
+                    edges.iter().map(|id| (*id, map[id].clone())).collect(),
+                );
+            }
+        }
+        Some(StepValue::Scalar(value)) if matches!(value, V::Int(_) | V::Float(_)) => {
+            outer.set_edge_map(name, edges.iter().map(|&id| (id, value.clone())).collect());
+        }
+        _ => bail!("StoreEdgeProp requires a numeric edge map or scalar"),
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod binding_tests {
     use super::*;
+
+    #[test]
+    fn edge_bindings_share_exact_maps_project_sparse_ids_and_preserve_carry_domains() {
+        let mut outer = StepVariables::default();
+        outer.set_edge_map("source", [(3, V::Int(7)), (9, V::Int(11))].into());
+        let loaded = load_edges(&outer, &[3, 9], "source").unwrap();
+        assert!(Arc::ptr_eq(&loaded, &outer.shared_value("source").unwrap()));
+        let mut locals = StepVariables::default();
+        locals.set_shared_value("slot", loaded);
+        store_edges(&locals, &mut outer, &[3, 9], "slot", "copy").unwrap();
+        assert!(Arc::ptr_eq(
+            &locals.shared_value("slot").unwrap(),
+            &outer.shared_value("copy").unwrap()
+        ));
+        let mut replacement = outer.edge_map("copy").unwrap().clone();
+        replacement.insert(3, V::Int(99));
+        outer.set_edge_map("copy", replacement);
+        assert_eq!(locals.edge_map("slot").unwrap()[&3], V::Int(7));
+        let projected = load_edges(&outer, &[9], "source").unwrap();
+        let StepValue::EdgeMap(map) = projected.as_ref() else {
+            panic!("edge map")
+        };
+        assert_eq!(map, &HashMap::from([(9, V::Int(11))]));
+        assert!(load_edges(&outer, &[999], "source").is_err());
+        outer.set_node_map("node_domain", [(3, V::Int(7)), (9, V::Int(11))].into());
+        assert!(load_edges(&outer, &[3, 9], "node_domain").is_err());
+        assert!(store(&locals, &mut outer, &[3, 9], "slot", "wrong").is_err());
+        let mut graph = crate::Graph::new();
+        graph.insert_nodes(2).unwrap();
+        graph.add_edge(0, 1).unwrap();
+        let owner = graph.into_shared();
+        let selected =
+            crate::subgraphs::Subgraph::from_nodes(owner, [0, 1].into(), "carry".into()).unwrap();
+        let plan: BatchPlan = serde_json::from_value(serde_json::json!({
+            "slot_count":2,"carried_slots":[[0,1]],"instructions":[
+                {"type":"load_edge_attr","dst":0,"attr_name":"missing","default":7.0}
+            ]
+        }))
+        .unwrap();
+        let plan = LoweredBatchPlan::compile(&plan).unwrap().unwrap();
+        let mut vars = StepVariables::default();
+        let mut scope = ReadStepScope::memory(&selected, &mut vars, false);
+        let registers = plan.execute(&mut Context::new(), &mut scope, 2).unwrap();
+        assert_eq!(registers.edge_map("slot/1").unwrap()[&0], V::Float(7.));
+    }
 
     #[test]
     fn exact_membership_loads_and_stores_share_and_subset_loads_project() {

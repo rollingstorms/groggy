@@ -1,10 +1,11 @@
 # Atomic pipeline capability map
 
 Numeric plan follow-up: [checked numeric loop plans](checked-numeric-loop-plans.md)
-lists the 35 lowered instruction forms and shared arithmetic, topology, update
+lists the 38 lowered instruction forms and shared arithmetic, topology, update
 and fused kernels now supported by durable execution. Ordinary step-body loops
 recursively prepare supported sealed children, including nested register loops.
-Edge-attribute registers remain outside this guarantee. Normalize min/mean use
+Edge-attribute loads and explicit edge-variable load/store retain sparse edge IDs;
+node/edge domains remain distinct. Normalize min/mean use
 the same checked kernels as sum/max.
 
 The shared durable read inventory also includes all eight aggregation steps,
