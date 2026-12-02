@@ -16,6 +16,7 @@ mod effective_topology;
 pub(crate) use effective_topology::TopologyPatch;
 
 mod recorded_read;
+pub(crate) use recorded_read::RetainedRecords;
 pub use recorded_read::{CommitDiffPlan, RecordedReadPlan};
 
 // Preserve legacy public names while sharing the snapshot diff representation.

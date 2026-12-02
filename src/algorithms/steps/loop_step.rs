@@ -348,6 +348,11 @@ struct PreparedLoop<'a> {
 }
 impl sealed::Sealed for PreparedLoop<'_> {}
 impl ReadStep for PreparedLoop<'_> {
+    fn needs_retained_history(&self) -> bool {
+        self.body
+            .iter()
+            .any(CheckedReadStep::needs_retained_history)
+    }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!(if self.iterations == 0 {

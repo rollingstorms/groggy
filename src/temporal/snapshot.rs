@@ -66,7 +66,7 @@ impl TemporalSnapshot {
         }
     }
 
-    fn from_components(
+    pub(crate) fn from_components(
         commit: Arc<Commit>,
         snapshot: GraphSnapshot,
         history_identity: Arc<()>,
@@ -138,7 +138,10 @@ impl TemporalSnapshot {
     }
 
     pub(crate) fn belongs_to_history(&self, history: &HistoryForest) -> bool {
-        Arc::ptr_eq(&self.history_identity, history.identity())
+        self.belongs_to_identity(history.identity())
+    }
+    pub(crate) fn belongs_to_identity(&self, identity: &Arc<()>) -> bool {
+        Arc::ptr_eq(&self.history_identity, identity)
     }
 
     pub fn lineage(&self) -> &LineageMetadata {

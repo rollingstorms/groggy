@@ -1,6 +1,7 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
-Current follow-up: [seven completed 2026-11-27 slices](priority-execution-block-2026-11-27.md),
+Current follow-up: [all seven portable retained-history producers](portable-retained-history-2026-12-02.md).
+Earlier follow-up: [seven completed 2026-11-27 slices](priority-execution-block-2026-11-27.md),
 with 217 checked / 51 open (42 core, nine deferred). The owner decision below
 retains its original dated count; full expanded-scope completion is still open.
 

@@ -993,6 +993,11 @@ struct PreparedForEach<'a> {
 }
 impl sealed::Sealed for PreparedForEach<'_> {}
 impl ReadStep for PreparedForEach<'_> {
+    fn needs_retained_history(&self) -> bool {
+        self.body
+            .iter()
+            .any(CheckedReadStep::needs_retained_history)
+    }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check_cancelled(ctx)?;
         let topology = SelectionTopology::prepare_read(ctx, scope)?;

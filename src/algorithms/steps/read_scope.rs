@@ -20,6 +20,9 @@ pub(crate) mod sealed {
 /// the portable guarantee independent of custom callbacks' effect declarations.
 #[doc(hidden)]
 pub trait ReadStep: sealed::Sealed + Send + Sync {
+    fn needs_retained_history(&self) -> bool {
+        false
+    }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()>;
 }
 
@@ -50,6 +53,7 @@ enum Source<'a> {
 #[doc(hidden)]
 pub struct ReadStepScope<'a> {
     source: Source<'a>,
+    history: Option<&'a crate::api::graph::snapshot::RetainedTemporalRead>,
     variables: &'a mut StepVariables,
     fixed: bool,
 }
@@ -61,6 +65,7 @@ impl<'a> ReadStepScope<'a> {
         fixed: bool,
     ) -> Self {
         Self {
+            history: None,
             source: Source::Memory(subgraph),
             variables,
             fixed,
@@ -75,6 +80,7 @@ impl<'a> ReadStepScope<'a> {
         variables: &'a mut StepVariables,
     ) -> Self {
         Self {
+            history: None,
             source: Source::Detached {
                 allocation,
                 base,
@@ -83,6 +89,112 @@ impl<'a> ReadStepScope<'a> {
             },
             variables,
             fixed: frame.is_some(),
+        }
+    }
+
+    pub(crate) fn with_history(
+        mut self,
+        history: Option<&'a crate::api::graph::snapshot::RetainedTemporalRead>,
+    ) -> Self {
+        self.history = history;
+        self
+    }
+    pub(crate) fn temporal_snapshot(
+        &self,
+        state: crate::types::StateId,
+    ) -> Result<crate::temporal::TemporalSnapshot> {
+        match &self.source {
+            Source::Memory(s) => Ok(s.graph().borrow().snapshot_at_commit(state)?),
+            Source::Detached { .. } => Ok(self.retained_history()?.snapshot(state)?),
+        }
+    }
+    pub(crate) fn temporal_snapshot_at_timestamp(
+        &self,
+        timestamp: u64,
+    ) -> Result<crate::temporal::TemporalSnapshot> {
+        match &self.source {
+            Source::Memory(s) => Ok(s.graph().borrow().snapshot_at_timestamp(timestamp)?),
+            Source::Detached { .. } => Ok(self.retained_history()?.at_timestamp(timestamp)?),
+        }
+    }
+    fn retained_history(&self) -> Result<&crate::api::graph::snapshot::RetainedTemporalRead> {
+        self.history
+            .ok_or_else(|| anyhow!("missing captured retained history"))
+    }
+    pub(crate) fn owns_temporal_snapshot(
+        &self,
+        snapshot: &crate::temporal::TemporalSnapshot,
+    ) -> Result<bool> {
+        Ok(match &self.source {
+            Source::Memory(s) => s.graph().borrow().owns_temporal_snapshot(snapshot),
+            Source::Detached { .. } => self.retained_history()?.owns_snapshot(snapshot),
+        })
+    }
+    pub(crate) fn temporal_index(
+        &self,
+        ctx: &Context,
+        name: &str,
+    ) -> Result<Arc<crate::temporal::TemporalIndex>> {
+        match &self.source {
+            Source::Memory(s) => {
+                let owner = s.graph();
+                let graph = owner.borrow();
+                let head = ctx
+                    .temporal_scope()
+                    .map_or_else(|| graph.current_state_id(), |scope| scope.current_commit);
+                if self.variables.contains(name) {
+                    let index = self.variables.temporal_index(name)?;
+                    if !graph.owns_temporal_index(&index, head) {
+                        bail!("temporal index has a foreign owner or different captured head; build an explicit matching index");
+                    }
+                    Ok(index)
+                } else {
+                    Ok(Arc::new(
+                        graph.temporal_index_for_run(head, || ctx.is_cancelled())?,
+                    ))
+                }
+            }
+            Source::Detached { .. } => {
+                let history = self.retained_history()?;
+                let head = ctx
+                    .temporal_scope()
+                    .map_or_else(|| history.head(), |scope| scope.current_commit);
+                if self.variables.contains(name) {
+                    let index = self.variables.temporal_index(name)?;
+                    if !history.owns_index(&index, head) {
+                        bail!("temporal index has a foreign owner or different captured head; build an explicit matching index");
+                    }
+                    Ok(index)
+                } else {
+                    Ok(Arc::new(history.index(head, || ctx.is_cancelled())?))
+                }
+            }
+        }
+    }
+    pub(crate) fn validate_temporal_nodes(
+        &self,
+        ctx: &Context,
+        nodes: &[usize],
+        index: &crate::temporal::TemporalIndex,
+    ) -> Result<()> {
+        let validate = |known: &dyn Fn(usize) -> bool| -> Result<()> {
+            for &node in nodes {
+                if ctx.is_cancelled() {
+                    bail!("temporal step cancelled");
+                }
+                if !known(node) && index.node_creation_commit(node).is_none() {
+                    bail!("temporal node {node} is unknown to the owner/retained lineage");
+                }
+            }
+            Ok(())
+        };
+        match &self.source {
+            Source::Memory(s) => {
+                let owner = s.graph();
+                let graph = owner.borrow();
+                validate(&|node| graph.has_node(node))
+            }
+            Source::Detached { base, .. } => validate(&|node| base.nodes().contains(&node)),
         }
     }
 
@@ -103,7 +215,7 @@ impl<'a> ReadStepScope<'a> {
                 None => super::core::StepExecutor::detached(*allocation, base),
             },
         };
-        run(executor, self.variables)
+        run(executor.with_history(self.history), self.variables)
     }
 
     /// Decode only collections from this owner/history or an issued pending capture.
@@ -185,6 +297,7 @@ impl<'a> ReadStepScope<'a> {
         name: &str,
     ) -> Result<Option<Vec<SelectionPart>>> {
         let temporary = ReadStepScope {
+            history: self.history,
             source: match &self.source {
                 Source::Memory(parent) => Source::Memory(parent),
                 Source::Detached {
@@ -308,7 +421,8 @@ impl<'a> ReadStepScope<'a> {
                     .capture_membership(base, &part.nodes, &part.edges, true)?;
                 run(
                     ctx,
-                    super::core::StepExecutor::detached_fixed(*allocation, base, &frame),
+                    super::core::StepExecutor::detached_fixed(*allocation, base, &frame)
+                        .with_history(self.history),
                     &mut variables,
                 )
             }
@@ -888,5 +1002,48 @@ mod collection_tests {
             panic!("binding")
         };
         assert_eq!(old[0].node_ids(), vec![0, 1]);
+    }
+}
+
+#[cfg(test)]
+mod retained_history_tests {
+    use super::*;
+    use crate::{
+        algorithms::{steps::core::StepVariables, temporal::TemporalScope},
+        Graph,
+    };
+
+    #[test]
+    fn detached_index_inputs_require_captured_owner_and_context_head() {
+        let mut graph = Graph::new();
+        graph.insert_nodes(2).unwrap();
+        let first = graph.current_state_id();
+        graph
+            .set_node_attr(0, "x".into(), AttrValue::Int(5))
+            .unwrap();
+        let head = graph.current_state_id();
+        let captured = graph.capture_temporal_read();
+        let view = graph.read_view().unwrap();
+        let mut other = Graph::new();
+        other.insert_nodes(2).unwrap();
+        let mut variables = StepVariables::default();
+        variables.set_temporal_index("index", Arc::new(other.build_temporal_index().unwrap()));
+        let mut scope = ReadStepScope::detached((2, 0), &view, &view, None, &mut variables)
+            .with_history(Some(&captured));
+        let mut ctx = Context::new();
+        assert!(scope.temporal_index(&ctx, "index").is_err());
+        scope.variables_mut().set_temporal_index(
+            "index",
+            Arc::new(graph.build_temporal_index_at(first).unwrap()),
+        );
+        assert!(scope.temporal_index(&ctx, "index").is_err());
+        ctx.set_temporal_scope(TemporalScope::at_commit(first));
+        assert!(scope.temporal_index(&ctx, "index").is_ok());
+        ctx.set_temporal_scope(TemporalScope::at_commit(head));
+        assert!(scope.temporal_index(&ctx, "ephemeral").is_ok());
+        assert!(!scope.variables().contains("ephemeral"));
+        // Missing preparation authority never falls back to numeric identity.
+        let scope = ReadStepScope::detached((2, 0), &view, &view, None, &mut variables);
+        assert!(scope.temporal_snapshot(first).is_err());
     }
 }

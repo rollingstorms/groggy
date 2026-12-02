@@ -89,15 +89,15 @@ def test_durable_pipeline_reuses_builder_preserves_exact_outputs_and_recovers(tm
     assert reopened.read_view_at(25).node_attr(1, "ordinal") == 1
 
 
-def test_late_error_and_unsupported_suffix_consume_no_ids_or_journal_bytes(tmp_path):
+def test_late_error_and_invalid_snapshot_consume_no_ids_or_journal_bytes(tmp_path):
     path = tmp_path / "graph.journal"
     store = DurableGraph.create(path)
     original = path.read_bytes()
-    with pytest.raises(RuntimeError, match="no detached native kernel"):
+    with pytest.raises(RuntimeError, match="snapshot at commit 0"):
         pipeline(
             [
                 step("graph.add_nodes", count=1, output="new"),
-                step("temporal.snapshot_at", output="unsupported", state_id=0),
+                step("temporal.snapshot_at", output="invalid", state_id=0),
             ]
         ).run_durable(store)
     assert path.read_bytes() == original
@@ -498,7 +498,7 @@ def test_nested_ordinary_loops_refresh_pending_values_and_recover(tmp_path):
 
 
 @pytest.mark.parametrize("iterations", [0, 2])
-def test_nested_ordinary_loop_rejects_unported_body_before_prefix(tmp_path, iterations):
+def test_nested_ordinary_loop_rejects_invalid_plan_before_prefix(tmp_path, iterations):
     path = tmp_path / "unported-loop.journal"
     store = DurableGraph.create(path)
     original = path.read_bytes()
@@ -512,19 +512,23 @@ def test_nested_ordinary_loop_rejects_unported_body_before_prefix(tmp_path, iter
                     step(
                         "iter.loop",
                         iterations=0,
-                        body=[
-                            step(
-                                "temporal.snapshot_at",
-                                output="bad",
-                                state_id=0,
-                            )
-                        ],
+                        body=[],
+                        batch_plan={
+                            "instructions": [
+                                {"type": "load_scalar", "dst": 2, "value": 1.0}
+                            ],
+                            "slot_count": 1,
+                            "carried_slots": [],
+                        },
                     )
                 ],
             ),
         ]
     )
-    with pytest.raises(RuntimeError, match="no detached native kernel"):
+    with pytest.raises(
+        RuntimeError,
+        match="atomic|detached|batch_plan|cannot run after staged topology",
+    ):
         p.run_durable(store)
     assert path.read_bytes() == original
     assert store.read_view().node_ids == []

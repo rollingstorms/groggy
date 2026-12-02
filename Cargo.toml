@@ -429,3 +429,7 @@ harness = false
 [[bench]]
 name = "checked_batch"
 harness = false
+
+[[bench]]
+name = "retained_temporal"
+harness = false

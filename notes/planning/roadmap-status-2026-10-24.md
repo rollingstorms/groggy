@@ -1,5 +1,14 @@
 # Groggy roadmap status — 2026-10-24
 
+**Retained-history follow-up — 2026-12-02:**
+[All seven history producers](portable-retained-history-2026-12-02.md) now use
+immutable accepted records on durable workers, including nested loops/foreach.
+Pending membership remains separate from retained values, Context heads and
+snapshot/index provenance remain explicit, and computation alone adds no version.
+Stable inventory remains **217 checked / 51 open** (42 core, nine deferred).
+Remaining execution priorities are edge-aware registers/frontends and fixed-child/
+provisional topology; final qualification is recorded in the component note.
+
 **Priority block — 2026-11-27:**
 [Seven completed slices](priority-execution-block-2026-11-27.md) add thirteen more
 portable native step implementations, checked min/mean normalization and reusable

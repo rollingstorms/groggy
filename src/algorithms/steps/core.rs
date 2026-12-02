@@ -99,6 +99,7 @@ fn composed_effect(steps: &[Box<dyn Step>], topology: bool) -> AtomicStepEffect 
 /// the same pending-read refresh boundary rather than holding stale loop pins.
 pub(crate) struct StepExecutor<'a> {
     source: ExecutionSource<'a>,
+    history: Option<&'a crate::api::graph::snapshot::RetainedTemporalRead>,
     fixed: bool,
 }
 enum ExecutionSource<'a> {
@@ -119,6 +120,7 @@ impl<'a> StepExecutor<'a> {
     }
     pub(crate) fn for_frame(base: &'a Subgraph, fixed: bool) -> Self {
         Self {
+            history: None,
             source: ExecutionSource::Memory {
                 base,
                 pending: None,
@@ -128,6 +130,7 @@ impl<'a> StepExecutor<'a> {
     }
     pub(crate) fn detached(allocation: (usize, usize), base: &'a crate::GraphView) -> Self {
         Self {
+            history: None,
             source: ExecutionSource::Detached {
                 allocation,
                 base,
@@ -143,6 +146,7 @@ impl<'a> StepExecutor<'a> {
         frame: &'a crate::GraphView,
     ) -> Self {
         Self {
+            history: None,
             source: ExecutionSource::Detached {
                 allocation,
                 base,
@@ -151,6 +155,13 @@ impl<'a> StepExecutor<'a> {
             },
             fixed: true,
         }
+    }
+    pub(crate) fn with_history(
+        mut self,
+        history: Option<&'a crate::api::graph::snapshot::RetainedTemporalRead>,
+    ) -> Self {
+        self.history = history;
+        self
     }
     pub(crate) fn apply(
         &mut self,
@@ -306,7 +317,8 @@ impl<'a> StepExecutor<'a> {
                         current,
                         *frame,
                         variables,
-                    ),
+                    )
+                    .with_history(self.history),
                 )?;
             }
         }
@@ -338,6 +350,9 @@ impl ReadKernel<'_> {
     }
 }
 impl<'a> CheckedReadStep<'a> {
+    pub(crate) fn needs_retained_history(&self) -> bool {
+        self.kernel.as_read().needs_retained_history()
+    }
     pub(crate) fn native(
         id: &'static str,
         effect: AtomicStepEffect,

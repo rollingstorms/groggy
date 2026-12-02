@@ -23,6 +23,62 @@ impl RecordedReadPlan {
     }
 }
 
+/// Read authority over the accepted records captured for one invocation. Only
+/// commit references and provenance are copied; no pool, writer or history cache
+/// crosses the worker boundary. Explicit state reads may select other branches.
+#[derive(Debug)]
+pub(crate) struct RetainedRecords {
+    graph_type: GraphType,
+    pub(crate) identity: Arc<()>,
+    commits: HashMap<StateId, Arc<Commit>>,
+}
+impl RetainedRecords {
+    pub(crate) fn get(&self, id: StateId) -> GraphResult<Arc<Commit>> {
+        self.commits
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| GraphError::InvalidInput(format!("Commit {id} not found")))
+    }
+    pub(crate) fn prepare(&self, head: StateId) -> GraphResult<RecordedReadPlan> {
+        self.prepare_cancellable(head, || false)
+    }
+    pub(crate) fn prepare_cancellable(
+        &self,
+        head: StateId,
+        cancelled: impl Fn() -> bool,
+    ) -> GraphResult<RecordedReadPlan> {
+        if cancelled() {
+            return Err(GraphError::InvalidInput("temporal index cancelled".into()));
+        }
+        let mut commits = Vec::new();
+        let mut seen = HashSet::new();
+        let mut id = head;
+        while id != 0 {
+            if cancelled() {
+                return Err(GraphError::InvalidInput("temporal index cancelled".into()));
+            }
+            if !seen.insert(id) {
+                return Err(GraphError::InvalidInput(
+                    "Cycle in recorded read ancestry".into(),
+                ));
+            }
+            let commit = self.get(id)?;
+            id = commit.parents.first().copied().unwrap_or(0);
+            commits.push(commit);
+        }
+        commits.reverse();
+        Ok(RecordedReadPlan {
+            graph_type: self.graph_type,
+            commits: commits.into(),
+        })
+    }
+}
+impl RecordedReadPlan {
+    pub(crate) fn commits(&self) -> &[Arc<Commit>] {
+        &self.commits
+    }
+}
+
 /// Two immutable logical lineages for detached recorded-state comparison.
 #[derive(Debug, Clone)]
 pub struct CommitDiffPlan {
@@ -63,6 +119,13 @@ impl CommitDiffPlan {
     }
 }
 impl HistoryForest {
+    pub(crate) fn capture_retained_records(&self) -> RetainedRecords {
+        RetainedRecords {
+            graph_type: self.graph_type,
+            identity: self.identity.clone(),
+            commits: self.commits.clone(),
+        }
+    }
     /// Capture a first-parent lineage through the shared immutable read cache. No graph
     /// state or raw property payload is reconstructed/copied during preparation.
     pub fn prepare_recorded_read(&self, head: StateId) -> GraphResult<RecordedReadPlan> {

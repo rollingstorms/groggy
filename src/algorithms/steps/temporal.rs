@@ -78,7 +78,19 @@ impl Step for DiffNodesStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for DiffNodesStep {}
+impl ReadStep for DiffNodesStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("diff_nodes cancelled"));
         }
@@ -172,7 +184,19 @@ impl Step for DiffEdgesStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for DiffEdgesStep {}
+impl ReadStep for DiffEdgesStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("diff_edges cancelled"));
         }
@@ -388,7 +412,19 @@ impl Step for WindowAggregateStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for WindowAggregateStep {}
+impl ReadStep for WindowAggregateStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check_cancelled(ctx)?;
         let (start, end) = temporal_window(ctx, self.window)?;
         let index = ensure_temporal_index(ctx, scope, &self.index_var)?;
@@ -484,7 +520,19 @@ impl Step for TemporalFilterStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for TemporalFilterStep {}
+impl ReadStep for TemporalFilterStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check_cancelled(ctx)?;
         let index = ensure_temporal_index(ctx, scope, DEFAULT_TEMPORAL_INDEX_VAR)?;
         let changed = match self.predicate {
@@ -589,7 +637,19 @@ impl Step for MarkChangedNodesStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for MarkChangedNodesStep {}
+impl ReadStep for MarkChangedNodesStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check_cancelled(ctx)?;
         let (start, end) = temporal_window(ctx, self.window)?;
         let desired = match self.change_type.as_deref() {
@@ -671,7 +731,19 @@ impl Step for SnapshotAtStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for SnapshotAtStep {}
+impl ReadStep for SnapshotAtStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("snapshot_at cancelled"));
         }
@@ -730,7 +802,19 @@ impl Step for TemporalWindowStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for TemporalWindowStep {}
+impl ReadStep for TemporalWindowStep {
+    fn needs_retained_history(&self) -> bool {
+        true
+    }
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check_cancelled(ctx)?;
         let index = ensure_temporal_index(ctx, scope, DEFAULT_TEMPORAL_INDEX_VAR)?;
         index.validate_range(self.start, self.end)?;
@@ -936,20 +1020,11 @@ fn temporal_window(
 
 fn temporal_nodes(
     ctx: &Context,
-    scope: &StepScope<'_>,
+    scope: &ReadStepScope<'_>,
     index: &TemporalIndex,
 ) -> Result<Vec<NodeId>> {
-    let nodes = scope.subgraph().ordered_nodes().to_vec();
-    let owner = scope.subgraph().graph();
-    let graph = owner.borrow();
-    for &node in &nodes {
-        check_cancelled(ctx)?;
-        if !graph.has_node(node) && index.node_creation_commit(node).is_none() {
-            return Err(anyhow!(
-                "temporal node {node} is unknown to the owner/retained lineage"
-            ));
-        }
-    }
+    let nodes = scope.ordered_nodes().to_vec();
+    scope.validate_temporal_nodes(ctx, &nodes, index)?;
     Ok(nodes)
 }
 
@@ -987,49 +1062,28 @@ fn changed_nodes(
 
 fn ensure_temporal_index(
     ctx: &Context,
-    scope: &StepScope<'_>,
+    scope: &ReadStepScope<'_>,
     name: &str,
 ) -> Result<Arc<TemporalIndex>> {
     check_cancelled(ctx)?;
-    let owner = scope.subgraph().graph();
-    let graph = owner.borrow();
-    let head = ctx
-        .temporal_scope()
-        .map_or_else(|| graph.current_state_id(), |scope| scope.current_commit);
-    if scope.variables().contains(name) {
-        let index = scope.variables().temporal_index(name)?;
-        if !graph.owns_temporal_index(&index, head) {
-            return Err(anyhow!("temporal index has a foreign owner or different captured head; build an explicit matching index"));
-        }
-        return Ok(index);
-    }
-    // An ephemeral local read index is not installed into variables or a graph cache.
-    Ok(Arc::new(
-        graph.temporal_index_for_run(head, || ctx.is_cancelled())?,
-    ))
+    scope.temporal_index(ctx, name)
 }
 
-fn snapshot_at_commit(scope: &StepScope<'_>, commit_id: StateId) -> Result<TemporalSnapshot> {
+fn snapshot_at_commit(scope: &ReadStepScope<'_>, commit_id: StateId) -> Result<TemporalSnapshot> {
     scope
-        .subgraph()
-        .graph()
-        .borrow()
-        .snapshot_at_commit(commit_id)
+        .temporal_snapshot(commit_id)
         .map_err(|err| anyhow!("failed to build snapshot at commit {commit_id}: {err}"))
 }
 
-fn snapshot_at_timestamp(scope: &StepScope<'_>, timestamp: u64) -> Result<TemporalSnapshot> {
+fn snapshot_at_timestamp(scope: &ReadStepScope<'_>, timestamp: u64) -> Result<TemporalSnapshot> {
     scope
-        .subgraph()
-        .graph()
-        .borrow()
-        .snapshot_at_timestamp(timestamp)
+        .temporal_snapshot_at_timestamp(timestamp)
         .map_err(|err| anyhow!("failed to build snapshot at timestamp {timestamp}: {err}"))
 }
 
 fn resolve_snapshot_pair(
     ctx: &Context,
-    scope: &StepScope<'_>,
+    scope: &ReadStepScope<'_>,
     before_var: Option<&String>,
     after_var: Option<&String>,
     step_id: &str,
@@ -1060,10 +1114,8 @@ fn resolve_snapshot_pair(
         snapshot_at_commit(scope, temporal_scope.current_commit)?
     };
 
-    let owner = scope.subgraph().graph();
-    let graph = owner.borrow();
-    if !graph.owns_temporal_snapshot(&before_snapshot)
-        || !graph.owns_temporal_snapshot(&after_snapshot)
+    if !scope.owns_temporal_snapshot(&before_snapshot)?
+        || !scope.owns_temporal_snapshot(&after_snapshot)?
     {
         return Err(anyhow!(
             "{step_id} snapshots must belong to the invocation owner history"

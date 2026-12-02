@@ -61,6 +61,8 @@ with TemporaryDirectory() as folder:
 | `core.edge_weight_scale` | Selected pending edge properties; finite numeric factors/results, legacy unit fallback and nonnumeric pass-through; only attachment publishes. |
 | `core.community_seed`, `core.modularity_gain`, `core.label_propagate_step` | Selected pending neighborhoods and ordered owned columns; retain seeding, modularity and typed label-vote definitions. |
 | `core.shortest_path_map`, `core.k_shortest_paths`, `core.random_walk` | Shared selected BFS/Dijkstra, loopless Yen node sequences and locally seeded walks; preserve direction, parallel arcs, pending weights, restart rules and checked scalar/map outputs. |
+| `temporal.snapshot_at`, `temporal.diff_nodes`, `temporal.diff_edges` | Accepted full-owner retained snapshots and net state diffs, independent of pending membership/properties. Explicit state reads are global; recorded timestamps follow the captured owner head's first-parent lineage. |
+| `temporal.window_aggregate`, `temporal.filter`, `temporal.mark_changed_nodes`, `temporal.window` | Pending surviving selection with accepted history only. Inclusive state-ID windows and explicit Context heads retain their existing semantics; provisional node history rejects. |
 | `temporal.decay` | Checked numerical decay over selected owned node maps, ordered columns and edge maps; no retained-history lookup or implicit clock. |
 | `core.execution_block` in supported `message_pass` mode | Prepare the existing body on the owner; use selected pending adjacency and preserve ordered/synchronous updates, column order, directions and checked body operations. Streaming and unsupported body operations reject. |
 | `iter.loop` with an ordinary `body` of supported steps | Prepare sealed child kernels recursively on the owner; nested loops share pending reads, captures, cancellation and one outer publication. |
@@ -73,10 +75,10 @@ with TemporaryDirectory() as folder:
 | `graph.select_nodes`, `graph.select_edges`, `graph.nodes_table`, `graph.edges_table`, `graph.degrees_table`, `table.select_columns`, `table.select_rows`, `graph.emit`, `table.emit` | Transform or emit explicit immutable variables. Earlier captures retain their values and membership. |
 | `graph.algorithm_table` | Reuse the existing captured BFS, DFS, Dijkstra, A*, PageRank, betweenness, closeness, components, Louvain, Leiden, Infomap, Girvan–Newman and LPA kernels. Existing algorithm domains/options still apply. |
 
-`graph.from_snapshot` has the same sealed implementation as the typed reads, but
-this entry point currently has no supported retained-snapshot producer. It does
-not make owner-bound temporal steps portable. Atomic builders are required;
-ordinary classic algorithm handles, custom callbacks, loop bodies containing
+`graph.from_snapshot` consumes retained snapshots produced by `temporal.snapshot_at`;
+resulting views remain immutable when the owner changes or closes. History kernels
+also compose inside certified loops and fixed foreach bodies. Atomic builders are
+required; ordinary classic algorithm handles, custom callbacks, loop bodies containing
 unported steps, provisional-entity removal/revision, unported read steps,
 unlowered alternate plans and streaming reject during preflight. These remain explicit migration
 work in existing checklist rows. A supported effect flag alone grants no durable
@@ -711,4 +713,64 @@ with TemporaryDirectory() as directory:
     result = program.run_durable(store)
     assert [result.node_attr(n, "distance") for n in range(3)] == [0.0, 2.0, 5.0]
     store.close()
+```
+
+## Accepted history during pending updates
+
+History reads do not turn pending edits into accepted history. Snapshot/diff
+steps cover full retained states. Lifecycle/window steps use the surviving pending
+selection but query accepted values; a provisional node has no retained lifecycle
+and rejects. Explicit `state_id` reads can select any captured retained branch.
+Recorded `timestamp` reads retain the owner head's first-parent selection and
+second-resolution timestamp/state-ID tie rule. They do not select property
+effective time or follow a different `Context.current_commit` implicitly.
+
+Native callers can supply a `TemporalScope` at execution: its head governs the
+lifecycle index and default diff target, and its window/reference snapshot supplies
+omitted query inputs. Supplied indexes must match the captured history identity
+and requested head. No index is installed or persisted automatically.
+
+Only programs needing history capture the retained commit-reference map during
+preparation, including nested children. Preparation adds O(retained states) metadata;
+delta values and frozen groups are shared, and reconstruction/index building occurs
+off-owner. Capture contains no writable graph or raw pool copy. Ordinary snapshots
+retain configuration, allocation and frozen-group materialization, preserving the
+existing explicit-owned versus ordinary-read distinction and legacy group errors.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from groggy import DurableGraph, Graph, GraphBatch, Pipeline
+from groggy.builder import step_pipeline
+
+with TemporaryDirectory() as folder:
+    graph = Graph()
+    initial = GraphBatch(effective_at=0)
+    initial.add_node(score=2)
+    graph.writer().apply_batch(initial)
+    retained_state = graph.current_state_id
+    store = DurableGraph.create_from_graph(Path(folder) / "history.journal", graph)
+    history_program = step_pipeline("accepted history with pending update", [
+        {"id": "core.init_nodes", "params": {"target": "new", "value": 99}},
+        {"id": "core.attach_node_attr", "params": {
+            "source": "new", "attr": "score", "effective_at": 10}},
+        {"id": "temporal.snapshot_at", "params": {
+            "state_id": retained_state, "output": "snapshot"}},
+        {"id": "temporal.window_aggregate", "params": {
+            "attr": "score", "function": "sum", "start": 0,
+            "end": retained_state, "output": "old_sum"}},
+        {"id": "core.attach_node_attr", "params": {
+            "source": "old_sum", "attr": "history_sum", "effective_at": 20}},
+        {"id": "graph.from_snapshot", "params": {
+            "source": "snapshot", "output": "saved"}},
+        {"id": "graph.emit", "params": {"source": "saved", "name": "saved"}},
+    ], atomic=True)
+    current, profile = Pipeline([history_program]).run_durable(store, return_profile=True)
+    assert store.current_state_id == retained_state + 1
+    assert current.node_attr(0, "score") == 99
+    assert current.node_attr(0, "history_sum") == 2.0
+    saved = profile["outputs"]["saved"]
+    assert saved.node_attr(0, "score") == 2
+    store.close()
+    assert saved.node_attr(0, "history_sum") is None
 ```

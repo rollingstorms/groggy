@@ -267,6 +267,11 @@ impl Pipeline {
         graph.validate_bound_source(selected, true)?;
         let counts = graph.pool().statistics();
         Ok(DurablePipelinePlan {
+            history: programs
+                .iter()
+                .flatten()
+                .any(super::steps::CheckedReadStep::needs_retained_history)
+                .then(|| graph.capture_temporal_read()),
             programs,
             selected: selected.clone(),
             coordinate: graph.write_coordinate(),
@@ -310,6 +315,7 @@ impl Pipeline {
 /// Execution publishes nothing and consumes no accepted IDs.
 pub struct DurablePipelinePlan<'a> {
     programs: Vec<Vec<super::steps::CheckedReadStep<'a>>>,
+    history: Option<crate::api::graph::snapshot::RetainedTemporalRead>,
     selected: crate::GraphView,
     coordinate: crate::api::graph::WriteCoordinate,
     allocation: (usize, usize),
@@ -376,7 +382,8 @@ impl DurablePipelinePlan<'_> {
         ctx.property_batch = Some(super::property_batch::PropertyBatch::new(self.coordinate));
         let previous_outputs = ctx.take_outputs();
         let result = (|| {
-            let mut executor = super::steps::StepExecutor::detached(self.allocation, selected);
+            let mut executor = super::steps::StepExecutor::detached(self.allocation, selected)
+                .with_history(self.history.as_ref());
             for steps in &self.programs {
                 let mut variables = super::steps::StepVariables::default();
                 for (index, step) in steps.iter().enumerate() {

@@ -181,20 +181,29 @@ fn inner_failure_discards_staged_allocations_outputs_and_journal() {
 }
 
 #[test]
-fn unsupported_nested_body_is_rejected_even_at_zero_iterations() {
+fn unsupported_nested_plan_is_rejected_even_at_zero_iterations() {
     for iterations in [0, 1] {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("unsupported.journal");
         let store = DurableGraph::create_from_graph(&path, &fixture(), None).unwrap();
         let selected = store.read_view().unwrap();
         let bytes = fs::read(&path).unwrap();
-        let p = pipeline(json!([
+        let steps = json!([
             {"id":"graph.add_nodes","params":{"count":1,"output":"new"}},
-            repeat(iterations, json!([repeat(0, json!([
-                {"id":"temporal.snapshot_at","params":{"output":"bad","state_id":0}}
-            ]))]))
-        ]));
-        assert!(p.prepare_durable(&store, &selected).is_err());
+            repeat(iterations, json!([
+                {"id":"iter.loop","params":{"iterations":0,"body":[],"batch_plan":{
+                    "instructions":[{"type":"load_scalar","dst":2,"value":1.0}],
+                    "slot_count":1,"carried_slots":[]
+                }}}
+            ]))
+        ]);
+        let result = PipelineBuilder::new()
+            .with_algorithm("builder.step_pipeline", |params| {
+                params.set_text("steps", json!({"atomic":true,"steps":steps}).to_string());
+            })
+            .build(global_registry());
+        assert!(result.is_err());
+        assert_eq!(store.read_view().unwrap().node_ids(), selected.node_ids());
         assert_eq!(fs::read(&path).unwrap(), bytes);
     }
 }

@@ -226,7 +226,7 @@ fn late_execution_failure_restores_outputs_journal_ids_and_scope() {
 }
 
 #[test]
-fn unsupported_suffix_stale_foreign_and_cancelled_programs_leave_journal_unchanged() {
+fn invalid_history_suffix_stale_foreign_and_cancelled_programs_leave_journal_unchanged() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("graph.journal");
     let mut store = DurableGraph::create(&path, GraphConfig::default(), None).unwrap();
@@ -235,13 +235,13 @@ fn unsupported_suffix_stale_foreign_and_cancelled_programs_leave_journal_unchang
     let mut ctx = Context::new();
     let p = pipeline(json!([
         {"id":"graph.add_nodes","params":{"count":1,"output":"new"}},
-        {"id":"temporal.snapshot_at","params":{"output":"unsupported","state_id":0}}
+        {"id":"temporal.snapshot_at","params":{"output":"invalid","state_id":0}}
     ]));
     assert!(p
         .run_durable(&mut ctx, &mut store, &source)
         .unwrap_err()
         .to_string()
-        .contains("no detached native kernel"));
+        .contains("snapshot at commit 0"));
     assert_eq!(fs::read(&path).unwrap(), bytes);
     let empty = pipeline(json!([]));
     let foreign = Graph::new().read_view().unwrap();

@@ -147,6 +147,41 @@ impl TemporalIndex {
         Ok(index)
     }
 
+    pub(crate) fn from_records(
+        records: &crate::state::history::RetainedRecords,
+        head: StateId,
+        cancelled: impl Fn() -> bool,
+    ) -> GraphResult<Self> {
+        let plan = records.prepare_cancellable(head, &cancelled)?;
+        if plan
+            .commits()
+            .windows(2)
+            .any(|pair| pair[0].id >= pair[1].id)
+        {
+            return Err(GraphError::InvalidInput(
+                "temporal state IDs must increase along the retained lineage".into(),
+            ));
+        }
+        let mut index = Self::new();
+        index.provenance = Some((records.identity.clone(), head));
+        for commit in plan.commits() {
+            if cancelled() {
+                return Err(GraphError::InvalidInput("temporal index cancelled".into()));
+            }
+            index.process_record(commit)?;
+        }
+        index.sort_timelines();
+        if cancelled() {
+            return Err(GraphError::InvalidInput("temporal index cancelled".into()));
+        }
+        Ok(index)
+    }
+    pub(crate) fn matches_identity(&self, identity: &Arc<()>, head: StateId) -> bool {
+        self.provenance
+            .as_ref()
+            .is_some_and(|(captured, state)| Arc::ptr_eq(captured, identity) && *state == head)
+    }
+
     pub(crate) fn matches(&self, history: &HistoryForest, head: StateId) -> bool {
         self.provenance
             .as_ref()
@@ -235,6 +270,11 @@ impl TemporalIndex {
     /// Process a single commit and update the index.
     fn process_commit(&mut self, history: &HistoryForest, commit_id: StateId) -> GraphResult<()> {
         let commit = history.get_commit(commit_id)?;
+        self.process_record(&commit)
+    }
+
+    fn process_record(&mut self, commit: &crate::state::history::Commit) -> GraphResult<()> {
+        let commit_id = commit.id;
         let delta = &commit.delta;
         let (added_nodes, removed_nodes, added_edges, removed_edges): (
             HashSet<_>,
