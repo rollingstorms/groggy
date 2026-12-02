@@ -867,14 +867,17 @@ class AlgorithmBuilder:
 
         return algo
 
-    def build_sampler(self, validate: bool = True, optimize: bool = True) -> BuiltSampler:
+    def build_sampler(
+        self, validate: bool = True, optimize: bool = True, *, atomic: bool = False
+    ) -> BuiltSampler:
         """
-        Build a sampler pipeline from accumulated steps.
+        Build a sampler pipeline; atomic=True publishes one checked batch.
         """
         steps = self.steps
 
         if (
             optimize
+            and not atomic
             and not _has_histogram_output(steps)
             and not _requires_statement_order(steps)
             and self.use_ir
@@ -925,7 +928,7 @@ class AlgorithmBuilder:
             steps = self._merge_steps_topologically(ir_steps, alias_steps)
             steps.extend(side_effect_steps)
 
-        sampler = BuiltSampler(self.name, steps)
+        sampler = BuiltSampler(self.name, steps, atomic=atomic)
 
         if validate:
             errors, warnings = sampler._validate()

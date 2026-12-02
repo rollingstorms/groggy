@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 
@@ -14,7 +15,7 @@ use super::pipeline::AlgorithmSpec;
 use super::registry::Registry;
 use super::steps::{
     ensure_core_steps_registered, global_step_registry, AtomicStepEffect, PipelineValidator,
-    SchemaRegistry, Step, StepExecutor, StepScope, StepSpec, StepVariables, ValidationReport,
+    SchemaRegistry, Step, StepExecutor, StepSpec, StepVariables, ValidationReport,
 };
 use super::{
     Algorithm, AlgorithmMetadata, AlgorithmParamValue, AlgorithmParams, AtomicMutationEffects,
@@ -55,6 +56,9 @@ struct StepPipelineAlgorithm {
 
 impl StepPipelineAlgorithm {
     fn try_from_spec(spec: &AlgorithmSpec) -> Result<Self> {
+        Self::try_from_spec_named(spec, "Custom Step Pipeline")
+    }
+    fn try_from_spec_named(spec: &AlgorithmSpec, fallback_name: &str) -> Result<Self> {
         ensure_core_steps_registered();
 
         let definition = extract_definition(spec)?;
@@ -101,7 +105,7 @@ impl StepPipelineAlgorithm {
         } else {
             spec.params
                 .get_text("name")
-                .unwrap_or("Custom Step Pipeline")
+                .unwrap_or(fallback_name)
                 .to_string()
         };
 
@@ -153,61 +157,13 @@ impl StepPipelineAlgorithm {
     }
 }
 
-impl Algorithm for StepPipelineAlgorithm {
-    fn read_steps(&self) -> Option<&[Box<dyn Step>]> {
-        self.atomic.then_some(self.steps.as_slice())
-    }
-
-    fn id(&self) -> &'static str {
-        "builder.step_pipeline"
-    }
-
-    fn metadata(&self) -> AlgorithmMetadata {
-        AlgorithmMetadata {
-            id: self.id().to_string(),
-            name: self.display_name.clone(),
-            description: format!(
-                "Custom algorithm composed from {} step primitives",
-                self.steps.len()
-            ),
-            version: "0.1.0".to_string(),
-            supports_cancellation: true,
-            cost_hint: CostHint::Linear,
-            parameters: Vec::new(),
-        }
-    }
-
-    fn supports_atomic_properties(&self) -> bool {
-        self.steps
-            .iter()
-            .all(|step| step.supports_atomic_properties())
-    }
-
-    fn atomic_mutation_effects(&self) -> Option<AtomicMutationEffects> {
-        let mut effects = AtomicMutationEffects {
-            accepts_staged_topology: true,
-            ..Default::default()
-        };
-        for step in &self.steps {
-            match step.atomic_effect() {
-                AtomicStepEffect::Unsupported => return None,
-                AtomicStepEffect::Properties => effects.accepts_staged_topology = false,
-                AtomicStepEffect::Topology => {
-                    effects.changes_topology = true;
-                    effects.requires_persistence = true;
-                }
-                AtomicStepEffect::StagedCapture | AtomicStepEffect::StagedProperties => {
-                    effects.requires_persistence = true
-                }
-                AtomicStepEffect::ImmutableInputs
-                | AtomicStepEffect::PendingProperties
-                | AtomicStepEffect::PendingSelections => {}
-            }
-        }
-        Some(effects)
-    }
-
-    fn execute(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Subgraph> {
+impl StepPipelineAlgorithm {
+    fn execute_program<T>(
+        &self,
+        ctx: &mut Context,
+        subgraph: Subgraph,
+        finish: impl FnOnce(StepVariables) -> Result<T>,
+    ) -> Result<(Subgraph, T)> {
         let local_effects = self.steps.iter().any(|step| {
             matches!(
                 step.atomic_effect(),
@@ -244,7 +200,7 @@ impl Algorithm for StepPipelineAlgorithm {
         // The outer atomic coordinator already owns its output rollback. A local
         // atomic builder also restores outputs on execution/publication failure.
         let previous_outputs = (self.atomic && !inherited).then(|| ctx.take_outputs());
-        let result: Result<()> = (|| {
+        let result: Result<T> = (|| {
             let execution_id = EXECUTION_COUNTER.fetch_add(1, Ordering::SeqCst);
             if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
                 eprintln!(
@@ -308,20 +264,24 @@ impl Algorithm for StepPipelineAlgorithm {
             if ctx.is_cancelled() {
                 return Err(anyhow!("builder pipeline cancelled before publication"));
             }
-            Ok(())
+            finish(variables)
         })();
         let result = if staged {
             let pending = ctx.property_batch.take();
-            result.and_then(|()| {
+            result.and_then(|output| {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("builder pipeline cancelled before publication"));
+                }
                 pending
                     .ok_or_else(|| anyhow!("Atomic builder lost its mutation batch"))?
                     .accept_selection(subgraph)
+                    .map(|selection| (selection, output))
                     .map_err(Into::into)
             })
         } else {
             // Inherited runs keep the original selection until the outer owner
             // accepts. Captures use the pending batch, not live-owner liveness.
-            result.map(|()| subgraph)
+            result.map(|output| (subgraph, output))
         };
         if let Some(previous_outputs) = previous_outputs {
             ctx.finish_output_scope(previous_outputs, result.is_ok());
@@ -330,90 +290,105 @@ impl Algorithm for StepPipelineAlgorithm {
     }
 }
 
-pub struct StepSamplePipeline {
-    display_name: String,
-    steps: Vec<Box<dyn Step>>,
-}
-
-impl StepSamplePipeline {
-    pub fn try_from_spec(spec: &AlgorithmSpec) -> Result<Self> {
-        ensure_core_steps_registered();
-
-        let definition = extract_definition(spec)?;
-        if definition.atomic {
-            return Err(anyhow!(
-                "Atomic property mode is not supported by sampler pipelines"
-            ));
-        }
-
-        let mut step_specs = Vec::with_capacity(definition.steps.len());
-        for raw_step in &definition.steps {
-            let params = convert_params(raw_step.params.clone())?;
-            let step_spec = StepSpec {
-                id: raw_step.id.clone(),
-                params,
-                inputs: raw_step.inputs.clone(),
-                outputs: raw_step.outputs.clone(),
-            };
-            step_specs.push(step_spec);
-        }
-
-        let registry = global_step_registry();
-        let mut instantiated_steps = Vec::with_capacity(step_specs.len());
-        for step_spec in step_specs {
-            let step = registry.instantiate(&step_spec)?;
-            instantiated_steps.push(step);
-        }
-
-        let name = if !definition.name.is_empty() {
-            definition.name
-        } else {
-            spec.params
-                .get_text("name")
-                .unwrap_or("Custom Sample Pipeline")
-                .to_string()
-        };
-
-        Ok(Self {
-            display_name: name,
-            steps: instantiated_steps,
-        })
+impl Algorithm for StepPipelineAlgorithm {
+    fn read_steps(&self) -> Option<&[Box<dyn Step>]> {
+        self.atomic.then_some(self.steps.as_slice())
     }
 
-    pub fn run(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Vec<Subgraph>> {
-        let subgraph = subgraph.execution_scope(ctx.persist_results())?;
-        let execution_id = EXECUTION_COUNTER.fetch_add(1, Ordering::SeqCst);
-        if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[exec_{}] Sample pipeline '{}' starting with {} steps",
-                execution_id,
-                self.display_name,
+    fn id(&self) -> &'static str {
+        "builder.step_pipeline"
+    }
+
+    fn metadata(&self) -> AlgorithmMetadata {
+        AlgorithmMetadata {
+            id: self.id().to_string(),
+            name: self.display_name.clone(),
+            description: format!(
+                "Custom algorithm composed from {} step primitives",
                 self.steps.len()
-            );
+            ),
+            version: "0.1.0".to_string(),
+            supports_cancellation: true,
+            cost_hint: CostHint::Linear,
+            parameters: Vec::new(),
         }
+    }
 
-        let mut variables = StepVariables::default();
+    fn supports_atomic_properties(&self) -> bool {
+        self.steps
+            .iter()
+            .all(|step| step.supports_atomic_properties())
+    }
 
-        for (index, step) in self.steps.iter().enumerate() {
-            if ctx.is_cancelled() {
-                return Err(anyhow!("sample pipeline cancelled before step {index}"));
+    fn atomic_mutation_effects(&self) -> Option<AtomicMutationEffects> {
+        let mut effects = AtomicMutationEffects {
+            accepts_staged_topology: true,
+            ..Default::default()
+        };
+        for step in &self.steps {
+            match step.atomic_effect() {
+                AtomicStepEffect::Unsupported => return None,
+                AtomicStepEffect::Properties => effects.accepts_staged_topology = false,
+                AtomicStepEffect::Topology => {
+                    effects.changes_topology = true;
+                    effects.requires_persistence = true;
+                }
+                AtomicStepEffect::StagedCapture | AtomicStepEffect::StagedProperties => {
+                    effects.requires_persistence = true
+                }
+                AtomicStepEffect::ImmutableInputs
+                | AtomicStepEffect::PendingProperties
+                | AtomicStepEffect::PendingSelections => {}
             }
-
-            ctx.begin_step(index, step.id());
-            let result = {
-                let mut scope = StepScope::new(&subgraph, &mut variables);
-                step.apply(ctx, &mut scope)
-            };
-            ctx.finish_step();
-            result?;
         }
+        Some(effects)
+    }
 
-        let output = variables
-            .subgraph_array(SAMPLE_OUTPUT_VAR)
-            .map(|array| array.clone())
-            .map_err(|_| anyhow!("sample pipeline did not emit any subgraphs"))?;
+    fn execute(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Subgraph> {
+        self.execute_program(ctx, subgraph, |_| Ok(()))
+            .map(|(selection, ())| selection)
+    }
+}
 
-        Ok(output)
+/// Standalone sampler using the same checked program/acceptance boundary as
+/// builder algorithms. Atomic mode validates sampler output before publication.
+pub struct StepSamplePipeline {
+    program: StepPipelineAlgorithm,
+}
+impl StepSamplePipeline {
+    /// Instantiate a sampler with the shared effect-order and atomic checks.
+    pub fn try_from_spec(spec: &AlgorithmSpec) -> Result<Self> {
+        Ok(Self {
+            program: StepPipelineAlgorithm::try_from_spec_named(spec, "Custom Sample Pipeline")?,
+        })
+    }
+    /// Run a connected sampler. Explicit atomic mode stages one operation and
+    /// restores prior outputs/IDs on any body, result, cancellation or accept error.
+    pub fn run(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Vec<Subgraph>> {
+        let owner = subgraph.graph();
+        self.program
+            .execute_program(ctx, subgraph, |variables| {
+                let selections = variables
+                    .subgraph_array(SAMPLE_OUTPUT_VAR)
+                    .map_err(|_| anyhow!("sample pipeline did not emit any subgraphs"))?;
+                selections
+                    .iter()
+                    .map(|selected| {
+                        if self.program.atomic {
+                            if !Arc::ptr_eq(&owner, &selected.graph()) {
+                                return Err(anyhow!(
+                                    "atomic sampler output belongs to a different graph owner"
+                                ));
+                            }
+                            // Complete fallible public read pins before accepting the batch.
+                            selected.clone().freeze().map_err(Into::into)
+                        } else {
+                            Ok(selected.clone())
+                        }
+                    })
+                    .collect::<Result<Vec<_>>>()
+            })
+            .map(|(_, selections)| selections)
     }
 }
 
@@ -539,6 +514,7 @@ fn infer_array_param(items: Vec<serde_json::Value>) -> Result<AlgorithmParamValu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::algorithms::steps::StepScope;
     use crate::api::graph::Graph;
     use crate::ownership::OwnerCell;
     use crate::subgraphs::Subgraph;

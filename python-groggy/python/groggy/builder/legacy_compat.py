@@ -1036,8 +1036,8 @@ class BuiltAlgorithm(AlgorithmHandle):
 class BuiltSampler(BuiltAlgorithm):
     """Sampler pipeline built from composed steps."""
 
-    def __init__(self, name: str, steps: list):
-        super().__init__(name, steps)
+    def __init__(self, name: str, steps: list, *, atomic: bool = False):
+        super().__init__(name, steps, atomic=atomic)
         self._id = f"custom.sample.{name}"
 
     def _validate(self) -> Tuple[List[str], List[str]]:
@@ -1129,6 +1129,9 @@ class BuiltSampler(BuiltAlgorithm):
             "name": self._name,
             "steps": encoded_steps,
         }
+
+        if self._atomic:
+            pipeline_definition["atomic"] = True
 
         pipeline_json = json.dumps(pipeline_definition)
 

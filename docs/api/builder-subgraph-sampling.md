@@ -4,8 +4,10 @@
 `sample.emit_subgraphs` are certified inside property-atomic builder algorithms
 and loops. They construct selection objects without changing graph topology or
 publishing a version. Later property attachments use the enclosing atomic batch.
-The standalone sampler pipeline still rejects atomic=True; its whole execution
-boundary, including nested for-each bodies, is separate work.
+Standalone `build_sampler(atomic=True)` now shares the builder's checked staging,
+recursive step executor and one acceptance. Its default non-atomic mode remains
+available. Direct standalone sampling uses the creator-thread owner; durable
+execution uses the supported step-builder route in [durable pipelines](durable-pipelines.md).
 
 ## Selection scope and ownership
 
@@ -15,11 +17,15 @@ selection, including its own edge endpoint closure. Foreign owners are rejected
 even when their numeric IDs coincide. Induction only uses selected edges, so
 parallel edges/self-loops excluded by a parent cannot reappear.
 
-Outputs are **legacy selectors connected to the owner**, with independently owned
-membership sets. They are not pinned immutable value snapshots. Later owner
-property changes remain visible through these selectors. The broader migration
-to pinned views/source provenance remains open; use the existing explicit pinned
-read APIs when retained values are needed.
+Python sampler results are **immutable value snapshots**. Later owner property,
+endpoint or membership changes do not alter returned reads. Atomic collection
+steps also preserve immutable pins internally; a pass-through retains its original
+pin. Emit a fresh child selection after property writes when updated values are
+wanted. Low-level Rust non-atomic selectors can remain connected to their owner;
+the Python return adapter freezes them before exposing results.
+
+Explicit mutations require a matching current accepted source. Reusing an old
+sample as an execution input after an owner update rejects; its reads remain valid.
 
 ```python
 from groggy import Graph
@@ -133,5 +139,32 @@ are not matched speedups, RSS/FFI or production-scale guarantees.
 
 Nested sample.for_each now has a separate checked contract for recursive child
 effects, complete child-array flattening and owned per-item outputs: see
-[for-each execution](builder-foreach.md). Standalone sampler transactions and
-pinned-view migration remain open parent work.
+[for-each execution](builder-foreach.md). Standalone atomic sampling now shares the checked coordinator. Direct durable
+standalone sampler dispatch and wider frontend/IR migration remain open.
+
+## Standalone atomic sampling
+
+The final selector array is validated and pinned before accepting the batch.
+Missing/wrong output, failed children, cancellation or publication errors discard
+staged values/IDs and restore prior owned outputs. Readonly/empty work creates no
+version. The default non-atomic mode retains its existing mutation behavior.
+
+```python
+from groggy import Graph
+from groggy.builder import AlgorithmBuilder
+
+pins_graph = Graph()
+pins_graph.add_nodes([{"value": 7}, {"value": 8}])
+pins_builder = AlgorithmBuilder("atomic pinned sampler")
+new_values = pins_builder.init_nodes(default=11)
+pins_builder.attach_as("value", new_values)
+pins_builder.emit_subgraphs(pins_builder.iterate_nodes(), induced=False)
+pins_head = pins_graph.current_state_id
+pin_samples = pins_graph.view().sample(pins_builder.build_sampler(atomic=True))
+assert pins_graph.current_state_id == pins_head + 1
+assert [sample["value"].to_list() for sample in pin_samples] == [[11], [11]]
+pins_graph.set_node_attr(0, "value", 99)
+pins_graph.remove_node(0)
+assert pin_samples[0].node_ids.to_list() == [0]
+assert pin_samples[0]["value"].to_list() == [11]
+```

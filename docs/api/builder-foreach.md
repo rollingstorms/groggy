@@ -32,7 +32,9 @@ All input selectors validate before any body runs. Inputs must share the owner
 and stay within the invocation selection with valid endpoint closure. Each child
 output must stay within that child's selector, not merely the larger outer
 selection. Revalidate child liveness/topology after the body before installation.
-These remain legacy owner-connected selectors, not pinned value snapshots.
+Python results retain immutable value pins. Atomic collection pass-through keeps
+its original pin; explicitly emit a new selection after writes to capture refreshed
+values. Low-level non-atomic Rust selectors retain their compatibility behavior.
 
 ```python
 builder = AlgorithmBuilder("empty_each")
@@ -108,7 +110,8 @@ the enclosing atomic algorithm owns discarding its property batch.
 
 Recursive child-effect checks include nested loops/for-each and run before atomic
 execution even on empty inputs. Unknown/malformed bodies reject during native
-construction; unsupported temporal descendants remain explicit errors.
+construction; retained temporal descendants share the checked accepted-history
+boundary. Unsupported custom/streaming descendants retain their guards.
 Cancellation checks cover inputs, items, child boundaries and final preparation;
 individual sorts/merges/large kernels do not promise bounded interruption latency.
 Python validation recognizes attachments nested in bodies, avoiding a false
@@ -120,5 +123,7 @@ non-column payloads. Overlapping selections still duplicate selector memberships
 Frame isolation moves prior outputs aside; it does not clone the owner/history.
 Retaining all child outputs can use more memory than the old truncating executor.
 Bounded native release receipts are not matched speedups, RSS/FFI/allocation or
-production-scale guarantees. Pinned view/source provenance, optimizer effects,
-standalone sampler transaction migration and remaining step families stay open.
+production-scale guarantees. Standalone `build_sampler(atomic=True)` shares the
+same coordinator and validates final output before accepting. Direct standalone
+durable dispatch, wider optimizer/frontend metadata and remaining custom effects
+stay open.
