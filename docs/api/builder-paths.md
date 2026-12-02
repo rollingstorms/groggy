@@ -146,4 +146,5 @@ or history clone is introduced. Private cache-warm timing keys from the previous
 implementation are not retained as fictitious work. Release receipts are bounded
 native observations, not matched speedups, FFI/RSS or production-scale guarantees.
 Temporal helper certification and broader native defaults/storage escapes,
-optimizer effects, source pins and standalone sampler transactions remain open.
+broader optimizer/source metadata and direct standalone sampler durable dispatch
+remain open; explicit atomic standalone sampling uses the shared coordinator.

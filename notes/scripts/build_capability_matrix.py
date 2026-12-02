@@ -186,7 +186,7 @@ def link(path, label, data):
     else:
         ref = (
             data["publication_ref"]
-            if path.startswith("notes/planning/")
+            if path.startswith(("notes/planning/", "notes/benchmarks/"))
             else data["reviewed_runtime"]
         )
         target = data["repository_url"] + "/blob/" + ref + "/" + relative.as_posix()
@@ -303,8 +303,9 @@ def render(data, rows, export_count, receipt):
         + str(receipt["native"]["passed"])
         + " native passed / "
         + str(receipt["native"]["ignored"])
-        + " ignored**, separate serial checkpoint recovery, strict Clippy; "
-        "fresh unpacked wheel **"
+        + " ignored**"
+        + (", separate serial checkpoint recovery" if receipt["native"].get("serial_checkpoint_recovery") == "passed" else "")
+        + ", strict Clippy; fresh unpacked wheel **"
         + str(receipt["python"]["maintained_passed"])
         + " Python passed / one skipped**, **"
         + str(receipt["python"]["documentation_examples"])

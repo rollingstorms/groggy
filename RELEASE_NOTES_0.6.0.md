@@ -68,6 +68,10 @@ Implemented capabilities, within their documented boundaries:
   the two new edge-variable variants.
 - The redundant batch arithmetic/graph interpreter and its private neighbor cache
   are removed; the public `BatchExecutor` facade remains. JIT stays disabled.
+- Standalone samplers support `build_sampler(atomic=True)` through the shared
+  builder coordinator, with final output validation before one publication and
+  complete rollback. Python outputs stay immutable; explicit emission captures
+  fresh pending values. The default non-atomic mode remains available.
 - Typed pipeline values, atomic property programs and selected topology effects.
   Certified loads, initialization, arithmetic and attachments can follow staged
   topology using pending selected IDs and the same one-delta acceptance.

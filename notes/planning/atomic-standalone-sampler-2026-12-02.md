@@ -35,6 +35,20 @@ rollback, root added-position references, empty/readonly work and stale sources.
 
 Updated sampler/foreach contracts distinguish Python immutable results from
 low-level Rust compatibility selectors and include an executable atomic example.
-Final source and full artifact/platform qualification are recorded after gates.
+Final source `5cf2684298c3bbef59b343c8109a85365a0082d1` passes **1,730 native tests**
+(53 ignored), **4,021 packaged Python tests** (one skipped, 23 established warnings),
+**309 executable examples**, strict all-target Clippy, formatting, Python 3.8 syntax
+and all 500 production/62 packaged source comparisons.
+[Local receipt](../benchmarks/atomic-sampler-local-qualification-2026-12-02.json) and
+[wheel receipt](../benchmarks/atomic-sampler-wheel-qualification-2026-12-02.json).
+[Final matrix run](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
+qualifies this exact code source; final platform evidence is recorded separately.
+The prior sampler run 46987485727 was cancelled after the inherited native-step
+factory repair and is not counted as successful qualification.
+
+The native-step factory now retains its registered StepSpecs when used through
+`BuiltSampler`. A final `emit_subgraphs` deliberately makes fresh selections using
+current pending values; direct foreach output preserves the child pins. Tests cover
+both choices, then change the owner and verify returned values stay immutable.
 The fixed inventory remains 218 checked / 50 open (41 expanded-release rows,
 nine deferred); this completes a component of the existing broad parents.

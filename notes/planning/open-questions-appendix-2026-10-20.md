@@ -1,11 +1,11 @@
 # Groggy open questions appendix - 2026-10-20
 
 **Priority block — 2026-12-02:**
-[Three completed core slices and policy closeout](priority-execution-block-2026-12-02.md):
+[Four completed core slices and policy closeout](priority-execution-block-2026-12-02.md):
 seven retained-history producers, all 38 checked register forms with typed edge
-results, and retirement of the duplicate batch interpreter/private cache. Policy
-30.2 is closed from the recorded A14.2 answer. Local gates pass **1,727 Rust /
-4,000 Python / 308 examples**. Current inventory is **218 checked / 50 open**
+results, retirement of the duplicate batch interpreter/private cache, and shared
+atomic standalone sampler execution. Policy 30.2 is closed from the recorded A14.2 answer. Local gates pass **1,730 Rust /
+4,021 Python / 309 examples**. Current inventory is **218 checked / 50 open**
 (41 expanded-release rows, nine deferred); no stable row was added.
 
 **Retained-history follow-up — 2026-12-02:**

@@ -11,19 +11,21 @@ remains unfinished. See [scope and next chunk](notes/planning/release-060-expand
 
 ## Current priority block — 2026-12-02
 
-[Three completed core slices](notes/planning/priority-execution-block-2026-12-02.md)
+[Four completed core slices](notes/planning/priority-execution-block-2026-12-02.md)
 finish seven retained-history producers and all 38 checked register forms, including
 typed edge results. The redundant batch interpreter and private owner cache are
-retired while public executor APIs remain. Source **324590fc** passes **1,727 Rust /
-4,000 packaged Python tests / 308 examples**, strict Clippy and all source/artifact
-checks. [Local receipt](notes/benchmarks/checked-edge-registers-local-qualification-2026-12-02.json).
-[Final matrix run](https://github.com/rollingstorms/groggy/actions/runs/46983823638)
-is qualifying that source; final platform evidence is recorded separately.
+retired while public executor APIs remain. Standalone atomic samplers now share
+that program coordinator and validate output pins before publication. Source
+**5cf26842** passes **1,730 Rust / 4,021 packaged Python tests / 309 examples**, strict Clippy and all source/artifact
+checks. [Local receipt](notes/benchmarks/atomic-sampler-local-qualification-2026-12-02.json).
+[Final sampler matrix run](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
+is qualifying that source; final platform evidence is recorded separately. Earlier
+register/consolidation CI passed all 21 jobs and 19 wheels at `324590fc` only.
 
 Policy 30.2 closes from the existing owner decision and readonly tests: runs and
 intermediates are transient by default. Current fixed inventory is **218 checked /
 50 open**, with **41 expanded-release rows and nine deferred**. Remaining execution
-priorities are public facade/IR metadata and standalone entry points, then fixed-child/
+priorities are public facade/IR metadata and direct standalone durable dispatch, then fixed-child/
 provisional topology. Broader certification, provenance and concurrency/service
 requirements remain. No release tag or package publication was made.
 

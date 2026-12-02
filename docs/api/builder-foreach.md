@@ -67,11 +67,11 @@ assert [graph.get_node_attr(node, "score") for node in range(4)] == [1, 2, 2, 1]
 assert graph.current_state_id == before + 1
 ```
 
-Standalone sampler pipelines continue to reject atomic=True. Ordinary non-atomic
-persistent execution retains its incremental write behavior: a later failure can
-leave earlier writes accepted. Certification of this step does not make an outer
-list of algorithms, arbitrary native storage escapes or standalone sampler runs
-transactional.
+Standalone `build_sampler(atomic=True)` shares this one-batch coordinator and
+validates final output before acceptance. Ordinary non-atomic persistent execution
+retains incremental writes: a later failure can leave earlier writes accepted.
+Outer algorithm lists require their explicit supported atomic pipeline contract;
+arbitrary native storage escapes retain their documented boundary.
 
 ## Owned transient outputs
 

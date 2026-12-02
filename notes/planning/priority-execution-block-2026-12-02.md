@@ -1,6 +1,6 @@
 # Priority execution block — 2026-12-02
 
-Three implementation slices are complete toward expanded 0.6.0. One existing
+Four implementation slices are complete toward expanded 0.6.0. One existing
 policy row is now closed from the owner's recorded answer and verified behavior.
 The release remains unfinished and unpublished.
 
@@ -9,24 +9,30 @@ The release remains unfinished and unpublished.
 | All seven retained-history producer steps share captured accepted records on memory/durable workers, including nested loops/foreach, Context heads and snapshot/index provenance. Pending membership stays separate from historical values. | `a65ccc96`; [history closeout](portable-retained-history-2026-12-02.md) |
 | All 38 declared serialized instruction forms use checked lowering. Explicit edge-variable imports/exports preserve sparse edge IDs, exact typed copies and node/edge separation. Edge registers cannot enter node-shaped JIT pointers. | `064c2eaf`; [edge registers](checked-edge-registers-2026-12-02.md) |
 | Retire the redundant batch arithmetic/graph interpreter and private owner cache. Keep the public executor facade; share native kernels and preserve pointer compatibility. Main facade shrinks from 1,660 to 189 lines. | `324590fc`; [consolidation](batch-executor-consolidation-2026-12-02.md) |
+| Standalone atomic samplers share program construction, ordered execution, staged mutation and pre-publication output validation. Public flags/native-step specs preserve immutable capture semantics. | `28dc80e7`, `5cf26842`; [sampler closeout](atomic-standalone-sampler-2026-12-02.md) |
 | Close 30.2: transient runs/intermediates by default, explicit result/provenance persistence. Naming/cache policy and an optional run-recording API remain under 30.1. | Owner A14.2; [policy closeout](pipeline-history-policy-closeout-2026-12-02.md) |
 
 ## Qualification
 
-Final production source **324590fc436768d61a666efc4d42c3f93bacd6ad** passes:
+Final production source **5cf2684298c3bbef59b343c8109a85365a0082d1** passes:
 
-- **1,727 native tests**, 53 ignored, including ten passing doctests. One ignored
+- **1,730 native tests**, 53 ignored, including ten passing doctests. One ignored
   empty placeholder from the removed interpreter was retired; working tests remain.
-- **4,000 packaged Python tests**, one skipped and 23 established warnings.
-- **308 executable documentation examples**.
+- **4,021 packaged Python tests**, one skipped and 23 established warnings.
+- **309 executable documentation examples**.
 - Strict all-target Clippy, formatting/whitespace, Python 3.8 syntax, all 500
   production-source pins and 62 packaged Python/stub byte comparisons.
 
-[Local qualification](../benchmarks/checked-edge-registers-local-qualification-2026-12-02.json)
-and [wheel qualification](../benchmarks/checked-edge-registers-wheel-qualification-2026-12-02.json).
-[Cross-platform artifact run 46983823638](https://github.com/rollingstorms/groggy/actions/runs/46983823638)
+[Final local qualification](../benchmarks/atomic-sampler-local-qualification-2026-12-02.json)
+and [wheel qualification](../benchmarks/atomic-sampler-wheel-qualification-2026-12-02.json).
+[Final sampler matrix run 46987700446](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
 targets this exact code source; final matrix evidence is recorded separately when
-complete. Manual qualification never publishes. No release tag or package was made.
+complete. The [earlier register/consolidation run 46983823638](https://github.com/rollingstorms/groggy/actions/runs/46983823638)
+passed all 21 required jobs, 19 wheels and source rebuilding at `324590fc`;
+[its receipt](../benchmarks/checked-edge-registers-ci-qualification-2026-12-02.json)
+verifies 500 production sources. It does not qualify newer sampler code. Superseded
+sampler run 46987485727 was cancelled and is not credited. Manual qualification
+never publishes; no release tag or package was made.
 
 The [history-capture baseline](../benchmarks/retained-temporal-performance-2026-12-02.json)
 applies to earlier source `a65ccc96`: one node with 1/100/1k/10k accepted versions,
@@ -38,11 +44,11 @@ baseline. No new speed claim is made for register support or code retirement.
 ## Fixed checklist and next priorities
 
 **218 checked / 50 open / 268 total**, with **41 expanded-release rows and nine
-deferred**. Only policy row 30.2 changes status. The three implementation slices
+deferred**. Only policy row 30.2 changes status. The four implementation slices
 finish concrete components of overlapping parents; no stable row is added.
 
 1. Remaining public facade/IR and alternate execution metadata/lowering, including
-   standalone sampler entry points and preserved native typed result contracts.
+   direct standalone sampler durable dispatch and preserved native typed result contracts.
 2. Remaining fixed-child/provisional topology through canonical staging/publication,
    with explicit selection/allocation rules and full failure/recovery behavior.
 3. Expanded-release domain/reference/scale certification, provenance and the
