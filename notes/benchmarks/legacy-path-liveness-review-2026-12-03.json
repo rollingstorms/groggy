@@ -20,5 +20,8 @@
     "03.2",
     "01.2"
   ],
-  "limits": "Legacy Rust utility results are not evidence that captured AlgorithmRead kernels or certified classic wrappers read current owner state. No production change or additional test-count credit from this probe."
+  "limits": "Legacy Rust utility results are not evidence that captured AlgorithmRead kernels or certified classic wrappers read current owner state. No production change or additional test-count credit from this probe.",
+  "integer_probe_source": "use groggy::{algorithms::pathfinding::utils::{bfs_layers, collect_edge_weights, dijkstra}, subgraphs::Subgraph, AttrValue, Graph};\nfn main() {\n    let mut graph = Graph::new();\n    graph.add_nodes(2).unwrap();\n    let edge = graph.add_edge(0, 1).unwrap();\n    graph.set_edge_attr(edge, \"weight\".into(), AttrValue::Int(2)).unwrap();\n    let owner = graph.into_shared();\n    let view = owner.borrow().read_view().unwrap();\n    let selected = Subgraph::from_frozen_view(owner.clone(), view.clone(), \"audit\".into());\n    owner.borrow_mut().set_edge_attr(edge, \"weight\".into(), AttrValue::Int(9)).unwrap();\n    let weights = collect_edge_weights(&selected, &\"weight\".into());\n    println!(\"frozen weight: {:?}; legacy helper weight: {:?}\", view.edge_attr(edge, &\"weight\".into()).unwrap(), weights.get(&(0,1)));\n    println!(\"unknown-source BFS: {:?}\", bfs_layers(&selected, 999));\n    println!(\"unknown-source Dijkstra: {:?}\", dijkstra(&selected, 999, |_, _| 1.0));\n}\n",
+  "integer_probe_sha256": "48cd218615e9d482c45637f8dfedfda4b2f63b31212310bc9e750a92f4dc94fd",
+  "integer_probe_stdout": "frozen weight: Some(SmallInt(2)); legacy helper weight: None\nunknown-source BFS: {999: 0}\nunknown-source Dijkstra: {999: 0.0}\n"
 }

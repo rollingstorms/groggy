@@ -31,7 +31,10 @@ older behavior outside the certified classic wrappers:
 1. Capture edge weight `1.0000000001`, update the owner to `9.0000000001`, and call
    `collect_edge_weights` with the frozen Subgraph. Its result reads the current
    owner's `9.0000000001`; the frozen GraphView correctly retains `1.0000000001`.
-2. `bfs_layers` and `dijkstra` called with source 999 outside a two-node captured
+2. The same legacy weight helper omits an ordinary small integer weight: the
+   captured value is `SmallInt(2)`, while its result contains no pair. Its numeric
+   match only handles Int/Float/Float64 rather than the canonical numeric reader.
+3. `bfs_layers` and `dijkstra` called with source 999 outside a two-node captured
    selection return `{999: 0}` / `{999: 0.0}`. Their infallible HashMap signatures
    cannot express the checked API's explicit invalid-source error, and their
    fallback ignores neighbor-read errors.
