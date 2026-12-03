@@ -9,6 +9,20 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Current ordinary public-builder aliases — 2026-12-03
+
+[Facade closeout](notes/planning/ordinary-builder-aliases-2026-12-03.md) makes
+algorithm/sampler aliases actual native immutable bindings, preserving saved
+values across source mutation and their names for compiled imports. Ordered IR
+fallback retains semantics; malformed aliases reject. At **1d1c3049**, packaged
+gates pass **4,263 Python tests / 313 examples** and all source/artifact checks.
+All 439 Rust sources and Cargo inputs match qualified 0e3f2b63: **1,750 native
+tests**, strict Clippy and serial crash recovery apply unchanged. [Local receipt](notes/benchmarks/builder-alias-local-qualification-2026-12-03.json).
+Final platform qualification is recorded separately. Bounded readonly alias
+controls show the cost of real binding versus name substitution; no broad
+performance guarantee. Fixed inventory remains **218 checked / 50 open**.
+Unreleased; no package publication.
+
 ## Current typed frontend and loop metadata — 2026-12-03
 
 [Ordered typed loop bindings](notes/planning/ordered-typed-loop-bindings-2026-12-03.md)

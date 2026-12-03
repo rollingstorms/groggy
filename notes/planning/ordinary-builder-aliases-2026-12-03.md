@@ -29,6 +29,31 @@ encoders no longer populate a second runtime alias model.
 Evidence: `tests/test_builder_alias_capture.py`. The finite fix follows the
 [ordered compiled bindings](ordered-typed-loop-bindings-2026-12-03.md); it does not
 certify every alternate IR/parallel-plan feature or custom/streaming route.
-Qualification and bounded costs follow after final artifact gates. Real alias
+Exact source **1d1c3049** passes **4,263 packaged Python tests** (one skipped,
+23 established warnings), **313 executable examples**, Python 3.8 syntax,
+**501 production-source** archive comparisons and **62 packaged Python/stub**
+byte checks. All **439 Rust sources and Cargo inputs** match qualified 0e3f2b63;
+its **1,750 native tests** (53 ignored / ten passing doctests), strict all-target
+Clippy and serial SIGKILL recovery apply unchanged. [Local receipt](../benchmarks/builder-alias-local-qualification-2026-12-03.json)
+and [wheel receipt](../benchmarks/builder-alias-wheel-qualification-2026-12-03.json).
+Final platform qualification is recorded separately. The prior ordered-binding
+matrix does not qualify these later Python facade changes. No publication.
+
+[Matched public-call control](../benchmarks/builder-alias-performance-2026-12-03.json)
+compares valid readonly alias chains on fresh owners. Two warmups and five timed
+samples per case, eight cases / 40 timed samples, after local jobs ended. Medians:
+
+| Nodes | Aliases | Before ms | After ms |
+| --- | --- | --- | --- |
+| 1,000 | 1 | 1.36 | 1.82 |
+| 1,000 | 100 | 1.77 | 2.09 |
+| 10,000 | 1 | 16.41 | 18.30 |
+| 10,000 | 100 | 15.55 | 15.73 |
+
+The receipt pins helper source, both wheels/imports, exact sources and all samples.
+This measures real alias execution against former name substitution in a workload
+where both results are valid. Mutation-heavy correctness fixes cannot be timed as
+valid old/new equivalents. The machine was otherwise unisolated; setup and
+all-result/one-acceptance assertions are excluded. Real alias
 execution adds lookup/validation and retained bindings compared with substituting
 a source name. No universal performance or allocator/RSS guarantee is claimed.

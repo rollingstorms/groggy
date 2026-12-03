@@ -170,3 +170,14 @@ controls retain every sample and cost boundary. Platform qualification is record
 separately. Broader public/alternate-plan semantics, custom/streaming effects,
 liveness/domain certification and A14/A15 decisions remain in existing parents.
 No stable row is added or broad parent closed; inventory remains 218 / 50.
+
+## Ordinary facade alias follow-up — 2026-12-03
+
+[Ordinary builder aliases](ordinary-builder-aliases-2026-12-03.md) now use native
+immutable capture semantics in algorithm/sampler encoders. This fixes another
+reproduced first-priority gap; actual names also work in compiled imports.
+Source 1d1c3049 passes 4,263 packaged Python / 313 examples and exact source/artifact
+checks. All 439 Rust files/Cargo inputs match the 1,750-test native qualification.
+Bounded readonly alias costs and existing optimizer guard are explicit. Broader
+public/alternate-plan, custom/streaming, liveness/domain and A14/A15 requirements
+remain in existing parents. Inventory remains 218 / 50; no new stable row.

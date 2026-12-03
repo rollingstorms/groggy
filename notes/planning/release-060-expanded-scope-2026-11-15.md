@@ -1,5 +1,16 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+**Ordinary public-builder aliases — 2026-12-03:**
+[Native immutable bindings](ordinary-builder-aliases-2026-12-03.md) replace facade
+name substitution in algorithm and sampler builders. Saved values survive source
+mutation, and compiled imports can use their actual names. Source `1d1c3049` passes
+**4,263 packaged Python / 313 examples**. All 439 Rust sources/Cargo inputs match
+the **1,750-test** native qualification; source/artifact checks and serial recovery
+are recorded. Matched readonly alias costs are explicit. Final platform
+qualification follows separately. Fixed inventory remains **218 / 50 / 268**;
+no publication or broader parent closeout.
+
+
 **Ordered typed frontend and loop metadata — 2026-12-03:**
 [Completed finite components](ordered-typed-loop-bindings-2026-12-03.md) preserve
 statement-order aliases, exact native value domains, edge/legacy binary lowering,

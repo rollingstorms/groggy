@@ -1,0 +1,51 @@
+{
+  "runtime": "1d1c3049dd9f1a29e80d7317914ddf94a8fb606d",
+  "date": "2026-12-03",
+  "scope": "Public ordinary algorithm/sampler aliases use existing native immutable bindings, preserve statement order and named imports, and retain malformed aliases for native validation. Includes qualified ordered register bindings, loop metadata and earlier native topology. All 439 Rust files and Cargo inputs match qualified source 0e3f2b63 exactly; the existing 1750-test native result applies unchanged. Local qualification only.",
+  "production_source_file_count": 501,
+  "production_source_tree_sha256": "d5f028ecb70bfc13cc31d26fa64550a219e98a89351813f66121f707b2863322",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1750,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 245,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed",
+    "unchanged_rust_source_reference": "0e3f2b634aeee14a305c58bfa38c1460718ef73c",
+    "unchanged_rust_source_files": 439
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4263,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 313,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "b224246e1823d6d4bccbdd151f0c5d63cfbc2351eb1e55f51febc6c235927bf1",
+    "qualification_receipt": "notes/benchmarks/builder-alias-wheel-qualification-2026-12-03.json"
+  },
+  "platform_boundary": "Final ordinary-builder platform qualification is recorded separately. Matrix 47166710317 targets earlier ordered-binding source and does not qualify later Python facade changes. Unreleased; no package publication.",
+  "performance_boundary": "Matched ordinary public-builder readonly alias controls are recorded separately after qualification jobs finish. Real immutable bindings add native lookup/validation work compared with static name substitution. Earlier compiled arithmetic controls qualify earlier source separately. No allocator/RSS, production-scale or universal speed claim.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-ir-bindings-native.log": "640c18b5785f5d24504f82f2677d5d1e9e1f62ade2a44de9e252b9f983ea1086",
+    "/tmp/groggy-ir-bindings-clippy.log": "aa432b28acb06aed481d02f4f4c07bd28b6eeccc6cbaaea272875a5fa461b0e7",
+    "/tmp/groggy-builder-alias-wheel-gates.log": "c0ce14de19b85518f8e4e8929433704a776588b39cde50492c52c6eaab6209cc",
+    "/tmp/groggy-ir-bindings-serial-checkpoint.log": "8249e5b524b810cee61f27e163b243676f4759b4b22179566d07f3d6936852f8"
+  }
+}
