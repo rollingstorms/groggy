@@ -16,7 +16,7 @@ mod frames;
 pub(super) mod prepared;
 
 type TopologyStamp = (usize, usize, usize, usize, usize);
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct PendingTopology {
     nodes: HashSet<NodeId>,
     edges: HashMap<EdgeId, (NodeId, NodeId)>,
@@ -36,9 +36,12 @@ struct CachedTopology {
 
 impl CachedTopology {
     fn matches(&self, base: &crate::GraphView, stamp: TopologyStamp) -> bool {
+        self.stamp == stamp && self.matches_source(base)
+    }
+
+    fn matches_source(&self, base: &crate::GraphView) -> bool {
         let (nodes, edges) = base.shared_membership();
-        self.stamp == stamp
-            && self.source.shares_capture(base.read_state())
+        self.source.shares_capture(base.read_state())
             && std::ptr::eq(self.nodes.as_ptr(), Arc::as_ptr(&nodes))
             && std::ptr::eq(self.edges.as_ptr(), Arc::as_ptr(&edges))
     }

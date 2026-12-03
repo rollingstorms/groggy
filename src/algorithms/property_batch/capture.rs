@@ -155,6 +155,9 @@ impl PropertyBatch {
         base: &crate::GraphView,
     ) -> GraphResult<Arc<PendingTopology>> {
         let stamp = self.topology_stamp();
+        if let Some(topology) = self.append_topology(base, stamp)? {
+            return Ok(topology);
+        }
         let cached = self
             .topology_cache
             .as_ref()
@@ -269,6 +272,71 @@ impl PropertyBatch {
         }
         self.dirty_targets.clear();
         Ok(topology)
+    }
+
+    /// Extend an exact-source append-only geometry. Validate before changing
+    /// the cache, and preserve any earlier reader through Arc copy-on-write.
+    fn append_topology(
+        &mut self,
+        base: &crate::GraphView,
+        stamp: TopologyStamp,
+    ) -> GraphResult<Option<Arc<PendingTopology>>> {
+        let Some(cached) = self.topology_cache.as_ref().filter(|cached| {
+            cached.matches_source(base)
+                && stamp.2 == 0
+                && stamp.3 == 0
+                && stamp.4 == 0
+                && cached.stamp.2 == 0
+                && cached.stamp.3 == 0
+                && cached.stamp.4 == 0
+                && cached.stamp.0 <= stamp.0
+                && cached.stamp.1 <= stamp.1
+                && cached.stamp != stamp
+        }) else {
+            return Ok(None);
+        };
+        let Some((node_base, edge_base)) = self.allocation_base else {
+            return Ok(None);
+        };
+        let new_nodes = node_base + cached.stamp.0..node_base + stamp.0;
+        let contains_node =
+            |id: usize| cached.topology.nodes.contains(&id) || new_nodes.contains(&id);
+        let resolve = |reference| match reference {
+            BatchNodeRef::Existing(id) => id,
+            BatchNodeRef::Added(position) => node_base + position,
+        };
+        let new_edges: HashMap<_, _> = self.add_edges[cached.stamp.1..stamp.1]
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &(a, b))| {
+                let endpoints = (resolve(a), resolve(b));
+                (contains_node(endpoints.0) && contains_node(endpoints.1))
+                    .then_some((edge_base + cached.stamp.1 + index, endpoints))
+            })
+            .collect();
+        for &(node, id) in &self.dirty_targets {
+            let valid = if node {
+                contains_node(id)
+            } else {
+                cached.topology.edges.contains_key(&id) || new_edges.contains_key(&id)
+            };
+            if !valid {
+                return Err(crate::GraphError::InvalidInput(format!(
+                    "Staged {} property target {id} is outside the resulting selection",
+                    if node { "node" } else { "edge" }
+                )));
+            }
+        }
+        let cached = self
+            .topology_cache
+            .as_mut()
+            .ok_or_else(|| crate::GraphError::InvalidInput("Missing append geometry".into()))?;
+        let topology = Arc::make_mut(&mut cached.topology);
+        topology.nodes.extend(new_nodes);
+        topology.edges.extend(new_edges);
+        cached.stamp = stamp;
+        self.dirty_targets.clear();
+        Ok(Some(cached.topology.clone()))
     }
 
     /// Membership derivatives retain the same issued capture identity.
@@ -634,5 +702,62 @@ mod topology_cache_tests {
         let removed = batch.pending_topology(&base).unwrap();
         assert!(!removed.nodes.contains(&1));
         assert!(expanded.nodes.contains(&1));
+    }
+    #[test]
+    fn append_only_geometry_extends_unique_cache_but_preserves_retained_readers() {
+        let graph = fixture();
+        let base = graph.read_view().unwrap();
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let first = batch.pending_topology(&base).unwrap();
+        let address = Arc::as_ptr(&first);
+        drop(first);
+        batch
+            .stage_nodes(&graph, 1, &HashMap::new(), Some(10))
+            .unwrap();
+        let added = batch.pending_topology(&base).unwrap();
+        assert_eq!(Arc::as_ptr(&added), address);
+        assert!(added.nodes.contains(&3));
+        batch
+            .stage_edges_in_view(
+                (3, 1),
+                &base,
+                &base,
+                &[(BatchNodeRef::Existing(0), BatchNodeRef::Added(0))],
+                &HashMap::new(),
+                Some(10),
+            )
+            .unwrap();
+        let expanded = batch.pending_topology(&base).unwrap();
+        assert!(!Arc::ptr_eq(&added, &expanded));
+        assert_eq!(added.edges.len(), 1);
+        assert_eq!(expanded.edges[&1], (0, 3));
+        batch.stage_endpoint_revisions(vec![(0, 2, 0)], Some(20));
+        let revised = batch.pending_topology(&base).unwrap();
+        assert_eq!(revised.edges[&0], (2, 0));
+        assert_eq!(expanded.edges[&0], (0, 1));
+    }
+
+    #[test]
+    fn failed_append_validation_does_not_advance_or_mutate_the_cache() {
+        let graph = fixture();
+        let base = graph.read_view().unwrap();
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let original = batch.pending_topology(&base).unwrap();
+        let stamp = batch.topology_cache.as_ref().unwrap().stamp;
+        batch
+            .stage_nodes(&graph, 1, &HashMap::new(), Some(10))
+            .unwrap();
+        batch
+            .stage(
+                true,
+                HashMap::from([("bad".into(), vec![(99, AttrValue::Int(1))])]),
+            )
+            .unwrap();
+        assert!(batch.pending_topology(&base).is_err());
+        let cached = batch.topology_cache.as_ref().unwrap();
+        assert_eq!(cached.stamp, stamp);
+        assert!(Arc::ptr_eq(&original, &cached.topology));
+        assert!(!cached.topology.nodes.contains(&3));
+        assert!(batch.dirty_targets.contains(&(true, 99)));
     }
 }
