@@ -71,3 +71,13 @@ Removals/rewires and other geometry domains, canonical provisional destruction,
 unported/frontends and broader certification remain in their existing checklist
 rows. Fixed inventory remains **218 checked / 50 open / 268 total**, including
 41 expanded-release rows and nine deferred. Unreleased.
+
+## Additional scale observation
+
+The same final wheel also completes [10,000-child controls](../benchmarks/append-geometry-scale-2026-12-03.json)
+(20,000 final isolated nodes), five samples after two warmups: memory creation-only
+**98.306 ms**, creation plus property attachment **133.659 ms**; durable **130.740 /
+177.235 ms** respectively. Every pin and final value/count is checked. There is no
+before comparison at this size, allocator/RSS observation, dense/destructive case
+or production-scale guarantee. This extends the bounded fixture, not the scope of
+the release qualification or any stable checklist closure.

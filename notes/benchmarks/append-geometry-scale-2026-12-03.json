@@ -1,0 +1,88 @@
+{
+  "date": "2026-12-03",
+  "runtime": "d90d4b9e694358ea3dc1bc4a0198efa3afb2cbd0",
+  "production_source_tree_sha256": "9226a2ad107e9599a57eb211bda00b6d831a72b881790b4ff9483e55d3e25bbc",
+  "wheel_sha256": "e8acbc06002fd1ea0dd480a8a7e2a48bd79fb6d3172583846efc2a782ed737c3",
+  "benchmark_source_sha256": {
+    "benches/sampler_memory_control.py": "77a79f6f70911977b09f3c90f8ae48b0a52e4839783b3fa0dd6f3618fca0d6c2"
+  },
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "scope": "Additional final-source scale observation only; no before comparison. 10000 isolated input nodes, one creation per child, 20000 final nodes. Memory/durable with/without property attachment. Five timed samples after two warmups; public-call timing includes handles, execution, marshalling and acceptance/sync, excludes setup and all correctness checks. Uses the same verified unpacked final wheel as matched controls, after all local qualification jobs. Machine not otherwise isolated. Every child pin, owner value and count checked outside timing. No allocator/RSS, dense/destructive workload, broad complexity, service latency or production-scale guarantee.",
+  "measurements": {
+    "memory": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": true,
+      "cases": [
+        {
+          "nodes": 10000,
+          "final_nodes": 20000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            100565667,
+            98306292,
+            95931167,
+            96682208,
+            98550500
+          ],
+          "median_ns": 98306292
+        },
+        {
+          "nodes": 10000,
+          "final_nodes": 20000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            137239958,
+            132465792,
+            133646708,
+            133904042,
+            133658583
+          ],
+          "median_ns": 133658583
+        }
+      ]
+    },
+    "durable": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": true,
+      "cases": [
+        {
+          "nodes": 10000,
+          "final_nodes": 20000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            130269833,
+            130739583,
+            133120000,
+            131349666,
+            129463125
+          ],
+          "median_ns": 130739583
+        },
+        {
+          "nodes": 10000,
+          "final_nodes": 20000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            176413083,
+            177234541,
+            174483208,
+            183362166,
+            178585125
+          ],
+          "median_ns": 177234541
+        }
+      ]
+    }
+  }
+}
