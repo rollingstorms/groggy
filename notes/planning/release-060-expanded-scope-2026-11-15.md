@@ -1,6 +1,17 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
-**Selected provisional-removal follow-up — 2026-12-03:**
+**Native topology adaptation complete; lookup follow-up — 2026-12-03:**
+[Retained new-edge revisions](provisional-edge-revisions-2026-12-03.md) finish scoped
+creation/removal/rewiring for accepted and authorized newly allocated entities under
+the canonical batch contract. All six steps of the [child-topology plan](child-topology-execution-plan-2026-12-02.md)
+are checked. Source a38e8848 passed its full platform matrix. The [lookup follow-up](endpoint-payload-lookups-2026-12-03.md)
+at `3ca53eae` passes **1,748 Rust / 4,145 packaged Python tests / 311 examples**,
+strict Clippy, source/artifact checks and serial recovery; its matrix is queued.
+Matched creation controls and retained-revision costs are recorded without broad
+performance claims. Frontend/IR, custom/streaming and broader certification remain
+open. Fixed inventory stays **218 checked / 50 open / 268 total**.
+
+**Earlier selected provisional-removal follow-up — 2026-12-03:**
 [Implementation and boundaries](provisional-removal-2026-12-03.md) extend native
 root/child removal to authorized newly allocated entities, retaining immutable
 outputs, lifecycle clocks and consumed IDs. Shared history now rejects death before
@@ -12,7 +23,7 @@ qualification passed all 21 jobs, 19 wheels and source rebuilding ([receipt](../
 full Python/docs ran on Linux 3.12, other wheels ran application/ownership checks.
 No stable row is added or parent closed.
 
-**Current append-only geometry follow-up — 2026-12-03:**
+**Earlier append-only geometry follow-up — 2026-12-03:**
 [Validated cache extension](append-geometry-2026-12-03.md) improves the earlier
 pure-append creation fixture, preserving old geometry/read pins. Source `d90d4b9e`
 passes **1,745 Rust / 4,105 packaged Python tests / 311 examples**, strict Clippy,
@@ -21,7 +32,7 @@ qualification jobs, 19 wheels and source rebuilding ([verified receipt](../bench
 full Python/docs ran on Linux 3.12, with application/ownership checks on other wheels.
 Destructive/source/root changes still rebuild. Fixed checklist counts are unchanged.
 
-**Current native child-topology follow-up — 2026-12-03:**
+**Earlier native child-topology follow-up — 2026-12-03:**
 [Working child frames](working-child-topology-2026-12-03.md) now support native creation,
 accepted-entity removal/rewiring, immutable outputs and required-input rollback.
 Local gates pass at `382b7b74`: **1,743 Rust / 4,105 packaged Python tests / 311 examples**,

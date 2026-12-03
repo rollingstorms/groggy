@@ -56,8 +56,8 @@ finish concrete components of overlapping parents; no stable row is added.
 1. Remaining public facade/IR and alternate execution metadata/lowering, including
    preserved native typed result contracts. Direct standalone sampler durable
    dispatch is now complete in the follow-up below.
-2. Remaining fixed-child/provisional topology through canonical staging/publication,
-   with explicit selection/allocation rules and full failure/recovery behavior.
+2. Remaining liveness/historical-reference and domain conformance. Native
+   fixed-child/provisional topology adaptation is complete in the follow-ups below.
 3. Expanded-release domain/reference/scale certification, provenance and the
    concurrency/service requirements already listed in the checklist.
 
@@ -141,3 +141,17 @@ source/artifact checks and serial recovery. Platform run 47129234786 passed all
 21 qualification jobs, 19 wheels and source rebuilding ([receipt](../benchmarks/provisional-removal-ci-qualification-2026-12-03.json));
 full Python/docs ran on Linux 3.12, other wheels ran application/ownership checks.
 The fixed 218 checked / 50 open inventory is unchanged.
+
+## Native topology adaptation completed; endpoint lookup follow-up
+
+[New-edge revisions](provisional-edge-revisions-2026-12-03.md) complete creation,
+selected accepted/new-entity removal and endpoint revision under canonical batch
+domains. Source a38e8848 passed 21 qualification jobs / 19 wheels / source rebuilding.
+The six existing child-topology implementation steps are checked. No broader
+frontend/custom/streaming or production requirement is closed.
+
+[Lookup follow-up](endpoint-payload-lookups-2026-12-03.md) at 3ca53eae preserves
+independent endpoint events with compact ID-keyed maps. All local gates pass:
+1,748 Rust / 4,145 packaged Python / 311 examples, strict Clippy, source/artifact
+checks and serial recovery. Its matrix is queued. Repeated matched controls and
+additional retention cost are recorded explicitly. Inventory remains 218 / 50.

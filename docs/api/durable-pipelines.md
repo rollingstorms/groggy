@@ -53,7 +53,7 @@ with TemporaryDirectory() as folder:
 | `core.add/sub/mul/div/pow/min/max`, `core.abs/sqrt/exp/log`, `core.recip/compare/where/reduce_scalar/broadcast_scalar/mode_list` | Share the existing checked scalar/node/edge kernels; existing operand kinds and domain errors apply. Comparisons preserve exact integer ordering. |
 | `core.filter_nodes_by_attr`, `core.filter_edges_by_attr`, `core.sort_nodes_by_attr`, `core.top_k` | Share selected pending property reads and existing predicate/rank rules; masks/ranks are owned maps, with graph changes only through explicit attachment. |
 | `core.sample_nodes`, `core.sample_edges`, `core.reservoir_sample` | Seeded selected node/edge masks; reservoir inputs are validated even at zero k, and only explicit attachment writes graph properties. |
-| `sample.iterate_nodes`, `sample.iterate_edges`, `sample.neighbors`, `sample.emit_subgraphs`, certified `sample.for_each` | Immutable selected collections and recursively prepared fixed child bodies, including pending IDs, nested loops/captures and sibling property visibility. Working children support scoped creation and accepted-entity removal/rewiring; provisional destruction/revision and unported bodies reject. |
+| `sample.iterate_nodes`, `sample.iterate_edges`, `sample.neighbors`, `sample.emit_subgraphs`, certified `sample.for_each` | Immutable selected collections and recursively prepared fixed child bodies, including pending IDs, nested loops/captures and sibling property visibility. Working children support scoped creation and selected accepted/new-entity removal/rewiring; canonical conflicts and unported bodies reject. |
 | Declarative `core.map_nodes` expressions | Share the existing evaluator with a private selected-read input adapter. Pending attributes, graph-default neighbors, checked operators, short-circuit and async source visibility retain their native rules. Rust callback mapping remains owner-only. |
 | `alias`, `core.flow_update`, `core.residual_capacity` | Share owned immutable values and checked edge-map arithmetic; aliases remain independent under mutation/rebinding. Positive residuals retain their supplied edge IDs. |
 | `core.reduce_nodes`, `core.std`, `core.median`, `core.quantile`, `core.mode`, `core.entropy`, `core.histogram` | Reduce explicitly loaded owned node maps; preserve native precision, empty-input and tie rules. Histogram outputs are owned count vectors. |
@@ -70,7 +70,7 @@ with TemporaryDirectory() as folder:
 | `core.weighted_degree`, `core.edge_weight_sum`, `core.triangle_count`, `core.k_core_mark` | Share the existing selected structural kernels. Weight sums use total incidence, signed finite weights and twice-per-loop contribution; triangles/k-core require undirected input. |
 | `core.node_degree`, `core.neighbor_agg`, `core.collect_neighbor_values`, `core.neighbor_mode_update`, `core.update_in_place` | Share checked selected topology and immutable input maps. Asynchronous label updates keep stable ID order; pending revisions/removals are visible. |
 | `core.fused_axpy`, `core.fused_madd`, `graph.fused_neighbor_mul_agg` | Retain native f64 arithmetic; invalid nonfinite inputs/results reject before publication. |
-| `table.attach`, `graph.set_edge_endpoints`, `graph.remove_nodes`, `graph.remove_edges` | Explicit row-bound computed writeback, selected accepted/provisional removal and accepted-edge revisions; see [writeback and cascades](durable-pipeline-writeback.md). |
+| `table.attach`, `graph.set_edge_endpoints`, `graph.remove_nodes`, `graph.remove_edges` | Explicit row-bound computed writeback, selected accepted/provisional removal and accepted/new-edge revisions; see [writeback and cascades](durable-pipeline-writeback.md). |
 | `graph.capture_staged` | Capture an immutable pending selection without allocating accepted IDs or inventing retained history. |
 | `graph.select_nodes`, `graph.select_edges`, `graph.nodes_table`, `graph.edges_table`, `graph.degrees_table`, `table.select_columns`, `table.select_rows`, `graph.emit`, `table.emit` | Transform or emit explicit immutable variables. Earlier captures retain their values and membership. |
 | `graph.algorithm_table` | Reuse the existing captured BFS, DFS, Dijkstra, A*, PageRank, betweenness, closeness, components, Louvain, Leiden, Infomap, Girvan–Newman and LPA kernels. Existing algorithm domains/options still apply. |
@@ -79,7 +79,7 @@ with TemporaryDirectory() as folder:
 resulting views remain immutable when the owner changes or closes. History kernels
 also compose inside certified loops and fixed foreach bodies. Atomic builders are
 required; ordinary classic algorithm handles, custom callbacks, loop bodies containing
-unported steps, provisional-edge revision, unported read steps,
+unported steps, unported read steps,
 unlowered alternate plans and streaming reject during preflight. These remain explicit migration
 work in existing checklist rows. A supported effect flag alone grants no durable
 invocation authority. This entry point does not add pipeline-run history, cache

@@ -135,7 +135,7 @@ Wider optimizer/frontend metadata and remaining custom effects stay open.
 
 ## Working child topology
 
-Native creation, accepted-entity removal and accepted-edge endpoint revision now
+Native creation, selected accepted/new-entity removal and endpoint revision now
 work in ordinary nested loops/foreach on memory and durable backends. A parent
 sees creations in its subtree; a sibling sees them only through an explicit later
 selection that its parent authorizes. Explicit `{"added": position}` references
@@ -146,7 +146,8 @@ for example, use the matching map returned by `graph.add_nodes` or `graph.add_ed
 Sibling IDs remain outside that selection. Creation and removal publish together
 while retaining both lifecycle times. Canonical conflicts still reject: property
 assignment on a removed entity, a new edge with a removed endpoint, or duplicate
-removals. Newly created edge endpoint revision remains unsupported.
+removals. Selected newly created edge IDs can also be revised; their birth endpoints and
+later revision retain separate timestamps and history.
 
 ```python
 from pathlib import Path
@@ -184,7 +185,7 @@ assert captured[0].node_ids == [0, 2]
 
 Creation attribution is transient and stored as compact ranges; completed child
 metadata is reclaimed. This adds no persistent entity ownership or read-view
-mutability. Provisional-edge endpoint revision, duplicate structural edits and
+mutability. Duplicate structural edits and
 property writes to entities removed in the same batch retain the canonical batch's
 existing guards. Selected provisional removals retain their creation/death events. Unported/custom containers remain explicit unsupported cases.
 Changing topology invalidates prepared geometry; these APIs make no constant-time

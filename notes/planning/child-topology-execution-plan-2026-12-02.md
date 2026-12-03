@@ -2,8 +2,13 @@
 
 Historical implementation plan for the existing 09.4b.2 / 30.1 / AR7.8 remainder.
 The [working-child implementation](working-child-topology-2026-12-03.md) now covers
-native creation, accepted-entity removal/rewiring, scoped membership and outputs.
-Provisional destructive edits and unported/custom routes retain their guards.
+native creation, selected accepted/new-entity removal/rewiring, scoped membership
+and immutable outputs. [Provisional removal](provisional-removal-2026-12-03.md)
+and [retained new-edge revisions](provisional-edge-revisions-2026-12-03.md) complete
+the supported canonical topology domains. The six implementation steps below are
+complete for certified native loops/foreach; unported/custom/streaming routes and
+wider frontend lowering remain in their existing parent rows. Canonical conflicting
+operations still reject intentionally. Later performance evidence is separate.
 No new checklist row is added. The original plan and exit criteria follow.
 
 ## Settled owner contract
@@ -39,37 +44,37 @@ label, would leave different behavior across entry points.
 
 ## Proposed implementation order
 
-1. **Represent invocation-local frame authority.** Give execution frames a private
+- [x] **1. Represent invocation-local frame authority.** Give execution frames a private
    identity and parent relationship. Record original authorized memberships and
    attribute provisional creation ranges to their creating frames. Root selection
    sees all creations in its execution subtree. A child sees its authorized original
    members plus its own subtree's creations; sibling creations are not imported.
    Explicitly constructed later selections may include entities visible to their
    parent. Entities remain shareable across views; this is not permanent ownership.
-2. **Pass authority through one execution boundary.** Carry the frame token through
+- [x] **2. Pass authority through one execution boundary.** Carry the frame token through
    `StepExecutor`, `ReadStepScope`, nested loops and foreach. Keep it separate from
    `GraphView`, accepted write coordinates and immutable source pins. New working
    membership must not mutate a previously emitted GraphView or give that read
    result an accepted write coordinate.
-3. **Stage against current working visibility.** Creation, removals and endpoint
+- [x] **3. Stage against current working visibility.** Creation, removals and endpoint
    revisions use canonical mixed-batch preparation and the existing allocation
    base. Keep explicit `Added` positions global, as they are today; reject sibling
    references outside the calling frame. Preserve existing numeric-ID versus
    explicit-added-reference rules unless an API change is separately documented.
    Preserve canonical node-cascade behavior, including owner edges outside a
    selection; do not invent a different child-specific cascade implementation.
-4. **Refresh and validate at the correct moments.** Validate all initial selectors
+- [x] **4. Refresh and validate at the correct moments.** Validate all initial selectors
    before any prefix. Recheck each child's required inputs immediately before its
    execution, after preceding children have staged changes. Refresh working values
    and membership as its body runs. A removal or rewire that makes a later child's
    required selection invalid fails the whole operation. A completed earlier read
    snapshot remains readable even if subsequent permitted work removes its entities.
-5. **Finish outputs before acceptance.** Fresh child emissions can include its own
+- [x] **5. Finish outputs before acceptance.** Fresh child emissions can include its own
    creations and current values. Pass-through retains its prior immutable pin.
    Validate produced selections using the frame that authorized them, not the
    pre-loop topology. Preserve nested/outer Context output restoration and use the
    same finalizer/journal acceptance already shared by standalone durable samplers.
-6. **Certify composition, then remove the guard.** Update effect/preparation
+- [x] **6. Certify composition, then remove the guard.** Update effect/preparation
    metadata truthfully for supported leaves and recursive containers. Unsupported
    custom/streaming kernels still reject before a prefix. Share the implementation
    between memory/durable adapters and standalone/algorithm builders.

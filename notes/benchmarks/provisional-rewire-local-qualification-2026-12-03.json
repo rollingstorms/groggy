@@ -1,0 +1,49 @@
+{
+  "runtime": "a38e8848603daea6645ee014e9f66a39ab6392fb",
+  "date": "2026-12-03",
+  "scope": "Newly allocated edge endpoint revisions retain distinct birth/revision payloads and clocks through canonical batches, native root/child memory and durable execution, integrity, recorded indexing and archive/journal recovery. Numeric edge target API remains stable; canonical duplicate/removal conflicts and unsupported frontends remain guarded. Local qualification only.",
+  "production_source_file_count": 501,
+  "production_source_tree_sha256": "1d399b033b8e60e772f5144031f9be2a2796a867dddcff2628a5db8f236bb7e4",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1748,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 244,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4145,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 311,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "a32188b56a6c257dc37c4de924b8f2ce0f1a8629919a2097ed2405d9e2359a86",
+    "qualification_receipt": "notes/benchmarks/provisional-rewire-wheel-qualification-2026-12-03.json"
+  },
+  "platform_boundary": "Manual run 47137766839 targets this exact source; pending at local closeout. Prior provisional-removal source 16fa23c0 passed matrix 47129234786 separately and does not qualify this later source. Unreleased; no package publication.",
+  "performance_boundary": "No optimization or new speed/scale claim in this slice. Root accepted authority remains unchanged; child pending captures and destructive geometry rebuilding retain their existing costs.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-provisional-rewire-native.log": "782141ab864e67292e3463215423b656e8d0772f8131f948b86a4a80c90d65ac",
+    "/tmp/groggy-provisional-rewire-clippy.log": "164f311b279f0805b5c1ff15fc826e0352fbdb039a57eb76d2a7d0f1181bcaa4",
+    "/tmp/groggy-provisional-rewire-wheel-gates.log": "49cb47d0378692b3f99d7c39377be7ffff69f91626d29cd37d5533a6be58d803",
+    "/tmp/groggy-provisional-rewire-serial-checkpoint.log": "3b63df17a1d0aaa121e123d92466705f62155653ec19445b4d4415117b9868b5"
+  }
+}

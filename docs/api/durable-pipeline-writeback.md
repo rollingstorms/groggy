@@ -75,8 +75,9 @@ with TemporaryDirectory() as folder:
   sibling creations remain unauthorized. Creation and removal retain their
   lifecycle timestamps and consume their IDs, even when absent in the final state.
   Assignments to removed entities and new edges with removed endpoints still
-  reject under canonical validation. Revised edge IDs must remain accepted entities;
-  newly created edge endpoint revision is unsupported.
+  reject under canonical validation. Revised edge IDs may also identify newly allocated edges in this batch,
+  when authorized by the execution selection. Their birth and revision endpoints
+  retain distinct history; duplicate and removal conflicts still reject.
   Endpoints may explicitly reference earlier staged nodes using whole-batch
   `{"added": position}` references; guessed provisional numeric IDs reject.
 - A selected node removal retains memory pipeline semantics: canonical incident

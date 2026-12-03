@@ -1,0 +1,406 @@
+{
+  "date": "2026-12-03",
+  "scope": "Initial matched unchanged creation controls plus newly supported same-publication edge revision observations. Five timed samples after two warmups, fresh three-node directed graph per sample; Python batch/graph/journal setup, verification and reopen excluded. No local build/test overlap; machine not otherwise isolated. No allocator/RSS, general speed or production-scale claim.",
+  "helper": "benches/provisional_edge_revision.py",
+  "helper_sha256": "fe2d43328cffae6d0f89714fe3d7c858ab911abdb7d29f3210d94a9094320078",
+  "baseline_local_receipt": "notes/benchmarks/provisional-removal-local-qualification-2026-12-03.json",
+  "candidate_local_receipt": "notes/benchmarks/provisional-rewire-local-qualification-2026-12-03.json",
+  "baseline_wheel_sha256": "0eec5748646d8a1fab1b757ac4857f0d723f972fe507d9ee01da15e27971f2fd",
+  "candidate_wheel_sha256": "a32188b56a6c257dc37c4de924b8f2ce0f1a8629919a2097ed2405d9e2359a86",
+  "runs": [
+    {
+      "source": "16fa23c09efd125989ac3ae932f8cd24e9752c3a",
+      "raw_sha256": "f45cd5acb4b367d467a39eb243d6f2915f85a954c29cad0e859436fde54b2a2d",
+      "result": {
+        "python_package": "/tmp/groggy-provisional-rewire-before-package/groggy/__init__.py",
+        "native_imports": {
+          "groggy._groggy": "/tmp/groggy-provisional-rewire-before-package/groggy/_groggy.cpython-39-darwin.so"
+        },
+        "durable": false,
+        "counts": [
+          100,
+          1000,
+          10000
+        ],
+        "warmups": 2,
+        "timed_samples_per_case": 5,
+        "boundary": "Public apply_batch including marshalling and publication/sync; Python batch construction, graph/journal setup, verification and reopening excluded. No allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "edges": 100,
+            "revisions": false,
+            "median_ms": 0.429708,
+            "samples_ms": [
+              0.446209,
+              0.381209,
+              0.429708,
+              0.431208,
+              0.359042
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": false,
+            "median_ms": 3.438459,
+            "samples_ms": [
+              4.1285,
+              3.438459,
+              3.480708,
+              3.21175,
+              3.372875
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": false,
+            "median_ms": 35.648292,
+            "samples_ms": [
+              35.648292,
+              35.26725,
+              44.4495,
+              39.50425,
+              34.108042
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          }
+        ]
+      }
+    },
+    {
+      "source": "16fa23c09efd125989ac3ae932f8cd24e9752c3a",
+      "raw_sha256": "6baeaa1ee08a5e2cfb22e51b9a0af5c0c4c3db3fc59ba70ba82d194251969496",
+      "result": {
+        "python_package": "/tmp/groggy-provisional-rewire-before-package/groggy/__init__.py",
+        "native_imports": {
+          "groggy._groggy": "/tmp/groggy-provisional-rewire-before-package/groggy/_groggy.cpython-39-darwin.so"
+        },
+        "durable": true,
+        "counts": [
+          100,
+          1000,
+          10000
+        ],
+        "warmups": 2,
+        "timed_samples_per_case": 5,
+        "boundary": "Public apply_batch including marshalling and publication/sync; Python batch construction, graph/journal setup, verification and reopening excluded. No allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "edges": 100,
+            "revisions": false,
+            "median_ms": 5.030541,
+            "samples_ms": [
+              4.366792,
+              5.107041,
+              5.030541,
+              4.255958,
+              5.105625
+            ],
+            "journal_bytes_per_publication": [
+              10481,
+              10481,
+              10481,
+              10481,
+              10481
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": false,
+            "median_ms": 8.433709,
+            "samples_ms": [
+              11.512167,
+              8.433709,
+              7.359833,
+              7.519875,
+              9.472
+            ],
+            "journal_bytes_per_publication": [
+              104516,
+              104516,
+              104516,
+              104516,
+              104516
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": false,
+            "median_ms": 44.844667,
+            "samples_ms": [
+              44.775625,
+              49.003084,
+              55.569334,
+              44.844667,
+              44.792708
+            ],
+            "journal_bytes_per_publication": [
+              1049516,
+              1049516,
+              1049516,
+              1049516,
+              1049516
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          }
+        ]
+      }
+    },
+    {
+      "source": "a38e8848603daea6645ee014e9f66a39ab6392fb",
+      "raw_sha256": "31ae42892331bc71ada6d1bd857af6240eceec662cdfdb93c714aa2ae9df242e",
+      "result": {
+        "python_package": "/tmp/groggy-provisional-rewire-after-package/groggy/__init__.py",
+        "native_imports": {
+          "groggy._groggy": "/tmp/groggy-provisional-rewire-after-package/groggy/_groggy.cpython-39-darwin.so"
+        },
+        "durable": false,
+        "counts": [
+          100,
+          1000,
+          10000
+        ],
+        "warmups": 2,
+        "timed_samples_per_case": 5,
+        "boundary": "Public apply_batch including marshalling and publication/sync; Python batch construction, graph/journal setup, verification and reopening excluded. No allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "edges": 100,
+            "revisions": false,
+            "median_ms": 0.328042,
+            "samples_ms": [
+              0.328042,
+              0.352541,
+              0.338667,
+              0.310542,
+              0.326416
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 100,
+            "revisions": true,
+            "median_ms": 0.566667,
+            "samples_ms": [
+              0.566667,
+              0.572792,
+              0.547959,
+              0.502167,
+              0.590292
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": false,
+            "median_ms": 3.982,
+            "samples_ms": [
+              3.74425,
+              3.526583,
+              4.269708,
+              3.982,
+              4.7845
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": true,
+            "median_ms": 5.434709,
+            "samples_ms": [
+              5.434709,
+              5.40075,
+              5.435541,
+              5.13975,
+              13.454292
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": false,
+            "median_ms": 39.876167,
+            "samples_ms": [
+              43.692292,
+              39.876167,
+              39.474042,
+              38.221708,
+              49.771584
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": true,
+            "median_ms": 66.560875,
+            "samples_ms": [
+              78.9785,
+              68.135792,
+              60.864584,
+              57.99325,
+              66.560875
+            ],
+            "journal_bytes_per_publication": [],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          }
+        ]
+      }
+    },
+    {
+      "source": "a38e8848603daea6645ee014e9f66a39ab6392fb",
+      "raw_sha256": "980d701cf804d979dc3dcbe99839c4f8c36afe9b79d946ccd9b40b60f9258f4a",
+      "result": {
+        "python_package": "/tmp/groggy-provisional-rewire-after-package/groggy/__init__.py",
+        "native_imports": {
+          "groggy._groggy": "/tmp/groggy-provisional-rewire-after-package/groggy/_groggy.cpython-39-darwin.so"
+        },
+        "durable": true,
+        "counts": [
+          100,
+          1000,
+          10000
+        ],
+        "warmups": 2,
+        "timed_samples_per_case": 5,
+        "boundary": "Public apply_batch including marshalling and publication/sync; Python batch construction, graph/journal setup, verification and reopening excluded. No allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "edges": 100,
+            "revisions": false,
+            "median_ms": 4.127875,
+            "samples_ms": [
+              3.880083,
+              4.084208,
+              4.127875,
+              6.132583,
+              5.195125
+            ],
+            "journal_bytes_per_publication": [
+              10481,
+              10481,
+              10481,
+              10481,
+              10481
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 100,
+            "revisions": true,
+            "median_ms": 5.6465,
+            "samples_ms": [
+              5.6465,
+              7.743917,
+              5.22375,
+              5.291875,
+              6.1445
+            ],
+            "journal_bytes_per_publication": [
+              17628,
+              17628,
+              17628,
+              17628,
+              17628
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": false,
+            "median_ms": 8.282375,
+            "samples_ms": [
+              10.488916,
+              7.411667,
+              7.453917,
+              8.282375,
+              9.177916
+            ],
+            "journal_bytes_per_publication": [
+              104516,
+              104516,
+              104516,
+              104516,
+              104516
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 1000,
+            "revisions": true,
+            "median_ms": 12.348833,
+            "samples_ms": [
+              12.499291,
+              12.348833,
+              10.914958,
+              12.054041,
+              26.281875
+            ],
+            "journal_bytes_per_publication": [
+              178696,
+              178696,
+              178696,
+              178696,
+              178696
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": false,
+            "median_ms": 49.041333,
+            "samples_ms": [
+              56.126958,
+              45.737584,
+              43.997542,
+              49.041333,
+              56.098542
+            ],
+            "journal_bytes_per_publication": [
+              1049516,
+              1049516,
+              1049516,
+              1049516,
+              1049516
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          },
+          {
+            "edges": 10000,
+            "revisions": true,
+            "median_ms": 77.861625,
+            "samples_ms": [
+              93.192917,
+              74.877875,
+              77.861625,
+              79.520833,
+              68.113541
+            ],
+            "journal_bytes_per_publication": [
+              1798696,
+              1798696,
+              1798696,
+              1798696,
+              1798696
+            ],
+            "all_id_property_birth_final_and_recovery_checks_passed": true
+          }
+        ]
+      }
+    }
+  ],
+  "follow_up": "Creation-only 10000-edge medians rise from 35.648 to 39.876 ms memory and 44.845 to 49.041 ms durable. A separate endpoint-payload lookup optimization is being qualified; these observations motivate that work and do not qualify later sources.",
+  "measured_helper_source": "\"\"\"Bounded bulk edge-publication cost; setup and verification are outside timing.\n\nEvery fresh graph has no allocated edges, so its known new edge IDs are 0..count.\nCompare unchanged creation on two qualified wheels. Revision is a new capability,\nso its timing is an additional cost observation, never a before/after speedup.\n\"\"\"\n\nimport argparse\nimport json\nfrom pathlib import Path\nimport statistics\nimport sys\nfrom tempfile import TemporaryDirectory\nimport time\n\nimport groggy\nfrom groggy import DurableGraph, Graph, GraphBatch\n\n\ndef run(count, revise, durable):\n    samples = []\n    byte_samples = []\n    for sample in range(7):\n        graph = Graph(directed=True)\n        initial = GraphBatch(effective_at=0)\n        for _ in range(3):\n            initial.add_node()\n        graph.writer().apply_batch(initial)\n        before = graph.read_view()\n        batch = GraphBatch(effective_at=10)\n        for edge in range(count):\n            batch.add_edge(0, 0, weight=1.0000000001)\n            if revise:\n                batch.set_edge_endpoints(edge, 1, 2, effective_at=20)\n        with TemporaryDirectory() as folder:\n            path = Path(folder) / \"control.journal\"\n            owner = DurableGraph.create_from_graph(path, graph) if durable else graph\n            head = owner.current_state_id\n            initial_bytes = path.stat().st_size if durable else None\n            started = time.perf_counter_ns()\n            result = owner.apply_batch(batch, head, \"bulk edge control\", \"benchmark\")\n            elapsed = time.perf_counter_ns() - started\n            if sample >= 2:\n                samples.append(elapsed / 1_000_000)\n                if durable:\n                    byte_samples.append(path.stat().st_size - initial_bytes)\n            assert result[\"added_edges\"] == list(range(count))\n            assert result[\"state_id\"] == head + 1 == owner.current_state_id\n            assert before.edge_ids == []\n            assert owner.read_view_at(9).edge_ids == []\n            birth = owner.read_view_at(10)\n            final = owner.read_view_at(20)\n            assert birth.node_ids == final.node_ids == [0, 1, 2]\n            assert birth.edge_ids == final.edge_ids == list(range(count))\n            expected = (1, 2) if revise else (0, 0)\n            for edge in range(count):\n                assert birth.edge_endpoints(edge) == (0, 0)\n                assert final.edge_endpoints(edge) == expected\n                assert birth.edge_attr(edge, \"weight\") == 1.0000000001\n                assert final.edge_attr(edge, \"weight\") == 1.0000000001\n            assert owner.read_view().edge_count() == count\n            if durable:\n                owner.close()\n                reopened = DurableGraph.open(path)\n                assert reopened.current_state_id == head + 1\n                recovered_birth = reopened.read_view_at(10)\n                recovered_final = reopened.read_view_at(20)\n                for edge in range(count):\n                    assert recovered_birth.edge_endpoints(edge) == (0, 0)\n                    assert recovered_final.edge_endpoints(edge) == expected\n                reopened.close()\n    return {\n        \"edges\": count,\n        \"revisions\": revise,\n        \"median_ms\": statistics.median(samples),\n        \"samples_ms\": samples,\n        \"journal_bytes_per_publication\": byte_samples,\n        \"all_id_property_birth_final_and_recovery_checks_passed\": True,\n    }\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"output\", type=Path)\n    parser.add_argument(\"--durable\", action=\"store_true\")\n    parser.add_argument(\"--counts\", nargs=\"+\", type=int, default=[100, 1000, 10000])\n    parser.add_argument(\n        \"--mode\", choices=[\"creation\", \"revision\", \"both\"], default=\"both\"\n    )\n    args = parser.parse_args()\n    if args.output.exists():\n        parser.error(\"Output already exists\")\n    if any(count < 1 or count > 10000 for count in args.counts):\n        parser.error(\"This bounded control supports 1..10000 edges\")\n    choices = [False, True] if args.mode == \"both\" else [args.mode == \"revision\"]\n    cases = [\n        run(count, revise, args.durable) for count in args.counts for revise in choices\n    ]\n    imports = {\n        name: module.__file__\n        for name, module in sys.modules.items()\n        if name.startswith(\"groggy\")\n        and getattr(module, \"__file__\", \"\").endswith((\".so\", \".pyd\"))\n    }\n    args.output.write_text(\n        json.dumps(\n            {\n                \"python_package\": groggy.__file__,\n                \"native_imports\": imports,\n                \"durable\": args.durable,\n                \"counts\": args.counts,\n                \"warmups\": 2,\n                \"timed_samples_per_case\": 5,\n                \"boundary\": \"Public apply_batch including marshalling and publication/sync; Python batch construction, graph/journal setup, verification and reopening excluded. No allocator/RSS or production-scale claim.\",\n                \"cases\": cases,\n            },\n            indent=2,\n        )\n        + \"\\n\"\n    )\n    for case in cases:\n        print(\n            case[\"edges\"],\n            \"revision\" if case[\"revisions\"] else \"creation\",\n            round(case[\"median_ms\"], 3),\n        )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "current_helper_sha256": "e1b7515d8e7e9edcfd534ef92eddd911d289a612dcb85bc611950a886a61de4f",
+  "helper_formatting_note": "Import ordering was formatted after measurement; the exact measured source and its original SHA256 are retained above. No new measurements are attributed to the formatted file."
+}

@@ -1,5 +1,13 @@
 # Groggy 0.6.0 — release preparation
 
+Newly allocated edges can be revised inside the same native atomic operation.
+Their birth endpoints and later revisions retain separate history and timestamps;
+immutable captures, indexes, archive/journal recovery and ordinary net diffs keep
+consistent meanings. This completes the native scoped topology component under
+canonical batch domains. [Qualification and API limits](notes/planning/provisional-edge-revisions-2026-12-03.md).
+The [endpoint lookup follow-up](notes/planning/endpoint-payload-lookups-2026-12-03.md)
+records matched creation controls and the additional cost of retained revisions.
+
 Selected provisional entities can now be removed inside native atomic root/child
 programs, retaining their IDs, lifecycle clocks and immutable output pins. Shared
 history rejects same-publication death before birth and correctly orders transient

@@ -1,7 +1,7 @@
 # Edge endpoint revisions in atomic step pipelines
 
 `graph.set_edge_endpoints` stages rows of `[edge_id, source, target]` in a
-persistent local atomic builder. It changes existing edge records while retaining
+persistent local atomic builder. It changes accepted or authorized newly allocated edge records while retaining
 edge IDs, properties, external identity and historical endpoint values.
 
 ```python
@@ -28,12 +28,13 @@ assert before.edge_endpoints(edge) == (0, 1)
 
 ## Contract
 
-- `revisions` is required; each row has an accepted edge ID and two endpoint
+- `revisions` is required; each row has an authorized known edge ID and two endpoint
   references. Numeric endpoints must be active nodes in the original execution
   selection; `{"added": position}` refers to a node created earlier in this atomic
   run. The position spans all creation stages/builders and loop iterations.
-- The edge itself must be accepted and selected. This does not revise an edge
-  created in the same batch. Bool, fractional, negative, malformed and forward
+- The edge must be selected/accepted or an authorized edge already created by
+  this pending batch. Its birth and revision retain separate payloads and clocks.
+  Bool, fractional, negative, malformed and forward
   references reject; numeric guesses at provisional node IDs are not references.
 - Optional `effective_at` is a signed integer Unix timestamp in microseconds;
   it applies to each endpoint revision in that stage. Omission uses the one
@@ -58,7 +59,8 @@ begin the same topology phase as removals: further certified topology stages,
 explicit staged captures, immutable graph/table reads and certified
 [pending property stages](pending-topology-properties.md) may follow. Unadapted
 calculations remain guarded. [Sequential root topology loops](root-topology-loops.md)
-share this execution boundary; fixed child topology remains unsupported.
+share this execution boundary; working children enforce selected original inputs
+and subtree creation authority without admitting sibling IDs.
 [Outer atomic pipelines](outer-atomic-topology.md) now share the same pending batch. There are no new naming/cache policies or
 implicit checkpoints. Additions are supported through the same canonical pending batch.
 
@@ -98,3 +100,7 @@ assert graph.read_view_at(20).edge_endpoints(0) == (0, 2)
 assert profile["outputs"]["pending"].edge_endpoints(0) == (0, 2)
 assert before.edge_endpoints(0) == (0, 1)
 ```
+
+New edge IDs allocated in this same atomic batch are valid targets too. Birth
+endpoints and the later endpoint edit remain separate retained events; equal times
+apply birth before revision. See [qualified scope and limits](../../notes/planning/provisional-edge-revisions-2026-12-03.md).

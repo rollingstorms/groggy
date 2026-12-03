@@ -9,7 +9,35 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
-## Current selected provisional-removal follow-up — 2026-12-03
+## Current endpoint-payload lookup follow-up — 2026-12-03
+
+[Separate compact endpoint maps](notes/planning/endpoint-payload-lookups-2026-12-03.md)
+preserve edge birth and revision events without a general change-key lookup.
+At **3ca53eae**, local gates pass **1,748 Rust / 4,145 packaged Python tests / 311
+examples**, strict Clippy, 501 source/62 packaged-file checks and serial recovery.
+[Local receipt](notes/benchmarks/endpoint-payload-local-qualification-2026-12-03.json).
+[Platform run 47156936089](https://github.com/rollingstorms/groggy/actions/runs/47156936089)
+is queued for this exact source. Repeated bounded creation controls are comparable;
+10,000 retained birth/revision calls measure 62.99 ms memory / 73.97 ms durable.
+Storage and timing costs are recorded without a broad scale/no-regression claim.
+Unreleased; fixed checklist counts remain **218 checked / 50 open**.
+
+## Retained new-edge revisions — 2026-12-03
+
+[Newly allocated edge revisions](notes/planning/provisional-edge-revisions-2026-12-03.md)
+complete native scoped topology adaptation under canonical domains: creation,
+accepted/new-entity removal and endpoint revision retain one acceptance, clocks,
+immutable captures, history, indexing and recovery. Numeric target APIs remain
+stable. Canonical conflicting operations and unported/custom routes still reject.
+At **a38e8848**, all local gates pass 1,748 Rust / 4,145 packaged Python / 311 examples,
+strict Clippy, source/artifact checks and serial recovery. [Local receipt](notes/benchmarks/provisional-rewire-local-qualification-2026-12-03.json).
+[Platform run 47137766839](https://github.com/rollingstorms/groggy/actions/runs/47137766839)
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this source;
+[verified CI receipt](notes/benchmarks/provisional-rewire-ci-qualification-2026-12-03.json).
+Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and the source rebuild ran smoke checks. Publication was skipped. Unreleased.
+
+## Earlier selected provisional-removal follow-up — 2026-12-03
 
 [Selected provisional removal](notes/planning/provisional-removal-2026-12-03.md)
 now retains creation/removal history, allocated IDs and immutable output pins in

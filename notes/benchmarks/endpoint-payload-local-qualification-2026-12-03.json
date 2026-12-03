@@ -1,0 +1,49 @@
+{
+  "runtime": "3ca53eae341cfd799de2e2232ac69e7b8feef905",
+  "date": "2026-12-03",
+  "scope": "Separate compact EdgeId endpoint lookup maps for births and revisions, retaining both event payloads and shared validation/reconstruction semantics. Includes qualified native provisional-edge revisions and prior core work. Local qualification only.",
+  "production_source_file_count": 501,
+  "production_source_tree_sha256": "08ac38b87b93da11c34cd169a1e0919b00431b272aa12538c6fcfcc59b0790ab",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1748,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 244,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4145,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 311,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "f619657a14007d5c2106b349e5b2266ef5afff76bbb93361772e6eab7965c641",
+    "qualification_receipt": "notes/benchmarks/endpoint-payload-wheel-qualification-2026-12-03.json"
+  },
+  "platform_boundary": "Manual run 47156936089 targets this exact source; pending at local closeout. Prior provisional-removal source 16fa23c0 passed matrix 47129234786 separately and does not qualify this later source. Unreleased; no package publication.",
+  "performance_boundary": "Matched before/feature/optimized bulk edge controls are recorded separately. Public-call timings include marshalling and acceptance/sync; setup and correctness/recovery checks are excluded. No allocator/RSS, production-scale or universal speed claim.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-endpoint-payload-native.log": "a4d9dfa8efa6bf255002404e2bd92ef38786d1b6f3fb0cffff09bdacf4aa68e0",
+    "/tmp/groggy-endpoint-payload-clippy.log": "88243ead86c306969688491dfb9305be19b349bf14ac545bfb4353d9cba21560",
+    "/tmp/groggy-endpoint-payload-wheel-gates.log": "e5091026b5a11e2d1ac39da2281fb70a5607341f04f27b89c360b5fbeb3b7365",
+    "/tmp/groggy-endpoint-payload-serial-checkpoint.log": "367a8d13260d01f0232f19cc165bd87de0d450e0efca962c3b088f74b745f681"
+  }
+}
