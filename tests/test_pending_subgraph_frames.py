@@ -156,10 +156,10 @@ def test_failure_in_last_child_discards_topology_and_prior_sibling_assignments()
 
 @pytest.mark.parametrize("empty", [False, True])
 @pytest.mark.parametrize("body", [
-    [step("graph.add_nodes", count=1, output="unsupported")],
+    [step("graph.add_nodes", count=-1, output="unsupported")],
     [step("drot.smooth_strokes")],
 ])
-def test_uncertified_body_effects_reject_before_prefix_even_with_empty_children(empty, body):
+def test_invalid_or_uncertified_bodies_reject_before_prefix_even_with_empty_children(empty, body):
     graph = fixture()
     head = graph.current_state_id
     seed = step("core.sample_nodes", count=0 if empty else 1, target="mask", seed=43)

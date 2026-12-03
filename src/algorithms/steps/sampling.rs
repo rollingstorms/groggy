@@ -837,6 +837,11 @@ impl ForEachSubgraphStep {
 }
 
 impl Step for ForEachSubgraphStep {
+    fn supports_child_topology(&self) -> bool {
+        self.body_steps
+            .iter()
+            .all(|step| step.supports_child_topology())
+    }
     fn atomic_effect(&self) -> AtomicStepEffect {
         match nested_effect(&self.body_steps) {
             AtomicStepEffect::ImmutableInputs
@@ -867,6 +872,7 @@ impl Step for ForEachSubgraphStep {
             source: &self.source,
             target: &self.target,
             body,
+            topology: self.atomic_effect() == AtomicStepEffect::Topology,
         })))
     }
 
@@ -990,6 +996,7 @@ struct PreparedForEach<'a> {
     source: &'a str,
     target: &'a str,
     body: Vec<CheckedReadStep<'a>>,
+    topology: bool,
 }
 impl sealed::Sealed for PreparedForEach<'_> {}
 impl ReadStep for PreparedForEach<'_> {
@@ -1019,8 +1026,11 @@ impl ReadStep for PreparedForEach<'_> {
             let mut outputs = Vec::new();
             for (index, part) in inputs.into_iter().enumerate() {
                 check_cancelled(ctx)?;
-                let emitted =
-                    scope.with_child_executor(ctx, &part, |ctx, mut executor, variables| {
+                let (emitted, authority) = scope.with_child_executor(
+                    ctx,
+                    &part,
+                    self.topology,
+                    |ctx, mut executor, variables| {
                         for step in &self.body {
                             executor.apply_prepared(ctx, variables, step)?;
                             collected.absorb(self.target, index, ctx.take_outputs())?;
@@ -1028,7 +1038,8 @@ impl ReadStep for PreparedForEach<'_> {
                         check_cancelled(ctx)?;
                         // Decode through the parent authority, retaining the child's exact pins.
                         Ok(std::mem::take(variables))
-                    })?;
+                    },
+                )?;
                 if emitted.contains("__sample_output__") {
                     let mut emitted = emitted;
                     let children = scope
@@ -1036,17 +1047,36 @@ impl ReadStep for PreparedForEach<'_> {
                         .ok_or_else(|| {
                             anyhow::anyhow!("__sample_output__ must be a subgraph array")
                         })?;
+                    let allowed = authority
+                        .map(|frame| {
+                            ctx.property_batch
+                                .as_ref()
+                                .ok_or_else(|| anyhow::anyhow!("missing child atomic batch"))
+                                .map(|batch| batch.frame_membership(frame))
+                        })
+                        .transpose()?;
                     for child in &children {
-                        topology.validate_membership(ctx, &child.nodes, &child.edges)?;
-                        if !child.nodes.is_subset(&part.nodes)
-                            || !child.edges.is_subset(&part.edges)
-                        {
+                        if allowed.is_none() {
+                            topology.validate_membership(ctx, &child.nodes, &child.edges)?;
+                        }
+                        let (nodes, edges) = allowed
+                            .as_ref()
+                            .map_or((&*part.nodes, &*part.edges), |(nodes, edges)| {
+                                (nodes, edges)
+                            });
+                        if !child.nodes.is_subset(nodes) || !child.edges.is_subset(edges) {
                             bail!("Subgraph selector is outside fixed child selection");
                         }
                     }
                     outputs.extend(children);
                 } else {
                     outputs.push(part);
+                }
+                if let Some(frame) = authority {
+                    ctx.property_batch
+                        .as_mut()
+                        .ok_or_else(|| anyhow::anyhow!("missing child atomic batch"))?
+                        .finish_child_frame(frame);
                 }
             }
             check_cancelled(ctx)?;

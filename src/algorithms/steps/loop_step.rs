@@ -133,6 +133,13 @@ impl LoopStep {
 }
 
 impl Step for LoopStep {
+    fn supports_child_topology(&self) -> bool {
+        if self.body_json.get("batch_plan").is_some() {
+            return self.lowered_batch().is_ok_and(|plan| plan.is_some());
+        }
+        self.body_steps()
+            .is_ok_and(|steps| steps.iter().all(|step| step.supports_child_topology()))
+    }
     fn atomic_effect(&self) -> AtomicStepEffect {
         if self.body_json.get("batch_plan").is_some() {
             return if self.lowered_batch().is_ok_and(|plan| plan.is_some()) {

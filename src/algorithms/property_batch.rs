@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
 mod capture;
+mod frames;
 pub(super) mod prepared;
 
 type TopologyStamp = (usize, usize, usize, usize, usize);
@@ -57,6 +58,8 @@ impl CachedTopology {
 #[derive(Debug)]
 pub(crate) struct PropertyBatch {
     coordinate: WriteCoordinate,
+    frames: Vec<frames::WorkingFrame>,
+    active_frame: Option<usize>,
     root: Option<Subgraph>,
     topology_cache: Option<CachedTopology>,
     dirty_targets: HashSet<(bool, usize)>,
@@ -117,6 +120,11 @@ impl PropertyBatch {
         subgraph: &Subgraph,
         fixed: bool,
     ) -> GraphResult<crate::GraphView> {
+        let base = self.accepted_base(subgraph)?;
+        self.capture_membership(&base, subgraph.nodes(), subgraph.edges(), fixed)
+    }
+
+    pub(crate) fn accepted_base(&mut self, subgraph: &Subgraph) -> GraphResult<crate::GraphView> {
         let root = self.root.as_ref().unwrap_or(subgraph).clone();
         let binding = root.graph();
         if !Arc::ptr_eq(&binding, &subgraph.graph()) {
@@ -141,7 +149,7 @@ impl PropertyBatch {
             self.root = Some(root.bound_selection(base.clone(), "atomic execution root".into()));
         }
         drop(graph);
-        self.capture_membership(&base, subgraph.nodes(), subgraph.edges(), fixed)
+        Ok(base)
     }
 
     fn is_added_node(&self, id: NodeId) -> bool {
@@ -161,6 +169,8 @@ impl PropertyBatch {
     pub fn new(coordinate: WriteCoordinate) -> Self {
         Self {
             coordinate,
+            frames: Vec::new(),
+            active_frame: None,
             root: None,
             topology_cache: None,
             dirty_targets: HashSet::new(),
@@ -431,6 +441,7 @@ impl PropertyBatch {
         ids.extend(base + self.add_nodes..base + total);
         let first = self.add_nodes;
         self.add_nodes = total;
+        self.record_creations(true, first..total);
         self.stage(
             true,
             attrs
@@ -483,7 +494,8 @@ impl PropertyBatch {
             BatchNodeRef::Existing(id) if selected.contains(&id) && accepted(id) => Some(id),
             BatchNodeRef::Added(position) if position < self.add_nodes => self
                 .allocation_base
-                .and_then(|(base, _)| base.checked_add(position)),
+                .and_then(|(base, _)| base.checked_add(position))
+                .filter(|&id| self.frame_allows_added_node(id, position)),
             _ => None,
         };
         resolved.ok_or_else(|| {
@@ -544,6 +556,7 @@ impl PropertyBatch {
         let first = self.add_edges.len();
         let ids: Vec<_> = (base + first..base + total).collect();
         self.add_edges.extend_from_slice(edges);
+        self.record_creations(false, first..total);
         self.stage(
             false,
             attrs

@@ -295,3 +295,91 @@ fn durable_sampler_rejects_unsealed_custom_steps_before_any_prefix_runs() {
     assert_eq!(fs::read(&path).unwrap(), before);
     assert_eq!(store.graph().unwrap().pool().statistics().node_count, 3);
 }
+
+fn child_creation() -> Value {
+    json!([
+        {"id":"sample.iterate_nodes","params":{"target":"seeds"}},
+        {"id":"sample.for_each","params":{"source":"seeds","target":"__sample_output__","body":[
+            {"id":"graph.add_nodes","params":{"count":1,"output":"new","effective_at":10,"attributes":{"labels":["Created"],"score":7}}},
+            {"id":"sample.iterate_nodes","params":{"target":"fresh"}},
+            {"id":"sample.emit_subgraphs","params":{"source":"fresh","target":"__sample_output__","mode":"unified","induced":true}}
+        ]}}
+    ])
+}
+
+#[test]
+fn scoped_child_proposals_run_on_workers_and_recheck_cancel_schema_and_staleness() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("children");
+    let mut store = DurableGraph::create_from_graph(&path, &fixture(), None).unwrap();
+    let source = store.read_view().unwrap();
+    let bytes = fs::read(&path).unwrap();
+    let pipeline = sampler(child_creation(), true);
+    let plan = pipeline.prepare_durable(&store, &source).unwrap();
+    let proposal = std::thread::scope(|threads| {
+        threads
+            .spawn(move || plan.execute(&mut Context::new()).unwrap())
+            .join()
+            .unwrap()
+    });
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    drop(proposal);
+    assert_eq!(store.graph().unwrap().pool().statistics().node_count, 3);
+    let token = Arc::new(AtomicBool::new(false));
+    let mut context = Context::with_cancel_token(token.clone());
+    context.add_output("prior", AlgorithmOutput::Histogram(vec![7]));
+    let proposal = pipeline
+        .prepare_durable(&store, &source)
+        .unwrap()
+        .execute(&mut context)
+        .unwrap();
+    token.store(true, Ordering::Relaxed);
+    assert!(proposal.accept(&mut store).is_err());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert!(
+        matches!(&context.take_outputs()["prior"], AlgorithmOutput::Histogram(values) if values == &vec![7])
+    );
+    let schema = groggy::GraphSchema::from_json(
+        r#"{"node_labels":{"Created":{"score":{"type":"text","required":false}}}}"#,
+    )
+    .unwrap();
+    let mut context = Context::new();
+    context.add_output("prior", AlgorithmOutput::Histogram(vec![7]));
+    assert!(pipeline
+        .run_durable_with_schema(&mut context, &mut store, &source, &schema)
+        .is_err());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    assert!(
+        matches!(&context.take_outputs()["prior"], AlgorithmOutput::Histogram(values) if values == &vec![7])
+    );
+    let stale = pipeline
+        .prepare_durable(&store, &source)
+        .unwrap()
+        .execute(&mut Context::new())
+        .unwrap();
+    let samples = pipeline
+        .run_durable(&mut Context::new(), &mut store, &source)
+        .unwrap();
+    assert_eq!(
+        samples
+            .iter()
+            .map(|view| view.node_ids())
+            .collect::<Vec<_>>(),
+        vec![vec![0, 3], vec![1, 4], vec![2, 5]]
+    );
+    let accepted = fs::read(&path).unwrap();
+    assert!(stale.accept(&mut store).is_err());
+    assert_eq!(fs::read(&path).unwrap(), accepted);
+    assert_eq!(store.graph().unwrap().pool().statistics().node_count, 6);
+    drop(store);
+    let reopened = DurableGraph::open(&path).unwrap();
+    assert_eq!(
+        reopened.read_view_at(9, None).unwrap().node_ids(),
+        vec![0, 1, 2]
+    );
+    assert_eq!(
+        reopened.read_view_at(10, None).unwrap().node_ids(),
+        vec![0, 1, 2, 3, 4, 5]
+    );
+    assert_eq!(samples[0].node_ids(), vec![0, 3]);
+}

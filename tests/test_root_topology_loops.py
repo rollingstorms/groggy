@@ -96,8 +96,8 @@ def test_root_loop_failure_discards_prior_topology_properties_outputs_and_ids(fa
     assert graph.add_node() == 7
 
 
-@pytest.mark.parametrize("iterations", [0, 2])
-def test_fixed_child_frames_reject_topology_loops_before_prefix(iterations):
+@pytest.mark.parametrize("iterations", [1, 2])
+def test_foreign_endpoints_in_child_topology_loops_reject_the_whole_prefix(iterations):
     graph = fixture()
     head = graph.current_state_id
     with pytest.raises(RuntimeError):

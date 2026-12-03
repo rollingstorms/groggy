@@ -244,10 +244,10 @@ fn collection_matrix_matches_independent_membership_memory_workers_and_recovery(
     }
 }
 #[test]
-fn invalid_reserved_outputs_and_child_topology_reject_without_publication() {
+fn invalid_reserved_outputs_reject_without_publication() {
     for body in [
         json!([{"id":"core.init_nodes","params":{"target":"__sample_output__","value":1}}]),
-        json!([{"id":"iter.loop","params":{"iterations":0,"body":[{"id":"graph.add_nodes","params":{"count":1,"output":"new"}}]}}]),
+        json!([{"id":"graph.capture_staged","params":{"output":"__sample_output__"}}]),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("rejected.journal");

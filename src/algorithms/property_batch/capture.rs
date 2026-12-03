@@ -15,7 +15,17 @@ impl PropertyBatch {
         fixed: bool,
     ) -> GraphResult<crate::GraphView> {
         let topology = self.pending_topology(base)?;
-        let (nodes, edges) = if fixed {
+        let (nodes, edges) = if let Some(frame) = self.active_frame.filter(|_| fixed) {
+            let (mut nodes, mut edges) = self.frame_membership(frame);
+            nodes.retain(|id| topology.nodes.contains(id));
+            edges.retain(|id| {
+                topology
+                    .edges
+                    .get(id)
+                    .is_some_and(|(a, b)| nodes.contains(a) && nodes.contains(b))
+            });
+            (nodes, edges)
+        } else if fixed {
             for id in selected_nodes {
                 if !topology.nodes.contains(id) {
                     return Err(crate::GraphError::InvalidInput(format!(
@@ -140,7 +150,10 @@ impl PropertyBatch {
             self.edge_endpoints.len(),
         )
     }
-    fn pending_topology(&mut self, base: &crate::GraphView) -> GraphResult<Arc<PendingTopology>> {
+    pub(super) fn pending_topology(
+        &mut self,
+        base: &crate::GraphView,
+    ) -> GraphResult<Arc<PendingTopology>> {
         let stamp = self.topology_stamp();
         let cached = self
             .topology_cache

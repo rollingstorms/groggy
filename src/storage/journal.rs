@@ -1316,59 +1316,89 @@ mod tests {
         use crate::algorithms::{
             builder::StepSamplePipeline, AlgorithmOutput, AlgorithmParams, AlgorithmSpec, Context,
         };
-        let mut params = AlgorithmParams::new();
-        params.set_text(
-            "steps",
-            r#"{"atomic":true,"steps":[
-            {"id":"graph.add_nodes","params":{"count":2,"output":"new","effective_at":10}},
-            {"id":"graph.capture_staged","params":{"output":"pending"}},
-            {"id":"graph.emit","params":{"source":"pending","name":"discard"}},
-            {"id":"sample.iterate_nodes","params":{"target":"__sample_output__"}}
-        ]}"#,
-        );
-        let sampler = StepSamplePipeline::try_from_spec(&AlgorithmSpec {
-            id: "builder.sample_pipeline".into(),
-            params,
-        })
-        .unwrap();
-        for failure in [
-            Failure::BeforeHeader,
-            Failure::AfterHeader,
-            Failure::AfterPayload,
-            Failure::AfterSync,
-            Failure::Rollback,
-        ] {
-            let directory = tempfile::tempdir().unwrap();
-            let path = directory.path().join("sampler.ggj");
-            let mut store = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
-            let source = store.read_view().unwrap();
-            let bytes = std::fs::read(&path).unwrap();
-            let mut ctx = Context::new();
-            ctx.add_output("prior", AlgorithmOutput::GraphView(source.clone()));
-            store.failure = Some(failure);
-            assert!(sampler.run_durable(&mut ctx, &mut store, &source).is_err());
-            let outputs = ctx.take_outputs();
-            assert_eq!(outputs.len(), 1);
-            assert!(outputs.contains_key("prior"));
-            if failure == Failure::Rollback {
-                assert!(store.graph().is_err());
+        for child_topology in [false, true] {
+            let mut params = AlgorithmParams::new();
+            let root = serde_json::json!({"id":"graph.add_nodes","params":{"count":2,"output":"new","effective_at":10}});
+            let capture = serde_json::json!([
+                {"id":"graph.capture_staged","params":{"output":"pending"}},
+                {"id":"graph.emit","params":{"source":"pending","name":"discard"}},
+                {"id":"sample.iterate_nodes","params":{"target":"__sample_output__"}}
+            ]);
+            let steps = if child_topology {
+                let mut body = vec![
+                    serde_json::json!({"id":"graph.add_nodes","params":{"count":1,"output":"created","effective_at":10}}),
+                ];
+                body.extend(capture.as_array().unwrap().clone());
+                serde_json::json!([root,
+                    {"id":"sample.iterate_nodes","params":{"target":"seeds"}},
+                    {"id":"sample.for_each","params":{"source":"seeds","target":"__sample_output__","body":body}}
+                ])
             } else {
-                assert_eq!(std::fs::read(&path).unwrap(), bytes);
-                assert_eq!(store.graph().unwrap().current_state_id(), 0);
-                assert_eq!(store.graph().unwrap().pool().statistics().node_count, 0);
-                store.failure = None;
-                let samples = sampler.run_durable(&mut ctx, &mut store, &source).unwrap();
-                assert_eq!(samples.len(), 2);
-                assert_eq!(samples[0].node_ids(), vec![0]);
-                assert_eq!(samples[1].node_ids(), vec![1]);
-            }
-            drop(store);
-            let reopened = DurableGraph::open(&path).unwrap();
-            assert_eq!(reopened.graph().unwrap().current_state_id(), 1);
-            assert_eq!(
-                reopened.read_view_at(10, None).unwrap().node_ids(),
-                vec![0, 1]
+                let mut steps = vec![root];
+                steps.extend(capture.as_array().unwrap().clone());
+                serde_json::Value::Array(steps)
+            };
+            params.set_text(
+                "steps",
+                serde_json::json!({"atomic":true,"steps":steps}).to_string(),
             );
+            let sampler = StepSamplePipeline::try_from_spec(&AlgorithmSpec {
+                id: "builder.sample_pipeline".into(),
+                params,
+            })
+            .unwrap();
+            for failure in [
+                Failure::BeforeHeader,
+                Failure::AfterHeader,
+                Failure::AfterPayload,
+                Failure::AfterSync,
+                Failure::Rollback,
+            ] {
+                let directory = tempfile::tempdir().unwrap();
+                let path = directory.path().join("sampler.ggj");
+                let mut store = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
+                let source = store.read_view().unwrap();
+                let bytes = std::fs::read(&path).unwrap();
+                let mut ctx = Context::new();
+                ctx.add_output("prior", AlgorithmOutput::GraphView(source.clone()));
+                store.failure = Some(failure);
+                assert!(sampler.run_durable(&mut ctx, &mut store, &source).is_err());
+                let outputs = ctx.take_outputs();
+                assert_eq!(outputs.len(), 1);
+                assert!(outputs.contains_key("prior"));
+                if failure == Failure::Rollback {
+                    assert!(store.graph().is_err());
+                } else {
+                    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                    assert_eq!(store.graph().unwrap().current_state_id(), 0);
+                    assert_eq!(store.graph().unwrap().pool().statistics().node_count, 0);
+                    store.failure = None;
+                    let samples = sampler.run_durable(&mut ctx, &mut store, &source).unwrap();
+                    let expected = if child_topology {
+                        vec![vec![0], vec![2], vec![1], vec![3]]
+                    } else {
+                        vec![vec![0], vec![1]]
+                    };
+                    assert_eq!(
+                        samples
+                            .iter()
+                            .map(|view| view.node_ids())
+                            .collect::<Vec<_>>(),
+                        expected
+                    );
+                }
+                drop(store);
+                let reopened = DurableGraph::open(&path).unwrap();
+                assert_eq!(reopened.graph().unwrap().current_state_id(), 1);
+                assert_eq!(
+                    reopened.read_view_at(10, None).unwrap().node_ids(),
+                    if child_topology {
+                        vec![0, 1, 2, 3]
+                    } else {
+                        vec![0, 1]
+                    }
+                );
+            }
         }
     }
 

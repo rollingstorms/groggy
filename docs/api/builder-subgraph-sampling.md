@@ -185,8 +185,8 @@ are not matched speedups, RSS/FFI or production-scale guarantees.
 
 Nested sample.for_each now has a separate checked contract for recursive child
 effects, complete child-array flattening and owned per-item outputs: see
-[for-each execution](builder-foreach.md). Standalone atomic sampling now shares the checked coordinator. Direct durable
-standalone sampler dispatch and wider frontend/IR migration remain open.
+[for-each execution](builder-foreach.md). Standalone atomic sampling now shares the checked coordinator. Standalone durable sampler dispatch now shares this coordinator. Wider
+frontend/IR migration remains open.
 
 ## Standalone atomic sampling
 

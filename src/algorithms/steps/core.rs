@@ -37,23 +37,30 @@ pub enum AtomicStepEffect {
     Topology,
 }
 
-/// Conservative composition for fixed child frames: topology stays outside them.
+/// Child topology requires native frame-aware kernels throughout the body.
 pub(crate) fn nested_effect(steps: &[Box<dyn Step>]) -> AtomicStepEffect {
-    composed_effect(steps, false)
+    if steps
+        .iter()
+        .any(|step| step.atomic_effect() == AtomicStepEffect::Topology)
+        && !steps.iter().all(|step| step.supports_child_topology())
+    {
+        return AtomicStepEffect::Unsupported;
+    }
+    composed_effect(steps)
 }
 
 /// Root sequential loops may stage topology when every repeated read is pending-safe.
 pub(crate) fn loop_effect(steps: &[Box<dyn Step>]) -> AtomicStepEffect {
-    composed_effect(steps, true)
+    composed_effect(steps)
 }
 
-fn composed_effect(steps: &[Box<dyn Step>], topology: bool) -> AtomicStepEffect {
+fn composed_effect(steps: &[Box<dyn Step>]) -> AtomicStepEffect {
     let mut result = AtomicStepEffect::ImmutableInputs;
     for step in steps {
         match step.atomic_effect() {
             AtomicStepEffect::Unsupported => return AtomicStepEffect::Unsupported,
             AtomicStepEffect::Topology => {
-                if !topology || result == AtomicStepEffect::Properties {
+                if result == AtomicStepEffect::Properties {
                     return AtomicStepEffect::Unsupported;
                 }
                 result = AtomicStepEffect::Topology;
@@ -94,12 +101,13 @@ fn composed_effect(steps: &[Box<dyn Step>], topology: bool) -> AtomicStepEffect 
     result
 }
 
-/// One fixed selected execution frame. All levels of the step interpreter use
-/// the same pending-read refresh boundary rather than holding stale loop pins.
+/// One selected execution frame. Working child authority stays separate from
+/// immutable read pins; nested interpreters share the pending-read boundary.
 pub(crate) struct StepExecutor<'a> {
     source: ExecutionSource<'a>,
     history: Option<&'a crate::api::graph::snapshot::RetainedTemporalRead>,
     fixed: bool,
+    frame: Option<usize>,
 }
 enum ExecutionSource<'a> {
     Memory {
@@ -120,6 +128,7 @@ impl<'a> StepExecutor<'a> {
     pub(crate) fn for_frame(base: &'a Subgraph, fixed: bool) -> Self {
         Self {
             history: None,
+            frame: None,
             source: ExecutionSource::Memory {
                 base,
                 pending: None,
@@ -130,6 +139,7 @@ impl<'a> StepExecutor<'a> {
     pub(crate) fn detached(allocation: (usize, usize), base: &'a crate::GraphView) -> Self {
         Self {
             history: None,
+            frame: None,
             source: ExecutionSource::Detached {
                 allocation,
                 base,
@@ -146,6 +156,7 @@ impl<'a> StepExecutor<'a> {
     ) -> Self {
         Self {
             history: None,
+            frame: None,
             source: ExecutionSource::Detached {
                 allocation,
                 base,
@@ -154,6 +165,10 @@ impl<'a> StepExecutor<'a> {
             },
             fixed: true,
         }
+    }
+    pub(crate) fn with_frame(mut self, frame: Option<usize>) -> Self {
+        self.frame = frame;
+        self
     }
     pub(crate) fn with_history(
         mut self,
@@ -203,6 +218,31 @@ impl<'a> StepExecutor<'a> {
         kernel: Option<&dyn super::read_scope::ReadStep>,
         legacy: Option<&dyn Step>,
     ) -> Result<()> {
+        let prior = ctx
+            .property_batch
+            .as_ref()
+            .and_then(|batch| batch.active_frame());
+        if let Some(frame) = self.frame {
+            if let Some(batch) = ctx.property_batch.as_mut() {
+                batch.replace_frame(Some(frame));
+            }
+        }
+        let result = self.apply_scoped(ctx, variables, id, effect, kernel, legacy);
+        if let Some(batch) = ctx.property_batch.as_mut() {
+            batch.replace_frame(prior);
+        }
+        result
+    }
+
+    fn apply_scoped(
+        &mut self,
+        ctx: &mut Context,
+        variables: &mut StepVariables,
+        id: &str,
+        effect: AtomicStepEffect,
+        kernel: Option<&dyn super::read_scope::ReadStep>,
+        legacy: Option<&dyn Step>,
+    ) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("step execution cancelled"));
         }
@@ -216,7 +256,13 @@ impl<'a> StepExecutor<'a> {
                 ));
             }
         }
-        if self.fixed && effect == AtomicStepEffect::Topology {
+        if self.fixed
+            && effect == AtomicStepEffect::Topology
+            && ctx
+                .property_batch
+                .as_ref()
+                .is_none_or(|batch| batch.active_frame().is_none())
+        {
             return Err(anyhow!(
                 "Topology mutation is not supported in a fixed child execution frame"
             ));
@@ -226,7 +272,8 @@ impl<'a> StepExecutor<'a> {
             AtomicStepEffect::PendingProperties
                 | AtomicStepEffect::PendingSelections
                 | AtomicStepEffect::StagedProperties
-        );
+        ) || (effect == AtomicStepEffect::Topology
+            && kernel.is_some_and(|kernel| kernel.needs_working_topology()));
         match &mut self.source {
             ExecutionSource::Memory { base, pending } => {
                 let base = *base;
@@ -422,6 +469,12 @@ pub trait Step: Send + Sync {
     /// Custom/unsupported steps reject before an atomic run executes any step.
     fn supports_atomic_properties(&self) -> bool {
         false
+    }
+
+    /// Native compatibility with invocation-local working child authority.
+    #[doc(hidden)]
+    fn supports_child_topology(&self) -> bool {
+        self.read_kernel().is_some()
     }
 
     fn id(&self) -> &'static str;

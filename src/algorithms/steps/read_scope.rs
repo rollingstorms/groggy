@@ -20,6 +20,11 @@ pub(crate) mod sealed {
 /// the portable guarantee independent of custom callbacks' effect declarations.
 #[doc(hidden)]
 pub trait ReadStep: sealed::Sealed + Send + Sync {
+    /// Creation-only kernels use allocation authority and need no selected read.
+    /// Other topology kernels validate against refreshed working membership.
+    fn needs_working_topology(&self) -> bool {
+        true
+    }
     fn needs_retained_history(&self) -> bool {
         false
     }
@@ -388,43 +393,82 @@ impl<'a> ReadStepScope<'a> {
         Ok(value)
     }
 
-    /// Build a fixed frame from checked root authority, including provisional IDs.
-    /// It reads pending values; a selector's historical values never replace writes.
+    /// Build a child from checked selection authority, including provisional IDs.
+    /// Working membership grows only with subtree creations; read pins stay fixed.
     pub(crate) fn with_child_executor<T>(
         &self,
         ctx: &mut Context,
         part: &SelectionPart,
+        topology: bool,
         run: impl FnOnce(&mut Context, super::core::StepExecutor<'_>, &mut StepVariables) -> Result<T>,
-    ) -> Result<T> {
+    ) -> Result<(T, Option<usize>)> {
         let mut variables = StepVariables::default();
+        let working = topology
+            || ctx
+                .property_batch
+                .as_ref()
+                .is_some_and(|b| b.active_frame().is_some());
         match &self.source {
             Source::Memory(parent) => {
-                let frame = Subgraph::new(
-                    parent.graph(),
-                    part.nodes.as_ref().clone(),
-                    part.edges.as_ref().clone(),
-                    "for_each frame".into(),
-                );
-                run(
+                let (frame, authority) = if working {
+                    let batch = ctx.property_batch.as_mut().ok_or_else(|| {
+                        anyhow!("child topology requires persistent atomic execution")
+                    })?;
+                    let base = batch.accepted_base(parent)?;
+                    let authority =
+                        batch.begin_child_frame(&base, part.nodes.clone(), part.edges.clone())?;
+                    let view = batch.capture_child_frame(&base, authority)?;
+                    (
+                        Subgraph::from_frozen_view(
+                            parent.graph(),
+                            view,
+                            "working child frame".into(),
+                        ),
+                        Some(authority),
+                    )
+                } else {
+                    (
+                        Subgraph::new(
+                            parent.graph(),
+                            part.nodes.as_ref().clone(),
+                            part.edges.as_ref().clone(),
+                            "for_each frame".into(),
+                        ),
+                        None,
+                    )
+                };
+                let result = run(
                     ctx,
-                    super::core::StepExecutor::for_frame(&frame, true),
+                    super::core::StepExecutor::for_frame(&frame, true).with_frame(authority),
                     &mut variables,
-                )
+                )?;
+                Ok((result, authority))
             }
             Source::Detached {
                 allocation, base, ..
             } => {
-                let frame = ctx
+                let batch = ctx
                     .property_batch
                     .as_mut()
-                    .ok_or_else(|| anyhow!("missing atomic execution scope"))?
-                    .capture_membership(base, &part.nodes, &part.edges, true)?;
-                run(
+                    .ok_or_else(|| anyhow!("missing atomic execution scope"))?;
+                let authority = if working {
+                    Some(batch.begin_child_frame(base, part.nodes.clone(), part.edges.clone())?)
+                } else {
+                    None
+                };
+                let frame = if let Some(authority) = authority {
+                    batch.capture_child_frame(base, authority)?
+                } else {
+                    batch.capture_membership(base, &part.nodes, &part.edges, true)?
+                };
+                let result = run(
                     ctx,
                     super::core::StepExecutor::detached_fixed(*allocation, base, &frame)
+                        .with_frame(authority)
                         .with_history(self.history),
                     &mut variables,
-                )
+                )?;
+                Ok((result, authority))
             }
         }
     }

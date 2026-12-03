@@ -117,7 +117,7 @@ fn repeated_removal_is_not_silently_ignored_and_failed_allocations_are_reusable(
 }
 
 #[test]
-fn zero_iteration_root_topology_is_noop_but_fixed_child_topology_stays_guarded() {
+fn zero_iteration_topology_is_noop_in_both_root_and_working_children() {
     let owner = fixture();
     let head = owner.borrow().current_state_id();
     pipeline(json!([{"id":"iter.loop","params":{"iterations":0,"body":body()}}]))
@@ -125,16 +125,18 @@ fn zero_iteration_root_topology_is_noop_but_fixed_child_topology_stays_guarded()
         .run(&mut Context::new(), scope(&owner))
         .unwrap();
     assert_eq!(owner.borrow().current_state_id(), head);
-    assert!(pipeline(json!([
+    pipeline(json!([
         {"id":"graph.add_nodes","params":{"count":1,"output":"new"}},
         {"id":"sample.iterate_nodes","params":{"target":"seeds"}},
         {"id":"sample.for_each","params":{"source":"seeds","target":"out","body":[
             {"id":"iter.loop","params":{"iterations":0,"body":body()}}
         ]}}
     ]))
-    .is_err());
-    assert_eq!(owner.borrow().current_state_id(), head);
-    assert_eq!(owner.borrow_mut().add_node().unwrap(), 2);
+    .unwrap()
+    .run(&mut Context::new(), scope(&owner))
+    .unwrap();
+    assert_eq!(owner.borrow().current_state_id(), head + 1);
+    assert_eq!(owner.borrow_mut().add_node().unwrap(), 3);
 }
 
 #[test]

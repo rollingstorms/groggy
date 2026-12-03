@@ -3,8 +3,9 @@
 `sample.for_each` maps a body over an ordered selector array. Each item gets fresh
 variables and the input selector as its scope. Body-local variables do not capture
 outer variables. Nested bodies share the enclosing property staging context.
-The step is certified for property-atomic algorithms/loops exactly when **every**
-descendant step is certified, including when there are no input items.
+The step is certified for atomic algorithms/loops exactly when **every**
+descendant step is certified, including when there are no input items. Supported
+native topology effects also share the enclosing checked batch.
 
 ## Child selectors: flatten, empty, fallback
 
@@ -30,8 +31,11 @@ assert [sorted(sample.node_ids) for sample in samples] == [[0], [1], [1], [2], [
 
 All input selectors validate before any body runs. Inputs must share the owner
 and stay within the invocation selection with valid endpoint closure. Each child
-output must stay within that child's selector, not merely the larger outer
-selection. Revalidate child liveness/topology after the body before installation.
+output must stay within that child's working authority: its original surviving
+members plus creations in its execution subtree. Sibling creations do not enter
+implicitly. Required child inputs are rechecked just before that child starts;
+invalidating a later child's required input rejects the whole atomic operation.
+Previously returned immutable read pins remain readable after permitted removal.
 Python results retain immutable value pins. Atomic collection pass-through keeps
 its original pin; explicitly emit a new selection after writes to capture refreshed
 values. Low-level non-atomic Rust selectors retain their compatibility behavior.
@@ -128,3 +132,54 @@ same coordinator and validates final output before accepting. Standalone
 `sampler.run_durable(store)` uses the detached executor and preserves individual
 child captures; see [durable sampler results](builder-subgraph-sampling.md#standalone-durable-samplers).
 Wider optimizer/frontend metadata and remaining custom effects stay open.
+
+## Working child topology
+
+Native creation, accepted-entity removal and accepted-edge endpoint revision now
+work in ordinary nested loops/foreach on memory and durable backends. A parent
+sees creations in its subtree; a sibling sees them only through an explicit later
+selection that its parent authorizes. Explicit `{"added": position}` references
+keep their batch-global positions and must be visible in the current child.
+Numeric IDs still identify accepted entities; they do not guess provisional IDs.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from groggy import DurableGraph, Graph, GraphBatch
+from groggy.builder.legacy_compat import BuiltSampler
+
+def native_step(kind, **params):
+    return {"id": kind, "params": params}
+
+working = Graph()
+initial = GraphBatch(effective_at=0)
+initial.add_node()
+initial.add_node()
+working.writer().apply_batch(initial)
+scoped = BuiltSampler.from_native_steps("working children", [
+    native_step("sample.iterate_nodes", target="seeds"),
+    native_step("sample.for_each", source="seeds", target="__sample_output__", body=[
+        native_step("graph.add_nodes", count=1, output="new", effective_at=10),
+        native_step("sample.iterate_nodes", target="fresh"),
+        native_step("sample.emit_subgraphs", source="fresh", target="__sample_output__", mode="unified", induced=True),
+    ]),
+], atomic=True)
+with TemporaryDirectory() as folder:
+    durable = DurableGraph.create_from_graph(Path(folder) / "graph", working)
+    head = durable.current_state_id
+    memory = working.view().sample(scoped)
+    captured = scoped.run_durable(durable)
+    assert [part.node_ids.to_list() for part in memory] == [[0, 2], [1, 3]]
+    assert [part.node_ids for part in captured] == [[0, 2], [1, 3]]
+    assert durable.current_state_id == head + 1
+    durable.close()
+assert captured[0].node_ids == [0, 2]
+```
+
+Creation attribution is transient and stored as compact ranges; completed child
+metadata is reclaimed. This adds no persistent entity ownership or read-view
+mutability. Provisional entity removal/revision, duplicate structural edits and
+property writes to entities removed in the same batch retain the canonical batch's
+existing guards. Unported/custom containers remain explicit unsupported cases.
+Changing topology invalidates prepared geometry; these APIs make no constant-time
+reconstruction or production-scale performance promise.
