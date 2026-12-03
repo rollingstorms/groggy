@@ -1,0 +1,238 @@
+{
+  "date": "2026-12-03",
+  "scope": "Final combined-source ordinary public-builder readonly alias control; valid equal results before/after. Corrupt source-mutation results have no valid old/new performance comparison.",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "helper": "benches/builder_alias_capture.py",
+  "helper_sha256": "ab64893e0fdb36fdf9a95dd4438c59ca96da57fe0fc6efaf8a1befcfdbe5b1f8",
+  "helper_source": "\"\"\"Bounded public-builder cost of real immutable aliases versus name substitution.\"\"\"\n\nimport argparse\nimport json\nimport statistics\nimport time\nfrom pathlib import Path\n\nimport groggy\nfrom groggy import Graph, Pipeline\nfrom groggy.builder import AlgorithmBuilder\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"output\", type=Path)\n    args = parser.parse_args()\n    if args.output.exists():\n        parser.error(\"Output already exists\")\n    cases = []\n    for count in (1000, 10000):\n        for aliases in (1, 100):\n            samples = []\n            for sample in range(7):\n                graph = Graph()\n                graph.add_nodes(count)\n                builder = AlgorithmBuilder(\"alias cost\")\n                value = builder.init_nodes(7)\n                for index in range(aliases):\n                    value = builder.var(\"saved_\" + str(index), value)\n                builder.attach_as(\"answer\", value)\n                pipeline = Pipeline([builder.build(atomic=True)])\n                selected = graph.view()\n                head = graph.current_state_id\n                started = time.perf_counter_ns()\n                pipeline.run(selected, persist=True, atomic=True)\n                elapsed = time.perf_counter_ns() - started\n                assert graph.current_state_id == head + 1\n                assert all(graph.get_node_attr(i, \"answer\") == 7 for i in range(count))\n                if sample >= 2:\n                    samples.append(elapsed)\n            cases.append(\n                {\n                    \"nodes\": count,\n                    \"aliases\": aliases,\n                    \"samples_ns\": samples,\n                    \"median_ns\": statistics.median(samples),\n                }\n            )\n    args.output.write_text(\n        json.dumps(\n            {\n                \"package\": str(Path(groggy.__file__).resolve()),\n                \"scope\": \"One connected atomic public Pipeline.run over fresh isolated nodes. Pure readonly aliases have valid equal results before/after; source-mutation corruption is tested separately. Two warmups and five timed samples per case. Includes handle construction/marshalling/native work/one memory acceptance; excludes owner, builder and source preparation, every-result and one-acceptance checks. No allocator/RSS or production performance claim.\",\n                \"cases\": cases,\n            },\n            indent=2,\n        )\n        + \"\\n\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "measurement_boundary": "Primary quiet pair ran sequentially after qualification, wheel builds and the standalone Rust audit probe ended. Fresh owners/programs; two warmups and five timed calls per case, eight cases / 40 primary timed samples. Includes marshalling/native work/memory acceptance; excludes setup/compilation/all-result/one-acceptance assertions. Machine otherwise unisolated. Retained preliminary pair may overlap the audit probe and is not used as quiet evidence. No general speed/no-regression, allocator/RSS or production guarantee.",
+  "before": {
+    "runtime": "3ca53eae341cfd799de2e2232ac69e7b8feef905",
+    "wheel_sha256": "f619657a14007d5c2106b349e5b2266ef5afff76bbb93361772e6eab7965c641",
+    "production_source_tree_sha256": "08ac38b87b93da11c34cd169a1e0919b00431b272aa12538c6fcfcc59b0790ab",
+    "results": {
+      "package": "/private/tmp/groggy-endpoint-payload-package/groggy/__init__.py",
+      "scope": "One connected atomic public Pipeline.run over fresh isolated nodes. Pure readonly aliases have valid equal results before/after; source-mutation corruption is tested separately. Two warmups and five timed samples per case. Includes handle construction/marshalling/native work/one memory acceptance; excludes owner, builder and source preparation, every-result and one-acceptance checks. No allocator/RSS or production performance claim.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "aliases": 1,
+          "samples_ns": [
+            1659250,
+            1740250,
+            2113208,
+            1740959,
+            1706709
+          ],
+          "median_ns": 1740250
+        },
+        {
+          "nodes": 1000,
+          "aliases": 100,
+          "samples_ns": [
+            1775041,
+            1738167,
+            1782000,
+            1702500,
+            1694625
+          ],
+          "median_ns": 1738167
+        },
+        {
+          "nodes": 10000,
+          "aliases": 1,
+          "samples_ns": [
+            14684708,
+            17970167,
+            18073250,
+            18393750,
+            18398584
+          ],
+          "median_ns": 18073250
+        },
+        {
+          "nodes": 10000,
+          "aliases": 100,
+          "samples_ns": [
+            18478375,
+            19387917,
+            14980750,
+            13933459,
+            18801583
+          ],
+          "median_ns": 18478375
+        }
+      ]
+    }
+  },
+  "after": {
+    "runtime": "462b3ae392647f58b1e07d3b87ad842d4b5f46a4",
+    "wheel_sha256": "4423a2b15ed5ae724defc234c360065187c540142cf5396850a34d69abee6dae",
+    "production_source_tree_sha256": "b9194ade80633be77510d252d4ef04e5c12c3a04ea4dbaf6a89468b5053ee90f",
+    "results": {
+      "package": "/private/tmp/groggy-builder-child-alias-package/groggy/__init__.py",
+      "scope": "One connected atomic public Pipeline.run over fresh isolated nodes. Pure readonly aliases have valid equal results before/after; source-mutation corruption is tested separately. Two warmups and five timed samples per case. Includes handle construction/marshalling/native work/one memory acceptance; excludes owner, builder and source preparation, every-result and one-acceptance checks. No allocator/RSS or production performance claim.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "aliases": 1,
+          "samples_ns": [
+            1395250,
+            1371583,
+            1377000,
+            1393708,
+            1387458
+          ],
+          "median_ns": 1387458
+        },
+        {
+          "nodes": 1000,
+          "aliases": 100,
+          "samples_ns": [
+            1719917,
+            1686333,
+            1713750,
+            1820666,
+            2133041
+          ],
+          "median_ns": 1719917
+        },
+        {
+          "nodes": 10000,
+          "aliases": 1,
+          "samples_ns": [
+            15441875,
+            17944708,
+            17853958,
+            17604750,
+            14008667
+          ],
+          "median_ns": 17604750
+        },
+        {
+          "nodes": 10000,
+          "aliases": 100,
+          "samples_ns": [
+            18796583,
+            17552750,
+            14250875,
+            19075833,
+            18003791
+          ],
+          "median_ns": 18003791
+        }
+      ]
+    }
+  },
+  "preliminary": {
+    "before": {
+      "package": "/private/tmp/groggy-endpoint-payload-package/groggy/__init__.py",
+      "scope": "One connected atomic public Pipeline.run over fresh isolated nodes. Pure readonly aliases have valid equal results before/after; source-mutation corruption is tested separately. Two warmups and five timed samples per case. Includes handle construction/marshalling/native work/one memory acceptance; excludes owner, builder and source preparation, every-result and one-acceptance checks. No allocator/RSS or production performance claim.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "aliases": 1,
+          "samples_ns": [
+            1349709,
+            1364875,
+            1365500,
+            1369333,
+            1390000
+          ],
+          "median_ns": 1365500
+        },
+        {
+          "nodes": 1000,
+          "aliases": 100,
+          "samples_ns": [
+            1417458,
+            1449375,
+            1411959,
+            1420667,
+            1426166
+          ],
+          "median_ns": 1420667
+        },
+        {
+          "nodes": 10000,
+          "aliases": 1,
+          "samples_ns": [
+            14017833,
+            16847292,
+            18059292,
+            14092792,
+            17129042
+          ],
+          "median_ns": 16847292
+        },
+        {
+          "nodes": 10000,
+          "aliases": 100,
+          "samples_ns": [
+            14928792,
+            14467584,
+            17615417,
+            17549000,
+            18226500
+          ],
+          "median_ns": 17549000
+        }
+      ]
+    },
+    "after": {
+      "package": "/private/tmp/groggy-builder-child-alias-package/groggy/__init__.py",
+      "scope": "One connected atomic public Pipeline.run over fresh isolated nodes. Pure readonly aliases have valid equal results before/after; source-mutation corruption is tested separately. Two warmups and five timed samples per case. Includes handle construction/marshalling/native work/one memory acceptance; excludes owner, builder and source preparation, every-result and one-acceptance checks. No allocator/RSS or production performance claim.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "aliases": 1,
+          "samples_ns": [
+            1449000,
+            1458291,
+            1449083,
+            1476500,
+            1426667
+          ],
+          "median_ns": 1449083
+        },
+        {
+          "nodes": 1000,
+          "aliases": 100,
+          "samples_ns": [
+            1719416,
+            1699500,
+            2072667,
+            1774459,
+            1826250
+          ],
+          "median_ns": 1774459
+        },
+        {
+          "nodes": 10000,
+          "aliases": 1,
+          "samples_ns": [
+            14816666,
+            18004334,
+            17272916,
+            15077000,
+            17940500
+          ],
+          "median_ns": 17272916
+        },
+        {
+          "nodes": 10000,
+          "aliases": 100,
+          "samples_ns": [
+            18552334,
+            17728333,
+            18399625,
+            20155334,
+            15229875
+          ],
+          "median_ns": 18399625
+        }
+      ]
+    }
+  }
+}

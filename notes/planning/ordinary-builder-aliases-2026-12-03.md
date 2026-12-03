@@ -69,3 +69,24 @@ Eight additional memory/durable, IR/legacy and nested-loop fixtures verify saved
 child values, single acceptance, immutable emissions and recovery. This completes
 the same finite facade task; no new stable row is added. Final combined-source
 qualification supersedes the earlier root-only facade evidence above.
+
+### Final combined-source qualification
+
+Source **462b3ae3** passes **4,271 packaged Python tests** (one skipped, 23
+established warnings), **313 executable examples**, Python 3.8 syntax and all
+**501 source / 62 packaged-file** checks. Its 439 Rust sources and Cargo inputs
+remain identical to the **1,750-test** native qualification, strict Clippy and
+serial crash-recovery source. [Final local receipt](../benchmarks/builder-child-alias-local-qualification-2026-12-03.json)
+and [final wheel receipt](../benchmarks/builder-child-alias-wheel-qualification-2026-12-03.json).
+Intermediate matrices 47166710317 and 47168385317 were cancelled as superseded;
+their partial successes are not credited as complete platform qualification.
+Final combined-source CI is recorded separately. No publication.
+
+[Final bounded control](../benchmarks/builder-child-alias-performance-2026-12-03.json)
+retains the helper, both qualified wheels, every sample and an uncredited
+preliminary pair that may overlap the Rust audit probe. The primary quiet pair
+ran after that probe and all local jobs ended: 1k nodes / 1 and 100 aliases,
+**1.74→1.39 / 1.74→1.72 ms**; 10k nodes / 1 and 100 aliases,
+**18.07→17.61 / 18.48→18.00 ms**. Timings varied across repeated runs, including
+the earlier root-only measurements above. No speedup or unchanged-cost claim
+follows; real bindings still perform lookup/validation and retain shared values.

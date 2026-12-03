@@ -181,3 +181,9 @@ checks. All 439 Rust files/Cargo inputs match the 1,750-test native qualificatio
 Bounded readonly alias costs and existing optimizer guard are explicit. Broader
 public/alternate-plan, custom/streaming, liveness/domain and A14/A15 requirements
 remain in existing parents. Inventory remains 218 / 50; no new stable row.
+
+The child-body follow-up at **462b3ae3** also shares loop/foreach alias lowering,
+retires the obsolete no-op branch and passes **4,271 Python / 313 examples**.
+Native sources and their 1,750-test qualification are unchanged. Final combined
+artifact/source receipts and readonly controls are linked in the facade closeout.
+Intermediate matrices were cancelled as superseded; final CI follows separately.
