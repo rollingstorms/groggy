@@ -102,8 +102,38 @@ assert graph.get_node_attr(nodes[0], "community") != graph.get_node_attr(nodes[3
 
 The edge-instance CSR and work buffers use O(V+E) additional memory. Recomputing all-source betweenness after each removal is expensive; this remains a small-graph algorithm and no throughput improvement is claimed. Tests include an independent exhaustive edge-path score reference before/after removals, parallel bridges, original-graph modularity, reversed stored orientations, loops, isolates, empty/singleton graphs, invalid input, numerical failures and cancellation. See `src/algorithms/community/girvan_newman_paths.rs`, `tests/girvan_newman_validation.rs` and `tests/test_girvan_newman_validation.py`.
 
+## Public Rust path helpers
+
+`groggy::algorithms::pathfinding::utils` offers checked convenience functions:
+
+| Function | Contract |
+| --- | --- |
+| `try_bfs_layers(&subgraph, source)` | Captured hop distances; invalid source or stale live selection returns `GraphError`. |
+| `try_dijkstra(&subgraph, source, callback)` | Captures topology before calling the callback, checks all selected adjacency weights (including unreachable components), and rejects negative/nonfinite weights and distance overflow. |
+| `try_collect_edge_weights(&subgraph, &attribute)` | Captured scalar weights, missing-as-one, minimum parallel weights and both orientations for undirected selections; invalid values return `GraphError`. |
+
+Frozen Subgraphs retain their captured topology and values after owner changes or
+deactivation. Live selections capture their current state and reject stale members.
+These helpers publish no mutation. Callback weights remain caller-supplied values;
+the helper pins topology, not state read by arbitrary callback code. The callback
+runs once per selected adjacency occurrence before shortest-path traversal.
+
+Existing `bfs_layers`, `dijkstra` and `collect_edge_weights` retain their map return
+types. The traversal helpers return an empty map on failure instead of partial or
+phantom results; use the checked functions when failure must be distinguishable.
+The compatibility collector keeps its stored-orientation and omit-absent/nonnumeric
+behavior, now reads captured values and decodes compact integers. Parallel pairs
+resolve deterministically to the greatest edge ID; use the checked collector for
+minimum-weight Dijkstra semantics. The compatibility collector itself does not
+validate negative/nonfinite numeric values.
+
+Preparing a helper call validates/captures its selection and prepares the required
+algorithm input. Repeated analysis should retain `view.algorithm_input()` explicitly
+to reuse prepared topology. Raw CSR buffer utilities have separate caller-supplied
+index/buffer/weight preconditions and are not covered by this checked Subgraph API.
+
 ## Remaining audit
 
-These fixes do not complete all graph algorithms. Girvan–Newman has an explicit supported domain. Bounded Louvain/Leiden multilevel work is documented in [community modularity](community-modularity.md), with remaining limits made explicit. Other repaired algorithms have dedicated API documents; this does not certify every caller or input domain. Low-level callback-based Dijkstra utilities retain their existing signatures and require callers to supply valid nonnegative finite weights. Broader max-path/heuristic options, filters, cancellation, pinned view ownership, and algorithm-specific directed/weight definitions remain items 21/26/28/30. Algorithm persistence remains the legacy manual-grouping API, not a newly durable mutation boundary.
+These fixes do not complete all graph algorithms. Girvan–Newman has an explicit supported domain. Bounded Louvain/Leiden multilevel work is documented in [community modularity](community-modularity.md), with remaining limits made explicit. Other repaired algorithms have dedicated API documents; this does not certify every caller or input domain. Public Subgraph convenience helpers now have checked alternatives as described above; raw CSR buffer routines retain caller-supplied preconditions. Broader max-path/heuristic options, filters, cancellation, pinned view ownership, and algorithm-specific directed/weight definitions remain items 21/26/28/30. Algorithm persistence remains the legacy manual-grouping API, not a newly durable mutation boundary.
 
 Tests cover live/dead endpoints, invalid/missing/zero/compact weights, reverse traversal, parallel minima, tiny-cost improvements, output range rejection, and direct distances compared with an independent Floyd-Warshall fixture. Python tests exercise the same public graph entry points. NetworkX was not available in the current test environment; no external graph backend comparison is claimed by this slice.

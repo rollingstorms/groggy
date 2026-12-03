@@ -2,6 +2,7 @@ use std::collections::BinaryHeap;
 use std::collections::HashMap;
 use std::collections::VecDeque;
 
+#[cfg(test)]
 use rustc_hash::FxHashMap;
 
 use crate::state::topology::Csr;
@@ -10,11 +11,13 @@ use crate::traits::SubgraphOperations;
 use crate::types::{AttrName, AttrValue, NodeId};
 
 /// Efficient NodeId → dense index mapper (used by CSR-optimized functions)
+#[cfg(test)]
 enum NodeIndexer {
     Dense { min_id: NodeId, indices: Vec<u32> },
     Sparse(FxHashMap<NodeId, usize>),
 }
 
+#[cfg(test)]
 impl NodeIndexer {
     fn new(nodes: &[NodeId]) -> Self {
         if nodes.is_empty() {
@@ -61,177 +64,76 @@ impl NodeIndexer {
     }
 }
 
+/// Reachable hop distances over one captured selection.
+/// Invalid or inactive selections and out-of-selection sources return an error.
+pub fn try_bfs_layers(
+    subgraph: &Subgraph,
+    source: NodeId,
+) -> crate::GraphResult<HashMap<NodeId, usize>> {
+    subgraph
+        .pin_view()?
+        .bfs_distances(source)?
+        .into_iter()
+        .map(|(node, distance)| {
+            usize::try_from(distance)
+                .map(|distance| (node, distance))
+                .map_err(|_| crate::GraphError::InvalidInput("BFS distance overflow".into()))
+        })
+        .collect()
+}
+
+/// Compatibility helper: returns an empty map on invalid input, never partial results.
+/// Use [`try_bfs_layers`] to distinguish failure from an empty result.
 pub fn bfs_layers(subgraph: &Subgraph, source: NodeId) -> HashMap<NodeId, usize> {
-    // Try CSR path first for optimal performance
-    let add_reverse = subgraph.graph().borrow().is_undirected();
-    if let Some(csr) = subgraph.csr_cache_get(add_reverse) {
-        let nodes = subgraph.ordered_nodes();
-        let indexer = NodeIndexer::new(&nodes);
-
-        if let Some(source_idx) = indexer.get(source) {
-            let n = nodes.len();
-            let mut distances = vec![usize::MAX; n];
-            let mut queue = VecDeque::with_capacity(n);
-
-            // BFS using CSR
-            distances[source_idx] = 0;
-            queue.push_back(source_idx);
-
-            while let Some(u) = queue.pop_front() {
-                let current_dist = distances[u];
-                for &v in csr.neighbors(u) {
-                    if distances[v] == usize::MAX {
-                        distances[v] = current_dist + 1;
-                        queue.push_back(v);
-                    }
-                }
-            }
-
-            // Convert to HashMap
-            let mut result = HashMap::new();
-            for (i, &node) in nodes.iter().enumerate() {
-                if distances[i] != usize::MAX {
-                    result.insert(node, distances[i]);
-                }
-            }
-            return result;
-        }
-    }
-
-    // Fallback to trait-based implementation
-    let mut dist = HashMap::new();
-    let mut queue = VecDeque::new();
-    dist.insert(source, 0);
-    queue.push_back(source);
-
-    while let Some(node) = queue.pop_front() {
-        if let Ok(neighbors) = subgraph.neighbors(node) {
-            for neighbor in neighbors {
-                if !dist.contains_key(&neighbor) {
-                    dist.insert(neighbor, dist[&node] + 1);
-                    queue.push_back(neighbor);
-                }
-            }
-        }
-    }
-
-    dist
+    try_bfs_layers(subgraph, source).unwrap_or_default()
 }
 
-#[derive(Copy, Clone, Debug)]
-struct State {
-    pub cost: f64,
-    pub node: NodeId,
-}
-
-impl Eq for State {}
-
-impl PartialEq for State {
-    fn eq(&self, other: &Self) -> bool {
-        self.node == other.node && self.cost.total_cmp(&other.cost).is_eq()
-    }
-}
-
-impl Ord for State {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        other
-            .cost
-            .total_cmp(&self.cost)
-            .then_with(|| self.node.cmp(&other.node))
-    }
-}
-
-impl PartialOrd for State {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-pub fn dijkstra<SF>(subgraph: &Subgraph, source: NodeId, mut weight_fn: SF) -> HashMap<NodeId, f64>
+/// Checked callback-weighted distances over one captured selection.
+/// The callback is evaluated once per selected adjacency occurrence, including
+/// unreachable components. All weights must be finite and nonnegative; parallel
+/// occurrences use their minimum weight. Distance overflow fails the whole call.
+/// Callback values are caller-owned; graph topology is pinned before invocation.
+pub fn try_dijkstra<SF>(
+    subgraph: &Subgraph,
+    source: NodeId,
+    mut weight_fn: SF,
+) -> crate::GraphResult<HashMap<NodeId, f64>>
 where
     SF: FnMut(NodeId, NodeId) -> f64,
 {
-    // Try CSR path first for optimal performance
-    let add_reverse = subgraph.graph().borrow().is_undirected();
-    if let Some(csr) = subgraph.csr_cache_get(add_reverse) {
-        let nodes = subgraph.ordered_nodes();
-        let indexer = NodeIndexer::new(&nodes);
-
-        if let Some(source_idx) = indexer.get(source) {
-            let n = nodes.len();
-            let mut distances = vec![f64::INFINITY; n];
-            let mut heap = BinaryHeap::with_capacity(n);
-
-            // Dijkstra using CSR
-            distances[source_idx] = 0.0;
-            heap.push(DijkstraState {
-                cost: 0.0,
-                node_idx: source_idx,
-            });
-
-            while let Some(DijkstraState { cost, node_idx: u }) = heap.pop() {
-                if cost > distances[u] {
-                    continue;
-                }
-
-                let u_id = nodes[u];
-                for &v in csr.neighbors(u) {
-                    let v_id = nodes[v];
-                    let weight = weight_fn(u_id, v_id);
-                    let next_cost = cost + weight;
-
-                    if next_cost < distances[v] {
-                        distances[v] = next_cost;
-                        heap.push(DijkstraState {
-                            cost: next_cost,
-                            node_idx: v,
-                        });
-                    }
-                }
+    let input = subgraph.pin_view()?.algorithm_input()?;
+    let nodes = input.node_ids();
+    let source_index = nodes
+        .binary_search(&source)
+        .map_err(|_| crate::GraphError::node_not_found(source, "Dijkstra selected subgraph"))?;
+    let mut weights: HashMap<_, f64> = HashMap::new();
+    for (row, &u) in nodes.iter().enumerate() {
+        for &neighbor in input.csr().neighbors(row) {
+            let v = nodes[neighbor];
+            let weight = weight_fn(u, v);
+            if !weight.is_finite() || weight < 0.0 {
+                return Err(crate::GraphError::InvalidInput(format!(
+                    "Dijkstra weight for ({u}, {v}) must be finite and nonnegative"
+                )));
             }
-
-            // Convert to HashMap
-            let mut result = HashMap::new();
-            for (i, &node) in nodes.iter().enumerate() {
-                if distances[i] < f64::INFINITY {
-                    result.insert(node, distances[i]);
-                }
-            }
-            return result;
+            weights
+                .entry((u, v))
+                .and_modify(|old| *old = old.min(weight))
+                .or_insert(weight);
         }
     }
+    super::dijkstra::distances(|| false, input.csr(), nodes, source_index, &weights)
+        .map(|rows| rows.into_iter().collect())
+        .map_err(|error| crate::GraphError::InvalidInput(error.to_string()))
+}
 
-    // Fallback to trait-based implementation
-    let mut dist: HashMap<NodeId, f64> = HashMap::new();
-    let mut heap: BinaryHeap<State> = BinaryHeap::new();
-
-    dist.insert(source, 0.0);
-    heap.push(State {
-        cost: 0.0,
-        node: source,
-    });
-
-    while let Some(State { cost, node }) = heap.pop() {
-        if cost > dist[&node] {
-            continue;
-        }
-        if let Ok(neighbors) = subgraph.neighbors(node) {
-            for neighbor in neighbors {
-                let weight = weight_fn(node, neighbor);
-                let next = cost + weight;
-                let best = dist.get(&neighbor).copied().unwrap_or(f64::INFINITY);
-                if next < best {
-                    dist.insert(neighbor, next);
-                    heap.push(State {
-                        cost: next,
-                        node: neighbor,
-                    });
-                }
-            }
-        }
-    }
-
-    dist
+/// Compatibility helper: returns an empty map on invalid input, never partial results.
+/// Use [`try_dijkstra`] for explicit errors, including invalid callback weights.
+pub fn dijkstra<SF>(subgraph: &Subgraph, source: NodeId, weight_fn: SF) -> HashMap<NodeId, f64>
+where
+    SF: FnMut(NodeId, NodeId) -> f64,
+{
+    try_dijkstra(subgraph, source, weight_fn).unwrap_or_default()
 }
 
 /// Validate selected entities and build minimum weights per traversable pair.
@@ -312,24 +214,43 @@ pub(crate) fn checked_dijkstra_weights(
     )
 }
 
+/// Checked Dijkstra weights from captured properties, with minimum parallel
+/// weights and reverse pairs for undirected selections. Missing weights are one;
+/// explicit null, nonnumeric, negative and nonfinite values fail the whole call.
+pub fn try_collect_edge_weights(
+    subgraph: &Subgraph,
+    attr: &AttrName,
+) -> crate::GraphResult<HashMap<(NodeId, NodeId), f64>> {
+    subgraph
+        .pin_view()?
+        .algorithm_input()?
+        .checked_weights(Some(attr.as_str()))
+}
+
+/// Compatibility collector over captured properties. Omits absent/nonnumeric
+/// attributes, keeps stored endpoint orientation and lets the greatest edge ID
+/// win for parallel pairs. Invalid selections return an empty map.
+/// Use [`try_collect_edge_weights`] for checked Dijkstra weight semantics.
 pub fn collect_edge_weights(
     subgraph: &Subgraph,
     attr: &AttrName,
 ) -> HashMap<(NodeId, NodeId), f64> {
-    let graph_ref = subgraph.graph();
-    let graph = graph_ref.borrow();
+    let Ok(view) = subgraph.pin_view() else {
+        return HashMap::new();
+    };
     let mut weights = HashMap::new();
-    for &edge_id in subgraph.edge_set() {
-        if let Ok((u, v)) = graph.edge_endpoints(edge_id) {
-            if let Ok(Some(value)) = graph.get_edge_attr(edge_id, attr) {
-                if let Some(weight) = match value {
-                    AttrValue::Float(f) => Some(f as f64),
-                    AttrValue::Float64(f) => Some(f),
-                    AttrValue::Int(i) => Some(i as f64),
-                    _ => None,
-                } {
-                    weights.insert((u, v), weight);
-                }
+    for edge in view.edge_ids() {
+        if let (Ok(pair), Ok(Some(value))) = (view.edge_endpoints(edge), view.edge_attr(edge, attr))
+        {
+            let weight = match value {
+                AttrValue::Float(value) => Some(f64::from(value)),
+                AttrValue::Float64(value) => Some(value),
+                AttrValue::Int(value) => Some(value as f64),
+                AttrValue::SmallInt(value) => Some(f64::from(value)),
+                _ => None,
+            };
+            if let Some(weight) = weight {
+                weights.insert(pair, weight);
             }
         }
     }

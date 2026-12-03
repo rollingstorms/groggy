@@ -1,0 +1,80 @@
+//! Bounded public-helper preparation cost, not a graph-wide performance claim.
+use groggy::{
+    algorithms::pathfinding::utils::{try_bfs_layers, try_collect_edge_weights, try_dijkstra},
+    subgraphs::Subgraph,
+    types::GraphType,
+    AttrValue, Graph,
+};
+use serde_json::json;
+use std::time::Instant;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut cases = Vec::new();
+    for count in [1_000usize, 10_000] {
+        let mut graph = Graph::new_with_type_manual(GraphType::Directed);
+        let nodes = graph.add_nodes(count)?;
+        for i in 1..count {
+            let edge = graph.add_edge(nodes[i - 1], nodes[i])?;
+            graph.set_edge_attr(edge, "w".into(), AttrValue::Float64(2.))?;
+        }
+        let owner = graph.into_shared();
+        let live = Subgraph::from_nodes(
+            owner.clone(),
+            nodes.iter().copied().collect(),
+            "bench".into(),
+        )?;
+        let view = live.pin_view()?;
+        let frozen = Subgraph::from_frozen_view(owner, view.clone(), "frozen".into());
+        let input = view.algorithm_input()?;
+        for (mode, selection) in [("live", &live), ("frozen", &frozen)] {
+            let mut bfs = Vec::new();
+            let mut dijkstra = Vec::new();
+            let mut weights = Vec::new();
+            let mut prepared = Vec::new();
+            for iteration in 0..7 {
+                let start = Instant::now();
+                let result = try_bfs_layers(selection, nodes[0])?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.len(), count);
+                assert_eq!(result[&nodes[count - 1]], count - 1);
+                if iteration >= 2 {
+                    bfs.push(elapsed);
+                }
+                let start = Instant::now();
+                let result = try_dijkstra(selection, nodes[0], |_, _| 2.)?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.len(), count);
+                assert_eq!(result[&nodes[count - 1]], 2. * (count - 1) as f64);
+                if iteration >= 2 {
+                    dijkstra.push(elapsed);
+                }
+                let start = Instant::now();
+                let result = try_collect_edge_weights(selection, &"w".into())?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.len(), count - 1);
+                assert!(result.values().all(|&weight| weight == 2.));
+                if iteration >= 2 {
+                    weights.push(elapsed);
+                }
+                let start = Instant::now();
+                let result = input.bfs_distances(nodes[0], None)?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.len(), count);
+                assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as i64));
+                if iteration >= 2 {
+                    prepared.push(elapsed);
+                }
+            }
+            cases.push(json!({"nodes":count,"edges":count-1,"mode":mode,"bfs_seconds":bfs,"callback_dijkstra_seconds":dijkstra,"weight_collection_seconds":weights,"reused_prepared_bfs_seconds":prepared}));
+        }
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&json!({
+            "fixture":"directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing",
+            "boundary":"Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.",
+            "cases":cases
+        }))?
+    );
+    Ok(())
+}
