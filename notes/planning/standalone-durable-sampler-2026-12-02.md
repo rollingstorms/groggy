@@ -51,8 +51,12 @@ passed separately from the 1,736 count. See the
 [local receipt](../benchmarks/standalone-durable-sampler-local-qualification-2026-12-02.json)
 and [wheel receipt](../benchmarks/standalone-durable-sampler-wheel-qualification-2026-12-02.json).
 [Manual CI run 47025654629](https://github.com/rollingstorms/groggy/actions/runs/47025654629)
-targets this exact source; platform evidence is recorded separately on completion.
-The previous successful matrix qualifies `5cf26842`, not this newer source.
+passed all 21 qualification jobs, 19 wheels and the source rebuild at this exact
+source. The [verified CI receipt](../benchmarks/standalone-durable-sampler-ci-qualification-2026-12-02.json)
+checks 500 production sources. Maintained Python/docs suites ran on Linux 3.12;
+other wheels ran application/ownership checks and the source rebuild ran isolated
+smoke checks. Publication was skipped. This qualifies `50d70cc6`; later cache
+optimization is qualified separately.
 
 ## Remaining boundaries
 

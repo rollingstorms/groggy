@@ -18,7 +18,11 @@ Source **50d70cc6** passes **1,736 Rust / 4,041 packaged Python tests / 310 exam
 strict Clippy, all source/artifact checks and separate serial crash recovery.
 [Local qualification](notes/benchmarks/standalone-durable-sampler-local-qualification-2026-12-02.json).
 [Manual CI](https://github.com/rollingstorms/groggy/actions/runs/47025654629)
-is qualifying this newer source. Remaining execution priorities are alternate
+passed all 21 qualification jobs, 19 wheels and the source rebuild at this exact
+source; [verified receipt](notes/benchmarks/standalone-durable-sampler-ci-qualification-2026-12-02.json).
+The maintained Python/docs suite ran on Linux 3.12; other wheels ran
+application/ownership checks and source rebuilding ran isolated smoke checks.
+This does not qualify the later cache optimization. Remaining execution priorities are alternate
 frontend/IR lowering and fixed-child/provisional topology. The inventory remains
 **218 checked / 50 open**, including **41 expanded-release rows and nine deferred**.
 The broader overlapping parents remain open; no new stable checklist row is added.
