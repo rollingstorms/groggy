@@ -18,7 +18,10 @@ regressions are complete; unused private traversal skeletons are retired.
 Source **135d48c2** passes **1,758 Rust / 4,271 packaged Python / 313 examples**,
 strict Clippy, serial crash recovery and **500 source / 62 packaged-file** checks.
 [Local receipt](notes/benchmarks/legacy-path-helper-local-qualification-2026-12-03.json).
-Final platform and bounded preparation-cost evidence are recorded separately.
+[Bounded preparation costs](notes/benchmarks/legacy-path-helper-performance-2026-12-03.json)
+are explicit; retaining AlgorithmRead avoids repeated preparation/output work.
+[Final platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
+is in progress at identical production bytes; no full matrix pass yet.
 Expanded scope remains unfinished; fixed inventory stays **218 checked / 50 open**.
 
 ## Current ordinary public-builder aliases — 2026-12-03

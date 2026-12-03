@@ -13,7 +13,7 @@ No new stable checklist row or broader parent closeout.
 - [x] Add exhaustive small-graph and retained-source regressions.
 - [x] Record final-source native, packaged Python and executable-example qualification.
 - [ ] Record final-source platform qualification.
-- [ ] Record bounded public-helper preparation costs.
+- [x] Record bounded public-helper preparation costs.
 
 ## Finished implementation
 
@@ -62,7 +62,32 @@ examples**. All **500 production sources / 62 packaged Python/stub files** match
 pinned source/artifact bytes. No Python production code changed.
 [Local receipt](../benchmarks/legacy-path-helper-local-qualification-2026-12-03.json),
 [wheel receipt](../benchmarks/legacy-path-helper-wheel-qualification-2026-12-03.json).
-Final platform and bounded preparation-cost evidence follow separately. Earlier builder platform qualification is
+[Final platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
+is in progress at the identical production source (workflow head `6ee3c295`).
+No full platform pass is credited before its final receipt. Publication is skipped
+by the manual qualification workflow.
+
+## Bounded preparation costs
+
+[Release benchmark and every sample](../benchmarks/legacy-path-helper-performance-2026-12-03.json)
+uses directed 1k/10k-node chains, two warmups and five samples, with setup and
+correctness assertions outside timing. Median milliseconds:
+
+| Nodes / input | BFS helper | Callback Dijkstra | Weight collection | Retained prepared BFS |
+| --- | ---: | ---: | ---: | ---: |
+| 1,000 live | 0.190 | 0.290 | 0.350 | 0.010 |
+| 1,000 frozen | 0.118 | 0.235 | 0.261 | 0.010 |
+| 10,000 live | 2.083 | 3.073 | 6.755 | 0.097 |
+| 10,000 frozen | 1.386 | 2.410 | 6.149 | 0.087 |
+
+This quantifies the convenience/preparation boundary within the final source.
+Retained prepared BFS also avoids map-output conversion, so the difference does
+not isolate CSR construction alone. The live owner capture is warm because a
+frozen read remains retained. The quiet primary run followed all known local
+jobs; an initial run that could overlap receipt/commit work is retained without
+credit. The computer is otherwise unisolated. No before/after, cold-capture, RSS,
+production-scale or broad regression guarantee is claimed. Repeated analysis can
+explicitly retain AlgorithmRead; helpers do not add another persistent cache. Earlier builder platform qualification is
 separate: run 47170476940 passed all 21 jobs / 19 wheels / 501 source files before
 this native change; it does not qualify this new source.
 

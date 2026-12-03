@@ -11,7 +11,10 @@ Final local gates pass **1,758 native / 4,271 packaged Python / 313 examples**,
 strict Clippy, serial crash recovery, **500 production sources / 62 packaged
 Python/stub files** and explicit source/input comparisons.
 [Local receipt](../benchmarks/legacy-path-helper-local-qualification-2026-12-03.json).
-Final platform and bounded preparation-cost receipts follow separately.
+[Bounded preparation-cost receipt](../benchmarks/legacy-path-helper-performance-2026-12-03.json)
+compares convenience helpers with explicitly retained prepared BFS, with all
+limitations recorded. [Platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
+is in progress at the identical production source; no full matrix pass yet.
 
 Continue remaining legacy/alternate reader and adjacency domain conformance under
 01.2 / 02.2 / 03.2 / 28.16, then the broader public/alternate-plan boundaries under

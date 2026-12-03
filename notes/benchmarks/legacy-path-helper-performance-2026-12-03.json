@@ -1,0 +1,293 @@
+{
+  "runtime": "135d48c2a41d59b811d3724a2e9ce9d784cfae80",
+  "date": "2026-12-03",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "76c92ad43f0c91c9fa548c179e5edf3a35b2336ccb24ca7b032a996185dd477f",
+  "local_qualification_receipt": "notes/benchmarks/legacy-path-helper-local-qualification-2026-12-03.json",
+  "helper": "benches/legacy_path_helpers.rs",
+  "helper_sha256": "dfa06c7efa0afa1a2653238e920f485068daee76f7cf1f153c194b960ad21b72",
+  "helper_source": "//! Bounded public-helper preparation cost, not a graph-wide performance claim.\nuse groggy::{\n    algorithms::pathfinding::utils::{try_bfs_layers, try_collect_edge_weights, try_dijkstra},\n    subgraphs::Subgraph,\n    types::GraphType,\n    AttrValue, Graph,\n};\nuse serde_json::json;\nuse std::time::Instant;\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let mut cases = Vec::new();\n    for count in [1_000usize, 10_000] {\n        let mut graph = Graph::new_with_type_manual(GraphType::Directed);\n        let nodes = graph.add_nodes(count)?;\n        for i in 1..count {\n            let edge = graph.add_edge(nodes[i - 1], nodes[i])?;\n            graph.set_edge_attr(edge, \"w\".into(), AttrValue::Float64(2.))?;\n        }\n        let owner = graph.into_shared();\n        let live = Subgraph::from_nodes(\n            owner.clone(),\n            nodes.iter().copied().collect(),\n            \"bench\".into(),\n        )?;\n        let view = live.pin_view()?;\n        let frozen = Subgraph::from_frozen_view(owner, view.clone(), \"frozen\".into());\n        let input = view.algorithm_input()?;\n        for (mode, selection) in [(\"live\", &live), (\"frozen\", &frozen)] {\n            let mut bfs = Vec::new();\n            let mut dijkstra = Vec::new();\n            let mut weights = Vec::new();\n            let mut prepared = Vec::new();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = try_bfs_layers(selection, nodes[0])?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], count - 1);\n                if iteration >= 2 {\n                    bfs.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_dijkstra(selection, nodes[0], |_, _| 2.)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], 2. * (count - 1) as f64);\n                if iteration >= 2 {\n                    dijkstra.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_collect_edge_weights(selection, &\"w\".into())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count - 1);\n                assert!(result.values().all(|&weight| weight == 2.));\n                if iteration >= 2 {\n                    weights.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = input.bfs_distances(nodes[0], None)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as i64));\n                if iteration >= 2 {\n                    prepared.push(elapsed);\n                }\n            }\n            cases.push(json!({\"nodes\":count,\"edges\":count-1,\"mode\":mode,\"bfs_seconds\":bfs,\"callback_dijkstra_seconds\":dijkstra,\"weight_collection_seconds\":weights,\"reused_prepared_bfs_seconds\":prepared}));\n        }\n    }\n    println!(\n        \"{}\",\n        serde_json::to_string_pretty(&json!({\n            \"fixture\":\"directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing\",\n            \"boundary\":\"Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.\",\n            \"cases\":cases\n        }))?\n    );\n    Ok(())\n}\n",
+  "executable_sha256": "a9d238e1a434c486a20fff88babb20efb7e0d682b29c613a9e63265676931678",
+  "primary_run": {
+    "boundary": "Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.",
+    "cases": [
+      {
+        "bfs_seconds": [
+          0.000184833,
+          0.000193459,
+          0.000181958,
+          0.000190042,
+          0.00020275
+        ],
+        "callback_dijkstra_seconds": [
+          0.000282875,
+          0.00029225,
+          0.000289708,
+          0.000291375,
+          0.00028875
+        ],
+        "edges": 999,
+        "mode": "live",
+        "nodes": 1000,
+        "reused_prepared_bfs_seconds": [
+          9.583e-06,
+          9.375e-06,
+          1.0084e-05,
+          9.75e-06,
+          1.0125e-05
+        ],
+        "weight_collection_seconds": [
+          0.000367083,
+          0.000322417,
+          0.00033425,
+          0.000359,
+          0.000350375
+        ]
+      },
+      {
+        "bfs_seconds": [
+          0.000119334,
+          0.000116291,
+          0.000129792,
+          0.000117458,
+          0.000118291
+        ],
+        "callback_dijkstra_seconds": [
+          0.000241417,
+          0.000251833,
+          0.00023075,
+          0.00022825,
+          0.000234666
+        ],
+        "edges": 999,
+        "mode": "frozen",
+        "nodes": 1000,
+        "reused_prepared_bfs_seconds": [
+          9.5e-06,
+          1.0041e-05,
+          9.625e-06,
+          9.667e-06,
+          9.25e-06
+        ],
+        "weight_collection_seconds": [
+          0.000260708,
+          0.000261875,
+          0.000259625,
+          0.000278833,
+          0.00024725
+        ]
+      },
+      {
+        "bfs_seconds": [
+          0.002083042,
+          0.001934125,
+          0.001993417,
+          0.002133,
+          0.002124375
+        ],
+        "callback_dijkstra_seconds": [
+          0.003073042,
+          0.003002458,
+          0.003081834,
+          0.003064042,
+          0.003384375
+        ],
+        "edges": 9999,
+        "mode": "live",
+        "nodes": 10000,
+        "reused_prepared_bfs_seconds": [
+          8.6416e-05,
+          9.6625e-05,
+          9.8625e-05,
+          9.0291e-05,
+          0.000106875
+        ],
+        "weight_collection_seconds": [
+          0.006621542,
+          0.006138167,
+          0.006923167,
+          0.006755417,
+          0.007040166
+        ]
+      },
+      {
+        "bfs_seconds": [
+          0.002256333,
+          0.001475542,
+          0.001383334,
+          0.001386334,
+          0.001369958
+        ],
+        "callback_dijkstra_seconds": [
+          0.002497,
+          0.002410375,
+          0.002483625,
+          0.002321667,
+          0.002331667
+        ],
+        "edges": 9999,
+        "mode": "frozen",
+        "nodes": 10000,
+        "reused_prepared_bfs_seconds": [
+          8.6583e-05,
+          0.000105417,
+          9.3583e-05,
+          8.6708e-05,
+          8.6708e-05
+        ],
+        "weight_collection_seconds": [
+          0.006148542,
+          0.006683917,
+          0.005882042,
+          0.006353375,
+          0.005259625
+        ]
+      }
+    ],
+    "fixture": "directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing"
+  },
+  "primary_run_boundary": "Ran the freshly built release benchmark executable after all known local qualification/build jobs and their shell sessions had completed. This computer is otherwise unisolated. Two warmups and five samples per operation/case; assertions outside timing. Graph setup excluded; a frozen read retains warm owner capture. Four cases, four operation families, 80 primary measured samples.",
+  "comparison_boundary": "Within this source only; retained prepared BFS also avoids HashMap output conversion, so its timing difference does not isolate CSR preparation alone. No before/after, cold-capture, allocator/RSS, scale or general regression claim.",
+  "uncredited_preliminary_run": {
+    "reason": "Initial benchmark launched at the end of qualification; receipt generation/commit/push could overlap its execution. Retained for transparency, not used for timing conclusions.",
+    "data": {
+      "boundary": "Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.",
+      "cases": [
+        {
+          "bfs_seconds": [
+            0.000245541,
+            0.000260084,
+            0.000245625,
+            0.000242792,
+            0.000246334
+          ],
+          "callback_dijkstra_seconds": [
+            0.000376708,
+            0.000396834,
+            0.000400333,
+            0.000399208,
+            0.000386167
+          ],
+          "edges": 999,
+          "mode": "live",
+          "nodes": 1000,
+          "reused_prepared_bfs_seconds": [
+            1.2875e-05,
+            1.3083e-05,
+            1.225e-05,
+            1.2e-05,
+            1.2125e-05
+          ],
+          "weight_collection_seconds": [
+            0.000429625,
+            0.000426292,
+            0.000398,
+            0.000388541,
+            0.000385208
+          ]
+        },
+        {
+          "bfs_seconds": [
+            0.000169875,
+            0.0001725,
+            0.000173459,
+            0.00017125,
+            0.000161291
+          ],
+          "callback_dijkstra_seconds": [
+            0.000307833,
+            0.000308292,
+            0.000313292,
+            0.000301791,
+            0.000312291
+          ],
+          "edges": 999,
+          "mode": "frozen",
+          "nodes": 1000,
+          "reused_prepared_bfs_seconds": [
+            1.2541e-05,
+            1.0416e-05,
+            1.3167e-05,
+            1.2917e-05,
+            1.2833e-05
+          ],
+          "weight_collection_seconds": [
+            0.000339,
+            0.000314625,
+            0.000375708,
+            0.000346958,
+            0.000335584
+          ]
+        },
+        {
+          "bfs_seconds": [
+            0.0020135,
+            0.002083208,
+            0.002057,
+            0.0020965,
+            0.002178917
+          ],
+          "callback_dijkstra_seconds": [
+            0.002988541,
+            0.002983041,
+            0.003162083,
+            0.003298375,
+            0.003140708
+          ],
+          "edges": 9999,
+          "mode": "live",
+          "nodes": 10000,
+          "reused_prepared_bfs_seconds": [
+            9.8792e-05,
+            9.2e-05,
+            9.325e-05,
+            9.7542e-05,
+            9.6917e-05
+          ],
+          "weight_collection_seconds": [
+            0.0058705,
+            0.006552333,
+            0.006431292,
+            0.006704083,
+            0.006426
+          ]
+        },
+        {
+          "bfs_seconds": [
+            0.001373708,
+            0.001366833,
+            0.00153075,
+            0.00136475,
+            0.001277625
+          ],
+          "callback_dijkstra_seconds": [
+            0.002404167,
+            0.002567041,
+            0.002462125,
+            0.002342375,
+            0.002428125
+          ],
+          "edges": 9999,
+          "mode": "frozen",
+          "nodes": 10000,
+          "reused_prepared_bfs_seconds": [
+            8.9458e-05,
+            9.1958e-05,
+            8.3292e-05,
+            9.2292e-05,
+            9.725e-05
+          ],
+          "weight_collection_seconds": [
+            0.005644542,
+            0.005419209,
+            0.006063167,
+            0.005989875,
+            0.005803709
+          ]
+        }
+      ],
+      "fixture": "directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing"
+    }
+  }
+}
