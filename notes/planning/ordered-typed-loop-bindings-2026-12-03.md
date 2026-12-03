@@ -96,6 +96,8 @@ iterations. This completes the metadata component rather than adding a new row.
 
 [Combined-source run 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
 targets final production source 462b3ae3 (the publication commit has identical
-production bytes). It is in progress; no platform pass is claimed until the full
-receipt is verified. Manual qualification never publishes a package. Earlier
-intermediate matrices were cancelled as superseded and are not credited.
+production bytes). All **21 qualification jobs / 19 wheels / 501 production
+sources** pass in the [verified receipt](../benchmarks/builder-child-alias-ci-qualification-2026-12-03.json).
+The full maintained Python/docs suites ran on Linux 3.12; other wheels ran
+application/ownership checks, plus an isolated source rebuild. Publication was
+skipped. Earlier intermediate matrices were cancelled as superseded and are not credited.

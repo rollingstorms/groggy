@@ -18,9 +18,11 @@ qualification. [Final receipt](../benchmarks/builder-child-alias-local-qualifica
 Bounded timings and their limitations are in the linked facade closeout.
 
 [Final platform matrix 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
-is still in progress at local handoff. Its Linux 3.12 full maintained suite and
-source-distribution rebuild have passed; no complete 21-job/19-wheel claim is made
-without the final verified receipt. Superseded intermediate runs were cancelled.
+passed all **21 qualification jobs / 19 wheels / 501 source comparisons** in the
+[verified receipt](../benchmarks/builder-child-alias-ci-qualification-2026-12-03.json).
+Full maintained Python/docs suites ran on Linux 3.12; other wheels ran
+application/ownership checks, with a separate source rebuild. Superseded
+intermediate runs were cancelled.
 No package publication or release tag.
 
 The next concrete existing task is the [legacy Rust path-helper remainder](legacy-path-liveness-review-2026-12-03.md):
