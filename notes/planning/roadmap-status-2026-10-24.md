@@ -1,5 +1,15 @@
 # Groggy roadmap status — 2026-10-24
 
+**Selected provisional-removal follow-up — 2026-12-03:**
+[Implementation and boundaries](provisional-removal-2026-12-03.md) extend native
+root/child removal to authorized newly allocated entities, retaining immutable
+outputs, lifecycle clocks and consumed IDs. Shared history now rejects death before
+birth within one publication and correctly replays equal-time transient edge removal.
+Canonical property/removal conflicts and provisional-edge revision remain guarded.
+Local gates pass at `16fa23c0`: **1,746 Rust / 4,123 packaged Python tests / 311
+examples**, strict Clippy, source/artifact checks and serial recovery. Platform
+qualification is pending for this source. No stable row is added or parent closed.
+
 **Current append-only geometry follow-up — 2026-12-03:**
 [Validated cache extension](append-geometry-2026-12-03.md) improves the earlier
 pure-append creation fixture, preserving old geometry/read pins. Source `d90d4b9e`

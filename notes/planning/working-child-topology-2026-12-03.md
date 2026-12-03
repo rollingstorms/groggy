@@ -1,6 +1,7 @@
 # Working child topology — 2026-12-03
 
-Current performance follow-up: [append-only geometry](append-geometry-2026-12-03.md) improves the baseline recorded below. Working-child platform qualification is complete at `382b7b74`; the later optimization has separate local evidence and a pending matrix.
+Current performance follow-up: [append-only geometry](append-geometry-2026-12-03.md) improves the baseline recorded below. Working-child platform qualification is complete at `382b7b74`; the later optimization has separate local evidence and a verified successful matrix.
+The [provisional removal follow-up](provisional-removal-2026-12-03.md) extends the historical boundary recorded below.
 
 Completed native child-frame component of existing 09.4b.2 / 30.1 / AR7.8, with
 performance evidence under 32.3. No stable checklist row is added. Broader

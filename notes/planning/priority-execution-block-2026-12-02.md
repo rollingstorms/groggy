@@ -128,3 +128,14 @@ at 1,000 children improves 87.97 → 8.78 ms; destructive/source/root changes re
 full rebuilding. Its matrix 47099599593 passed all 21 qualification jobs, 19 wheels
 and source rebuilding ([receipt](../benchmarks/append-geometry-ci-qualification-2026-12-03.json));
 full Python/docs ran on Linux 3.12, with application/ownership checks on other wheels. No stable checklist row is added or broad parent closed.
+
+## Selected provisional removal — 2026-12-03
+
+The [next finite component](provisional-removal-2026-12-03.md) implements authorized
+root/child removal of newly allocated entities and fixes same-publication lifetime
+ordering. Canonical assignments to removed entities, new edges with removed
+endpoints, provisional-edge revision and unported execution remain guarded.
+Accepted-root cascade-clock authority stays compatible. Local qualification passes
+at `16fa23c0`: 1,746 Rust / 4,123 packaged Python tests / 311 examples, strict Clippy,
+source/artifact checks and serial recovery. Platform run 47129234786 is pending.
+The fixed 218 checked / 50 open inventory is unchanged.

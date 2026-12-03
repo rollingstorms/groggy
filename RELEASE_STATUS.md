@@ -9,7 +9,22 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
-## Current append-only geometry follow-up — 2026-12-03
+## Current selected provisional-removal follow-up — 2026-12-03
+
+[Selected provisional removal](notes/planning/provisional-removal-2026-12-03.md)
+now retains creation/removal history, allocated IDs and immutable output pins in
+native root/child memory and durable execution. Accepted-root cascade-clock
+behavior remains compatible. Shared history rejects same-publication death before
+birth and correctly orders equal-time transient edge removal.
+At **16fa23c0**, local gates pass **1,746 Rust / 4,123 packaged Python tests / 311
+examples**, strict Clippy, 501 source/62 packaged-file checks and serial recovery.
+[Local receipt](notes/benchmarks/provisional-removal-local-qualification-2026-12-03.json).
+[Platform run 47129234786](https://github.com/rollingstorms/groggy/actions/runs/47129234786)
+is pending. Canonical removed-property/new-edge-endpoint conflicts and provisional
+edge revisions remain guarded. Fixed inventory remains **218 checked / 50 open**;
+no parent requirement is closed by this component. Unreleased.
+
+## Earlier append-only geometry follow-up — 2026-12-03
 
 [Validated append-only cache updates](notes/planning/append-geometry-2026-12-03.md)
 extend exact-source geometry while preserving retained readers through copy-on-write.

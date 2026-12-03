@@ -1,5 +1,11 @@
 # Groggy 0.6.0 — release preparation
 
+Selected provisional entities can now be removed inside native atomic root/child
+programs, retaining their IDs, lifecycle clocks and immutable output pins. Shared
+history rejects same-publication death before birth and correctly orders transient
+edge creation/removal at one timestamp. Canonical conflicting assignments and
+provisional-edge revisions remain guarded; [scope and qualification](notes/planning/provisional-removal-2026-12-03.md).
+
 Append-only pending geometry now extends after validation and preserves retained readers through copy-on-write, reducing repeated reconstruction in child creation. Destructive/source/root changes retain full rebuilding; [matched controls and limits](notes/planning/append-geometry-2026-12-03.md) are recorded.
 
 Native child loops/foreach now stage creation, accepted-entity removal and endpoint

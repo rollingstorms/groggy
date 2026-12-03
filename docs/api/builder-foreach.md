@@ -140,7 +140,13 @@ work in ordinary nested loops/foreach on memory and durable backends. A parent
 sees creations in its subtree; a sibling sees them only through an explicit later
 selection that its parent authorizes. Explicit `{"added": position}` references
 keep their batch-global positions and must be visible in the current child.
-Numeric IDs still identify accepted entities; they do not guess provisional IDs.
+Numeric endpoint references still identify accepted entities. Removal targets may
+include newly created IDs only when they belong to the current working selection;
+for example, use the matching map returned by `graph.add_nodes` or `graph.add_edges`.
+Sibling IDs remain outside that selection. Creation and removal publish together
+while retaining both lifecycle times. Canonical conflicts still reject: property
+assignment on a removed entity, a new edge with a removed endpoint, or duplicate
+removals. Newly created edge endpoint revision remains unsupported.
 
 ```python
 from pathlib import Path
@@ -178,8 +184,8 @@ assert captured[0].node_ids == [0, 2]
 
 Creation attribution is transient and stored as compact ranges; completed child
 metadata is reclaimed. This adds no persistent entity ownership or read-view
-mutability. Provisional entity removal/revision, duplicate structural edits and
+mutability. Provisional-edge endpoint revision, duplicate structural edits and
 property writes to entities removed in the same batch retain the canonical batch's
-existing guards. Unported/custom containers remain explicit unsupported cases.
+existing guards. Selected provisional removals retain their creation/death events. Unported/custom containers remain explicit unsupported cases.
 Changing topology invalidates prepared geometry; these APIs make no constant-time
 reconstruction or production-scale performance promise.

@@ -70,8 +70,13 @@ with TemporaryDirectory() as folder:
 - Explicit attachment time applies to every mapped property change; omitted time
   uses the one accepted operation's default. Writes create history; pure
   computation still does not. There is no implicit table writeback.
-- Removal targets and revised edge IDs must be accepted entities in the execution
-  selection. Removal/revision of newly created entities remains unsupported.
+- Removal targets must belong to the current working selection, including its
+  newly created nodes/edges. Matching creation-output maps can supply those IDs;
+  sibling creations remain unauthorized. Creation and removal retain their
+  lifecycle timestamps and consume their IDs, even when absent in the final state.
+  Assignments to removed entities and new edges with removed endpoints still
+  reject under canonical validation. Revised edge IDs must remain accepted entities;
+  newly created edge endpoint revision is unsupported.
   Endpoints may explicitly reference earlier staged nodes using whole-batch
   `{"added": position}` references; guessed provisional numeric IDs reject.
 - A selected node removal retains memory pipeline semantics: canonical incident
