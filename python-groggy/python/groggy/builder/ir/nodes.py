@@ -456,11 +456,11 @@ class LoopIRNode(IRNode):
     ):
         metadata = {
             "iterations": iterations,
-            "body": body,
-            "loop_vars": loop_vars or [],
+            "body": deepcopy(body),
+            "loop_vars": deepcopy(loop_vars) if loop_vars is not None else [],
         }
         if batch_plan is not None:
-            metadata["batch_plan"] = batch_plan
+            metadata["batch_plan"] = deepcopy(batch_plan)
 
         super().__init__(
             id=node_id,
@@ -488,14 +488,17 @@ class LoopIRNode(IRNode):
         return self.metadata.get("batch_plan")
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        result = {
             "id": self.id,
             "domain": self.domain.value,
             "op_type": self.op_type,
             "iterations": self.iterations,
             "body": deepcopy(self.body),
-            "loop_vars": list(self.loop_vars),
+            "loop_vars": deepcopy(self.loop_vars),
         }
+        if self.batch_plan is not None:
+            result["batch_plan"] = deepcopy(self.batch_plan)
+        return result
 
     def to_step(self) -> Dict[str, Any]:
         step = {
@@ -504,7 +507,7 @@ class LoopIRNode(IRNode):
             "body": deepcopy(self.body),
         }
         if self.loop_vars:
-            step["loop_vars"] = list(self.loop_vars)
+            step["loop_vars"] = deepcopy(self.loop_vars)
         if self.batch_plan is not None:
             step["batch_plan"] = deepcopy(self.batch_plan)
         return step

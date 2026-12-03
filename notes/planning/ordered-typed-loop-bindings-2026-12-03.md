@@ -53,3 +53,17 @@ Local qualification, exact source/artifact pins, platform run and bounded public
 call controls will be recorded after final gates. Bindings share references but
 perform name lookups; compiled aliases now also bind their target register
 immediately. No general performance, allocator/RSS or production-scale claim.
+
+## Loop metadata follow-up
+
+- [x] Capture body, nested loop-variable pairs and supplied batch plans when a
+  LoopIRNode is constructed. Inputs remain editable by the caller without
+  changing that node's recorded program.
+- [x] Include the supplied plan in inspection JSON as well as executable step
+  exports. Both exports independently copy nested metadata. Absent, explicitly
+  empty and invalid plans remain distinct; malformed supplied plans still reject
+  through the native validator instead of being silently discarded.
+
+`tests/test_loop_ir_metadata.py` verifies constructor and export independence,
+JSON compatibility and exact empty/invalid-plan preservation. This is metadata
+fidelity, not a new execution backend or a persisted pipeline-history policy.

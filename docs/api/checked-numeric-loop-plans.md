@@ -108,6 +108,10 @@ read later in the same body; repeated aliases bind independently. External impor
 retain their native domain, and the frontend recognizes only executed named stores
 as compiled-loop exports. Its private temporary registers are not named exports.
 Both legacy binary spellings and IR arithmetic use this checked lowering.
+Loop IR construction captures its body, loop-variable pairs and supplied plan.
+Inspection JSON and executable step exports retain independent copies of all
+three, including an explicitly empty or invalid plan; export never silently
+changes that plan into a fallback body.
 
 ```python
 from groggy import DurableGraph, Graph, GraphBatch, Pipeline
