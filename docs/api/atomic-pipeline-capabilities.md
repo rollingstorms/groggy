@@ -1,7 +1,7 @@
 # Atomic pipeline capability map
 
 Numeric plan follow-up: [checked numeric loop plans](checked-numeric-loop-plans.md)
-lists the 38 lowered instruction forms and shared arithmetic, topology, update
+lists the 40 lowered instruction forms and shared arithmetic, topology, update
 and fused kernels now supported by durable execution. Ordinary step-body loops
 recursively prepare supported sealed children, including nested register loops.
 Edge-attribute loads and explicit edge-variable load/store retain sparse edge IDs;

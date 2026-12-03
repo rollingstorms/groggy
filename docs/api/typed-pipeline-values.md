@@ -95,7 +95,8 @@ not decide the workbook's optional generated-stage-name or cache policies.
 Ordinary AlgorithmBuilder and sampler aliases now emit the same native `alias`
 step as explicit StepSpecs. A saved value keeps its capture when the source is
 rebound or updated in place; alias chains are real named bindings, including for
-compiled-loop imports. Malformed aliases reject instead of silently disappearing.
+compiled-loop imports. Loop and foreach bodies share this ordered alias encoding.
+Malformed aliases reject instead of silently disappearing.
 
 ```python
 from groggy import Graph

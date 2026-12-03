@@ -303,6 +303,19 @@ class BuiltAlgorithm(AlgorithmHandle):
         """Resolve operands that reference aliased variables."""
         return self._resolve_with_alias(value, alias_map)
 
+    def _encode_body_steps(self, body_steps, alias_map):
+        """Preserve ordered native bindings in both loop and foreach bodies."""
+        body_alias_map = dict(alias_map)
+        specs = []
+        for body_step in body_steps:
+            encoded = self._encode_step(body_step, body_alias_map)
+            if encoded is not None:
+                specs.append(encoded)
+            if body_step.get("type") == "alias":
+                # A newly bound logical name shadows any compatibility mapping.
+                body_alias_map.pop(body_step.get("target"), None)
+        return specs
+
     def _encode_step(
         self,
         step: Dict[str, Any],
@@ -583,30 +596,7 @@ class BuiltAlgorithm(AlgorithmHandle):
         if step_type == "iter.loop":
             iterations = step.get("iterations", 1)
             loop_vars = step.get("loop_vars")
-            body_specs = []
-
-            body_alias_map = alias_map.copy()
-            for body_step in step.get("body", []):
-                if body_step.get("type") == "alias":
-                    source = body_step.get("source")
-                    target = body_step.get("target")
-                    if source and target:
-                        resolved_source = self._resolve_with_alias(
-                            source, body_alias_map
-                        )
-                        body_specs.append(
-                            {
-                                "id": "alias",
-                                "params": {"source": resolved_source, "target": target},
-                            }
-                        )
-                        # After executing the alias, future references should use the logical name.
-                        body_alias_map.pop(target, None)
-                    continue
-
-                encoded_body = self._encode_step(body_step, body_alias_map)
-                if encoded_body is not None:
-                    body_specs.append(encoded_body)
+            body_specs = self._encode_body_steps(step.get("body", []), alias_map)
 
             # After the loop, variables that were aliased inside should be treated as canonical
             # Remove any backward aliases for loop variables so they're not resolved to old sources
@@ -698,11 +688,6 @@ class BuiltAlgorithm(AlgorithmHandle):
 
             return {"id": "core.map_nodes", "params": params}
 
-        if step_type == "alias":
-            # Alias is just variable tracking, no Rust step needed
-            # But we'll skip it in step generation
-            return None
-
         if step_type in ["load_attr", "core.load_attr"]:
             params: Dict[str, Any] = {
                 "attr": step["attr_name"],
@@ -775,22 +760,7 @@ class BuiltAlgorithm(AlgorithmHandle):
             return {"id": "sample.emit_subgraphs", "params": params}
 
         if step_type in ["sample.for_each", "for_each", "core.for_each"]:
-            body_steps = step.get("body", [])
-            body_alias_map = dict(alias_map)
-            body_specs: list[Dict[str, Any]] = []
-
-            for body_step in body_steps:
-                if body_step.get("type") == "alias":
-                    source = body_step.get("source")
-                    target = body_step.get("target")
-                    if source and target:
-                        resolved_source = self._resolve_with_alias(source, body_alias_map)
-                        body_alias_map[target] = resolved_source
-                    continue
-
-                encoded_body = self._encode_step(body_step, body_alias_map)
-                if encoded_body is not None:
-                    body_specs.append(encoded_body)
+            body_specs = self._encode_body_steps(step.get("body", []), alias_map)
 
             params = {
                 "source": self._resolve_operand(

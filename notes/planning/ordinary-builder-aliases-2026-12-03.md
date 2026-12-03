@@ -57,3 +57,15 @@ valid old/new equivalents. The machine was otherwise unisolated; setup and
 all-result/one-acceptance assertions are excluded. Real alias
 execution adds lookup/validation and retained bindings compared with substituting
 a source name. No universal performance or allocator/RSS guarantee is claimed.
+
+## Child-body completion
+
+- [x] Loop and foreach body encoders share one ordered lowering helper. Foreach
+  aliases now use the same native immutable capture, including real names imported
+  by compiled child loops. Compatibility mappings are shadowed after a new bind.
+- [x] Remove the obsolete unreachable alias-as-no-op encoder branch.
+
+Eight additional memory/durable, IR/legacy and nested-loop fixtures verify saved
+child values, single acceptance, immutable emissions and recovery. This completes
+the same finite facade task; no new stable row is added. Final combined-source
+qualification supersedes the earlier root-only facade evidence above.

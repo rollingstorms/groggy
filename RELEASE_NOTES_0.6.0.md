@@ -107,7 +107,7 @@ Implemented capabilities, within their documented boundaries:
   immutable accepted history on durable workers, including certified loops and
   foreach. Pending writes remain separate; explicit history reads do not grant
   new write authority or invent provisional lifecycles.
-- All 38 serialized loop instruction forms now lower to shared checked kernels,
+- All 40 serialized loop instruction forms now lower to shared checked kernels,
   including typed edge registers and explicit edge-variable load/store. Node and
   edge IDs remain distinct; legacy node-shaped pointer projection rejects edge
   registers. Downstream exhaustive Rust `BatchInstruction` matches need arms for

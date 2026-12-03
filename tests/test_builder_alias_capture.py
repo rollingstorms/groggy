@@ -118,3 +118,52 @@ def test_malformed_builder_alias_rejects_before_atomic_prefix(missing):
         graph.view().apply(builder.build(validate=False, atomic=True), persist=True)
     assert graph.current_state_id == head
     assert graph.get_node_attr(0, "marker") is None
+
+
+@pytest.mark.parametrize("use_ir", [False, True])
+@pytest.mark.parametrize("durable", [False, True])
+@pytest.mark.parametrize("nested_loop", [False, True])
+def test_foreach_builder_aliases_share_ordered_native_capture(
+    tmp_path, use_ir, durable, nested_loop
+):
+    graph = Graph()
+    graph.add_nodes(2)
+    builder = AlgorithmBuilder("child aliases", use_ir=use_ir)
+
+    def body(child):
+        original = child.init_nodes(2)
+        saved = child.var("saved", original)
+        child.core.update_in_place(child.init_nodes(9), original)
+        if nested_loop:
+            with child.iterate(2):
+                answer = child.var("answer", child.core.mul(saved, 3))
+            child.attach_as("saved", answer)
+        else:
+            child.attach_as("saved", saved)
+        return saved
+
+    children = builder.each(builder.iterate_nodes(), body)
+    builder.emit_subgraphs(children)
+    sampler = builder.build_sampler(atomic=True)
+    expected = 6 if nested_loop else 2
+    if durable:
+        path = tmp_path / "children.journal"
+        store = DurableGraph.create_from_graph(path, graph)
+        head = store.current_state_id
+        samples = sampler.run_durable(store)
+        assert store.current_state_id == head + 1
+        assert [s.node_attr(i, "saved") for s, i in zip(samples, (0, 1))] == [
+            expected
+        ] * 2
+        store.close()
+        reopened = DurableGraph.open(path)
+        assert [reopened.read_view().node_attr(i, "saved") for i in (0, 1)] == [
+            expected
+        ] * 2
+        reopened.close()
+    else:
+        head = graph.current_state_id
+        samples = graph.view().sample(sampler)
+        assert graph.current_state_id == head + 1
+        assert [graph.get_node_attr(i, "saved") for i in (0, 1)] == [expected] * 2
+        assert len(samples) == 2
