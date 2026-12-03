@@ -1,5 +1,7 @@
 # Groggy implementation checklist
 
+Current compiler follow-up: [typed automatic fusion](typed-batch-fusion-2026-12-02.md) preserves exact runtime integers and supported shapes; local gates pass at `b895b4c7`. Platform qualification is pending. Fixed checklist counts are unchanged.
+
 **Execution/performance follow-up — 2026-12-02:**
 [Standalone durable sampler dispatch](standalone-durable-sampler-2026-12-02.md)
 is complete, and [exact-source child geometry reuse](durable-topology-cache-2026-12-02.md)

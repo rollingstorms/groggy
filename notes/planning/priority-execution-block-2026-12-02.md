@@ -1,8 +1,8 @@
 # Priority execution block — 2026-12-02
 
 The original four implementation slices are complete toward expanded 0.6.0.
-Two follow-ups below finish standalone durable sampler dispatch and exact-source
-geometry reuse. One existing policy row closes from the owner's recorded answer
+Three follow-ups below finish standalone durable sampler dispatch, exact-source
+geometry reuse and typed automatic IR fusion. One existing policy row closes from the owner's recorded answer
 and verified behavior.
 The release remains unfinished and unpublished.
 
@@ -91,3 +91,14 @@ remains guarded. No stable checklist row is added or broad parent closed.
 Next implementation: [child topology execution plan](child-topology-execution-plan-2026-12-02.md),
 using the owner-approved membership/rollback rules. Current guards stay intact
 until frame authority, provisional references and output validation move together.
+
+## Typed automatic IR fusion follow-up
+
+[Conservative typed fusion](typed-batch-fusion-2026-12-02.md) fixes a reproduced
+large-integer rounding bug and prevents unsafe shape/type substitution or removal
+of products used by later in-place updates. Code `b895b4c7` passes 1,740 Rust /
+4,071 packaged Python tests / 310 examples, strict Clippy, all source/artifact
+checks and serial crash recovery. Explicit fused APIs stay available. Matched
+public-call controls record the cost of preserving ordinary runtime-typed kernels.
+Platform run 47032880894 is pending. This finishes another component of the existing
+frontend/execution parents; no stable row is added or broad parent closed.

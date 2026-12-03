@@ -82,3 +82,22 @@ newer cache source. The owner-approved child-topology policy is recorded in the 
 sampler closeout and workbook appendix; this optimization does not enable that
 still-guarded feature. Fixed inventory remains 218 checked / 50 open, including
 41 expanded-release rows and nine deferred.
+
+## Edge-bearing controls
+
+[Additional matched public controls](../benchmarks/durable-sampler-edge-controls-2026-12-02.json)
+retain the same qualified before/after runtimes (`50d70cc6` / `f3f338b5`). They add
+paths at 1,000/5,000 nodes and dense lower-to-higher graphs at 128/256 nodes, both
+directed and undirected, memory and durable, readonly and property attachment.
+All 64 cases (320 timed samples plus warmups) verify every immutable child value,
+all owner values and unchanged edge counts. Graph/journal setup is excluded.
+
+For the undirected 5,000-node / 4,999-edge path, readonly durable medians are
+**8,264.74 → 41.85 ms**; writes **8,530.28 → 64.90 ms**. The 256-node / 32,640-edge
+undirected dense fixture measures **3,313.72 → 126.75 ms** readonly and
+**3,282.12 → 191.23 ms** with writes. Connected-memory controls remain mixed;
+for example, the directed 1,000-node path write call is **5.20 → 6.04 ms**.
+No samples are discarded. These bounded sampler observations do not qualify dense
+algorithms, changing child topology, allocator/RSS, large production graphs or a
+universal performance guarantee. Both directions store each pair once; the
+"directed clique" control is a dense DAG, not a bidirected graph.

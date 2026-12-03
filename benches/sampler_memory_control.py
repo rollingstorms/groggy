@@ -19,11 +19,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--durable", action="store_true")
+    parser.add_argument(
+        "--shape", choices=["isolated", "path", "clique"], default="isolated"
+    )
+    parser.add_argument("--counts", nargs="+", type=int, default=[1000, 5000])
+    parser.add_argument("--directed", action="store_true")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Output already exists")
+    if any(count < 1 for count in args.counts):
+        parser.error("Node counts must be positive")
+    if args.shape == "clique" and max(args.counts) > 512:
+        parser.error("This bounded clique control supports at most 512 nodes")
     cases = []
-    for count in [1000, 5000]:
+    for count in args.counts:
         for writes in [False, True]:
             body = [step("core.init_nodes", value=1, target="value")]
             if writes:
@@ -36,7 +45,7 @@ def main():
                     )
                 )
             sampler = BuiltSampler.from_native_steps(
-                "memory control",
+                "sampler control",
                 [
                     step("sample.iterate_nodes", target="seeds"),
                     step(
@@ -50,10 +59,21 @@ def main():
             )
             samples = []
             for sample in range(7):
-                graph = Graph()
+                graph = Graph(directed=args.directed)
                 batch = GraphBatch(effective_at=0)
-                for _ in range(count):
-                    batch.add_node(counter=0)
+                nodes = [batch.add_node(counter=0) for _ in range(count)]
+                if args.shape == "path":
+                    pairs = ((i, i + 1) for i in range(count - 1))
+                elif args.shape == "clique":
+                    # One stored edge per unordered pair. In a directed fixture,
+                    # lower -> higher is a dense DAG, not a bidirected clique.
+                    pairs = ((i, j) for i in range(count) for j in range(i + 1, count))
+                else:
+                    pairs = iter(())
+                edges = 0
+                for start, end in pairs:
+                    batch.add_edge(nodes[start], nodes[end], weight=7)
+                    edges += 1
                 graph.writer().apply_batch(batch)
                 with TemporaryDirectory() as folder:
                     if args.durable:
@@ -63,23 +83,42 @@ def main():
                         started = time.perf_counter_ns()
                         results = sampler.run_durable(store)
                         elapsed = time.perf_counter_ns() - started
-                        assert results[0].node_attr(0, "counter") == 0
-                        assert store.read_view().node_attr(0, "counter") == int(writes)
+                        assert all(
+                            result.node_count() == 1
+                            and result.edge_count() == 0
+                            and result.node_attr(i, "counter") == 0
+                            for i, result in enumerate(results)
+                        )
+                        current = store.read_view()
+                        assert current.edge_count() == edges
+                        assert all(
+                            current.node_attr(i, "counter") == int(writes)
+                            for i in range(count)
+                        )
                         store.close()
                     else:
                         source = graph.view()
                         started = time.perf_counter_ns()
                         results = source.sample(sampler)
                         elapsed = time.perf_counter_ns() - started
-                        assert results[0]["counter"].to_list() == [0]
-                        assert graph.get_node_attr(0, "counter") == int(writes)
+                        assert all(
+                            result.node_count() == 1
+                            and result.edge_count() == 0
+                            and result["counter"].to_list() == [0]
+                            for result in results
+                        )
+                        assert graph.edge_count() == edges
+                        assert all(
+                            graph.get_node_attr(i, "counter") == int(writes)
+                            for i in range(count)
+                        )
                     assert len(results) == count
                 if sample >= 2:
                     samples.append(elapsed)
             cases.append(
                 {
                     "nodes": count,
-                    "edges": 0,
+                    "edges": edges,
                     "writes": writes,
                     "samples_ns": samples,
                     "median_ns": statistics.median(samples),
@@ -88,8 +127,10 @@ def main():
     args.output.write_text(
         json.dumps(
             {
-                "scope": "Python public sampler control. Five samples after two warmups. Equal fresh isolated-node source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. No allocator/RSS or production budget claim.",
+                "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
                 "durable": args.durable,
+                "shape": args.shape,
+                "directed": args.directed,
                 "cases": cases,
             },
             indent=2,

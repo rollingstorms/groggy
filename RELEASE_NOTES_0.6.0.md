@@ -1,5 +1,7 @@
 # Groggy 0.6.0 — release preparation
 
+Automatic batch fusion now preserves runtime integer arithmetic instead of silently rounding through float-only fused kernels. Proven float fusion remains available; shape guards and in-place use tracking prevent unsafe substitutions. See [verification and bounded controls](notes/planning/typed-batch-fusion-2026-12-02.md).
+
 Status: unreleased. This document records implemented capabilities and remaining
 work toward the expanded 0.6.0 target. The [scope decision](notes/planning/release-060-expanded-scope-2026-11-15.md)
 includes all remaining hierarchical groups except deferred group 8.

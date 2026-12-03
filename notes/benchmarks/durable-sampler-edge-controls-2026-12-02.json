@@ -1,0 +1,993 @@
+{
+  "date": "2026-12-02",
+  "baseline_runtime": "50d70cc6ed64c1f68878ad5ddcc0962548bed5ad",
+  "runtime": "f3f338b5fbb7060f838551b97d2b221375263cce",
+  "baseline_production_source_tree_sha256": "ca87d5c9745aad34bde591d2ccc5282283cdb901e84c1287c9ccad3bf0d2b9c4",
+  "production_source_tree_sha256": "c659070e4b2dc8c13363e35c9ef99dc2a5ec2ec52f386b4e704708dffb8e8db8",
+  "baseline_wheel_sha256": "6a181536a89bbeaa2483a5f7a8f93d2ef4e67233a1c9f765423cc6f967fd76d7",
+  "wheel_sha256": "503c023ab46c6e487e990b431d1adae27875825f88efe6d18d00bb179e11792b",
+  "scope": "Sequential public calls on matched unpacked qualified wheels. Five samples after two warmups per case; source/journal setup and full correctness checks excluded. Timing includes handle construction, execution, output marshalling and memory or journal acceptance. Path 1000/5000 nodes, dense lower-to-higher graph 128/256 nodes, directed/undirected, memory/durable, readonly/writes. All child properties and owner properties/edge counts checked outside timing. No allocator/RSS, dense algorithm, changing topology, production scale or universal speed guarantee. No graph libraries other than Groggy. No concurrent task compilation during these measurements; machine not otherwise load-isolated.",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "benchmark_source_sha256": {
+    "benches/sampler_memory_control.py": "aa9470e2f44933b89977e3ca8325084021eb049b07f5cbf8779677a5c7ec39ee"
+  },
+  "measurements": {
+    "path-False-False": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "path",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              4059208,
+              3882333,
+              3833709,
+              3993250,
+              4363125
+            ],
+            "median_ns": 3993250
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              6050750,
+              6139834,
+              6087666,
+              6238042,
+              6210625
+            ],
+            "median_ns": 6139834
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              22952083,
+              22779750,
+              21833750,
+              22728375,
+              22061667
+            ],
+            "median_ns": 22728375
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              33691333,
+              34416542,
+              33674333,
+              34179750,
+              34097583
+            ],
+            "median_ns": 34097583
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "path",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              4101708,
+              4071000,
+              3947583,
+              4019792,
+              4074833
+            ],
+            "median_ns": 4071000
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              6373458,
+              6364833,
+              6320875,
+              6238792,
+              6345375
+            ],
+            "median_ns": 6345375
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              22848167,
+              23770333,
+              22390000,
+              22093375,
+              21806417
+            ],
+            "median_ns": 22390000
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              33601542,
+              33426500,
+              33632458,
+              36224083,
+              33606583
+            ],
+            "median_ns": 33606583
+          }
+        ]
+      }
+    },
+    "path-False-True": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "path",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              348647417,
+              348832709,
+              347922542,
+              347103625,
+              348342292
+            ],
+            "median_ns": 348342292
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              367567834,
+              369018541,
+              369078542,
+              368997125,
+              368148000
+            ],
+            "median_ns": 368997125
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              8618233791,
+              8264743666,
+              8287061167,
+              8178485417,
+              8094972500
+            ],
+            "median_ns": 8264743666
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              8671243792,
+              8396074333,
+              8530283917,
+              8548779458,
+              8362504709
+            ],
+            "median_ns": 8530283917
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "path",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              5888375,
+              7352458,
+              5940584,
+              5932583,
+              5868291
+            ],
+            "median_ns": 5932583
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              15393500,
+              18869667,
+              16747667,
+              17024208,
+              16072708
+            ],
+            "median_ns": 16747667
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              34309708,
+              42726916,
+              41850250,
+              43240792,
+              33478167
+            ],
+            "median_ns": 41850250
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              68054917,
+              71415584,
+              62132750,
+              55213791,
+              64902250
+            ],
+            "median_ns": 64902250
+          }
+        ]
+      }
+    },
+    "path-True-False": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "path",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              3420875,
+              3913167,
+              3990417,
+              4863417,
+              3891416
+            ],
+            "median_ns": 3913167
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              5200417,
+              5160250,
+              5140916,
+              5271584,
+              6534834
+            ],
+            "median_ns": 5200417
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              18017417,
+              16493334,
+              22674458,
+              22100834,
+              21784250
+            ],
+            "median_ns": 21784250
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              29706458,
+              29987708,
+              27245459,
+              26463292,
+              27112916
+            ],
+            "median_ns": 27245459
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "path",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              3677541,
+              3215583,
+              3278917,
+              3939292,
+              3902166
+            ],
+            "median_ns": 3677541
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              5160792,
+              6042916,
+              6178625,
+              6157000,
+              5215084
+            ],
+            "median_ns": 6042916
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              21624333,
+              23408625,
+              17129333,
+              16542458,
+              16472583
+            ],
+            "median_ns": 17129333
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              28197500,
+              30084875,
+              27191041,
+              32729625,
+              26738916
+            ],
+            "median_ns": 28197500
+          }
+        ]
+      }
+    },
+    "path-True-True": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "path",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              332547667,
+              330292458,
+              330354959,
+              330781625,
+              342316000
+            ],
+            "median_ns": 330781625
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              484786875,
+              348516208,
+              360306417,
+              357741041,
+              355337084
+            ],
+            "median_ns": 357741041
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              7916845750,
+              7944096250,
+              7999574541,
+              8073056875,
+              7962342417
+            ],
+            "median_ns": 7962342417
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              8318616375,
+              8460199000,
+              8436963208,
+              8667762500,
+              8753988500
+            ],
+            "median_ns": 8460199000
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "path",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": false,
+            "samples_ns": [
+              7273541,
+              7206125,
+              6020875,
+              7131000,
+              7369083
+            ],
+            "median_ns": 7206125
+          },
+          {
+            "nodes": 1000,
+            "edges": 999,
+            "writes": true,
+            "samples_ns": [
+              15196042,
+              15337291,
+              15076333,
+              13388417,
+              13086459
+            ],
+            "median_ns": 15076333
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": false,
+            "samples_ns": [
+              42329833,
+              42221833,
+              44573250,
+              37579084,
+              42269041
+            ],
+            "median_ns": 42269041
+          },
+          {
+            "nodes": 5000,
+            "edges": 4999,
+            "writes": true,
+            "samples_ns": [
+              69952917,
+              57001459,
+              62760209,
+              69146042,
+              70250291
+            ],
+            "median_ns": 69146042
+          }
+        ]
+      }
+    },
+    "clique-False-False": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "clique",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              8815792,
+              12429875,
+              12181959,
+              12225042,
+              12470125
+            ],
+            "median_ns": 12225042
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              13561916,
+              13440791,
+              12798375,
+              12942333,
+              12797250
+            ],
+            "median_ns": 12942333
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              67644209,
+              65888500,
+              66981042,
+              66529875,
+              44016084
+            ],
+            "median_ns": 66529875
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              66276625,
+              70850750,
+              81027625,
+              68273416,
+              76064250
+            ],
+            "median_ns": 70850750
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "clique",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              13172000,
+              12871666,
+              12871042,
+              11906208,
+              12679292
+            ],
+            "median_ns": 12871042
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              13362750,
+              13270916,
+              13350041,
+              13536167,
+              13112291
+            ],
+            "median_ns": 13350041
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              66626500,
+              67065125,
+              67217209,
+              65861542,
+              66676708
+            ],
+            "median_ns": 66676708
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              67588500,
+              69149875,
+              68374916,
+              67303541,
+              72405917
+            ],
+            "median_ns": 68374916
+          }
+        ]
+      }
+    },
+    "clique-False-True": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "clique",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              298670292,
+              306467375,
+              300783709,
+              305505834,
+              304255750
+            ],
+            "median_ns": 304255750
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              315503709,
+              315384375,
+              322227875,
+              309967834,
+              310193708
+            ],
+            "median_ns": 315384375
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              3313719167,
+              3178843916,
+              3410516459,
+              3202830625,
+              3352182541
+            ],
+            "median_ns": 3313719167
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              3584527333,
+              3282124083,
+              3259968792,
+              3203476084,
+              3395561250
+            ],
+            "median_ns": 3282124083
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "clique",
+        "directed": false,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              25425708,
+              25071667,
+              24906208,
+              25658042,
+              24931542
+            ],
+            "median_ns": 25071667
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              33426292,
+              34652916,
+              34544750,
+              32381875,
+              33317208
+            ],
+            "median_ns": 33426292
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              127096041,
+              125310708,
+              126745792,
+              129280542,
+              126334750
+            ],
+            "median_ns": 126745792
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              167791917,
+              259775709,
+              215086125,
+              191230375,
+              164732125
+            ],
+            "median_ns": 191230375
+          }
+        ]
+      }
+    },
+    "clique-True-False": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "clique",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              12542209,
+              12167250,
+              11807458,
+              11847083,
+              12147334
+            ],
+            "median_ns": 12147334
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              12431833,
+              12799833,
+              12277041,
+              12563875,
+              14955125
+            ],
+            "median_ns": 12563875
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              54496417,
+              59972250,
+              57889667,
+              64651709,
+              62421375
+            ],
+            "median_ns": 59972250
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              65020500,
+              63539000,
+              117735625,
+              77122250,
+              71313708
+            ],
+            "median_ns": 71313708
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": false,
+        "shape": "clique",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              12155833,
+              11592666,
+              11745667,
+              11797541,
+              8215583
+            ],
+            "median_ns": 11745667
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              12522917,
+              12257042,
+              13790958,
+              12697209,
+              10456250
+            ],
+            "median_ns": 12522917
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              49938542,
+              63395875,
+              45352625,
+              64596792,
+              53166625
+            ],
+            "median_ns": 53166625
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              56140042,
+              62403625,
+              54128458,
+              46818625,
+              64825625
+            ],
+            "median_ns": 56140042
+          }
+        ]
+      }
+    },
+    "clique-True-True": {
+      "before": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "clique",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              293922916,
+              287271792,
+              291318666,
+              285953708,
+              286617042
+            ],
+            "median_ns": 287271792
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              304206583,
+              341243375,
+              293179458,
+              303630167,
+              296639209
+            ],
+            "median_ns": 303630167
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              2874128000,
+              2757014417,
+              2810734583,
+              2939362042,
+              2668612584
+            ],
+            "median_ns": 2810734583
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              2624200125,
+              2602369500,
+              2498118459,
+              2697477458,
+              2653221458
+            ],
+            "median_ns": 2624200125
+          }
+        ]
+      },
+      "after": {
+        "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+        "durable": true,
+        "shape": "clique",
+        "directed": true,
+        "cases": [
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": false,
+            "samples_ns": [
+              15779041,
+              22596667,
+              23569708,
+              18112708,
+              14971875
+            ],
+            "median_ns": 18112708
+          },
+          {
+            "nodes": 128,
+            "edges": 8128,
+            "writes": true,
+            "samples_ns": [
+              32454542,
+              24848375,
+              22804042,
+              32062459,
+              26380375
+            ],
+            "median_ns": 26380375
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": false,
+            "samples_ns": [
+              104790333,
+              114704292,
+              112026583,
+              94999458,
+              97687583
+            ],
+            "median_ns": 104790333
+          },
+          {
+            "nodes": 256,
+            "edges": 32640,
+            "writes": true,
+            "samples_ns": [
+              122719125,
+              123684584,
+              124996666,
+              133556833,
+              118259625
+            ],
+            "median_ns": 123684584
+          }
+        ]
+      }
+    }
+  }
+}

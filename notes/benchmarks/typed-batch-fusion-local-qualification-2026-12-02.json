@@ -1,0 +1,52 @@
+{
+  "runtime": "b895b4c7104044abde24bfacbca425937cfc7887",
+  "date": "2026-12-02",
+  "scope": "Typed automatic Python IR multiply-add fusion. Conservative instruction-local f64/shape proofs, unknown-type preservation, slot invalidation and in-place use tracking. All earlier core/sampler/cache work included. Local qualification only.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "66147c00945c8f54982d783664f9ac2d18e01894b7799ea97bf3061484ed47ab",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1740,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 244,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "maintained_passed": 4071,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 310,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "7778cb286d3336c81fab18f08c5ca53bd3b058f7b37aab17195b5ce6e6463032",
+    "qualification_receipt": "notes/benchmarks/typed-batch-fusion-wheel-qualification-2026-12-02.json"
+  },
+  "performance": {
+    "receipt": "notes/benchmarks/typed-batch-fusion-performance-2026-12-02.json",
+    "scope": "Bounded connected f64 imported-property multiply-add public-call control; conservative lowering may use two kernels instead of one. No production latency, RSS, universal speed or broad scale guarantee."
+  },
+  "platform_boundary": "Manual run 47032880894 targets this exact source; pending at local closeout. Earlier platform receipt 47028648450 verifies f3f338b5, not this Python compiler follow-up. Unreleased; no package publication.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-batch-fusion-native.log": "037e99b48d1d531120288efca0b27ff77cba95ee03cd135b358270f2450a3ca0",
+    "/tmp/groggy-batch-fusion-clippy.log": "c233b69c85159f775af8791a1449ae968c0b20b465c62c47eeb99697f8b92e65",
+    "/tmp/groggy-batch-fusion-wheel-gates.log": "3a03d8da860ae9c141b06eed0dd4d55c3e7b6b75dc628150739f580f8e5c2bc6",
+    "/tmp/groggy-batch-fusion-serial-checkpoint.log": "001c7bee73fefcfef832b719030bcfd47296f0764bede34e4fc022cfd064dad9"
+  }
+}

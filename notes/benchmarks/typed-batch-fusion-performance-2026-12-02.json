@@ -1,0 +1,197 @@
+{
+  "date": "2026-12-02",
+  "baseline_runtime": "f3f338b5fbb7060f838551b97d2b221375263cce",
+  "runtime": "b895b4c7104044abde24bfacbca425937cfc7887",
+  "baseline_production_source_tree_sha256": "c659070e4b2dc8c13363e35c9ef99dc2a5ec2ec52f386b4e704708dffb8e8db8",
+  "production_source_tree_sha256": "66147c00945c8f54982d783664f9ac2d18e01894b7799ea97bf3061484ed47ab",
+  "baseline_wheel_sha256": "503c023ab46c6e487e990b431d1adae27875825f88efe6d18d00bb179e11792b",
+  "wheel_sha256": "7778cb286d3336c81fab18f08c5ca53bd3b058f7b37aab17195b5ce6e6463032",
+  "benchmark_source_sha256": {
+    "benches/batch_fusion_control.py": "e6503ed921432bfa76625056b7bfe7ba926fd3e4d9719007d4c8ff7645324caf"
+  },
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "scope": "Matched unpacked qualified wheels. Connected public atomic Pipeline.run over pure f64 imported properties. Runtime numeric types are not statically known to the compiler: old emits float-only fused MADD, new preserves ordinary mul/add. Quiet series follows completion of all local qualification jobs; machine not otherwise isolated. An earlier series overlapped serial crash recovery and is also retained. Fresh equal source for each sample; five timed samples after two warmups. All outputs and one acceptance checked. No allocation/RSS, general speed, broad scale, integer benchmark or production guarantee. Integer correctness/recovery is separately covered by tests.",
+  "measurements": {
+    "quiet": {
+      "before": {
+        "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "fused_madd",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              3188625,
+              3285334,
+              3321666,
+              3257667,
+              3325959
+            ],
+            "median_ns": 3285334
+          },
+          {
+            "nodes": 10000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "fused_madd",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              40454375,
+              35411375,
+              42028709,
+              31939125,
+              43685750
+            ],
+            "median_ns": 40454375
+          }
+        ]
+      },
+      "after": {
+        "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "mul",
+              "add",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              3293750,
+              3305917,
+              2720791,
+              2706875,
+              2889833
+            ],
+            "median_ns": 2889833
+          },
+          {
+            "nodes": 10000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "mul",
+              "add",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              38745375,
+              31377917,
+              44014666,
+              29151250,
+              29232000
+            ],
+            "median_ns": 31377917
+          }
+        ]
+      }
+    },
+    "overlapped_serial_crash_recovery": {
+      "before": {
+        "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "fused_madd",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              3217292,
+              3246584,
+              3154708,
+              3115875,
+              3044334
+            ],
+            "median_ns": 3154708
+          },
+          {
+            "nodes": 10000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "fused_madd",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              43826125,
+              30030625,
+              39145958,
+              45658125,
+              38775750
+            ],
+            "median_ns": 39145958
+          }
+        ]
+      },
+      "after": {
+        "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "mul",
+              "add",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              2907125,
+              2755125,
+              2790416,
+              3199708,
+              3298417
+            ],
+            "median_ns": 2907125
+          },
+          {
+            "nodes": 10000,
+            "edges": 0,
+            "instruction_types": [
+              "load_node_prop",
+              "load_node_prop",
+              "load_node_prop",
+              "mul",
+              "add",
+              "store_node_prop"
+            ],
+            "samples_ns": [
+              39450333,
+              35124334,
+              30941834,
+              35097000,
+              30120125
+            ],
+            "median_ns": 35097000
+          }
+        ]
+      }
+    }
+  }
+}

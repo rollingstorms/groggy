@@ -9,7 +9,19 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
-## Current geometry/cache follow-up — 2026-12-02
+## Current typed IR fusion follow-up — 2026-12-02
+
+[Typed automatic fusion](notes/planning/typed-batch-fusion-2026-12-02.md) fixes
+silent i64 rounding, incompatible scalar/node fusion and eliminated intermediates
+still needed by in-place updates. At **b895b4c7**, local gates pass **1,740 Rust /
+4,071 packaged Python tests / 310 examples**, strict Clippy, all source/artifact
+checks and serial crash recovery. [Local receipt](notes/benchmarks/typed-batch-fusion-local-qualification-2026-12-02.json).
+[Platform run 47032880894](https://github.com/rollingstorms/groggy/actions/runs/47032880894)
+is pending for this exact source. The earlier completed matrix below qualifies
+`f3f338b5`. Counts remain **218 checked / 50 open**, including **41 release rows
+and nine deferred**. Unreleased.
+
+## Earlier geometry/cache follow-up — 2026-12-02
 
 [Exact-source geometry reuse](notes/planning/durable-topology-cache-2026-12-02.md)
 now covers connected and detached child frames with weak source keys and complete
