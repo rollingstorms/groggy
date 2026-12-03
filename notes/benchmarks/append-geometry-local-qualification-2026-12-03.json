@@ -1,0 +1,52 @@
+{
+  "runtime": "d90d4b9e694358ea3dc1bc4a0198efa3afb2cbd0",
+  "date": "2026-12-03",
+  "scope": "Append-only exact-source pending geometry updates with validation before cache mutation and Arc copy-on-write for retained geometry. Destructive/source/root changes retain full rebuilding/revalidation. Includes working child topology and earlier core work. Local qualification only.",
+  "production_source_file_count": 501,
+  "production_source_tree_sha256": "9226a2ad107e9599a57eb211bda00b6d831a72b881790b4ff9483e55d3e25bbc",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1745,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 244,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "maintained_passed": 4105,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 311,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "e8acbc06002fd1ea0dd480a8a7e2a48bd79fb6d3172583846efc2a782ed737c3",
+    "qualification_receipt": "notes/benchmarks/append-geometry-wheel-qualification-2026-12-03.json"
+  },
+  "performance": {
+    "receipt": "notes/benchmarks/append-geometry-performance-2026-12-03.json",
+    "scope": "Matched unchanged-topology and child-creation controls, five timed samples after two warmups. Pure append behavior improves in the bounded fixture; destructive or source/root changes still rebuild. No allocator/RSS, broad scale, production or universal speed guarantee."
+  },
+  "platform_boundary": "Manual run 47099599593 targets this exact source; pending at local closeout. Working-child source 382b7b74 passed matrix 47097183441 separately; it does not qualify this later optimization. Unreleased; no package publication.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-append-geometry-native.log": "4d6cef245d6c6ab7443772d7fe0f5b28a0f122e27022cf2c9540d8f827e11d7f",
+    "/tmp/groggy-append-geometry-clippy.log": "1b9fcb4dab3c9b3885196102bafef191f4cd7324aaa3d900c82f2f12e3319597",
+    "/tmp/groggy-append-geometry-wheel-gates.log": "6ba3c1fc802db9653d9e378ccd7d6af36bb6724c1a560bbc2ef9b03da4b0c9e5",
+    "/tmp/groggy-append-geometry-serial-checkpoint.log": "6d5134dd0db9b05ff82c2974070d1b66f90a09e7866c022e4ff8963b50696531"
+  }
+}

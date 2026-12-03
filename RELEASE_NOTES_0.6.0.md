@@ -1,5 +1,7 @@
 # Groggy 0.6.0 — release preparation
 
+Append-only pending geometry now extends after validation and preserves retained readers through copy-on-write, reducing repeated reconstruction in child creation. Destructive/source/root changes retain full rebuilding; [matched controls and limits](notes/planning/append-geometry-2026-12-03.md) are recorded.
+
 Native child loops/foreach now stage creation, accepted-entity removal and endpoint
 revisions through one checked publication. Working membership follows original
 surviving inputs plus subtree creations; immutable outputs keep prior captures,

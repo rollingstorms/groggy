@@ -114,6 +114,16 @@ Working authority, original required-input validation, nested range attribution,
 immutable outputs, cascade rescue and failure/recovery now share the executor on
 memory/durable routes. Local gates pass at `382b7b74`: 1,743 Rust / 4,105 Python /
 311 examples, strict Clippy, source/artifact checks and serial crash recovery.
-Matrix qualification is pending. Provisional removal/revision, unported/frontend
+The working-child matrix passed all 21 jobs, 19 wheels and source rebuilding at
+that source ([receipt](../benchmarks/working-child-topology-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, other wheels ran application/ownership checks.
+Provisional removal/revision, unported/frontend
 execution, broader certification/provenance/concurrency and changing-topology
 geometry cost remain in their existing rows; no stable row is added.
+
+[Append-only geometry follow-up](append-geometry-2026-12-03.md) is locally qualified
+at `d90d4b9e`: 1,745 Rust / 4,105 Python / 311 examples, strict Clippy, all
+source/artifact checks and serial recovery. Matched creation-only memory control
+at 1,000 children improves 87.97 → 8.78 ms; destructive/source/root changes retain
+full rebuilding. Its matrix 47099599593 is pending, separate from the completed
+working-child matrix. No stable checklist row is added or broad parent closed.

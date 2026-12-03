@@ -1,11 +1,21 @@
 # Groggy implementation checklist
 
+**Current append-only geometry follow-up — 2026-12-03:**
+[Validated cache extension](append-geometry-2026-12-03.md) improves the earlier
+pure-append creation fixture, preserving old geometry/read pins. Source `d90d4b9e`
+passes **1,745 Rust / 4,105 packaged Python tests / 311 examples**, strict Clippy,
+source/artifact checks and serial recovery. Its platform matrix is pending.
+Destructive/source/root changes still rebuild. Fixed checklist counts are unchanged.
+
 **Current native child-topology follow-up — 2026-12-03:**
 [Working child frames](working-child-topology-2026-12-03.md) now support native creation,
 accepted-entity removal/rewiring, immutable outputs and required-input rollback.
 Local gates pass at `382b7b74`: **1,743 Rust / 4,105 packaged Python tests / 311 examples**,
 strict Clippy, artifact/source checks and serial crash recovery. Matrix qualification
-is pending. Provisional destruction/revision and unported execution remain guarded.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source ([receipt](../benchmarks/working-child-topology-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, with application/ownership checks on other wheels.
+Provisional destruction/revision and unported execution remain guarded.
 Unchanged-topology controls are near the prior source; changing-topology geometry
 rebuilds remain superlinear in the bounded fixture under existing 32.3.
 Fixed counts remain **218 checked / 50 open** (41 release rows and nine deferred).

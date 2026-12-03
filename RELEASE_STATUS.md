@@ -9,7 +9,21 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
-## Current working-child topology follow-up — 2026-12-03
+## Current append-only geometry follow-up — 2026-12-03
+
+[Validated append-only cache updates](notes/planning/append-geometry-2026-12-03.md)
+extend exact-source geometry while preserving retained readers through copy-on-write.
+At **d90d4b9e**, local gates pass **1,745 Rust / 4,105 packaged Python tests / 311
+examples**, strict Clippy, 501 source/62 packaged-file checks and serial crash recovery.
+[Local receipt](notes/benchmarks/append-geometry-local-qualification-2026-12-03.json).
+The 1,000-child creation control measures 87.97 → 8.78 ms memory and 94.56 → 14.90 ms
+durable; unchanged-topology controls remain comparable within their measured bounds.
+Destructive/source/root changes still rebuild; no broad scale guarantee follows.
+[Matrix 47099599593](https://github.com/rollingstorms/groggy/actions/runs/47099599593)
+is pending. The completed matrix below qualifies the earlier working-child source.
+Unreleased; fixed checklist counts are unchanged.
+
+## Earlier working-child topology follow-up — 2026-12-03
 
 [Scoped child topology](notes/planning/working-child-topology-2026-12-03.md) now shares
 native creation, accepted-entity removal/rewiring, immutable captures and required
@@ -18,9 +32,11 @@ cascade rescue is preserved. At **382b7b74**, local gates pass **1,743 Rust / 4,
 packaged Python tests / 311 examples**, strict Clippy, 501 source/62 packaged-file
 checks and separate serial crash recovery. [Local receipt](notes/benchmarks/working-child-topology-local-qualification-2026-12-03.json).
 [Platform run 47097183441](https://github.com/rollingstorms/groggy/actions/runs/47097183441)
-is pending at this exact source. Unchanged-topology controls are close to the prior
-source; changing-topology geometry rebuilds remain superlinear in the bounded
-creation fixture. Provisional destruction/revision and unported/custom execution
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source; [verified CI receipt](notes/benchmarks/working-child-topology-ci-qualification-2026-12-03.json).
+Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped. The later
+append optimization above addresses the initial superlinear creation fixture. Provisional destruction/revision and unported/custom execution
 remain guarded. Fixed inventory remains **218 checked / 50 open**, including 41
 expanded-release rows and nine deferred. Unreleased.
 

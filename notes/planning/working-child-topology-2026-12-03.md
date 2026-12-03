@@ -1,5 +1,7 @@
 # Working child topology — 2026-12-03
 
+Current performance follow-up: [append-only geometry](append-geometry-2026-12-03.md) improves the baseline recorded below. Working-child platform qualification is complete at `382b7b74`; the later optimization has separate local evidence and a pending matrix.
+
 Completed native child-frame component of existing 09.4b.2 / 30.1 / AR7.8, with
 performance evidence under 32.3. No stable checklist row is added. Broader
 execution/frontend and provisional destructive mutation requirements remain open.
@@ -84,7 +86,10 @@ recovery and effective-time reads use explicit expected states.
 
 Final local qualification and measured controls are recorded separately below.
 [Platform run 47097183441](https://github.com/rollingstorms/groggy/actions/runs/47097183441)
-targets `382b7b74`; its matrix is not credited until final receipts are verified.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at `382b7b74`;
+[verified CI receipt](../benchmarks/working-child-topology-ci-qualification-2026-12-03.json).
+Maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped.
 No release tag or package publication was made. Fixed inventory remains **218
 checked / 50 open / 268 total**: **41 expanded-release rows and nine deferred**.
 
@@ -130,7 +135,8 @@ already-recorded changing-topology/performance remainder under 32.3. Creation
 ranges address authority/metadata, not this global reconstruction cost. No
 allocator/RSS, billion-node, service-latency or production-scale guarantee follows.
 
-A concrete next optimization within 32.3 is append-only prepared geometry updates
+The [subsequent append-only optimization](append-geometry-2026-12-03.md) now
+implements this concrete follow-up within 32.3: append-only prepared geometry updates
 for the same immutable source/root, retaining copy-on-write when earlier geometry
 is held. Removals, rewires or source/root changes must still invalidate/revalidate;
 invalid dirty targets must never enter a successful cache. Compare this same
