@@ -32,6 +32,35 @@ pub struct PublicationMetadata {
     pub change_times: BTreeMap<ChangeKey, TimestampMicros>,
 }
 
+impl PublicationMetadata {
+    /// A transient edge must be removed after its addition when clocks tie.
+    /// Other edge removals retain the phase used by snapshot replacement.
+    pub(crate) fn edge_removal_phase(&self, id: EdgeId) -> u8 {
+        if self.change_times.contains_key(&ChangeKey::EdgeAdded(id)) {
+            5
+        } else {
+            1
+        }
+    }
+
+    /// One publication cannot remove a newly allocated identity before its birth.
+    pub(crate) fn validate_transient_lifetimes(&self) -> GraphResult<()> {
+        for (key, &born) in &self.change_times {
+            let (removed, kind, id) = match key {
+                ChangeKey::NodeAdded(id) => (ChangeKey::NodeRemoved(*id), "node", *id),
+                ChangeKey::EdgeAdded(id) => (ChangeKey::EdgeRemoved(*id), "edge", *id),
+                _ => continue,
+            };
+            if self.change_times.get(&removed).is_some_and(|&at| at < born) {
+                return Err(GraphError::InvalidInput(format!(
+                    "Invalid effective lifetime: newly added {kind} {id} is removed before creation"
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
 pub(crate) fn now_micros() -> GraphResult<TimestampMicros> {
     use std::time::{SystemTime, UNIX_EPOCH};
     let micros = match SystemTime::now().duration_since(UNIX_EPOCH) {

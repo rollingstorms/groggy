@@ -137,6 +137,7 @@ impl EffectiveReadIndex {
         let mut events = Vec::new();
         for (accepted, commit) in commits.iter().enumerate() {
             let metadata = commit.publication.as_ref().or_else(||legacy.get(&commit.id)).ok_or_else(|| invalid("Effective-time reads require precise publication metadata; provide explicit legacy clocks for manual versions"))?;
+            metadata.validate_transient_lifetimes()?;
             let mut keys = HashSet::new();
             let mut push = |key: ChangeKey, phase, change| -> GraphResult<()> {
                 if !keys.insert(key.clone()) {
@@ -160,7 +161,11 @@ impl EffectiveReadIndex {
                 push(ChangeKey::NodeAdded(id), 0, Position::NodeAdded(id))?;
             }
             for &id in &delta.edges_removed {
-                push(ChangeKey::EdgeRemoved(id), 1, Position::EdgeRemoved(id))?;
+                push(
+                    ChangeKey::EdgeRemoved(id),
+                    metadata.edge_removal_phase(id),
+                    Position::EdgeRemoved(id),
+                )?;
             }
             for &id in &delta.nodes_removed {
                 push(ChangeKey::NodeRemoved(id), 2, Position::NodeRemoved(id))?;

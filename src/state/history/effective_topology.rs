@@ -33,6 +33,7 @@ impl TopologyPatch {
         state: StateId,
         additions: &HashMap<EdgeId, (NodeId, NodeId)>,
     ) -> GraphResult<Self> {
+        metadata.validate_transient_lifetimes()?;
         let mut patch = Self::default();
         for (key, &at) in &metadata.change_times {
             match key {
@@ -50,7 +51,7 @@ impl TopologyPatch {
                     .edges
                     .entry(*id)
                     .or_default()
-                    .push(((at, state, 1), None)),
+                    .push(((at, state, metadata.edge_removal_phase(*id)), None)),
                 ChangeKey::EdgeAdded(id) | ChangeKey::EdgeEndpoints(id) => {
                     let endpoints = additions.get(id).copied().ok_or_else(|| {
                         GraphError::InvalidInput("Missing effective edge addition endpoints".into())

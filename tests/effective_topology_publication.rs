@@ -209,3 +209,74 @@ fn durable_rejection_leaves_journal_and_head_unchanged_and_reopen_uses_original_
     let store = groggy::DurableGraph::open(&path).unwrap();
     assert_eq!(store.read_view_at(i64::MAX, None).unwrap().edge_count(), 1);
 }
+
+#[test]
+fn transient_birth_and_death_order_is_shared_by_validation_and_time_reads() {
+    for (born, removed, valid) in [
+        (None, None, true),
+        (Some(10), Some(10), true),
+        (Some(10), Some(20), true),
+        (Some(i64::MIN), Some(i64::MAX), true),
+        (Some(10), None, true),
+        (Some(10), Some(5), false),
+        (None, Some(i64::MIN), false),
+        (Some(i64::MAX), None, false),
+    ] {
+        let mut graph = Graph::new_publishing();
+        apply(
+            &mut graph,
+            GraphBatch {
+                add_nodes: 1,
+                effective_at: Some(i64::MIN),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let head = graph.current_state_id();
+        let mut batch = GraphBatch {
+            add_nodes: 1,
+            add_edges: vec![(N::Existing(0), N::Existing(0))],
+            remove_nodes: vec![N::Added(0)],
+            remove_edges: vec![E::Added(0)],
+            ..Default::default()
+        };
+        if let Some(at) = born {
+            batch.change_times.extend([
+                (T::NodeAdded(N::Added(0)), at),
+                (T::EdgeAdded(E::Added(0)), at),
+            ]);
+        }
+        if let Some(at) = removed {
+            batch.change_times.extend([
+                (T::NodeRemoved(N::Added(0)), at),
+                (T::EdgeRemoved(E::Added(0)), at),
+            ]);
+        }
+        let result = apply(&mut graph, batch);
+        if !valid {
+            assert!(result.unwrap_err().to_string().contains("before creation"));
+            assert_eq!(graph.current_state_id(), head);
+            assert!(!graph.has_uncommitted_changes());
+            assert_eq!(graph.add_node().unwrap(), 1);
+            assert_eq!(graph.add_edge(0, 0).unwrap(), 0);
+            continue;
+        }
+        let result = result.unwrap();
+        assert_eq!(result.added_nodes, [1]);
+        assert_eq!(result.added_edges, [0]);
+        assert_eq!(graph.current_state_id(), head + 1);
+        assert_eq!(graph.node_count(), 1);
+        assert_eq!(graph.edge_count(), 0);
+        let final_time = graph.read_view_at(i64::MAX, None).unwrap();
+        assert_eq!(final_time.node_ids(), [0]);
+        assert!(final_time.edge_ids().is_empty());
+        if born == Some(10) && removed == Some(20) {
+            let transient = graph.read_view_at(10, None).unwrap();
+            assert_eq!(transient.node_ids(), [0, 1]);
+            assert_eq!(transient.edge_ids(), [0]);
+            assert_eq!(transient.edge_endpoints(0).unwrap(), (0, 0));
+        }
+        assert_eq!(graph.add_node().unwrap(), 2);
+        assert_eq!(graph.add_edge(0, 0).unwrap(), 1);
+    }
+}
