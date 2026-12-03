@@ -263,20 +263,7 @@ impl Pipeline {
                     .collect::<Result<Vec<_>>>()?,
             );
         }
-        let graph = store.graph()?;
-        graph.validate_bound_source(selected, true)?;
-        let counts = graph.pool().statistics();
-        Ok(DurablePipelinePlan {
-            history: programs
-                .iter()
-                .flatten()
-                .any(super::steps::CheckedReadStep::needs_retained_history)
-                .then(|| graph.capture_temporal_read()),
-            programs,
-            selected: selected.clone(),
-            coordinate: graph.write_coordinate(),
-            allocation: (counts.node_count, counts.edge_count),
-        })
+        DurablePipelinePlan::capture(programs, store, selected)
     }
 
     fn run_steps(
@@ -365,11 +352,43 @@ impl PreparedDurablePipeline {
             .map_err(Into::into)
     }
 }
-impl DurablePipelinePlan<'_> {
+impl<'a> DurablePipelinePlan<'a> {
+    pub(crate) fn capture(
+        programs: Vec<Vec<super::steps::CheckedReadStep<'a>>>,
+        store: &crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+    ) -> Result<Self> {
+        let graph = store.graph()?;
+        graph.validate_bound_source(selected, true)?;
+        let counts = graph.pool().statistics();
+        Ok(Self {
+            history: programs
+                .iter()
+                .flatten()
+                .any(super::steps::CheckedReadStep::needs_retained_history)
+                .then(|| graph.capture_temporal_read()),
+            programs,
+            selected: selected.clone(),
+            coordinate: graph.write_coordinate(),
+            allocation: (counts.node_count, counts.edge_count),
+        })
+    }
+
     /// Run the existing native step executor against immutable inputs only.
     /// Outputs are pending until acceptance; on execution failure earlier Context
     /// outputs are restored and staging is always cleared.
     pub fn execute(self, ctx: &mut Context) -> Result<PreparedDurablePipeline> {
+        self.execute_finishing(ctx, |_| Ok(()))
+            .map(|(prepared, ())| prepared)
+    }
+
+    /// Complete fallible result validation before extracting any proposed effects.
+    /// Samplers use the final program's variables; ordinary pipelines discard them.
+    pub(crate) fn execute_finishing<T>(
+        self,
+        ctx: &mut Context,
+        finish: impl FnOnce(super::steps::StepVariables) -> Result<T>,
+    ) -> Result<(PreparedDurablePipeline, T)> {
         if ctx.property_batch.is_some() {
             return Err(anyhow!(
                 "Nested outer atomic pipeline execution is unsupported"
@@ -384,8 +403,9 @@ impl DurablePipelinePlan<'_> {
         let result = (|| {
             let mut executor = super::steps::StepExecutor::detached(self.allocation, selected)
                 .with_history(self.history.as_ref());
+            let mut variables = super::steps::StepVariables::default();
             for steps in &self.programs {
-                let mut variables = super::steps::StepVariables::default();
+                variables = super::steps::StepVariables::default();
                 for (index, step) in steps.iter().enumerate() {
                     ctx.begin_step(index, step.id);
                     let result = executor.apply_prepared(ctx, &mut variables, step);
@@ -396,6 +416,7 @@ impl DurablePipelinePlan<'_> {
             if ctx.is_cancelled() {
                 return Err(anyhow!("pipeline cancelled before publication"));
             }
+            let output = finish(variables)?;
             let batch = ctx
                 .property_batch
                 .as_mut()
@@ -410,11 +431,14 @@ impl DurablePipelinePlan<'_> {
             if ctx.is_cancelled() {
                 return Err(anyhow!("pipeline cancelled before publication"));
             }
-            Ok(PreparedDurablePipeline {
-                effects,
-                selection,
-                cancellation: ctx.cancel_token(),
-            })
+            Ok((
+                PreparedDurablePipeline {
+                    effects,
+                    selection,
+                    cancellation: ctx.cancel_token(),
+                },
+                output,
+            ))
         })();
         ctx.property_batch = None;
         ctx.finish_output_scope(previous_outputs, result.is_ok());

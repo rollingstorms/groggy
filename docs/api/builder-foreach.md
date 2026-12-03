@@ -124,6 +124,7 @@ Frame isolation moves prior outputs aside; it does not clone the owner/history.
 Retaining all child outputs can use more memory than the old truncating executor.
 Bounded native release receipts are not matched speedups, RSS/FFI/allocation or
 production-scale guarantees. Standalone `build_sampler(atomic=True)` shares the
-same coordinator and validates final output before accepting. Direct standalone
-durable dispatch, wider optimizer/frontend metadata and remaining custom effects
-stay open.
+same coordinator and validates final output before accepting. Standalone
+`sampler.run_durable(store)` uses the detached executor and preserves individual
+child captures; see [durable sampler results](builder-subgraph-sampling.md#standalone-durable-samplers).
+Wider optimizer/frontend metadata and remaining custom effects stay open.

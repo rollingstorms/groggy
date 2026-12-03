@@ -1040,6 +1040,23 @@ class BuiltSampler(BuiltAlgorithm):
         super().__init__(name, steps, atomic=atomic)
         self._id = f"custom.sample.{name}"
 
+    def run_durable(self, store, selected=None, *, return_profile=False, schema=None):
+        """Run an atomic sampler and return a list of immutable GraphViews.
+
+        Supported native computation releases the GIL; journal acceptance stays
+        on the store's creator thread. Each sample retains its capture point.
+        Missing/invalid output rejects before publication. ``schema`` adds a
+        stricter per-call policy. Build with ``atomic=True`` explicitly.
+        """
+        handle = _groggy.pipeline.build_sample_pipeline(self.to_spec())
+        try:
+            samples, profile = _groggy.pipeline.run_durable_sample_pipeline(
+                handle, store, selected, schema=schema
+            )
+        finally:
+            _groggy.pipeline.drop_sample_pipeline(handle)
+        return (samples, profile) if return_profile else samples
+
     def _validate(self) -> Tuple[List[str], List[str]]:
         errors, warnings = super()._validate()
         if any(

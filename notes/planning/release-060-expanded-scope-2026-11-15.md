@@ -228,3 +228,14 @@ in run 44403061335; publication skipped. All 497 production files match the
 verified downloaded source archive and later documentation-only commits.
 See `display-closeout-platform-qualification-2026-11-18.json` under benchmarks.
 The fixed inventory remains 217 checked / 51 open; 42 release rows remain.
+
+### Standalone durable sampler component — 2026-12-02
+
+The missing direct sampler route now uses shared durable capture/execution and
+journal acceptance. Public atomic `BuiltSampler.run_durable` releases the GIL for
+sealed native work and returns immutable sample pins after successful acceptance;
+invalid final output rejects before publication. See
+[scope, tests and remaining boundaries](standalone-durable-sampler-2026-12-02.md).
+This completes a component of 09.4b.2 / 30.1 / AR7.8; the broader frontend/IR and
+fixed-child/provisional topology work remains open. Inventory stays 218 checked /
+50 open (41 expanded-release rows, nine deferred).

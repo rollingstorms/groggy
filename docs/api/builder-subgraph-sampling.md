@@ -6,8 +6,54 @@ and loops. They construct selection objects without changing graph topology or
 publishing a version. Later property attachments use the enclosing atomic batch.
 Standalone `build_sampler(atomic=True)` now shares the builder's checked staging,
 recursive step executor and one acceptance. Its default non-atomic mode remains
-available. Direct standalone sampling uses the creator-thread owner; durable
-execution uses the supported step-builder route in [durable pipelines](durable-pipelines.md).
+available. Connected standalone sampling uses the creator-thread owner. Explicit
+atomic samplers also support `sampler.run_durable(store, selected=None)` through
+the shared detached executor and journal coordinator described below.
+
+## Standalone durable samplers
+
+Build with `atomic=True`, then call `run_durable`. The optional selection must be
+a current immutable view from that store; omitting it selects the whole graph.
+The result is a Python **list of immutable GraphViews**, without writable graph
+owners. Supported native computation releases the GIL; acceptance returns to the
+store's creator thread. This does not allow concurrent access to the store.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from groggy import DurableGraph, Graph
+from groggy.builder import AlgorithmBuilder
+
+graph = Graph()
+graph.add_nodes(3)
+builder = AlgorithmBuilder("durable samples")
+builder.attach_as("score", builder.init_nodes(default=7))
+builder.emit_subgraphs(builder.iterate_nodes(), induced=False)
+sampler = builder.build_sampler(atomic=True)
+with TemporaryDirectory() as folder:
+    store = DurableGraph.create_from_graph(Path(folder) / "graph.ggj", graph)
+    head = store.current_state_id
+    samples, profile = sampler.run_durable(store, return_profile=True)
+    assert store.current_state_id == head + 1
+    assert [sample.node_ids for sample in samples] == [[0], [1], [2]]
+    assert samples[0].node_attr(0, "score") == 7
+    assert profile["atomic"] and profile["persist_results"]
+    store.close()
+    assert samples[0].node_attr(0, "score") == 7
+```
+
+All steps are checked for detached support before execution. Missing/wrong-typed
+sampler output rejects before acceptance, as do failed bodies and cancellation.
+Schema and source/allocation guards are rechecked before the journal append.
+Optional `schema=` adds a stricter per-call policy. Readonly work publishes no
+version or journal bytes. A failed, indeterminate append requires reopening the
+store; it must not be blindly retried on the failed owner.
+
+Each sample preserves its individual capture point, including intermediate
+foreach values. It is not silently rebound to the final accepted state. Emit fresh
+selections when final pending values are wanted. Pending captures have no accepted
+write-state coordinate and cannot be used as current mutation inputs. Fixed-child
+topology and custom/streaming kernels retain their existing explicit restrictions.
 
 ## Selection scope and ownership
 

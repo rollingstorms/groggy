@@ -362,6 +362,67 @@ impl StepSamplePipeline {
             program: StepPipelineAlgorithm::try_from_spec_named(spec, "Custom Sample Pipeline")?,
         })
     }
+
+    /// Capture sealed kernels and immutable inputs for a durable sampler.
+    /// Explicit atomic mode is required; unsupported kernels reject before work.
+    pub fn prepare_durable<'a>(
+        &'a self,
+        store: &crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+    ) -> Result<DurableSamplerPlan<'a>> {
+        if !self.program.atomic {
+            return Err(anyhow!("durable sampler requires atomic=True"));
+        }
+        let steps = self
+            .program
+            .steps
+            .iter()
+            .map(|step| super::steps::CheckedReadStep::new(step.as_ref()))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(DurableSamplerPlan {
+            program: super::pipeline::DurablePipelinePlan::capture(vec![steps], store, selected)?,
+        })
+    }
+
+    /// Run a sampler with one checked journal acceptance. Failures restore prior
+    /// Context outputs; returned views retain their individual capture times.
+    pub fn run_durable(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.run_durable_internal(ctx, store, selected, None)
+    }
+
+    /// Run with an additional proposed-state schema and restore Context outputs
+    /// if execution, validation or journal publication fails.
+    pub fn run_durable_with_schema(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+        schema: &crate::GraphSchema,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.run_durable_internal(ctx, store, selected, Some(schema))
+    }
+
+    fn run_durable_internal(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+        schema: Option<&crate::GraphSchema>,
+    ) -> Result<Vec<crate::GraphView>> {
+        let plan = self.prepare_durable(store, selected)?;
+        let prior = ctx.take_outputs();
+        let result = plan.execute(ctx).and_then(|prepared| match schema {
+            Some(schema) => prepared.accept_with_schema(store, schema),
+            None => prepared.accept(store),
+        });
+        ctx.finish_output_scope(prior, result.is_ok());
+        result
+    }
     /// Run a connected sampler. Explicit atomic mode stages one operation and
     /// restores prior outputs/IDs on any body, result, cancellation or accept error.
     pub fn run(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Vec<Subgraph>> {
@@ -389,6 +450,55 @@ impl StepSamplePipeline {
                     .collect::<Result<Vec<_>>>()
             })
             .map(|(_, selections)| selections)
+    }
+}
+
+/// Detached sampler invocation sharing the ordinary durable pipeline executor.
+/// Contains no writable owner and may execute away from the creator thread.
+pub struct DurableSamplerPlan<'a> {
+    program: super::pipeline::DurablePipelinePlan<'a>,
+}
+
+/// Validated immutable samples and proposed effects awaiting owner acceptance.
+/// Dropping the proposal changes neither the journal nor allocated IDs.
+pub struct PreparedDurableSampler {
+    program: super::pipeline::PreparedDurablePipeline,
+    samples: Vec<crate::GraphView>,
+}
+
+impl DurableSamplerPlan<'_> {
+    /// Execute native kernels and validate the output before any publication.
+    pub fn execute(self, ctx: &mut Context) -> Result<PreparedDurableSampler> {
+        let (program, samples) =
+            self.program.execute_finishing(ctx, |variables| {
+                match variables.value(SAMPLE_OUTPUT_VAR) {
+                    Some(super::steps::StepValue::GraphViewArray(views)) => Ok(views.clone()),
+                    Some(_) => Err(anyhow!("sample pipeline output is not a graph view array")),
+                    None => Err(anyhow!("sample pipeline did not emit any subgraphs")),
+                }
+            })?;
+        Ok(PreparedDurableSampler { program, samples })
+    }
+}
+
+impl PreparedDurableSampler {
+    /// Recheck the source and publish through the shared journal coordinator.
+    pub fn accept(
+        self,
+        store: &mut crate::storage::journal::DurableGraph,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.program.accept(store)?;
+        Ok(self.samples)
+    }
+
+    /// Add a stricter per-call proposed-state schema without replacing policy.
+    pub fn accept_with_schema(
+        self,
+        store: &mut crate::storage::journal::DurableGraph,
+        schema: &crate::GraphSchema,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.program.accept_with_schema(store, schema)?;
+        Ok(self.samples)
     }
 }
 

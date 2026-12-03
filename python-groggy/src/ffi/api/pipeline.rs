@@ -368,6 +368,62 @@ pub fn py_run_pipeline(
 }
 
 #[pyfunction]
+#[pyo3(name = "run_durable_sample_pipeline", signature = (handle, store, selected = None, *, schema = None))]
+pub fn py_run_durable_sample_pipeline(
+    py: Python<'_>,
+    handle: &PySamplePipelineHandle,
+    store: &mut super::durable::PyDurableGraph,
+    selected: Option<&crate::ffi::subgraphs::view::PyGraphView>,
+    schema: Option<&PyDict>,
+) -> PyResult<(Vec<crate::ffi::subgraphs::view::PyGraphView>, PyObject)> {
+    let (pipeline, build_time) = {
+        let guard = sample_registry()
+            .lock()
+            .map_err(|_| PyRuntimeError::new_err("sample pipeline registry poisoned"))?;
+        let entry = guard
+            .get(&handle.handle_id)
+            .ok_or_else(|| PyRuntimeError::new_err("invalid sample pipeline handle"))?;
+        (Arc::clone(&entry.pipeline), entry.build_time_seconds)
+    };
+    let selected = match selected {
+        Some(view) => view.inner.clone(),
+        None => store
+            .core()?
+            .read_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+    };
+    let schema = schema.map(super::graph::parse_schema).transpose()?;
+    let plan = pipeline
+        .prepare_durable(store.core()?, &selected)
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let started = Instant::now();
+    let (prepared, mut context) = py.allow_threads(move || {
+        let mut context = groggy::algorithms::Context::new();
+        let prepared = plan.execute(&mut context);
+        (prepared, context)
+    });
+    let prepared = prepared.map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let samples = match schema.as_ref() {
+        Some(schema) => prepared.accept_with_schema(store.core_mut()?, schema),
+        None => prepared.accept(store.core_mut()?),
+    }
+    .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let profile = PyDict::new(py);
+    profile.set_item("build_time", build_time)?;
+    profile.set_item("run_time", started.elapsed().as_secs_f64())?;
+    profile.set_item("atomic", true)?;
+    profile.set_item("persist_results", true)?;
+    profile.set_item("outputs", outputs_to_python(py, context.take_outputs())?)?;
+    Ok((
+        samples
+            .into_iter()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .collect(),
+        profile.into(),
+    ))
+}
+
+#[pyfunction]
 #[pyo3(name = "run_sample_pipeline", signature = (handle, subgraph))]
 pub fn py_run_sample_pipeline(
     py: Python,
@@ -705,6 +761,7 @@ pub fn pipeline(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_drop_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_build_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_run_sample_pipeline, m)?)?;
+    m.add_function(wrap_pyfunction!(py_run_durable_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_drop_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_list_algorithms, m)?)?;
     m.add_function(wrap_pyfunction!(py_get_algorithm_metadata, m)?)?;

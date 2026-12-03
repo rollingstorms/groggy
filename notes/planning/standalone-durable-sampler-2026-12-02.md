@@ -1,0 +1,55 @@
+# Standalone durable sampler dispatch — 2026-12-02
+
+Component of existing 09.4b.2, 30.1 and AR7.8. The previous atomic sampler work
+shared connected execution; this slice adds the missing standalone durable route.
+No new stable checklist row is added and the broader parent rows remain open.
+
+## Implementation
+
+- `StepSamplePipeline.prepare_durable` requires explicit atomic mode, preflights
+  sealed native kernels and captures source coordinates/allocation/history using
+  the same `DurablePipelinePlan` capture routine as ordinary pipelines.
+- The shared detached executor now has a private result-finalization hook. Samplers
+  validate the final `GraphViewArray` before extracting effects. There is no second
+  sampler step interpreter or writable owner on the worker.
+- A prepared sampler holds immutable sample pins and one ordinary prepared durable
+  proposal. Acceptance rechecks source/allocation/schema/cancellation and uses the
+  existing journal coordinator. No sampler-specific journal format is introduced.
+- Direct Rust run methods restore prior Context outputs on execution or acceptance
+  failure. Explicit preparation/acceptance keeps the existing pending-output
+  contract; dropping the proposal publishes nothing.
+- `BuiltSampler.run_durable(store, selected=None, *, return_profile=False,
+  schema=None)` returns a list of immutable GraphViews. Native execution releases
+  the GIL; acceptance stays on the store creator thread. Handles are dropped in
+  `finally`, including failed preparation, execution and schema/publication.
+- Sample capture moments are preserved: foreach pass-through keeps each child pin;
+  fresh emission captures then-current pending values. Results are not silently
+  rebound to accepted-head views. Pending samples have no write-state coordinate.
+
+## Verification
+
+Native sampler tests cover one acceptance for root creation/properties, exact
+sample pins, readonly and empty inputs, missing/wrong output and late body errors,
+worker execution, dropped/cancelled/stale proposals, foreign sources, per-call
+schema rejection, unchanged allocation, effective-time reconstruction, backup and
+reopen. Journal unit tests inject before-header, after-header, after-payload,
+after-sync and rollback failures. Indeterminate append poisons the owner, restores
+prior outputs and requires reopen; recovery finds the fully synced accepted frame.
+
+Python tests exercise directed/undirected graphs, nested loops/foreach and capture
+moments against the connected implementation, selected inputs, legacy/IR builders
+with optimization enabled/disabled, root creation/edges, schema rejection, whole
+operation rollback, closed owners and GIL release. The public documentation has
+an executable standalone durable sampler workflow.
+
+Final qualification and source receipts are recorded after the final gates.
+
+## Remaining boundaries
+
+Explicit atomic mode is required for durable execution. Connected non-atomic
+compatibility keeps its established incremental behavior. Fixed-child topology,
+custom/streaming kernels and broader frontend/IR metadata retain their existing
+unsupported boundaries. No service scheduling or concurrent access to the durable
+owner is authorized. No performance speedup, production workload budget or complete
+parent-row certification is claimed. Fixed inventory remains 218 checked / 50 open:
+41 expanded-release rows and nine deferred.
