@@ -6,7 +6,8 @@ creation/removal/rewiring for accepted and authorized newly allocated entities u
 the canonical batch contract. All six steps of the [child-topology plan](child-topology-execution-plan-2026-12-02.md)
 are checked. Source a38e8848 passed its full platform matrix. The [lookup follow-up](endpoint-payload-lookups-2026-12-03.md)
 at `3ca53eae` passes **1,748 Rust / 4,145 packaged Python tests / 311 examples**,
-strict Clippy, source/artifact checks and serial recovery; its matrix is queued.
+strict Clippy, source/artifact checks and serial recovery; its [verified matrix](../benchmarks/endpoint-payload-ci-qualification-2026-12-03.json)
+passes 21 qualification jobs, 19 wheels and source rebuilding; publication skipped.
 Matched creation controls and retained-revision costs are recorded without broad
 performance claims. Frontend/IR, custom/streaming and broader certification remain
 open. Fixed inventory stays **218 checked / 50 open / 268 total**.

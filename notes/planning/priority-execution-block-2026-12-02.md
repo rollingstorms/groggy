@@ -153,5 +153,8 @@ frontend/custom/streaming or production requirement is closed.
 [Lookup follow-up](endpoint-payload-lookups-2026-12-03.md) at 3ca53eae preserves
 independent endpoint events with compact ID-keyed maps. All local gates pass:
 1,748 Rust / 4,145 packaged Python / 311 examples, strict Clippy, source/artifact
-checks and serial recovery. Its matrix is queued. Repeated matched controls and
+checks and serial recovery. Its [verified matrix](../benchmarks/endpoint-payload-ci-qualification-2026-12-03.json)
+passes all 21 qualification jobs, 19 wheels and source rebuilding; publication was
+skipped. Full Python/docs ran on Linux 3.12, other wheels ran application/ownership
+checks, and source rebuilding ran smoke checks. Repeated matched controls and
 additional retention cost are recorded explicitly. Inventory remains 218 / 50.

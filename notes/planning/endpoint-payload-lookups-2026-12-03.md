@@ -28,8 +28,11 @@ Python/stub** byte comparisons. Serial SIGKILL checkpoint recovery passes separa
 and [wheel receipt](../benchmarks/endpoint-payload-wheel-qualification-2026-12-03.json).
 
 [Platform run 47156936089](https://github.com/rollingstorms/groggy/actions/runs/47156936089)
-is queued for this exact source. The complete a38e8848 matrix qualifies the prior
-feature source, not this later representation. No release or package publication.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact source;
+[verified CI receipt](../benchmarks/endpoint-payload-ci-qualification-2026-12-03.json).
+Maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped. No release
+or package publication.
 
 ## Repeated matched controls
 

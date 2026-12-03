@@ -17,7 +17,11 @@ At **3ca53eae**, local gates pass **1,748 Rust / 4,145 packaged Python tests / 3
 examples**, strict Clippy, 501 source/62 packaged-file checks and serial recovery.
 [Local receipt](notes/benchmarks/endpoint-payload-local-qualification-2026-12-03.json).
 [Platform run 47156936089](https://github.com/rollingstorms/groggy/actions/runs/47156936089)
-is queued for this exact source. Repeated bounded creation controls are comparable;
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this source;
+[verified CI receipt](notes/benchmarks/endpoint-payload-ci-qualification-2026-12-03.json).
+Maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped.
+Repeated bounded creation controls are comparable;
 10,000 retained birth/revision calls measure 62.99 ms memory / 73.97 ms durable.
 Storage and timing costs are recorded without a broad scale/no-regression claim.
 Unreleased; fixed checklist counts remain **218 checked / 50 open**.
