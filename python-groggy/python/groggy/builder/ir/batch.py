@@ -675,9 +675,8 @@ class IRToBatchCompiler:
         i = 0
         while i < len(body_steps):
             step = body_steps[i]
-            if (
-                step.get("type") == "core.collect_neighbor_values"
-                and i + 2 < len(body_steps)
+            if step.get("type") == "core.collect_neighbor_values" and i + 2 < len(
+                body_steps
             ):
                 mode_step = body_steps[i + 1]
                 update_step = body_steps[i + 2]
@@ -1301,6 +1300,10 @@ def _instruction_input_slots(instr: Dict[str, Any]) -> List[int]:
         inputs.extend([instr.get("alpha", -1), instr.get("x", -1), instr.get("y", -1)])
     elif instr_type == "store_node_prop":
         inputs.append(instr.get("src", -1))
+    elif instr_type == "update_in_place":
+        inputs.extend([instr.get("source", -1), instr.get("target", -1)])
+    elif instr_type == "neighbor_mode_update":
+        inputs.append(instr.get("target", -1))
     return [slot for slot in inputs if isinstance(slot, int)]
 
 
@@ -1359,14 +1362,31 @@ def _validate_instruction_slots(
     return invalid or None
 
 
-def _collect_scalar_slots(instructions: Iterable[Dict[str, Any]]) -> Set[int]:
-    scalars: Set[int] = set()
-    for instr in instructions:
-        if instr.get("type") == "load_scalar":
-            slot = instr.get("dst")
-            if isinstance(slot, int):
-                scalars.add(slot)
-    return scalars
+def _record_float_domain(instr: Dict[str, Any], domains: Dict[int, str]) -> None:
+    """Track proven f64 values at this instruction, including slot overwrites.
+
+    Imported properties retain runtime numeric types. They cannot justify a
+    float-only fused kernel: an i64 may exceed f64's exact integer range.
+    """
+    kind = instr.get("type")
+    domain = None
+    if kind == "load_scalar":
+        domain = "scalar"
+    elif kind == "init_nodes":
+        domain = "nodes"
+    elif kind in {"add", "sub", "mul", "div", "min", "max", "pow"}:
+        inputs = [domains.get(slot) for slot in _instruction_input_slots(instr)]
+        if len(inputs) == 2 and all(inputs):
+            domain = "nodes" if "nodes" in inputs else "scalar"
+    elif kind in {"abs", "clip", "recip", "sqrt", "exp", "log"}:
+        domain = domains.get(instr.get("src"))
+    outputs = _instruction_output_slots(instr)
+    if kind in {"update_in_place", "neighbor_mode_update"}:
+        outputs = [instr.get("target")]
+    for output in outputs:
+        domains.pop(output, None)
+        if domain is not None:
+            domains[output] = domain
 
 
 def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1375,7 +1395,7 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
         for slot in _instruction_input_slots(instr):
             use_counts[slot] = use_counts.get(slot, 0) + 1
 
-    scalar_slots = _collect_scalar_slots(instructions)
+    float_domains: Dict[int, str] = {}
     optimized: List[Dict[str, Any]] = []
     idx = 0
     while idx < len(instructions):
@@ -1390,8 +1410,21 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
                     other = add_rhs if add_lhs == mul_dst else add_lhs
                     mul_lhs = instr.get("lhs")
                     mul_rhs = instr.get("rhs")
-                    if mul_lhs in scalar_slots or mul_rhs in scalar_slots:
-                        alpha = mul_lhs if mul_lhs in scalar_slots else mul_rhs
+                    lhs_domain = float_domains.get(mul_lhs)
+                    rhs_domain = float_domains.get(mul_rhs)
+                    other_domain = float_domains.get(other)
+                    is_axpy = {lhs_domain, rhs_domain} == {
+                        "scalar",
+                        "nodes",
+                    } and other_domain == "nodes"
+                    is_madd = lhs_domain == rhs_domain == other_domain == "nodes"
+                    if not (is_axpy or is_madd):
+                        optimized.append(instr)
+                        _record_float_domain(instr, float_domains)
+                        idx += 1
+                        continue
+                    if is_axpy:
+                        alpha = mul_lhs if lhs_domain == "scalar" else mul_rhs
                         x = mul_rhs if alpha == mul_lhs else mul_lhs
                         optimized.append(
                             {
@@ -1412,8 +1445,11 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
                                 "c": other,
                             }
                         )
+                    float_domains.pop(mul_dst, None)
+                    float_domains[next_instr.get("dst")] = "nodes"
                     idx += 2
                     continue
+        _record_float_domain(instr, float_domains)
         optimized.append(instr)
         idx += 1
     return optimized

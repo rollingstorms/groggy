@@ -10,10 +10,13 @@ def test_batch_plan_compiles_neighbor_min():
     assert "neighbor_aggregate" in instr_types
 
 
-def test_batch_plan_fuses_madd():
+def test_batch_plan_fuses_proven_float_node_madd():
     from groggy.builder.ir.batch import compile_loop_to_batch_plan
 
     body = [
+        {"type": "init_nodes", "default": 2.0, "output": "x"},
+        {"type": "init_nodes", "default": 3.0, "output": "y"},
+        {"type": "init_nodes", "default": 4.0, "output": "z"},
         {"type": "core.mul", "a": "x", "b": "y", "output": "tmp"},
         {"type": "core.add", "a": "tmp", "b": "z", "output": "out"},
     ]
