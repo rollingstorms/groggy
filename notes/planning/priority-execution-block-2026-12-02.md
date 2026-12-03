@@ -125,5 +125,6 @@ geometry cost remain in their existing rows; no stable row is added.
 at `d90d4b9e`: 1,745 Rust / 4,105 Python / 311 examples, strict Clippy, all
 source/artifact checks and serial recovery. Matched creation-only memory control
 at 1,000 children improves 87.97 → 8.78 ms; destructive/source/root changes retain
-full rebuilding. Its matrix 47099599593 is pending, separate from the completed
-working-child matrix. No stable checklist row is added or broad parent closed.
+full rebuilding. Its matrix 47099599593 passed all 21 qualification jobs, 19 wheels
+and source rebuilding ([receipt](../benchmarks/append-geometry-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, with application/ownership checks on other wheels. No stable checklist row is added or broad parent closed.

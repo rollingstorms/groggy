@@ -35,8 +35,11 @@ The working-child implementation at `382b7b74` separately passed all 21 platform
 qualification jobs, 19 wheels and source rebuilding; [verified CI receipt](../benchmarks/working-child-topology-ci-qualification-2026-12-03.json).
 Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
 checks and source rebuilding ran smoke checks. Publication was skipped.
-That earlier matrix does not certify this later optimization. [Run 47099599593](https://github.com/rollingstorms/groggy/actions/runs/47099599593)
-targets `d90d4b9e`; it remains pending until final receipts are verified.
+[Run 47099599593](https://github.com/rollingstorms/groggy/actions/runs/47099599593)
+separately passed all 21 qualification jobs, 19 wheels and source rebuilding at
+`d90d4b9e`; [verified CI receipt](../benchmarks/append-geometry-ci-qualification-2026-12-03.json).
+The same maintained Linux 3.12 / other-wheel application-and-ownership / source-smoke
+qualification boundaries apply. Publication was skipped.
 
 ## Matched observations
 

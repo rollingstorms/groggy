@@ -20,7 +20,10 @@ The 1,000-child creation control measures 87.97 → 8.78 ms memory and 94.56 →
 durable; unchanged-topology controls remain comparable within their measured bounds.
 Destructive/source/root changes still rebuild; no broad scale guarantee follows.
 [Matrix 47099599593](https://github.com/rollingstorms/groggy/actions/runs/47099599593)
-is pending. The completed matrix below qualifies the earlier working-child source.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source; [verified CI receipt](notes/benchmarks/append-geometry-ci-qualification-2026-12-03.json).
+Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and the source rebuild ran smoke checks. Publication was skipped.
 Unreleased; fixed checklist counts are unchanged.
 
 ## Earlier working-child topology follow-up — 2026-12-03

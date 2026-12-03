@@ -4,7 +4,9 @@
 [Validated cache extension](append-geometry-2026-12-03.md) improves the earlier
 pure-append creation fixture, preserving old geometry/read pins. Source `d90d4b9e`
 passes **1,745 Rust / 4,105 packaged Python tests / 311 examples**, strict Clippy,
-source/artifact checks and serial recovery. Its platform matrix is pending.
+source/artifact checks and serial recovery. Its platform matrix passed all 21
+qualification jobs, 19 wheels and source rebuilding ([verified receipt](../benchmarks/append-geometry-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, with application/ownership checks on other wheels.
 Destructive/source/root changes still rebuild. Fixed checklist counts are unchanged.
 
 **Current native child-topology follow-up — 2026-12-03:**
