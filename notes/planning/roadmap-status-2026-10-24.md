@@ -1,5 +1,16 @@
 # Groggy roadmap status — 2026-10-24
 
+**Ordered typed frontend and loop metadata — 2026-12-03:**
+[Completed finite components](ordered-typed-loop-bindings-2026-12-03.md) preserve
+statement-order aliases, exact native value domains, edge/legacy binary lowering,
+executed named exports, isolated loop metadata and explicit zero/invalid controls.
+Source `0e3f2b63` passes **1,750 Rust / 4,215 packaged Python tests / 312 examples**,
+strict Clippy, all source/artifact checks and serial recovery. Final platform
+qualification follows separately; no publication. Matched public-call timings and
+limits are recorded. Broader frontend/custom/streaming and certification parents
+remain open. Fixed inventory: **218 checked / 50 open / 268 total**.
+
+
 **Native topology adaptation complete; lookup follow-up — 2026-12-03:**
 [Retained new-edge revisions](provisional-edge-revisions-2026-12-03.md) finish scoped
 creation/removal/rewiring for accepted and authorized newly allocated entities under

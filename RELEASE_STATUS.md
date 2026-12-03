@@ -9,6 +9,21 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Current typed frontend and loop metadata — 2026-12-03
+
+[Ordered typed loop bindings](notes/planning/ordered-typed-loop-bindings-2026-12-03.md)
+repair alias corruption, preserve native scalar/node/edge/opaque values and complete
+supported edge/legacy binary lowering. Loop exports and IR metadata retain the
+actual program, including zero iterations and explicitly invalid supplied plans.
+At **0e3f2b63**, local gates pass **1,750 Rust / 4,215 packaged Python tests / 312
+examples**, strict Clippy, all 501 source/62 packaged-file comparisons and serial
+crash recovery. [Local receipt](notes/benchmarks/ordered-bindings-local-qualification-2026-12-03.json).
+Final platform qualification is recorded separately. Superseded manual run
+47166159223 was cancelled for capability-publication regeneration and is not
+credited. Matched connected-call medians at 1k/10k nodes: 3.38→3.26 / 34.07→37.39 ms,
+with overlapping samples and no broad performance guarantee. Fixed checklist
+remains **218 checked / 50 open**. Unreleased; no package publication.
+
 ## Current endpoint-payload lookup follow-up — 2026-12-03
 
 [Separate compact endpoint maps](notes/planning/endpoint-payload-lookups-2026-12-03.md)

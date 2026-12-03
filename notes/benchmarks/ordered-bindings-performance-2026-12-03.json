@@ -1,0 +1,114 @@
+{
+  "date": "2026-12-03",
+  "scope": "Bounded connected atomic x*y+z public-call control on fresh isolated nodes with runtime f64 properties. Existing valid terminal alias is compared on both versions; incorrect intermediate-alias cases are correctness regressions, not performance controls. No broad speed/no-regression or allocator/RSS guarantee.",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "helper": "benches/batch_fusion_control.py",
+  "helper_sha256": "e6503ed921432bfa76625056b7bfe7ba926fd3e4d9719007d4c8ff7645324caf",
+  "helper_source": "\"\"\"Bounded public-call cost of compiling typed property arithmetic faithfully.\"\"\"\n\nimport argparse\nimport json\nimport statistics\nimport time\nfrom pathlib import Path\n\nfrom groggy import Graph, GraphBatch, Pipeline\nfrom groggy.builder import step_pipeline\nfrom groggy.builder.ir.batch import compile_loop_to_batch_plan\n\n\ndef step(kind, **params):\n    return {\"id\": kind, \"params\": params}\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"output\", type=Path)\n    parser.add_argument(\"--counts\", nargs=\"+\", type=int, default=[1000, 10000])\n    args = parser.parse_args()\n    if args.output.exists():\n        parser.error(\"Output already exists\")\n    if any(count < 1 for count in args.counts):\n        parser.error(\"Node counts must be positive\")\n    cases = []\n    for count in args.counts:\n        samples = []\n        for sample in range(7):\n            graph = Graph()\n            batch = GraphBatch(effective_at=0)\n            for _ in range(count):\n                batch.add_node(x=2.0, y=3.0, z=4.0)\n            graph.writer().apply_batch(batch)\n            source = graph.view()\n            plan = compile_loop_to_batch_plan(\n                [\n                    {\"type\": \"core.mul\", \"a\": \"x\", \"b\": \"y\", \"output\": \"product\"},\n                    {\"type\": \"core.add\", \"a\": \"product\", \"b\": \"z\", \"output\": \"sum\"},\n                    {\"type\": \"alias\", \"source\": \"sum\", \"target\": \"answer\"},\n                ]\n            )\n            assert plan is not None\n            pipeline = Pipeline(\n                [\n                    step_pipeline(\n                        \"fusion control\",\n                        [\n                            step(\"core.load_node_attr\", attr=k, target=k)\n                            for k in (\"x\", \"y\", \"z\")\n                        ]\n                        + [\n                            step(\"iter.loop\", body=[], batch_plan=plan, iterations=1),\n                            step(\n                                \"core.attach_node_attr\",\n                                source=\"answer\",\n                                attr=\"answer\",\n                                effective_at=20,\n                            ),\n                        ],\n                        atomic=True,\n                    )\n                ]\n            )\n            head = graph.current_state_id\n            started = time.perf_counter_ns()\n            pipeline.run(source, atomic=True)\n            elapsed = time.perf_counter_ns() - started\n            assert graph.current_state_id == head + 1\n            assert all(graph.get_node_attr(i, \"answer\") == 10.0 for i in range(count))\n            if sample >= 2:\n                samples.append(elapsed)\n        cases.append(\n            {\n                \"nodes\": count,\n                \"edges\": 0,\n                \"instruction_types\": [i[\"type\"] for i in plan[\"instructions\"]],\n                \"samples_ns\": samples,\n                \"median_ns\": statistics.median(samples),\n            }\n        )\n    args.output.write_text(\n        json.dumps(\n            {\n                \"scope\": \"One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.\",\n                \"cases\": cases,\n            },\n            indent=2,\n        )\n        + \"\\n\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "measurement_boundary": "Two sequential process runs after all local qualification/build jobs ended; two warmups and five timed fresh-owner calls per case. Four cases / 20 timed samples total. Setup, compilation and full-result/one-acceptance validation excluded. Includes marshalling, native execution and memory acceptance. Machine otherwise unisolated; no production workload/budget claim.",
+  "before": {
+    "runtime": "3ca53eae341cfd799de2e2232ac69e7b8feef905",
+    "wheel_sha256": "f619657a14007d5c2106b349e5b2266ef5afff76bbb93361772e6eab7965c641",
+    "package": "/tmp/groggy-endpoint-payload-package/groggy",
+    "production_source_tree_sha256": "08ac38b87b93da11c34cd169a1e0919b00431b272aa12538c6fcfcc59b0790ab",
+    "results": {
+      "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "instruction_types": [
+            "load_node_prop",
+            "load_node_prop",
+            "load_node_prop",
+            "mul",
+            "add",
+            "store_node_prop"
+          ],
+          "samples_ns": [
+            2780041,
+            3387250,
+            4016542,
+            3374500,
+            3380333
+          ],
+          "median_ns": 3380333
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "instruction_types": [
+            "load_node_prop",
+            "load_node_prop",
+            "load_node_prop",
+            "mul",
+            "add",
+            "store_node_prop"
+          ],
+          "samples_ns": [
+            45572500,
+            34074375,
+            44708625,
+            30675167,
+            31811125
+          ],
+          "median_ns": 34074375
+        }
+      ]
+    }
+  },
+  "after": {
+    "runtime": "0e3f2b634aeee14a305c58bfa38c1460718ef73c",
+    "wheel_sha256": "8ba70133c205db1510d28ebb5b2c8ac4a843f78a185e399746c63a78b9368c42",
+    "package": "/tmp/groggy-ordered-bindings-package/groggy",
+    "production_source_tree_sha256": "be1404029ee9b0f23ca6c36612b049a4ea0e91a4501e2ff32b309ab53bc82b06",
+    "results": {
+      "scope": "One public connected atomic Pipeline.run call over fresh isolated-node f64 properties. Five samples after two warmups. Compiles x*y+z with external runtime-typed property imports. Includes handle construction, native reads/arithmetic/attachment, marshalling and memory acceptance; excludes graph construction, source/IR preparation and post-call validation of every result and one acceptance. No allocator/RSS or general performance guarantee.",
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "instruction_types": [
+            "load_value",
+            "load_value",
+            "load_value",
+            "mul",
+            "add",
+            "store_value",
+            "load_value"
+          ],
+          "samples_ns": [
+            3256666,
+            3303875,
+            3269125,
+            2763000,
+            2670584
+          ],
+          "median_ns": 3256666
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "instruction_types": [
+            "load_value",
+            "load_value",
+            "load_value",
+            "mul",
+            "add",
+            "store_value",
+            "load_value"
+          ],
+          "samples_ns": [
+            43548708,
+            31900209,
+            41047917,
+            37387958,
+            31704459
+          ],
+          "median_ns": 37387958
+        }
+      ]
+    }
+  }
+}

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "3ca53eae341cfd799de2e2232ac69e7b8feef905",
+  "reviewed_runtime": "0e3f2b634aeee14a305c58bfa38c1460718ef73c",
   "updated": "2026-12-03",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/endpoint-payload-local-qualification-2026-12-03.json",
+  "local_receipt": "notes/benchmarks/ordered-bindings-local-qualification-2026-12-03.json",
   "features": [
     {
       "id": "graph-model",

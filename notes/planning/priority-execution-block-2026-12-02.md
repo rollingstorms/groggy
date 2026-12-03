@@ -158,3 +158,15 @@ passes all 21 qualification jobs, 19 wheels and source rebuilding; publication w
 skipped. Full Python/docs ran on Linux 3.12, other wheels ran application/ownership
 checks, and source rebuilding ran smoke checks. Repeated matched controls and
 additional retention cost are recorded explicitly. Inventory remains 218 / 50.
+
+## Ordered typed frontend follow-up — 2026-12-03
+
+[Typed bindings and faithful loop metadata](ordered-typed-loop-bindings-2026-12-03.md)
+finish reproduced alias/order/domain and control-serialization components of the
+first priority. Both builder modes now share supported edge/binary kernels.
+Qualified source 0e3f2b63 passes 1,750 Rust / 4,215 packaged Python / 312 examples,
+strict Clippy, source/artifact checks and serial recovery. Matched public-call
+controls retain every sample and cost boundary. Platform qualification is recorded
+separately. Broader public/alternate-plan semantics, custom/streaming effects,
+liveness/domain certification and A14/A15 decisions remain in existing parents.
+No stable row is added or broad parent closed; inventory remains 218 / 50.

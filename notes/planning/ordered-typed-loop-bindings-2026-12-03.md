@@ -49,8 +49,25 @@ durable workers, scalar shape, edge arithmetic/normalization/where/reduction,
 reopening, atomic failure, compiler reuse, actual builder compilation and output
 metadata. Existing register, fusion and compiler suites remain the reference.
 
-Local qualification, exact source/artifact pins, platform run and bounded public
-call controls will be recorded after final gates. Bindings share references but
+Exact source **0e3f2b63** passes **1,750 native tests** (53 ignored, ten passing
+doctests), **4,215 packaged Python tests** (one skipped, 23 established warnings),
+**312 executable examples**, strict all-target Clippy, formatting of changed
+files, Python 3.8 syntax, **501 production-source** archive comparisons and **62
+packaged Python/stub** byte comparisons. Serial SIGKILL checkpoint recovery passes
+separately. [Local receipt](../benchmarks/ordered-bindings-local-qualification-2026-12-03.json)
+and [wheel receipt](../benchmarks/ordered-bindings-wheel-qualification-2026-12-03.json).
+Final platform qualification is recorded separately. Superseded manual run
+47166159223 was cancelled to regenerate the capability publication before
+redispatch; it is not credited. Unreleased; no package publication.
+
+[Matched control](../benchmarks/ordered-bindings-performance-2026-12-03.json):
+1,000 nodes **3.38 → 3.26 ms**; 10,000 nodes **34.07 → 37.39 ms**. Both observed
+sample ranges overlap. This is an existing valid terminal-alias workload, with
+f64 properties and one connected atomic public call. Twenty timed samples across
+four cases follow two warmups per case. All local gates/builds had ended; the
+machine was otherwise unisolated. The receipt pins both wheels, exact sources,
+helper/import paths and every sample. Intermediate-alias corruption has no valid
+old-result timing comparison. Bindings share references but
 perform name lookups; compiled aliases now also bind their target register
 immediately. No general performance, allocator/RSS or production-scale claim.
 
