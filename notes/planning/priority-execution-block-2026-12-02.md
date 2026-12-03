@@ -26,8 +26,12 @@ Final production source **5cf2684298c3bbef59b343c8109a85365a0082d1** passes:
 [Final local qualification](../benchmarks/atomic-sampler-local-qualification-2026-12-02.json)
 and [wheel qualification](../benchmarks/atomic-sampler-wheel-qualification-2026-12-02.json).
 [Final sampler matrix run 46987700446](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
-targets this exact code source; final matrix evidence is recorded separately when
-complete. The [earlier register/consolidation run 46983823638](https://github.com/rollingstorms/groggy/actions/runs/46983823638)
+passed all 21 qualification jobs, 19 wheels and the source rebuild at this exact
+code source. Its [verified receipt](../benchmarks/atomic-sampler-ci-qualification-2026-12-02.json)
+checks all 500 production sources. Maintained Python/docs suites ran on Linux 3.12;
+other wheels ran application/ownership checks and the source rebuild ran isolated
+smoke checks. The serial native SIGKILL checkpoint-recovery test also passed locally,
+separately from the 1,730-test count. The [earlier register/consolidation run 46983823638](https://github.com/rollingstorms/groggy/actions/runs/46983823638)
 passed all 21 required jobs, 19 wheels and source rebuilding at `324590fc`;
 [its receipt](../benchmarks/checked-edge-registers-ci-qualification-2026-12-02.json)
 verifies 500 production sources. It does not qualify newer sampler code. Superseded

@@ -42,7 +42,12 @@ and all 500 production/62 packaged source comparisons.
 [Local receipt](../benchmarks/atomic-sampler-local-qualification-2026-12-02.json) and
 [wheel receipt](../benchmarks/atomic-sampler-wheel-qualification-2026-12-02.json).
 [Final matrix run](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
-qualifies this exact code source; final platform evidence is recorded separately.
+passed all 21 qualification jobs, 19 wheels and the source rebuild at this exact
+code source. The [verified CI receipt](../benchmarks/atomic-sampler-ci-qualification-2026-12-02.json)
+checks 500 production sources. Maintained Python/docs suites ran on Linux 3.12;
+other wheels ran application/ownership checks and the source rebuild ran isolated
+smoke checks. Publication was skipped. The serial native SIGKILL checkpoint-recovery
+test also passed locally, separately from the 1,730-test count.
 The prior sampler run 46987485727 was cancelled after the inherited native-step
 factory repair and is not counted as successful qualification.
 

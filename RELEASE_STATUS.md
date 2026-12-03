@@ -19,8 +19,12 @@ that program coordinator and validate output pins before publication. Source
 **5cf26842** passes **1,730 Rust / 4,021 packaged Python tests / 309 examples**, strict Clippy and all source/artifact
 checks. [Local receipt](notes/benchmarks/atomic-sampler-local-qualification-2026-12-02.json).
 [Final sampler matrix run](https://github.com/rollingstorms/groggy/actions/runs/46987700446)
-is qualifying that source; final platform evidence is recorded separately. Earlier
-register/consolidation CI passed all 21 jobs and 19 wheels at `324590fc` only.
+passed all 21 qualification jobs, 19 wheels and the source rebuild at that exact
+source. The [verified CI receipt](notes/benchmarks/atomic-sampler-ci-qualification-2026-12-02.json)
+checks all 500 production sources. The maintained Python/docs suites ran on Linux
+3.12; other wheels ran application/ownership checks and the source rebuild ran
+its isolated smoke checks. Publication was skipped. Earlier register/consolidation
+CI qualified `324590fc` separately.
 
 Policy 30.2 closes from the existing owner decision and readonly tests: runs and
 intermediates are transient by default. Current fixed inventory is **218 checked /
