@@ -119,6 +119,13 @@ impl PropertyBatch {
         self.frames.truncate(frame);
     }
 
+    /// Original accepted edges remain authorized for an explicit cascade rescue.
+    /// Later children still validate their required inputs before entering.
+    pub(crate) fn frame_authorizes_accepted_edge(&self, edge: EdgeId) -> bool {
+        self.active_frame
+            .is_some_and(|frame| self.frames[frame].edges.contains(&edge))
+    }
+
     pub(super) fn frame_allows_added_node(&self, id: NodeId, position: usize) -> bool {
         self.active_frame.is_none_or(|frame| {
             let frame = &self.frames[frame];

@@ -129,8 +129,8 @@ pub(super) fn register(registry: &StepRegistry) -> Result<()> {
 
 impl sealed::Sealed for AddStep {}
 impl ReadStep for AddStep {
-    fn needs_working_topology(&self) -> bool {
-        !self.nodes
+    fn needs_working_topology(&self, child: bool) -> bool {
+        child && !self.nodes
     }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {

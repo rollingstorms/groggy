@@ -183,14 +183,17 @@ impl<'a> StepExecutor<'a> {
         variables: &mut StepVariables,
         step: &dyn Step,
     ) -> Result<()> {
-        self.apply_inner(
-            ctx,
-            variables,
-            step.id(),
-            step.atomic_effect(),
-            step.read_kernel(),
-            Some(step),
-        )
+        let effect = step.atomic_effect();
+        let borrowed = step.read_kernel();
+        // Topology containers prepare their sealed body before choosing the
+        // read refresh boundary, exactly as detached dispatch already does.
+        let prepared = if effect == AtomicStepEffect::Topology && borrowed.is_none() {
+            step.prepare_read_kernel()?
+        } else {
+            None
+        };
+        let kernel = borrowed.or(prepared.as_deref());
+        self.apply_inner(ctx, variables, step.id(), effect, kernel, Some(step))
     }
 
     pub(crate) fn apply_prepared(
@@ -273,7 +276,7 @@ impl<'a> StepExecutor<'a> {
                 | AtomicStepEffect::PendingSelections
                 | AtomicStepEffect::StagedProperties
         ) || (effect == AtomicStepEffect::Topology
-            && kernel.is_some_and(|kernel| kernel.needs_working_topology()));
+            && kernel.is_some_and(|kernel| kernel.needs_working_topology(self.fixed)));
         match &mut self.source {
             ExecutionSource::Memory { base, pending } => {
                 let base = *base;

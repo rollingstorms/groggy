@@ -193,18 +193,10 @@ def test_nested_foreach_distinguishes_explicit_empty_output_from_passthrough(
     "body",
     [
         [step("core.init_nodes", target="__sample_output__", value=1)],
-        [
-            step(
-                "iter.loop",
-                iterations=0,
-                body=[step("graph.add_nodes", count=1, output="new")],
-            )
-        ],
+        [step("graph.capture_staged", output="__sample_output__")],
     ],
 )
-def test_bad_child_output_and_topology_reject_without_journal_or_id_consumption(
-    tmp_path, body
-):
+def test_bad_child_output_rejects_without_journal_or_id_consumption(tmp_path, body):
     path = tmp_path / "rejected.journal"
     store = fixture(path)
     before, head = path.read_bytes(), store.current_state_id

@@ -219,6 +219,9 @@ impl ReadStep for CaptureStagedStep {
 
 impl sealed::Sealed for RemoveStep {}
 impl ReadStep for RemoveStep {
+    fn needs_working_topology(&self, child: bool) -> bool {
+        child
+    }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if !ctx.persist_results() || ctx.property_batch.is_none() {
             bail!("{} requires a persistent local atomic builder", self.id());
@@ -252,6 +255,9 @@ impl ReadStep for RemoveStep {
 
 impl sealed::Sealed for ReviseEndpointsStep {}
 impl ReadStep for ReviseEndpointsStep {
+    fn needs_working_topology(&self, child: bool) -> bool {
+        child
+    }
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if !ctx.persist_results() || ctx.property_batch.is_none() {
             bail!("{} requires a persistent local atomic builder", self.id());

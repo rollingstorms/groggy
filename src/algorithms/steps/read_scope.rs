@@ -22,7 +22,7 @@ pub(crate) mod sealed {
 pub trait ReadStep: sealed::Sealed + Send + Sync {
     /// Creation-only kernels use allocation authority and need no selected read.
     /// Other topology kernels validate against refreshed working membership.
-    fn needs_working_topology(&self) -> bool {
+    fn needs_working_topology(&self, _child: bool) -> bool {
         true
     }
     fn needs_retained_history(&self) -> bool {
@@ -811,14 +811,21 @@ impl<'a> ReadStepScope<'a> {
                 prepare_endpoints(
                     ctx,
                     rows,
-                    |edge| s.edges().contains(&edge) && graph.has_edge(edge),
+                    |edge| {
+                        (s.edges().contains(&edge) || batch.frame_authorizes_accepted_edge(edge))
+                            && graph.has_edge(edge)
+                    },
                     |reference| batch.resolve_selected_node(&graph, s, reference),
                 )?
             }
             Source::Detached { base, current, .. } => prepare_endpoints(
                 ctx,
                 rows,
-                |edge| base.contains_edge(edge) && current.contains_edge(edge),
+                |edge| {
+                    base.contains_edge(edge)
+                        && (current.contains_edge(edge)
+                            || batch.frame_authorizes_accepted_edge(edge))
+                },
                 |reference| batch.resolve_node_in_view(base, current, reference),
             )?,
         };

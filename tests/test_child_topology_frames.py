@@ -419,3 +419,42 @@ def test_explicit_child_selection_can_adopt_an_ancestor_provisional_node(tmp_pat
     assert results[0].edge_endpoints(0) == (1, 1)
     assert store.node_count() == 2
     store.close()
+
+
+@pytest.mark.parametrize("directed", [False, True])
+def test_child_can_rescue_an_original_edge_after_own_endpoint_removal(
+    tmp_path, directed
+):
+    graph = Graph(directed=directed)
+    batch = GraphBatch(effective_at=0)
+    batch.add_node()
+    batch.add_node()
+    batch.add_edge(0, 1)
+    graph.writer().apply_batch(batch)
+    path = tmp_path / "rescue.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    operation = sampler(
+        [
+            add(),
+            step("graph.remove_nodes", ids=[0], effective_at=20),
+            step(
+                "graph.set_edge_endpoints",
+                revisions=[[0, 1, {"added": 0}]],
+                effective_at=15,
+            ),
+            *fresh(),
+        ],
+        seeds="edges",
+    )
+    memory = graph.view().sample(operation)
+    results = operation.run_durable(store)
+    assert memory_ids(memory) == [[1, 2]]
+    assert results[0].node_ids == [1, 2]
+    assert results[0].edge_endpoints(0) == (1, 2)
+    assert store.edge_count() == 1
+    store.close()
+    reopened = DurableGraph.open(path)
+    assert reopened.read_view_at(14).edge_endpoints(0) == (0, 1)
+    assert reopened.read_view_at(15).edge_endpoints(0) == (1, 2)
+    assert reopened.read_view_at(20).node_ids == [1, 2]
+    reopened.close()
