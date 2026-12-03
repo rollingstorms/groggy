@@ -8,7 +8,7 @@ use rustc_hash::FxHashMap;
 use crate::state::topology::Csr;
 use crate::subgraphs::Subgraph;
 use crate::traits::SubgraphOperations;
-use crate::types::{AttrName, AttrValue, NodeId};
+use crate::types::{AttrName, NodeId};
 
 /// Efficient NodeId → dense index mapper (used by CSR-optimized functions)
 #[cfg(test)]
@@ -239,19 +239,16 @@ pub fn collect_edge_weights(
         return HashMap::new();
     };
     let mut weights = HashMap::new();
+    let attributes = &view.read_state().snapshot().edge_attributes;
     for edge in view.edge_ids() {
-        if let (Ok(pair), Ok(Some(value))) = (view.edge_endpoints(edge), view.edge_attr(edge, attr))
-        {
-            let weight = match value {
-                AttrValue::Float(value) => Some(f64::from(value)),
-                AttrValue::Float64(value) => Some(value),
-                AttrValue::Int(value) => Some(value as f64),
-                AttrValue::SmallInt(value) => Some(f64::from(value)),
-                _ => None,
-            };
-            if let Some(weight) = weight {
-                weights.insert(pair, weight);
-            }
+        if let (Ok(pair), Some(weight)) = (
+            view.edge_endpoints(edge),
+            attributes
+                .get(&edge)
+                .and_then(|values| values.get(attr))
+                .and_then(crate::storage::numeric::scalar::attribute_number),
+        ) {
+            weights.insert(pair, weight.as_f64());
         }
     }
     weights
