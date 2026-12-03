@@ -49,7 +49,7 @@ with TemporaryDirectory() as folder:
 
 ## Supported instruction inventory
 
-- `load_node_prop`, `store_node_prop`, `load_scalar`, `init_nodes`,
+- `load_value`, `store_value`, `load_node_prop`, `store_node_prop`, `load_scalar`, `init_nodes`,
   `load_node_attr`, `load_edge_attr`, `load_edge_prop`, `store_edge_prop`,
   `graph_node_count`, `graph_edge_count`, `broadcast_scalar`.
 - `add`, `sub`, `mul`, `div`, `min`, `max`, `pow`.
@@ -62,7 +62,7 @@ with TemporaryDirectory() as folder:
   spellings `fused_m_a_d_d` and `fused_a_x_p_y` remain accepted).
 
 
-These 38 instruction forms use native operand contracts. For example,
+These 40 instruction forms use native operand contracts. For example,
 `add/sub/mul/div` require a map operand; a scalar broadcast remains explicit.
 `mode_list` requires list-valued node inputs. Supplying a supported opcode does
 not make invalid input types valid. Legacy literal fields are already `f64`;
@@ -92,6 +92,60 @@ and outputs must be finite. Empty sum normalization rejects; empty mean/min/max
 return empty maps. Every declared serialized instruction now uses checked
 lowering; there is no fallback arithmetic/graph interpreter.
 
+## Immutable value bindings
+
+`load_value` binds an existing caller value into a register; `store_value` binds
+that register into the caller namespace. Both share the immutable native value,
+matching ordinary `alias`: no numeric cast, scalar broadcast, membership
+projection or graph attachment occurs. Node/edge maps, columns, scalars and
+immutable graph/table/history values keep their domains. The consuming kernel
+still enforces its own operand contract. Missing names reject; a valid zero-loop
+executes no bindings.
+
+Python loop aliases now execute in statement order. A saved value remains readable
+when its source is redefined or the source register is reused. Aliases can be
+read later in the same body; repeated aliases bind independently. External imports
+retain their native domain, and the frontend recognizes only executed named stores
+as compiled-loop exports. Its private temporary registers are not named exports.
+Both legacy binary spellings and IR arithmetic use this checked lowering.
+
+```python
+from groggy import DurableGraph, Graph, GraphBatch, Pipeline
+from groggy.builder import AlgorithmBuilder
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+batch = GraphBatch(effective_at=0)
+batch.add_node()
+batch.add_node()
+batch.add_edge(0, 1, weight=2)
+batch.add_edge(1, 1, weight=8)
+graph = Graph(directed=True)
+graph.writer().apply_batch(batch)
+before = graph.read_view()
+builder = AlgorithmBuilder("compiled edge values")
+weights = builder.load_edge_attr("weight")
+with builder.iterate(2):
+    scaled = builder.var("scaled", builder.core.mul(weights, 3.0))
+total = builder.core.reduce_scalar(scaled)
+reference = builder.init_nodes(0)
+builder.attach_as("total", builder.core.broadcast_scalar(total, reference))
+with TemporaryDirectory() as folder:
+    store = DurableGraph.create_from_graph(Path(folder) / "values.journal", graph)
+    head = store.current_state_id
+    result = Pipeline([builder.build(atomic=True)]).run_durable(store)
+    assert result.write_state_id == head + 1
+    assert result.node_attr(0, "total") == 30.0
+    assert before.node_attr(0, "total") is None
+    store.close()
+```
+
+The compatibility pointer facade can project numeric node columns onto its selected
+node IDs. Edge and opaque values remain typed outputs, but cannot enter node-shaped
+JIT pointers. The binding operations share references; they still perform name
+lookups, and a compiled alias now adds an immediate register binding. No speed,
+allocation/RSS or production latency guarantee follows from this change.
+
 ## Remaining boundary and cost
 
 `load_edge_attr` now binds an edge register containing the selected edge IDs and
@@ -113,15 +167,16 @@ zero-valued node maps; they are not implicitly edge maps before an edge assignme
 The native `BatchExecutor` retains typed outputs and the existing node-shaped f64
 pointer facade. Edge registers cannot enter that facade: `get_slot_pointers()`
 returns no pointers and `try_get_slot_pointers()` returns an explicit error while
-an edge register remains. No edge-length allocation is handed to a node-count
-consumer. JIT execution remains disabled. New `BatchInstruction::LoadEdgeProp`
-and `StoreEdgeProp` variants require downstream exhaustive Rust matches to add arms;
+an edge or opaque register remains. No edge-length allocation is handed to a node-count
+consumer. JIT execution remains disabled. `BatchInstruction::LoadValue` and
+`StoreValue` are new variants; downstream exhaustive Rust matches must add arms;
 existing serialized instruction names and node result contracts remain.
 
 Ordinary recursively prepared loop bodies also run on durable workers. Remaining
 public facade/IR and alternate-plan metadata/lowering, streaming and custom effects
-retain their existing guards. The Python IR compiler still conservatively declines
-ambiguous edge-use lowering; explicit typed register plans are supported here.
+retain their existing guards. The Python IR compiler preserves typed external values and ordered aliases;
+supported edge arithmetic now compiles through the same kernels. Node-only
+operations still reject edge operands at execution.
 There is no change to naming, cache or run-history policy.
 
 The Python compiler keeps graph-default neighbor expressions on their ordinary

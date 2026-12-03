@@ -1,5 +1,18 @@
 # Groggy 0.6.0 — release preparation
 
+## Ordered typed loop bindings
+
+Compiled aliases now capture values in statement order, preserving exact integers,
+scalar/edge/node domains and immutable values through later source redefinitions.
+The compiler no longer postpones copies until the end of the body. Supported edge
+calculations and both legacy/IR binary spellings share checked native kernels.
+Loop validation recognizes executed named exports without exposing temporary
+registers. New serialized `load_value` / `store_value` instructions extend the
+inventory to 40; exhaustive Rust `BatchInstruction` matches need corresponding
+arms. Graph publication and storage formats are unchanged. Edge/opaque pointer
+projection remains refused; numeric column projection retains selected node order.
+
+
 Newly allocated edges can be revised inside the same native atomic operation.
 Their birth endpoints and later revisions retain separate history and timestamps;
 immutable captures, indexes, archive/journal recovery and ordinary net diffs keep

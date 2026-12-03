@@ -164,7 +164,15 @@ class CoreIRNode(IRNode):
             if self.inputs:
                 step["source"] = self.inputs[0]
             step["tie_break"] = self.metadata.get("tie_break", "lowest")
-        elif self.op_type in {"std", "median", "quantile", "mode_values", "mode", "entropy", "reduce_nodes"}:
+        elif self.op_type in {
+            "std",
+            "median",
+            "quantile",
+            "mode_values",
+            "mode",
+            "entropy",
+            "reduce_nodes",
+        }:
             if self.inputs:
                 step["source"] = self.inputs[0]
             if self.op_type == "mode_values":
@@ -514,51 +522,11 @@ class LoopIRNode(IRNode):
         - Conditionals (if/where - TODO)
         - Complex graph operations (custom neighbor functions)
         """
-        supported_ops = {
-            # Core arithmetic
-            "core.add",
-            "core.sub",
-            "core.mul",
-            "core.div",
-            "core.constant",
-            "core.min",
-            "core.max",
-            "core.abs",
-            "core.clip",
-            "core.recip",
-            "core.sqrt",
-            "core.exp",
-            "core.log",
-            "core.pow",
-            "core.compare",
-            "core.where",
-            "core.reduce_scalar",
-            "core.broadcast_scalar",
-            "init_scalar",
-            "init_nodes",
-            "load_attr",
-            "load_edge_attr",
-            "node_degree",
-            "graph_node_count",
-            "graph_edge_count",
-            "normalize",
-            "normalize_sum",
-            "core.update_in_place",
-            "core.neighbor_mode_update",
-            "map_nodes",
-            "core.collect_neighbor_values",
-            "core.mode_list",
-            # Graph operations
-            "graph.neighbor_sum",
-            "graph.neighbor_mean",
-            "graph.neighbor_min",
-            "graph.neighbor_max",
-            "graph.neighbor_agg",
-            # Loads/stores
-            "init_nodes_with_index",
-            "attach_attr",
-            "alias",  # No-op in batch execution
-        }
+        # Keep the frontend inventory aligned with the compiler. Runtime operand
+        # contracts and expression representability are still checked separately.
+        from .batch import SUPPORTED_BATCH_OPS
+
+        supported_ops = SUPPORTED_BATCH_OPS
 
         for step in self.body:
             step_type = step.get("type", "")

@@ -967,6 +967,23 @@ class BuiltAlgorithm(AlgorithmHandle):
             if step_type == "map_nodes" and step.get("async_update", False):
                 in_place_steps.add("map_nodes")
             if step_type == "iter.loop":
+                # A compiled body exports only explicit named stores, not every
+                # temporary register or source-body output. Zero iterations do
+                # not execute those stores. Rust validates the actual plan.
+                iterations = step.get("iterations", 1)
+                plan = step.get("batch_plan")
+                if (
+                    isinstance(iterations, int)
+                    and iterations > 0
+                    and isinstance(plan, dict)
+                ):
+                    for instruction in plan.get("instructions", []):
+                        if instruction.get("type") in {
+                            "store_value", "store_node_prop", "store_edge_prop"
+                        }:
+                            name = instruction.get("var_name")
+                            if isinstance(name, str):
+                                defined_vars.add(name)
                 loop_vars = step.get("loop_vars") or []
                 for loop_var in loop_vars:
                     # loop_var can be a string or a [initial, logical] pair

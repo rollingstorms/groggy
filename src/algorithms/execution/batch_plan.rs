@@ -19,6 +19,14 @@ pub type SlotId = usize;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BatchInstruction {
+    /// Bind a named immutable value into a register without coercion or projection.
+    /// Numeric/domain checks belong to the consuming native kernel.
+    LoadValue { dst: SlotId, var_name: String },
+
+    /// Bind a register's immutable value into the caller's variable namespace.
+    /// This preserves its type and identity; it does not attach a graph property.
+    StoreValue { src: SlotId, var_name: String },
+
     /// Load a node property into a slot
     LoadNodeProp { dst: SlotId, var_name: String },
 
@@ -407,9 +415,11 @@ impl BatchPlan {
             _ => {}
         }
         match instr {
-            BatchInstruction::LoadNodeProp { dst, .. }
+            BatchInstruction::LoadValue { dst, .. }
+            | BatchInstruction::LoadNodeProp { dst, .. }
             | BatchInstruction::LoadEdgeProp { dst, .. } => check_slot(*dst, "dst"),
-            BatchInstruction::StoreNodeProp { src, .. }
+            BatchInstruction::StoreValue { src, .. }
+            | BatchInstruction::StoreNodeProp { src, .. }
             | BatchInstruction::StoreEdgeProp { src, .. } => check_slot(*src, "src"),
             BatchInstruction::LoadScalar { dst, .. } => check_slot(*dst, "dst"),
             BatchInstruction::InitNodes { dst, .. } => check_slot(*dst, "dst"),

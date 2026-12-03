@@ -45,6 +45,8 @@ enum Operation {
     Store { slot: String, name: String },
     LoadEdges { slot: String, name: String },
     StoreEdges { slot: String, name: String },
+    LoadValue { slot: String, name: String },
+    StoreValue { slot: String, name: String },
 }
 
 /// Constructed only from known native kernels, with metadata captured on the owner.
@@ -65,6 +67,20 @@ impl LoweredBatchPlan {
         let mut operations = Vec::with_capacity(plan.instructions.len());
         for instruction in &plan.instructions {
             let native = match instruction {
+                I::LoadValue { dst, var_name } => {
+                    operations.push(Operation::LoadValue {
+                        slot: slot(*dst),
+                        name: var_name.clone(),
+                    });
+                    continue;
+                }
+                I::StoreValue { src, var_name } => {
+                    operations.push(Operation::StoreValue {
+                        slot: slot(*src),
+                        name: var_name.clone(),
+                    });
+                    continue;
+                }
                 I::LoadNodeProp { dst, var_name } => {
                     operations.push(Operation::Load {
                         slot: slot(*dst),
@@ -396,6 +412,8 @@ impl LoweredBatchPlan {
                         bail!("Batch loop cancelled before instruction {}", index + 1);
                     }
                     let result = match operation {
+                        Operation::LoadValue { slot, name } => bind(outer, &mut locals, name, slot),
+                        Operation::StoreValue { slot, name } => bind(&locals, outer, slot, name),
                         Operation::Native(native) => {
                             executor.apply_prepared(ctx, &mut locals, &native.checked())
                         }
@@ -443,6 +461,16 @@ impl LoweredBatchPlan {
         })
     }
 }
+// Match ordinary aliases: share the immutable value, without a numeric cast,
+// scalar broadcast, membership projection or graph attachment.
+fn bind(source: &StepVariables, target: &mut StepVariables, from: &str, to: &str) -> Result<()> {
+    let value = source
+        .shared_value(from)
+        .ok_or_else(|| anyhow!("Missing variable '{from}'"))?;
+    target.set_shared_value(to, value);
+    Ok(())
+}
+
 fn neighbor_direction(direction: Direction) -> NeighborDirection {
     match direction {
         Direction::In => NeighborDirection::In,

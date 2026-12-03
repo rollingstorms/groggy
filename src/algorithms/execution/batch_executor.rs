@@ -29,8 +29,9 @@ pub struct BatchExecutor {
 enum CheckedSlot {
     Values(Vec<AlgorithmParamValue>),
     Scalar(AlgorithmParamValue),
-    // Edge registers cannot enter the node-count pointer facade.
+    // Edge and opaque registers cannot enter the node-count pointer facade.
     EdgeDomain,
+    OpaqueDomain,
 }
 impl BatchExecutor {
     /// Create an executor for a fixed selected node count.
@@ -85,7 +86,18 @@ impl BatchExecutor {
                         .collect::<Result<Vec<_>>>()?,
                 ),
                 Some(StepValue::EdgeMap(_)) => CheckedSlot::EdgeDomain,
-                _ => bail!("Unsupported checked slot representation"),
+                Some(StepValue::NodeColumn(column)) => CheckedSlot::Values(
+                    nodes
+                        .iter()
+                        .map(|&node| {
+                            column
+                                .get(node)
+                                .cloned()
+                                .ok_or_else(|| anyhow!("Missing slot node {node}"))
+                        })
+                        .collect::<Result<Vec<_>>>()?,
+                ),
+                _ => CheckedSlot::OpaqueDomain,
             };
             registers.push(value);
         }
@@ -106,16 +118,16 @@ impl BatchExecutor {
         Ok(())
     }
 
-    fn has_edge_register(&self) -> bool {
+    fn has_unprojectable_register(&self) -> bool {
         self.checked_slots.as_ref().is_some_and(|slots| {
             slots
                 .iter()
-                .any(|slot| matches!(slot, CheckedSlot::EdgeDomain))
+                .any(|slot| matches!(slot, CheckedSlot::EdgeDomain | CheckedSlot::OpaqueDomain))
         })
     }
 
     /// Get the historical node-shaped f64 pointer projection.
-    /// Returns no pointers while an edge register remains. The legacy numeric
+    /// Returns no pointers while an edge or opaque register remains. The legacy numeric
     /// projection retains its zero fallback for unrepresentable typed values;
     /// use `try_get_slot_pointers` to reject them explicitly instead.
     ///
@@ -124,7 +136,7 @@ impl BatchExecutor {
     /// alive and no method reallocates the buffers. Callers must observe the
     /// allocated slot count and node count. Integer projection can lose f64 bits.
     pub fn get_slot_pointers(&mut self) -> Vec<*mut f64> {
-        if self.has_edge_register() {
+        if self.has_unprojectable_register() {
             return Vec::new();
         }
         if let Some(checked) = self.checked_slots.take() {
@@ -139,7 +151,7 @@ impl BatchExecutor {
                             .iter()
                             .map(numeric_slot_value)
                             .collect::<Result<Vec<_>>>(),
-                        CheckedSlot::EdgeDomain => {
+                        CheckedSlot::EdgeDomain | CheckedSlot::OpaqueDomain => {
                             Err(anyhow!("Edge registers require typed access"))
                         }
                     }
@@ -153,11 +165,13 @@ impl BatchExecutor {
             .collect()
     }
 
-    /// Explicitly reject edge or nonnumeric registers before f64 projection.
+    /// Explicitly reject edge, opaque or nonnumeric registers before f64 projection.
     /// The pointer lifetime and integer-precision rules above still apply.
     pub fn try_get_slot_pointers(&mut self) -> Result<Vec<*mut f64>> {
-        if self.has_edge_register() {
-            bail!("Edge registers cannot be projected into node-shaped JIT pointers");
+        if self.has_unprojectable_register() {
+            bail!(
+                "Edge registers or opaque values cannot be projected into node-shaped JIT pointers"
+            );
         }
         if let Some(registers) = &self.checked_slots {
             for register in registers {
@@ -170,7 +184,9 @@ impl BatchExecutor {
                     CheckedSlot::Scalar(value) => {
                         numeric_slot_value(value)?;
                     }
-                    CheckedSlot::EdgeDomain => bail!("Edge registers require typed access"),
+                    CheckedSlot::EdgeDomain | CheckedSlot::OpaqueDomain => {
+                        bail!("Registers require typed access")
+                    }
                 }
             }
         }
