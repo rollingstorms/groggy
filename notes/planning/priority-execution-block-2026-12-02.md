@@ -106,3 +106,14 @@ Maintained Python/docs suites ran on Linux 3.12; other wheels ran application/ow
 checks and source rebuilding ran smoke checks. Publication was skipped. This finishes
 another component of the existing
 frontend/execution parents; no stable row is added or broad parent closed.
+
+## Subsequent working-child implementation — 2026-12-03
+
+[The approved child contract is implemented for native creation and accepted edits](working-child-topology-2026-12-03.md).
+Working authority, original required-input validation, nested range attribution,
+immutable outputs, cascade rescue and failure/recovery now share the executor on
+memory/durable routes. Local gates pass at `382b7b74`: 1,743 Rust / 4,105 Python /
+311 examples, strict Clippy, source/artifact checks and serial crash recovery.
+Matrix qualification is pending. Provisional removal/revision, unported/frontend
+execution, broader certification/provenance/concurrency and changing-topology
+geometry cost remain in their existing rows; no stable row is added.

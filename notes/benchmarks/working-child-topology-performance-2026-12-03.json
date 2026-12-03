@@ -1,0 +1,407 @@
+{
+  "date": "2026-12-03",
+  "baseline_runtime": "b895b4c7104044abde24bfacbca425937cfc7887",
+  "runtime": "382b7b74adbce9bc6c27082175b98667a7039a68",
+  "baseline_production_source_tree_sha256": "66147c00945c8f54982d783664f9ac2d18e01894b7799ea97bf3061484ed47ab",
+  "production_source_tree_sha256": "8b2e40a6772f05fade5bb0ebcb12e29b6caf6f38d4dd4b9c84bd12556b65cb03",
+  "baseline_wheel_sha256": "7778cb286d3336c81fab18f08c5ca53bd3b058f7b37aab17195b5ce6e6463032",
+  "wheel_sha256": "c792010b66a91678eadd24d5422db2f39ae6a4f67146f374306c020e69b9d106",
+  "benchmark_source_sha256": {
+    "benches/sampler_memory_control.py": "77a79f6f70911977b09f3c90f8ae48b0a52e4839783b3fa0dd6f3618fca0d6c2"
+  },
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "scope": "Sequential public-call controls on verified unpacked qualified wheels. Equal fresh isolated-node sources; five samples after two warmups. Unchanged-topology controls compare b895b4c7 and 382b7b74 at 1000/5000 input nodes, memory/durable, without/with property attachment. New child-creation baseline at 100/1000 input nodes adds one node per child and always mutates, even without property attachment; there is no before result for this previously unsupported feature. Timing includes handle construction, marshalling, execution and acceptance/journal sync; excludes graph/journal setup and validation of all child/owner values and counts. All local compile/test/recovery jobs ended before timing; machine not otherwise isolated. No allocator/RSS, production latency, broad scale or universal performance guarantee.",
+  "measurements": {
+    "False-False-after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            2502000,
+            2455750,
+            2670167,
+            2462916,
+            2482375
+          ],
+          "median_ns": 2482375
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            4653250,
+            4505500,
+            4735084,
+            4669125,
+            4756333
+          ],
+          "median_ns": 4669125
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            13367708,
+            13147583,
+            12967458,
+            12860167,
+            12704708
+          ],
+          "median_ns": 12967458
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            24951458,
+            24793291,
+            25493333,
+            24721583,
+            24830458
+          ],
+          "median_ns": 24830458
+        }
+      ]
+    },
+    "False-False-before": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            2471000,
+            2468792,
+            2479250,
+            2484334,
+            2493458
+          ],
+          "median_ns": 2479250
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            4755625,
+            4755792,
+            4707583,
+            4752459,
+            4709458
+          ],
+          "median_ns": 4752459
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            13473500,
+            13046166,
+            12886375,
+            12907875,
+            12926209
+          ],
+          "median_ns": 12926209
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            24402667,
+            25068542,
+            24877959,
+            25019709,
+            24867667
+          ],
+          "median_ns": 24877959
+        }
+      ]
+    },
+    "False-True-after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            4104417,
+            4044417,
+            4205250,
+            4253333,
+            4186167
+          ],
+          "median_ns": 4186167
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            12033167,
+            11932542,
+            12075667,
+            11920459,
+            11156000
+          ],
+          "median_ns": 11932542
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            25310667,
+            24486084,
+            25631416,
+            24684042,
+            25206750
+          ],
+          "median_ns": 25206750
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            50251541,
+            48396458,
+            49598833,
+            49525458,
+            49218458
+          ],
+          "median_ns": 49525458
+        }
+      ]
+    },
+    "False-True-before": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            4193042,
+            4096459,
+            4145792,
+            4130916,
+            4121416
+          ],
+          "median_ns": 4130916
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            11835666,
+            12065292,
+            11972084,
+            12051167,
+            11939167
+          ],
+          "median_ns": 11972084
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            25275041,
+            25119417,
+            24862500,
+            25061541,
+            24893333
+          ],
+          "median_ns": 25061541
+        },
+        {
+          "nodes": 5000,
+          "final_nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            48581208,
+            48386125,
+            47544542,
+            48664834,
+            48241417
+          ],
+          "median_ns": 48386125
+        }
+      ]
+    },
+    "True-False-after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": true,
+      "cases": [
+        {
+          "nodes": 100,
+          "final_nodes": 200,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            1783708,
+            1747500,
+            1775292,
+            1770084,
+            1872958
+          ],
+          "median_ns": 1775292
+        },
+        {
+          "nodes": 100,
+          "final_nodes": 200,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            2072667,
+            2126750,
+            2159916,
+            2166833,
+            2189959
+          ],
+          "median_ns": 2159916
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 2000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            87815792,
+            88277792,
+            87044166,
+            88255667,
+            87136250
+          ],
+          "median_ns": 87815792
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 2000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            96753041,
+            96812667,
+            96409625,
+            96642792,
+            96180500
+          ],
+          "median_ns": 96642792
+        }
+      ]
+    },
+    "True-True-after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "shape": "isolated",
+      "directed": false,
+      "child_create": true,
+      "cases": [
+        {
+          "nodes": 100,
+          "final_nodes": 200,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            6142666,
+            6332167,
+            6274875,
+            9334625,
+            6314041
+          ],
+          "median_ns": 6314041
+        },
+        {
+          "nodes": 100,
+          "final_nodes": 200,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            7407709,
+            7424875,
+            7434875,
+            6380750,
+            7752042
+          ],
+          "median_ns": 7424875
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 2000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            98488375,
+            104546208,
+            108856291,
+            99885875,
+            101379417
+          ],
+          "median_ns": 101379417
+        },
+        {
+          "nodes": 1000,
+          "final_nodes": 2000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            109677666,
+            107716709,
+            110671042,
+            109482958,
+            112549625
+          ],
+          "median_ns": 109677666
+        }
+      ]
+    }
+  }
+}

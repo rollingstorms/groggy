@@ -1,8 +1,10 @@
 # Child topology execution plan — 2026-12-02
 
-Implementation plan for the existing 09.4b.2 / 30.1 / AR7.8 remainder. This is not
-an implemented feature or a new checklist row. Keep the current child-topology
-guard until staging, visibility, composition and output behavior agree.
+Historical implementation plan for the existing 09.4b.2 / 30.1 / AR7.8 remainder.
+The [working-child implementation](working-child-topology-2026-12-03.md) now covers
+native creation, accepted-entity removal/rewiring, scoped membership and outputs.
+Provisional destructive edits and unported/custom routes retain their guards.
+No new checklist row is added. The original plan and exit criteria follow.
 
 ## Settled owner contract
 

@@ -1,0 +1,52 @@
+{
+  "runtime": "382b7b74adbce9bc6c27082175b98667a7039a68",
+  "date": "2026-12-03",
+  "scope": "Working native child topology: invocation-local creation ranges, child input revalidation, immutable outputs, canonical accepted-entity deletion/rewiring and cascade rescue. Includes earlier sampler/cache/typed-fusion work. Local qualification only.",
+  "production_source_file_count": 501,
+  "production_source_tree_sha256": "8b2e40a6772f05fade5bb0ebcb12e29b6caf6f38d4dd4b9c84bd12556b65cb03",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1743,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 244,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "maintained_passed": 4105,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 311,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "c792010b66a91678eadd24d5422db2f39ae6a4f67146f374306c020e69b9d106",
+    "qualification_receipt": "notes/benchmarks/working-child-topology-wheel-qualification-2026-12-03.json"
+  },
+  "performance": {
+    "receipt": "notes/benchmarks/working-child-topology-performance-2026-12-03.json",
+    "scope": "Bounded connected/durable unchanged-topology controls and new child-creation baseline; global geometry reconstruction after structural edits remains superlinear in this fixture. No production, allocation/RSS, broad scale or universal speed guarantee."
+  },
+  "platform_boundary": "Manual run 47097183441 targets this exact source; pending at local closeout. Earlier 3bd83492 candidate is superseded and its run was cancelled; it is not credited. Unreleased; no package publication.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "00bd7bf13753547d5be0f0e9142ae5665c7e1ac6b0bf4a7c35b109334951af71",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-working-child-native.log": "1e8de1d56302f674766ac0bf68cef6e1ed21d8023df6696be8e8b9ee7af2e718",
+    "/tmp/groggy-working-child-clippy.log": "55e4bdf623a5b558bb756cdaab51012ebc60fbf01e137cadea0c912407736bcb",
+    "/tmp/groggy-working-child-wheel-gates.log": "33bbdbe2fbef195d82fc2cd83e17fd0557a1b419dced99a6fd8546da96fb46f7",
+    "/tmp/groggy-working-child-serial-checkpoint.log": "be8b8efcf69284b9339dd047c129c01b943089c8f31ddb9bf521fbc49c73e2e0"
+  }
+}

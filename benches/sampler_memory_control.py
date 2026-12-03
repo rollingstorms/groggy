@@ -19,6 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--durable", action="store_true")
+    parser.add_argument("--child-create", action="store_true")
     parser.add_argument(
         "--shape", choices=["isolated", "path", "clique"], default="isolated"
     )
@@ -35,6 +36,17 @@ def main():
     for count in args.counts:
         for writes in [False, True]:
             body = [step("core.init_nodes", value=1, target="value")]
+            if args.child_create:
+                body.insert(
+                    0,
+                    step(
+                        "graph.add_nodes",
+                        count=1,
+                        output="created",
+                        attributes={"counter": 0},
+                        effective_at=10,
+                    ),
+                )
             if writes:
                 body.append(
                     step(
@@ -91,9 +103,12 @@ def main():
                         )
                         current = store.read_view()
                         assert current.edge_count() == edges
+                        assert current.node_count() == count * (
+                            2 if args.child_create else 1
+                        )
                         assert all(
                             current.node_attr(i, "counter") == int(writes)
-                            for i in range(count)
+                            for i in range(count * (2 if args.child_create else 1))
                         )
                         store.close()
                     else:
@@ -108,9 +123,12 @@ def main():
                             for result in results
                         )
                         assert graph.edge_count() == edges
+                        assert graph.node_count() == count * (
+                            2 if args.child_create else 1
+                        )
                         assert all(
                             graph.get_node_attr(i, "counter") == int(writes)
-                            for i in range(count)
+                            for i in range(count * (2 if args.child_create else 1))
                         )
                     assert len(results) == count
                 if sample >= 2:
@@ -118,6 +136,7 @@ def main():
             cases.append(
                 {
                     "nodes": count,
+                    "final_nodes": count * (2 if args.child_create else 1),
                     "edges": edges,
                     "writes": writes,
                     "samples_ns": samples,
@@ -127,10 +146,11 @@ def main():
     args.output.write_text(
         json.dumps(
             {
-                "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
+                "scope": "Python public sampler control. Five samples after two warmups. Equal fresh source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable mutations); excludes graph/journal setup and correctness checks. Every sample checks all immutable child properties, owner node properties and unchanged edge count. child_create adds one node per child, including when writes=false; writes toggles property attachment. Clique stores lower -> higher once per unordered pair; directed clique is a dense DAG. No allocator/RSS or production budget claim.",
                 "durable": args.durable,
                 "shape": args.shape,
                 "directed": args.directed,
+                "child_create": args.child_create,
                 "cases": cases,
             },
             indent=2,

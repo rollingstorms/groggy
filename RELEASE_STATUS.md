@@ -9,7 +9,22 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
-## Current typed IR fusion follow-up — 2026-12-02
+## Current working-child topology follow-up — 2026-12-03
+
+[Scoped child topology](notes/planning/working-child-topology-2026-12-03.md) now shares
+native creation, accepted-entity removal/rewiring, immutable captures and required
+input revalidation across loops/foreach on memory and durable execution. Canonical
+cascade rescue is preserved. At **382b7b74**, local gates pass **1,743 Rust / 4,105
+packaged Python tests / 311 examples**, strict Clippy, 501 source/62 packaged-file
+checks and separate serial crash recovery. [Local receipt](notes/benchmarks/working-child-topology-local-qualification-2026-12-03.json).
+[Platform run 47097183441](https://github.com/rollingstorms/groggy/actions/runs/47097183441)
+is pending at this exact source. Unchanged-topology controls are close to the prior
+source; changing-topology geometry rebuilds remain superlinear in the bounded
+creation fixture. Provisional destruction/revision and unported/custom execution
+remain guarded. Fixed inventory remains **218 checked / 50 open**, including 41
+expanded-release rows and nine deferred. Unreleased.
+
+## Earlier typed IR fusion follow-up — 2026-12-02
 
 [Typed automatic fusion](notes/planning/typed-batch-fusion-2026-12-02.md) fixes
 silent i64 rounding, incompatible scalar/node fusion and eliminated intermediates
