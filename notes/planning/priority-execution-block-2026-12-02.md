@@ -16,8 +16,9 @@ compares convenience helpers with explicitly retained prepared BFS, with all
 limitations recorded. [Platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
 is in progress at the identical production source; no full matrix pass yet.
 
-Continue remaining legacy/alternate reader and adjacency domain conformance under
-01.2 / 02.2 / 03.2 / 28.16, then the broader public/alternate-plan boundaries under
+Next concrete slice: [direct legacy traversal options and BFS inplace values](legacy-traversal-options-review-2026-12-03.md).
+Four reproduced gaps remain under existing 01.2 / 02.2 / 03.2 / 19.2 / 28.16;
+no new stable row. Then continue broader public/alternate-plan boundaries under
 09.4b.2 / AR7.8. Canonical child/provisional topology is complete. Custom/streaming,
 A14.1/A15 and other expanded-release parents remain open. Fixed inventory is
 **218 checked / 50 open / 268 total**: 41 release rows and nine deferred.

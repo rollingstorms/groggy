@@ -1,0 +1,34 @@
+{
+  "runtime": "135d48c2a41d59b811d3724a2e9ce9d784cfae80",
+  "date": "2026-12-03",
+  "scope": "Bounded follow-up within existing 01.2/02.2/03.2/09.4b.2/19.2/28.16; probes of pre-existing legacy public Graph/TraversalEngine options and BFS inplace attachment. No production changes or new stable checklist row. Canonical captured/classic paths and the newly repaired Subgraph helpers are separate routes.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "76c92ad43f0c91c9fa548c179e5edf3a35b2336ccb24ca7b032a996185dd477f",
+  "source_sha256": {
+    "src/query/traversal.rs": "8d70b9ec9ad7f955b86d9633ff7a00549d3d9e4acd951f0be97425b85c9d508f",
+    "src/query/filtering.rs": "51b4d5a0966c4772bbee932b9ba49ab015c4677caa5a871c5fb7aeeeaffbc3d1",
+    "src/query/scoped_traversal.rs": "d23f9da4e93c2fa039aeb372dc1ab8b1cf7e44fd0acf3b12e85d2f98b2885706",
+    "src/api/graph.rs": "42026fb425ebd17d171015f720c81023f7e3c36425d8511ee03e456f914f24cb",
+    "python-groggy/src/ffi/api/graph_analysis.rs": "3c6cdbf7a0f8f6c223c379a5f30ecc52f86aea804c162df924948231036e256a"
+  },
+  "rust_probe": {
+    "source": "use groggy::{Graph,query::{TraversalOptions,NodeFilter,EdgeFilter}};\nuse std::collections::HashSet;\nfn main() {\n let mut graph=Graph::new(); let n=graph.add_nodes(3).unwrap();\n graph.add_edge(n[0],n[1]).unwrap(); graph.add_edge(n[0],n[2]).unwrap();\n let options=TraversalOptions{node_filter:Some(NodeFilter::NodeSet(HashSet::from([n[0],n[1]]))),..Default::default()};\n println!(\"BFS node-set result: {:?}\",graph.bfs(n[0],options).unwrap().nodes);\n let options=TraversalOptions{edge_filter:Some(EdgeFilter::ConnectsNodes{source:n[1],target:n[2]}),..Default::default()};\n println!(\"BFS no-matching-edge result: {:?}\",graph.bfs(n[0],options).unwrap().nodes);\n let options=TraversalOptions{max_nodes:Some(2),..Default::default()};\n let result=graph.dfs(n[0],options).unwrap();\n println!(\"DFS node-limited result: nodes={:?}, edges={:?}\",result.nodes,result.edges);\n let bad=result.edges.iter().filter(|&&edge| { let (u,v)=graph.edge_endpoints(edge).unwrap(); !result.nodes.contains(&u)||!result.nodes.contains(&v) }).count();\n println!(\"DFS out-of-result endpoint edges: {bad}\");\n}\n",
+    "stdout": "BFS node-set result: [0, 1, 2]\nBFS no-matching-edge result: [0, 1, 2]\nDFS node-limited result: nodes=[0, 1], edges=[1, 0]\nDFS out-of-result endpoint edges: 1\n",
+    "compile": "rustc --edition=2021 /tmp/groggy-legacy-traversal-options-probe.rs --extern groggy=python-groggy/target/debug/deps/libgroggy.rlib -L dependency=python-groggy/target/debug/deps -o /tmp/groggy-legacy-traversal-options-probe",
+    "native_rlib_sha256": "810c802698c507b6eee5b29ceb731f99033860dfaa307dd91b9c667ca2645956"
+  },
+  "python_probe": {
+    "source": "import groggy\n\ngraph = groggy.Graph()\nnodes = graph.add_nodes(3)\ngraph.add_edge(nodes[0], nodes[1])\ngraph.add_edge(nodes[0], nodes[2])\nprint('reference distances:', graph.read_view().bfs_distances(nodes[0]))\ngraph.bfs(nodes[0], inplace=True)\nprint('inplace values:', [graph.get_node_attr(node, 'bfs_distance') for node in nodes])\n",
+    "stdout": "reference distances: [(0, 0), (1, 1), (2, 1)]\ninplace values: [0, 2, 1]\n",
+    "interpreter": "python-groggy/.venv/bin/python",
+    "pythonpath": "python-groggy/python",
+    "boundary": "Fresh in-tree maturin release build at the qualified source; benchmark/test timing jobs had completed. No wheel installation."
+  },
+  "interpretation": {
+    "node_set": "BFS visits all three nodes despite NodeSet containing only nodes 0 and 1. The inline reader silently accepts unhandled NodeFilter variants.",
+    "edge_filter": "BFS visits all three nodes despite an EdgeFilter that matches no edge. TraversalOptions.edge_filter is not read by these traversal paths.",
+    "dfs_closure": "DFS max_nodes=2 returns two nodes and both root edges; one edge has an endpoint outside result nodes. Node ordering can vary with adjacency order, but one dangling result edge is reproducible.",
+    "bfs_inplace": "Graph.bfs(inplace=True) assigns traversal ordinals 0,1,2 across the three nodes (neighbor order varies), rather than hop distances [0,1,1]. The FFI enumerates result.nodes instead of using metadata.levels.",
+    "source_only_inventory": "TraversalOptions.target_node is declared but never read by traversal.rs; no runtime target-node claim is inferred solely from this search."
+  }
+}
