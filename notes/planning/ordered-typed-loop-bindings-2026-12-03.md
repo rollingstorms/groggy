@@ -67,3 +67,10 @@ immediately. No general performance, allocator/RSS or production-scale claim.
 `tests/test_loop_ir_metadata.py` verifies constructor and export independence,
 JSON compatibility and exact empty/invalid-plan preservation. This is metadata
 fidelity, not a new execution backend or a persisted pipeline-history policy.
+
+The builder-to-IR adapter also used truthiness for controls: zero iterations became
+one and an explicitly empty plan disappeared. It now preserves exact supplied
+controls and non-None plans; no truncating integer conversion happens during IR
+construction/export. Native validation rejects invalid controls/plans. Focused
+regressions exercise the actual optimized builder, including rejection at zero
+iterations. This completes the metadata component rather than adding a new row.

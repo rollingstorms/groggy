@@ -473,7 +473,7 @@ class LoopIRNode(IRNode):
 
     @property
     def iterations(self) -> int:
-        return int(self.metadata.get("iterations", 1))
+        return self.metadata.get("iterations", 1)
 
     @property
     def body(self) -> List[Dict[str, Any]]:

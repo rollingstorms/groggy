@@ -58,3 +58,40 @@ def test_loop_exports_preserve_absent_empty_and_invalid_plan_distinctions(plan):
         if plan is not None:
             assert result["batch_plan"] == plan
         assert result["iterations"] == 0
+
+
+@pytest.mark.parametrize("iterations", [0, 1, -1, 0.5, "2", None, False])
+def test_builder_ir_preserves_explicit_loop_controls_without_coercion(iterations):
+    from groggy.builder import AlgorithmBuilder
+
+    builder = AlgorithmBuilder("controls")
+    builder.steps = [
+        {"type": "iter.loop", "iterations": iterations, "body": [], "batch_plan": {}}
+    ]
+    builder._rebuild_ir_from_steps()
+    node = builder.ir_graph.nodes[0]
+    for result in (node.to_dict(), node.to_step()):
+        assert result["batch_plan"] == {}
+        assert result["iterations"] == iterations
+        assert type(result["iterations"]) is type(iterations)
+
+
+@pytest.mark.parametrize("iterations", [0, 1])
+def test_optimized_builder_never_discards_a_supplied_invalid_loop_plan(iterations):
+    from groggy import Graph
+    from groggy.builder import AlgorithmBuilder
+
+    builder = AlgorithmBuilder("invalid plan")
+    builder.steps = [
+        {"type": "iter.loop", "iterations": iterations, "body": [], "batch_plan": {}}
+    ]
+    algorithm = builder.build(validate=False, optimize=True)
+    loop = next(s for s in algorithm.steps if s["type"] == "iter.loop")
+    assert loop["batch_plan"] == {}
+    assert loop["iterations"] == iterations
+    graph = Graph()
+    graph.add_node()
+    head = graph.current_state_id
+    with pytest.raises(RuntimeError):
+        graph.view().apply(algorithm, persist=True)
+    assert graph.current_state_id == head

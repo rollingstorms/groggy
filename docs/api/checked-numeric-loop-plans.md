@@ -111,7 +111,10 @@ Both legacy binary spellings and IR arithmetic use this checked lowering.
 Loop IR construction captures its body, loop-variable pairs and supplied plan.
 Inspection JSON and executable step exports retain independent copies of all
 three, including an explicitly empty or invalid plan; export never silently
-changes that plan into a fallback body.
+changes that plan into a fallback body. The builder-to-IR adapter preserves zero
+iterations and invalid explicit controls too; it does not turn zero into one,
+truncate a fractional count or discard an empty supplied plan. Native validation
+remains responsible for rejecting malformed controls and plans.
 
 ```python
 from groggy import DurableGraph, Graph, GraphBatch, Pipeline
