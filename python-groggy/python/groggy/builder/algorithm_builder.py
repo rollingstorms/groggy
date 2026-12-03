@@ -35,7 +35,9 @@ def _requires_statement_order(steps: List[Dict[str, Any]]) -> bool:
         if step.get("output"):
             if saw_effect:
                 return True
-        elif step.get("type") != "alias":
+        else:
+            # Alias bindings also capture a value at this statement. The IR
+            # does not yet model their dependency on later in-place mutations.
             saw_effect = True
     return False
 

@@ -258,14 +258,6 @@ class BuiltAlgorithm(AlgorithmHandle):
             encoded_steps = self._steps
         else:
             for step in self._steps:
-                if step.get("type") == "alias":
-                    source = step.get("source")
-                    target = step.get("target")
-                    if source and target:
-                        resolved_source = self._resolve_with_alias(source, alias_map)
-                        alias_map[target] = resolved_source
-                    continue
-
                 encoded = self._encode_step(step, alias_map)
                 if encoded is not None:
                     encoded_steps.append(encoded)
@@ -317,6 +309,15 @@ class BuiltAlgorithm(AlgorithmHandle):
         alias_map: Dict[str, str],
     ) -> Dict[str, Any]:
         step_type = step.get("type")
+
+        if step_type == "alias":
+            return {
+                "id": "alias",
+                "params": {
+                    "source": self._resolve_with_alias(step.get("source"), alias_map),
+                    "target": step.get("target"),
+                },
+            }
 
         if step_type in ["init_nodes", "core.init_nodes"]:
             params: Dict[str, Any] = {"target": step["output"]}
@@ -1108,11 +1109,9 @@ class BuiltSampler(BuiltAlgorithm):
 
         for step in self._steps:
             if step.get("type") == "alias":
-                source = step.get("source")
-                target = step.get("target")
-                if source and target:
-                    resolved_source = self._resolve_with_alias(source, alias_map)
-                    alias_map[target] = resolved_source
+                # Preserve the current value through the native immutable alias.
+                # This does not change the sampler's implicit-output chaining.
+                encoded_steps.append(self._encode_step(step, alias_map))
                 continue
 
             step_to_encode = step

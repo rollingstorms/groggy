@@ -90,6 +90,36 @@ graph views, shared tables and temporal indexes. It does not recapture the owner
 Explicit target/result names retain existing replacement semantics. This does
 not decide the workbook's optional generated-stage-name or cache policies.
 
+## Immutable aliases in the public builder
+
+Ordinary AlgorithmBuilder and sampler aliases now emit the same native `alias`
+step as explicit StepSpecs. A saved value keeps its capture when the source is
+rebound or updated in place; alias chains are real named bindings, including for
+compiled-loop imports. Malformed aliases reject instead of silently disappearing.
+
+```python
+from groggy import Graph
+from groggy.builder import AlgorithmBuilder
+
+alias_graph = Graph()
+alias_graph.add_node()
+builder = AlgorithmBuilder("saved value")
+original = builder.init_nodes(2)
+saved = builder.var("saved", original)
+builder.core.update_in_place(builder.init_nodes(9), original)
+builder.attach_as("saved", saved)
+builder.attach_as("updated", original)
+alias_graph.view().apply(builder.build(atomic=True), persist=True)
+assert alias_graph.get_node_attr(0, "saved") == 2
+assert alias_graph.get_node_attr(0, "updated") == 9
+```
+
+Until IR dependencies represent aliases and later mutations together, the default
+builder retains statement order when an alias precedes another producer. Explicit
+atomic execution already retains original order. Read-only aliases share immutable
+values; first mutation retains the native copy-on-write cost. Real alias execution
+adds bindings and validation work compared with the former name substitution.
+
 ## Combining reads and atomic property effects
 
 ```python
