@@ -9,7 +9,7 @@ use crate::{
 use crate::{subgraphs::Subgraph, traits::SubgraphOperations};
 use anyhow::{anyhow, Result};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 mod capture;
 pub(super) mod prepared;
@@ -21,12 +21,44 @@ struct PendingTopology {
     edges: HashMap<EdgeId, (NodeId, NodeId)>,
 }
 
+/// One validated geometry for an exact immutable root and topology revision.
+/// Weak source/membership keys prevent cross-selection reuse without retaining
+/// source values, frozen groups or graph/history payloads.
+#[derive(Debug)]
+struct CachedTopology {
+    stamp: TopologyStamp,
+    source: crate::state::read_state::WeakReadCapture,
+    nodes: Weak<HashSet<NodeId>>,
+    edges: Weak<HashSet<EdgeId>>,
+    topology: Arc<PendingTopology>,
+}
+
+impl CachedTopology {
+    fn matches(&self, base: &crate::GraphView, stamp: TopologyStamp) -> bool {
+        let (nodes, edges) = base.shared_membership();
+        self.stamp == stamp
+            && self.source.shares_capture(base.read_state())
+            && std::ptr::eq(self.nodes.as_ptr(), Arc::as_ptr(&nodes))
+            && std::ptr::eq(self.edges.as_ptr(), Arc::as_ptr(&edges))
+    }
+
+    fn new(stamp: TopologyStamp, base: &crate::GraphView, topology: Arc<PendingTopology>) -> Self {
+        let (nodes, edges) = base.shared_membership();
+        Self {
+            stamp,
+            source: base.read_state().downgrade_capture(),
+            nodes: Arc::downgrade(&nodes),
+            edges: Arc::downgrade(&edges),
+            topology,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct PropertyBatch {
     coordinate: WriteCoordinate,
     root: Option<Subgraph>,
-    topology_cache: Option<(TopologyStamp, Arc<PendingTopology>)>,
-    validated_topology: Option<TopologyStamp>,
+    topology_cache: Option<CachedTopology>,
     dirty_targets: HashSet<(bool, usize)>,
     read_revision: u64,
     captures: HashMap<usize, (u64, crate::state::read_state::WeakReadCapture)>,
@@ -131,7 +163,6 @@ impl PropertyBatch {
             coordinate,
             root: None,
             topology_cache: None,
-            validated_topology: None,
             dirty_targets: HashSet::new(),
             read_revision: 0,
             captures: HashMap::new(),
@@ -174,10 +205,8 @@ impl PropertyBatch {
         };
         for (name, rows) in attrs {
             if !rows.is_empty() {
-                if self.root.is_some() {
-                    self.dirty_targets
-                        .extend(rows.iter().map(|(id, _)| (node, *id)));
-                }
+                self.dirty_targets
+                    .extend(rows.iter().map(|(id, _)| (node, *id)));
 
                 if !self.property_times.is_empty() {
                     for (id, _) in &rows {

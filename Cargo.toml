@@ -433,3 +433,7 @@ harness = false
 [[bench]]
 name = "retained_temporal"
 harness = false
+
+[[bench]]
+name = "durable_sampler_frames"
+harness = false

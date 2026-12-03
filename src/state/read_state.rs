@@ -85,6 +85,12 @@ pub(crate) struct WeakReadCapture {
     read_time: Option<Arc<super::effective_read::ReadTime>>,
 }
 impl WeakReadCapture {
+    /// Compare logical identity without upgrading values or frozen group data.
+    /// This weak token prevents address reuse; the supplied state is live.
+    pub(crate) fn shares_capture(&self, state: &PinnedReadState) -> bool {
+        std::ptr::eq(self.capture.as_ptr(), Arc::as_ptr(&state.capture))
+    }
+
     pub(crate) fn upgrade(&self) -> Option<PinnedReadState> {
         Some(PinnedReadState {
             data: self.data.upgrade()?,

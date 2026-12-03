@@ -143,15 +143,11 @@ impl PropertyBatch {
     fn pending_topology(&mut self, base: &crate::GraphView) -> GraphResult<Arc<PendingTopology>> {
         let stamp = self.topology_stamp();
         let cached = self
-            .root
-            .is_some()
-            .then(|| {
-                self.topology_cache
-                    .as_ref()
-                    .filter(|(old, _)| *old == stamp)
-                    .map(|(_, topology)| topology.clone())
-            })
-            .flatten();
+            .topology_cache
+            .as_ref()
+            .filter(|cached| cached.matches(base, stamp))
+            .map(|cached| cached.topology.clone());
+        let reused = cached.is_some();
         let topology = if let Some(topology) = cached {
             topology
         } else {
@@ -239,7 +235,7 @@ impl PropertyBatch {
                 )))
             }
         };
-        if self.root.is_some() && self.validated_topology == Some(stamp) {
+        if reused {
             for &(node, id) in &self.dirty_targets {
                 validate(node, id)?;
             }
@@ -255,11 +251,10 @@ impl PropertyBatch {
                 }
             }
         }
-        if self.root.is_some() {
-            self.topology_cache = Some((stamp, topology.clone()));
-            self.validated_topology = Some(stamp);
-            self.dirty_targets.clear();
+        if !reused {
+            self.topology_cache = Some(CachedTopology::new(stamp, base, topology.clone()));
         }
+        self.dirty_targets.clear();
         Ok(topology)
     }
 
@@ -459,5 +454,172 @@ mod tests {
         assert!(error.to_string().contains("target 2"));
         assert_eq!(graph.current_state_id(), 1);
         assert!(graph.has_node(2));
+    }
+}
+
+#[cfg(test)]
+mod topology_cache_tests {
+    use super::*;
+
+    fn fixture() -> Graph {
+        let mut graph = Graph::new_directed();
+        graph
+            .apply_batch(
+                GraphBatch {
+                    add_nodes: 3,
+                    add_edges: vec![(BatchNodeRef::Added(0), BatchNodeRef::Added(1))],
+                    effective_at: Some(0),
+                    ..Default::default()
+                },
+                0,
+                "fixture".into(),
+                "test".into(),
+            )
+            .unwrap();
+        graph
+    }
+
+    #[test]
+    fn detached_frames_reuse_geometry_but_capture_fresh_selected_properties() {
+        let graph = fixture();
+        let base = graph.read_view().unwrap();
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let topology = batch.pending_topology(&base).unwrap();
+        let first = batch
+            .capture_membership(&base, &HashSet::from([0]), &HashSet::new(), true)
+            .unwrap();
+        batch
+            .stage(
+                true,
+                HashMap::from([("value".into(), vec![(0, AttrValue::Int(7))])]),
+            )
+            .unwrap();
+        let updated = batch
+            .capture_membership(&base, &HashSet::from([0]), &HashSet::new(), true)
+            .unwrap();
+        let sibling = batch
+            .capture_membership(&base, &HashSet::from([1]), &HashSet::new(), true)
+            .unwrap();
+        assert!(Arc::ptr_eq(
+            &topology,
+            &batch.pending_topology(&base).unwrap()
+        ));
+        assert_eq!(first.node_attr(0, &"value".into()).unwrap(), None);
+        assert_eq!(
+            updated.node_attr(0, &"value".into()).unwrap(),
+            Some(AttrValue::Int(7))
+        );
+        assert_eq!(sibling.node_ids(), vec![1]);
+        assert_eq!(sibling.node_attr(1, &"value".into()).unwrap(), None);
+        assert!(batch.dirty_targets.is_empty());
+        batch
+            .stage(
+                true,
+                HashMap::from([("invalid".into(), vec![(99, AttrValue::Int(1))])]),
+            )
+            .unwrap();
+        assert!(batch.pending_topology(&base).is_err());
+        assert!(batch.dirty_targets.contains(&(true, 99)));
+    }
+
+    #[test]
+    fn root_membership_changes_rebuild_and_revalidate_all_staged_targets() {
+        let graph = fixture();
+        let all = graph.read_view().unwrap();
+        let left = all.select_nodes(&[0]).unwrap();
+        let right = all.select_nodes(&[1]).unwrap();
+        assert!(left.read_state().shares_capture(right.read_state()));
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let left_topology = batch.pending_topology(&left).unwrap();
+        let right_topology = batch.pending_topology(&right).unwrap();
+        assert!(!Arc::ptr_eq(&left_topology, &right_topology));
+        assert_eq!(right_topology.nodes, HashSet::from([1]));
+        batch
+            .stage(
+                true,
+                HashMap::from([("value".into(), vec![(0, AttrValue::Int(7))])]),
+            )
+            .unwrap();
+        let left_topology = batch.pending_topology(&left).unwrap();
+        assert!(batch.dirty_targets.is_empty());
+        // The same capture token with a different selected root must revalidate
+        // old targets too, even though there are no newly dirty rows.
+        assert!(batch.pending_topology(&right).is_err());
+        assert!(Arc::ptr_eq(
+            &left_topology,
+            &batch.pending_topology(&left).unwrap()
+        ));
+    }
+
+    #[test]
+    fn different_captures_never_reuse_geometry_or_retain_source_payloads() {
+        let graph = fixture();
+        let base = graph.read_view().unwrap();
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let original = batch.pending_topology(&base).unwrap();
+        // Independent captures can share payload/membership allocations. Their
+        // distinct logical tokens must still prevent accidental cache reuse.
+        let independent = graph.read_view().unwrap();
+        let (nodes, _) = base.shared_membership();
+        let (same_nodes, _) = independent.shared_membership();
+        assert!(Arc::ptr_eq(&nodes, &same_nodes));
+        assert!(!base.read_state().shares_capture(independent.read_state()));
+        assert!(!Arc::ptr_eq(
+            &original,
+            &batch.pending_topology(&independent).unwrap()
+        ));
+        let mut other = Graph::new_directed();
+        other
+            .apply_batch(
+                GraphBatch {
+                    add_nodes: 3,
+                    add_edges: vec![(BatchNodeRef::Added(1), BatchNodeRef::Added(0))],
+                    effective_at: Some(0),
+                    ..Default::default()
+                },
+                0,
+                "fixture".into(),
+                "test".into(),
+            )
+            .unwrap();
+        let foreign = other.read_view().unwrap();
+        let changed = batch.pending_topology(&foreign).unwrap();
+        assert!(!Arc::ptr_eq(&original, &changed));
+        assert_eq!(changed.edges[&0], (1, 0));
+        let weak = foreign.read_state().downgrade_capture();
+        drop(foreign);
+        assert!(weak.upgrade().is_none());
+        assert!(batch
+            .topology_cache
+            .as_ref()
+            .unwrap()
+            .source
+            .upgrade()
+            .is_none());
+        assert_eq!(changed.edges[&0], (1, 0));
+    }
+
+    #[test]
+    fn topology_changes_invalidate_cached_geometry_and_preserve_prior_results() {
+        let graph = fixture();
+        let base = graph.read_view().unwrap();
+        let mut batch = PropertyBatch::new(graph.write_coordinate());
+        let original = batch.pending_topology(&base).unwrap();
+        batch.stage_endpoint_revisions(vec![(0, 0, 0)], Some(10));
+        let rewired = batch.pending_topology(&base).unwrap();
+        assert!(!Arc::ptr_eq(&original, &rewired));
+        assert_eq!(original.edges[&0], (0, 1));
+        assert_eq!(rewired.edges[&0], (0, 0));
+        batch
+            .stage_nodes(&graph, 1, &HashMap::new(), Some(10))
+            .unwrap();
+        let expanded = batch.pending_topology(&base).unwrap();
+        assert!(!Arc::ptr_eq(&rewired, &expanded));
+        assert!(expanded.nodes.contains(&3));
+        assert!(!rewired.nodes.contains(&3));
+        batch.stage_removals(true, vec![1], Some(10));
+        let removed = batch.pending_topology(&base).unwrap();
+        assert!(!removed.nodes.contains(&1));
+        assert!(expanded.nodes.contains(&1));
     }
 }
