@@ -1,6 +1,6 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
-Current follow-up: [four completed core slices and policy closeout](priority-execution-block-2026-12-02.md).
+Current follow-up: [completed core slices, durable sampler dispatch and geometry reuse](priority-execution-block-2026-12-02.md).
 Current fixed counts are **218 checked / 50 open** (41 expanded-release rows,
 nine deferred). The owner decision below retains its original dated count.
 Full expanded-scope completion remains open.

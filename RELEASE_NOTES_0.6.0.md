@@ -1,13 +1,14 @@
 # Groggy 0.6.0 — release preparation
 
-Status: unreleased. This document describes the proposed embedded-core release,
-not a claim that every roadmap requirement or release gate is complete.
+Status: unreleased. This document records implemented capabilities and remaining
+work toward the expanded 0.6.0 target. The [scope decision](notes/planning/release-060-expanded-scope-2026-11-15.md)
+includes all remaining hierarchical groups except deferred group 8.
 
 ## Scope
 
 Groggy combines a Rust graph engine, immutable graph/table analysis, temporal
-history and numerical operations behind a Python API. This release consolidates
-the implemented core and changes several defaults from the 0.5 series.
+history and numerical operations behind a Python API. Implemented work consolidates the core and changes several defaults from the
+0.5 series; expanded release requirements remain unfinished.
 
 Both packaging entry points exclude macOS Finder metadata, and the artifact gate
 rejects contaminated payloads.
@@ -148,8 +149,9 @@ keep their documented compatibility boundaries. See [durable pipeline contracts]
   read interface; this does not add concurrent writable graph access. See
   [Python owner lifetimes](docs/api/python-owner-lifetimes.md), including the
   required migration for explicit native Rust handle types.
-- A multi-client database service and arbitrary concurrent writers are outside
-  this embedded release scope.
+- Multi-client scheduling/isolation, access boundaries and writer coordination
+  remain unfinished requirements of the expanded release target. Current embedded
+  owner-thread and file-lock guarantees define the implemented concurrency boundary.
 - General schema/format upgrade support, broad platform recovery evidence and
   large-history memory/latency work remain open. Do not assume arbitrary older
   retained files can be migrated, or claim power-loss safety on every platform.

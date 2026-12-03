@@ -1,7 +1,9 @@
 # Priority execution block — 2026-12-02
 
-Four implementation slices are complete toward expanded 0.6.0. One existing
-policy row is now closed from the owner's recorded answer and verified behavior.
+The original four implementation slices are complete toward expanded 0.6.0.
+Two follow-ups below finish standalone durable sampler dispatch and exact-source
+geometry reuse. One existing policy row closes from the owner's recorded answer
+and verified behavior.
 The release remains unfinished and unpublished.
 
 | Completed scope | Code / record |
@@ -12,9 +14,9 @@ The release remains unfinished and unpublished.
 | Standalone atomic samplers share program construction, ordered execution, staged mutation and pre-publication output validation. Public flags/native-step specs preserve immutable capture semantics. | `28dc80e7`, `5cf26842`; [sampler closeout](atomic-standalone-sampler-2026-12-02.md) |
 | Close 30.2: transient runs/intermediates by default, explicit result/provenance persistence. Naming/cache policy and an optional run-recording API remain under 30.1. | Owner A14.2; [policy closeout](pipeline-history-policy-closeout-2026-12-02.md) |
 
-## Qualification
+## Original four-slice qualification
 
-Final production source **5cf2684298c3bbef59b343c8109a85365a0082d1** passes:
+The original four-slice source **5cf2684298c3bbef59b343c8109a85365a0082d1** passes:
 
 - **1,730 native tests**, 53 ignored, including ten passing doctests. One ignored
   empty placeholder from the removed interpreter was retired; working tests remain.

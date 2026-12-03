@@ -41,7 +41,7 @@ frontend/IR lowering and fixed-child/provisional topology. The inventory remains
 **218 checked / 50 open**, including **41 expanded-release rows and nine deferred**.
 The broader overlapping parents remain open; no new stable checklist row is added.
 
-## Current priority block — 2026-12-02
+## Earlier priority block — 2026-12-02
 
 [Four completed core slices](notes/planning/priority-execution-block-2026-12-02.md)
 finish seven retained-history producers and all 38 checked register forms, including
@@ -78,7 +78,7 @@ below qualifies `1ffdf5eb`, not this newer source. Expanded scope remains **42 c
 rows plus nine deferred**; edge registers/frontends, fixed-child/provisional topology,
 certification, provenance and concurrency/service requirements remain open.
 
-## Current execution follow-up — 2026-11-27
+## Earlier execution follow-up — 2026-11-27
 
 [Seven completed priority slices](notes/planning/priority-execution-block-2026-11-27.md)
 add thirteen portable native step implementations, min/mean normalization and CI
@@ -122,7 +122,7 @@ recovery, strict Clippy/formatting; unpacked wheel **3,385 maintained Python pas
 one skipped / 14 established warnings**, **290 executable docs**. Matched display
 costs retain small-call variation and native-allocation/RSS limits. Local
 [wheel receipt](notes/benchmarks/display-closeout-wheel-qualification-2026-11-18.json).
-[Current platform qualification](https://github.com/rollingstorms/groggy/actions/runs/44403061335)
+[Platform qualification for that source](https://github.com/rollingstorms/groggy/actions/runs/44403061335)
 passed **all 21 required jobs and all 19 wheel combinations**, plus the source
 rebuild; publication was skipped. The
 [platform receipt](notes/benchmarks/display-closeout-platform-qualification-2026-11-18.json)
