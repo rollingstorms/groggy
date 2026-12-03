@@ -32,12 +32,12 @@ pub enum BatchChangeRef {
 }
 
 /// One mixed write. Operations execute in this order: add nodes, add edges,
-/// revise existing endpoints, assign properties, remove explicit edges, then remove nodes and their edges.
+/// revise endpoints, assign properties, remove explicit edges, then remove nodes and their edges.
 #[derive(Debug, Clone, Default)]
 pub struct GraphBatch {
     pub add_nodes: usize,
     pub add_edges: Vec<(BatchNodeRef, BatchNodeRef)>,
-    /// Revisions of existing active edge instances.
+    /// Revisions of active edge instances, including IDs allocated by this batch.
     pub edge_endpoints: Vec<(EdgeId, BatchNodeRef, BatchNodeRef)>,
     pub node_attrs: HashMap<AttrName, Vec<(BatchNodeRef, AttrValue)>>,
     pub edge_attrs: HashMap<AttrName, Vec<(BatchEdgeRef, AttrValue)>>,
@@ -218,8 +218,13 @@ impl GraphBatch {
         for (position, (id, u, v)) in self.edge_endpoints.into_iter().enumerate() {
             let pair = node_id(u, next_node_id, self.add_nodes)
                 .and_then(|u| node_id(v, next_node_id, self.add_nodes).map(|v| (u, v)));
-            match (edge_endpoints(id), pair) {
-                (Some(old), Ok(new)) if edge_active(id) && !seen_removed_edges.contains(&id)
+            let old = if (next_edge_id..edge_end).contains(&id) {
+                resolved_edges.get(id - next_edge_id).copied()
+            } else {
+                edge_endpoints(id)
+            };
+            match (old, pair) {
+                (Some(old), Ok(new)) if known_edge(id) && !seen_removed_edges.contains(&id)
                     && known_node(new.0) && known_node(new.1)
                     && !seen_removed_nodes.contains(&new.0) && !seen_removed_nodes.contains(&new.1) => {
                     if endpoint_updates.insert(id, new).is_some() {

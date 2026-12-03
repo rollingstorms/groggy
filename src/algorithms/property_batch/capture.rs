@@ -214,7 +214,10 @@ impl PropertyBatch {
                     BatchNodeRef::Existing(id) => id,
                     BatchNodeRef::Added(position) => added_nodes[position],
                 };
-                let (source, target) = (resolve(source), resolve(target));
+                let (source, target) = revisions
+                    .get(&id)
+                    .copied()
+                    .unwrap_or_else(|| (resolve(source), resolve(target)));
                 if !removed_edges.contains(&id)
                     && nodes.contains(&source)
                     && nodes.contains(&target)

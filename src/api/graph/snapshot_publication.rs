@@ -134,12 +134,12 @@ impl Graph {
         let additions = changes
             .edges_added
             .iter()
-            .map(|&(id, u, v)| (id, (u, v)))
+            .map(|&(id, u, v)| (K::EdgeAdded(id), (u, v)))
             .chain(
                 changes
                     .edge_endpoint_changes
                     .iter()
-                    .map(|c| (c.edge_id, c.new_endpoints)),
+                    .map(|c| (K::EdgeEndpoints(c.edge_id), c.new_endpoints)),
             )
             .collect();
         let patch = crate::state::history::TopologyPatch::from_metadata(

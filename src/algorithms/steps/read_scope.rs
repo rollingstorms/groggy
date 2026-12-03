@@ -820,8 +820,10 @@ impl<'a> ReadStepScope<'a> {
                     ctx,
                     rows,
                     |edge| {
-                        (s.edges().contains(&edge) || batch.frame_authorizes_accepted_edge(edge))
-                            && graph.has_edge(edge)
+                        (batch.is_added_edge(edge) && (!self.fixed || s.edges().contains(&edge)))
+                            || ((s.edges().contains(&edge)
+                                || batch.frame_authorizes_accepted_edge(edge))
+                                && graph.has_edge(edge))
                     },
                     |reference| batch.resolve_selected_node(&graph, s, reference),
                 )?
@@ -830,9 +832,10 @@ impl<'a> ReadStepScope<'a> {
                 ctx,
                 rows,
                 |edge| {
-                    base.contains_edge(edge)
-                        && (current.contains_edge(edge)
-                            || batch.frame_authorizes_accepted_edge(edge))
+                    (batch.is_added_edge(edge) && (!self.fixed || current.contains_edge(edge)))
+                        || (base.contains_edge(edge)
+                            && (current.contains_edge(edge)
+                                || batch.frame_authorizes_accepted_edge(edge)))
                 },
                 |reference| batch.resolve_node_in_view(base, current, reference),
             )?,

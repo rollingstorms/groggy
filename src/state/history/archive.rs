@@ -166,11 +166,18 @@ impl HistoryDocument {
                 node_attr_changes: decode_changes(c.node_attr_changes, true, pool)?,
                 edge_attr_changes: decode_changes(c.edge_attr_changes, false, pool)?,
             };
+            let added_endpoints: HashMap<_, _> = changes
+                .edges_added
+                .iter()
+                .map(|&(id, u, v)| (id, (u, v)))
+                .collect();
             let mut endpoint_ids = HashSet::new();
             for change in &changes.edge_endpoint_changes {
                 if !endpoint_ids.insert(change.edge_id)
                     || !pool.is_edge_allocated(change.edge_id)
-                    || changes.edges_added.iter().any(|e| e.0 == change.edge_id)
+                    || added_endpoints
+                        .get(&change.edge_id)
+                        .is_some_and(|old| *old != change.old_endpoints)
                     || changes.edges_removed.contains(&change.edge_id)
                     || [
                         change.old_endpoints.0,

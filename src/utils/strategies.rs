@@ -269,7 +269,6 @@ pub struct IndexDeltaStrategy {
     /// Edges that have been added since last commit
     /// Format: (edge_id, source_node, target_node)
     edges_added: Vec<(EdgeId, NodeId, NodeId)>,
-    edge_add_positions: Option<HashMap<EdgeId, usize>>,
 
     /// Edges that have been removed since last commit
     edges_removed: Vec<EdgeId>,
@@ -298,7 +297,6 @@ impl IndexDeltaStrategy {
             nodes_added: Vec::new(),
             nodes_removed: Vec::new(),
             edges_added: Vec::new(),
-            edge_add_positions: None,
             edges_removed: Vec::new(),
             edge_endpoint_changes: HashMap::new(),
             node_attr_index_changes: Vec::new(),
@@ -366,21 +364,6 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         &mut self,
         change: crate::EdgeEndpointChange,
     ) -> GraphResult<()> {
-        if !self.edges_added.is_empty() {
-            let positions = self.edge_add_positions.get_or_insert_with(|| {
-                self.edges_added
-                    .iter()
-                    .enumerate()
-                    .map(|(i, row)| (row.0, i))
-                    .collect()
-            });
-            if let Some(&position) = positions.get(&change.edge_id) {
-                self.edges_added[position].1 = change.new_endpoints.0;
-                self.edges_added[position].2 = change.new_endpoints.1;
-                self.update_change_metadata();
-                return Ok(());
-            }
-        }
         self.edge_endpoint_changes
             .entry(change.edge_id)
             .and_modify(|old| old.new_endpoints = change.new_endpoints)
@@ -404,9 +387,6 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
 
     fn record_edge_addition(&mut self, edge_id: EdgeId, source: NodeId, target: NodeId) {
         self.edges_added.push((edge_id, source, target));
-        if let Some(positions) = &mut self.edge_add_positions {
-            positions.insert(edge_id, self.edges_added.len() - 1);
-        }
         self.update_change_metadata();
     }
 
@@ -513,7 +493,6 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         self.nodes_added.clear();
         self.nodes_removed.clear();
         self.edges_added.clear();
-        self.edge_add_positions = None;
         self.edges_removed.clear();
         self.edge_endpoint_changes.clear();
         self.node_attr_index_changes.clear();

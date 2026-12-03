@@ -194,17 +194,22 @@ fn invalid(state: StateId, reason: impl std::fmt::Display) -> GraphError {
     ))
 }
 fn validate_before(state: &GraphSnapshot, delta: &Delta, id: StateId) -> GraphResult<()> {
-    let added: HashSet<_> = delta.edges_added.iter().map(|e| e.0).collect();
+    let added: HashMap<_, _> = delta
+        .edges_added
+        .iter()
+        .map(|&(id, u, v)| (id, (u, v)))
+        .collect();
     let removed: HashSet<_> = delta.edges_removed.iter().copied().collect();
     let mut revised = HashSet::new();
     for change in &delta.edge_endpoint_changes {
-        if !revised.insert(change.edge_id)
-            || removed.contains(&change.edge_id)
-            || added.contains(&change.edge_id)
-        {
+        if !revised.insert(change.edge_id) || removed.contains(&change.edge_id) {
             return Err(invalid(id, "conflicting endpoint revision"));
         }
-        if state.edges.get(&change.edge_id) != Some(&change.old_endpoints) {
+        if added
+            .get(&change.edge_id)
+            .or_else(|| state.edges.get(&change.edge_id))
+            != Some(&change.old_endpoints)
+        {
             return Err(invalid(
                 id,
                 format!("edge {} endpoint before-state mismatch", change.edge_id),

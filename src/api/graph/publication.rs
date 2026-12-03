@@ -161,12 +161,12 @@ impl Graph {
             .add_edges
             .iter()
             .enumerate()
-            .map(|(offset, &endpoints)| (first_edge + offset, endpoints))
+            .map(|(offset, &endpoints)| (ChangeKey::EdgeAdded(first_edge + offset), endpoints))
             .chain(
                 batch
                     .edge_endpoint_changes
                     .iter()
-                    .map(|c| (c.edge_id, c.new_endpoints)),
+                    .map(|c| (ChangeKey::EdgeEndpoints(c.edge_id), c.new_endpoints)),
             )
             .collect();
         let patch = crate::state::history::TopologyPatch::from_metadata(

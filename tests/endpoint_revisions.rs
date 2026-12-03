@@ -468,3 +468,148 @@ fn backdated_revisions_follow_effective_order_without_changing_recorded_before_v
     );
     g.check_integrity().unwrap();
 }
+
+#[test]
+fn newly_allocated_edge_revision_retains_birth_and_change_in_one_publication() {
+    use groggy::{BatchChangeRef as T, BatchEdgeRef as E};
+    for directed in [false, true] {
+        let mut g = if directed {
+            Graph::new_directed()
+        } else {
+            Graph::new()
+        };
+        g.apply_batch(
+            GraphBatch {
+                add_nodes: 3,
+                effective_at: Some(0),
+                ..Default::default()
+            },
+            0,
+            "nodes".into(),
+            "test".into(),
+        )
+        .unwrap();
+        let before = g.current_state_id();
+        let pin = g.read_view().unwrap();
+        let result = g
+            .apply_batch(
+                GraphBatch {
+                    add_edges: vec![
+                        (N::Existing(0), N::Existing(0)),
+                        (N::Existing(0), N::Existing(0)),
+                    ],
+                    edge_endpoints: vec![(0, N::Existing(1), N::Existing(2))],
+                    edge_attrs: std::collections::HashMap::from([(
+                        "weight".into(),
+                        vec![(E::Added(0), V::Float64(1.0000000001))],
+                    )]),
+                    effective_at: Some(10),
+                    change_times: vec![(T::EdgeEndpoints(E::Added(0)), 20)],
+                    ..Default::default()
+                },
+                before,
+                "birth and revision".into(),
+                "test".into(),
+            )
+            .unwrap();
+        let after = result.state_id;
+        assert_eq!(result.added_edges, [0, 1]);
+        assert_eq!(after, before + 1);
+        assert!(pin.edge_ids().is_empty());
+        for at in [10, 19] {
+            let view = g.read_view_at(at, None).unwrap();
+            assert_eq!(view.edge_endpoints(0).unwrap(), (0, 0));
+            assert_eq!(view.edge_endpoints(1).unwrap(), (0, 0));
+            assert_eq!(
+                view.edge_attr(0, &"weight".into()).unwrap(),
+                Some(V::Float64(1.0000000001))
+            );
+        }
+        assert_eq!(
+            g.read_view_at(20, None).unwrap().edge_endpoints(0).unwrap(),
+            (1, 2)
+        );
+        let diff = g.diff_commits(before, after).unwrap();
+        assert_eq!(diff.edges_added, [(0, 1, 2), (1, 0, 0)]);
+        assert!(diff.edge_endpoint_changes.is_empty());
+        let records = g.history_records();
+        let delta = &records
+            .iter()
+            .find(|record| record.id == after)
+            .unwrap()
+            .delta;
+        assert_eq!(delta.edges_added, [(0, 0, 0), (1, 0, 0)]);
+        assert_eq!(delta.edge_endpoint_changes[0].old_endpoints, (0, 0));
+        assert_eq!(delta.edge_endpoint_changes[0].new_endpoints, (1, 2));
+        let index = g.build_temporal_index().unwrap();
+        assert_eq!(index.neighbors_at_commit(1, after), vec![2]);
+        assert!(index.neighbors_at_commit(1, before).is_empty());
+        g.check_integrity().unwrap();
+        let restored = g.prepare_archive().unwrap().restore().unwrap();
+        restored.check_integrity().unwrap();
+        assert_eq!(
+            restored
+                .read_view_at(10, None)
+                .unwrap()
+                .edge_endpoints(0)
+                .unwrap(),
+            (0, 0)
+        );
+        assert_eq!(
+            restored
+                .read_view_at(20, None)
+                .unwrap()
+                .edge_endpoints(0)
+                .unwrap(),
+            (1, 2)
+        );
+    }
+}
+
+#[test]
+fn newly_allocated_edge_revision_time_and_conflicts_reject_before_allocation() {
+    use groggy::{BatchChangeRef as T, BatchEdgeRef as E};
+    for failure in [
+        "early",
+        "duplicate",
+        "removed",
+        "foreign",
+        "removed_endpoint",
+    ] {
+        let mut g = Graph::new();
+        g.apply_batch(
+            GraphBatch {
+                add_nodes: 2,
+                effective_at: Some(0),
+                ..Default::default()
+            },
+            0,
+            "nodes".into(),
+            "test".into(),
+        )
+        .unwrap();
+        let head = g.current_state_id();
+        let mut batch = GraphBatch {
+            add_edges: vec![(N::Existing(0), N::Existing(0))],
+            edge_endpoints: vec![(0, N::Existing(1), N::Existing(1))],
+            effective_at: Some(10),
+            change_times: vec![(T::EdgeEndpoints(E::Added(0)), 20)],
+            ..Default::default()
+        };
+        match failure {
+            "early" => batch.change_times[0].1 = 5,
+            "duplicate" => batch.edge_endpoints.push(batch.edge_endpoints[0]),
+            "removed" => batch.remove_edges.push(E::Added(0)),
+            "foreign" => batch.edge_endpoints[0].0 = 1,
+            _ => batch.remove_nodes.push(N::Existing(1)),
+        }
+        assert!(
+            g.apply_batch(batch, head, "invalid".into(), "test".into())
+                .is_err(),
+            "{failure}"
+        );
+        assert_eq!(g.current_state_id(), head);
+        assert!(!g.has_uncommitted_changes());
+        assert_eq!(g.add_edge(0, 0).unwrap(), 0);
+    }
+}

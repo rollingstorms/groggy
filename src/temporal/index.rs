@@ -279,29 +279,37 @@ impl TemporalIndex {
         let (added_nodes, removed_nodes, added_edges, removed_edges): (
             HashSet<_>,
             HashSet<_>,
-            HashSet<_>,
+            HashMap<_, _>,
             HashSet<_>,
         ) = if delta.edge_endpoint_changes.is_empty() {
             (
                 HashSet::new(),
                 HashSet::new(),
-                HashSet::new(),
+                HashMap::new(),
                 HashSet::new(),
             )
         } else {
             (
                 delta.nodes_added.iter().copied().collect(),
                 delta.nodes_removed.iter().copied().collect(),
-                delta.edges_added.iter().map(|e| e.0).collect(),
+                delta
+                    .edges_added
+                    .iter()
+                    .map(|&(id, u, v)| (id, (u, v)))
+                    .collect(),
                 delta.edges_removed.iter().copied().collect(),
             )
         };
         let mut revisions = HashSet::new();
         for change in &delta.edge_endpoint_changes {
             if !revisions.insert(change.edge_id)
-                || !self.edge_exists_at(change.edge_id, commit_id.saturating_sub(1))
-                || self.edge_endpoints.get(&change.edge_id).copied() != Some(change.old_endpoints)
-                || added_edges.contains(&change.edge_id)
+                || !(added_edges.contains_key(&change.edge_id)
+                    || self.edge_exists_at(change.edge_id, commit_id.saturating_sub(1)))
+                || added_edges
+                    .get(&change.edge_id)
+                    .or_else(|| self.edge_endpoints.get(&change.edge_id))
+                    .copied()
+                    != Some(change.old_endpoints)
                 || [change.new_endpoints.0, change.new_endpoints.1]
                     .iter()
                     .any(|&node| {

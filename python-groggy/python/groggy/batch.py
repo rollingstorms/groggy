@@ -62,9 +62,13 @@ class GraphBatch:
         return node
 
     def set_edge_endpoints(self, edge: int, source: int | AddedNode, target: int | AddedNode, *, effective_at: int | None = None) -> None:
-        """Revise one existing edge ID; preserve its properties and identity."""
+        """Revise a known edge ID, retaining its birth endpoints and later change.
+
+        The ID may identify an edge allocated by this batch. The existing integer
+        target API is unchanged; AddedEdge handles are not accepted here.
+        """
         if not isinstance(edge, int) or isinstance(edge, bool) or edge < 0:
-            raise TypeError("Endpoint revisions require an existing nonnegative edge ID")
+            raise TypeError("Endpoint revisions require a nonnegative edge ID")
         self._ref(source, AddedNode)
         self._ref(target, AddedNode)
         self._edge_endpoints.append((edge, source, target))
