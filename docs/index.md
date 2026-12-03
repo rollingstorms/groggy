@@ -15,6 +15,13 @@ features, native-only/partial support, persistence and unimplemented/deferred
 work, with source and correctness evidence. A public method or old completion
 report is not proof that its full contract is implemented.
 
+## Find your way
+
+- [Executable language atlas](reviews/index.md): small expressions spanning the library.
+- [Views and ownership](concepts/views-and-ownership.md): captures, selections and explicit effects.
+- [Reference by topic](api/index.md): classes and detailed behavior contracts.
+- [Documentation map](NAVIGATION.md): guides, reference, examples and planning.
+
 ## Quick Links
 
 ### :material-clock-fast: Get Started in 5 Minutes
@@ -35,7 +42,7 @@ Compose custom pipelines that execute in Rust
 
 ### :material-api: API Reference
 Detailed API documentation with theory and examples
-→ [API Reference](api/graph.md)
+→ [API Reference by Topic](api/index.md)
 
 ### History and mutation contracts
 

@@ -1,3 +1,5 @@
+> Archived documentation report from 9 October 2025. This is not current implementation evidence.
+
 # Groggy Documentation - Final Completion Report
 
 **Status:** ✅ **COMPLETE**

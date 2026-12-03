@@ -31,7 +31,6 @@ theme:
     - navigation.tracking
     - navigation.tabs
     - navigation.sections
-    - navigation.expand
     - navigation.top
     - search.suggest
     - search.highlight
@@ -72,11 +71,15 @@ nav:
       - About Groggy: about.md
       - Installation: install.md
       - Quickstart: quickstart.md
+      - Find your way: NAVIGATION.md
+  - Examples:
+      - Executable language atlas: reviews/index.md
   - Concepts:
       - Overview: concepts/overview.md
       - Origins & Design: concepts/origins.md
       - Architecture: concepts/architecture.md
-      - Connected Views: concepts/connected-views.md
+      - Views and Ownership: concepts/views-and-ownership.md
+      - Object Relationships: concepts/connected-views.md
       - Trait-Backed Delegation: concepts/trait-delegation.md
   - User Guide:
       - Graph Core: guide/graph-core.md
@@ -86,27 +89,11 @@ nav:
       - Tables: guide/tables.md
       - Arrays: guide/arrays.md
       - Matrices: guide/matrices.md
-      - Builder DSL: guide/builder.md
+      - Pipelines: guide/pipeline.md
       - Algorithms: guide/algorithms.md
       - Neural Networks: guide/neural.md
       - Integration: guide/integration.md
       - Performance: guide/performance.md
-  - Algorithms:
-      - Overview: guide/algorithms.md
-      - Centrality:
-          - PageRank: guide/algorithms.md
-          - Betweenness: guide/algorithms.md
-          - Closeness: guide/algorithms.md
-      - Community Detection:
-          - Label Propagation: guide/algorithms.md
-          - Louvain: guide/algorithms.md
-          - Leiden: guide/algorithms.md
-          - Connected Components: guide/algorithms.md
-      - Pathfinding:
-          - BFS: guide/algorithms.md
-          - DFS: guide/algorithms.md
-          - Dijkstra: guide/algorithms.md
-          - A*: guide/algorithms.md
   - Builder DSL:
       - Getting Started: builder/index.md
       - Batch Executor: guide/builder.md
@@ -115,38 +102,259 @@ nav:
           - PageRank: builder/tutorials/02_pagerank.md
           - LPA: builder/tutorials/03_lpa.md
           - Custom Metrics: builder/tutorials/04_custom_metrics.md
+          - Custom Samplers: builder/tutorials/05_sampler.md
       - API Reference:
           - Core Ops: builder/api/core.md
           - Graph Ops: builder/api/graph.md
           - Attr Ops: builder/api/attr.md
           - Iteration: builder/api/iter.md
           - VarHandle: builder/api/varhandle.md
+  # BEGIN GENERATED REFERENCE
   - API Reference:
-      - Graph Objects:
-          - Graph: api/graph.md
-          - Subgraph: api/subgraph.md
-          - SubgraphArray: api/subgrapharray.md
-      - Algorithms: api/algorithms.md
-      - Builder: api/builder.md
-      - Accessors:
-          - NodesAccessor: api/nodesaccessor.md
-          - EdgesAccessor: api/edgesaccessor.md
-      - Tables:
-          - GraphTable: api/graphtable.md
-          - NodesTable: api/nodestable.md
-          - EdgesTable: api/edgestable.md
-          - BaseTable: api/basetable.md
-      - Arrays:
-          - NumArray: api/numarray.md
-          - NodesArray: api/nodesarray.md
-          - EdgesArray: api/edgesarray.md
-      - Matrices:
-          - GraphMatrix: api/graphmatrix.md
+      - Find an API: api/index.md
+      - Support and evidence: api/capability-matrix.md
+      - "Graph construction and properties":
+          - Overview: api/topics/graph.md
+          - "Automatic publication for ordinary Python graph mutations": api/automatic-publication.md
+          - "EdgesAccessor API Reference": api/edgesaccessor.md
+          - "Stable edge endpoint revisions": api/endpoint-revisions.md
+          - "External identity and upserts": api/external-identity.md
+          - "f64 property representation": api/float64-properties.md
+          - "Graph API Reference": api/graph.md
+          - "Labels, relationship types and schema": api/kinds-schema.md
+          - "Native mutation defaults": api/native-mutation-defaults.md
+          - "NodesAccessor API Reference": api/nodesaccessor.md
+          - "Property numeric predicates": api/property-numeric-predicates.md
+          - "Property values": api/property-values.md
+          - "Publishing writes": api/publishing-writes.md
+          - "Explicit compatible schema migration": api/schema-migration.md
+          - "Writer owner, branch and state expectations": api/write-coordinates.md
+      - "Views, queries and selections":
+          - Overview: api/topics/views.md
+          - "Captured selection algebra and grouping": api/captured-view-algebra.md
+          - "Captured entities and aligned property columns": api/captured-view-entities.md
+          - "Traversal trees and paths within captured selections": api/captured-view-traversal.md
+          - "Connected degree and neighbor reads": api/connected-degree-reads.md
+          - "Current full-view cache": api/current-full-view-cache.md
+          - "Shared current read payloads": api/current-read-sharing.md
+          - "Default immutable graph selections": api/default-immutable-views.md
+          - "Copy active graphs": api/graph-copy.md
+          - "Captured graph patterns": api/graph-patterns.md
+          - "Graph query numeric literals": api/graph-query-literals.md
+          - "Ordered pages and bounded captured queries": api/ordered-pinned-queries.md
+          - "Checked writes through immutable views": api/pinned-view-writes.md
+          - "Python owners, borrowing and finalization": api/python-owner-lifetimes.md
+          - "Composable immutable query captures": api/query-capture.md
+          - "Explicit indexes over immutable graph views": api/query-indexes.md
+          - "Independent selected graph copies": api/selected-graph-copy.md
+          - "Property access respects selected membership": api/selected-property-scope.md
+          - "Specialized graph selections": api/specialized-selections.md
+          - "Checked subgraph bulk writes": api/subgraph-writes.md
+          - "Subgraph API Reference": api/subgraph.md
+      - "Columns and arrays":
+          - Overview: api/topics/arrays.md
+          - "Canonical arrays and shared numeric primitives": api/array-numeric-foundation.md
+          - "Checked logical-column reductions": api/array-reductions.md
+          - "Shared native slice resolution": api/array-slicing.md
+          - "ArrayArray numeric reductions": api/arrayarray-reductions.md
+          - "Native connected column alignment": api/connected-column-alignment.md
+          - "EdgesArray API Reference": api/edgesarray.md
+          - "Checked lazy scalar arrays (native)": api/lazy-scalar-arrays.md
+          - "NodesArray API Reference": api/nodesarray.md
+          - "Typed numerical vectors and conversions": api/numarray-arithmetic.md
+          - "Shared NumArray reduction kernels": api/numarray-reductions.md
+          - "NumArray API Reference": api/numarray.md
+      - "Tables and writeback":
+          - Overview: api/topics/tables.md
+          - "BaseTable API Reference": api/basetable.md
+          - "Attach captured table results in an atomic program": api/captured-table-attachment.md
+          - "Checked BaseTable entity conversions": api/checked-table-conversions.md
+          - "EdgesTable API Reference": api/edgestable.md
+          - "Entity table IDs and attribute columns": api/entity-table-adapters.md
+          - "Typed graph-table bundles": api/graph-table-bundles.md
+          - "Composite graph-table routing and component ownership": api/graph-table-components.md
+          - "Native graph-table feature matrices": api/graph-table-features.md
+          - "Specialized graph-table merges": api/graph-table-merge.md
+          - "GraphTable API Reference": api/graphtable.md
+          - "Source-bound tables from graph and legacy accessors": api/legacy-table-exports.md
+          - "NodesTable API Reference": api/nodestable.md
+          - "Collection ownership and empty results": api/table-collection-ownership.md
+          - "Table collection reductions": api/table-collection-reductions.md
+          - "Plain table interchange and typed grouping": api/table-interchange.md
+          - "Table joins": api/table-joins.md
+          - "Checked table-to-graph materialization": api/table-materialization.md
+          - "Whole-table numeric dispatch": api/table-numeric-dispatch.md
+          - "Checked table outliers": api/table-outliers.md
+          - "Checked table profiles": api/table-profiles.md
+          - "Typed entity filters and table reshaping": api/table-reshaping.md
+          - "Grouping and table row operations": api/table-row-operations.md
+          - "Table schema invariants": api/table-schema-invariants.md
+          - "Frozen graph-table source pins": api/table-source-pins.md
+          - "Explicit graph-table property writeback": api/table-writeback.md
+      - "Matrices and numerical methods":
+          - Overview: api/topics/matrices.md
+          - "Connected matrix scope validation": api/connected-matrix-scope.md
+          - "Python floating defaults": api/float64-defaults.md
+          - "f64 numerical property results": api/float64-numerical-results.md
+          - "Graph-to-matrix construction": api/graph-matrix-construction.md
+          - "Graph matrix operators": api/graph-matrix-transforms.md
+          - "GraphMatrix API Reference": api/graphmatrix.md
+          - "Checked matrix arithmetic": api/matrix-arithmetic.md
+          - "Shared checked matrix reference kernels": api/matrix-checked-backend.md
+          - "Checked real Cholesky": api/matrix-cholesky.md
+          - "General real-input eigendecomposition": api/matrix-complex-eigen.md
+          - "Matrix construction and array boundaries": api/matrix-constructor-boundaries.md
+          - "Canonical CSR matrix storage": api/matrix-csr.md
+          - "Real matrix decompositions": api/matrix-decompositions.md
+          - "Floating matrix dot products": api/matrix-dot-products.md
+          - "Economy SVD": api/matrix-economy-svd.md
+          - "Feature matrices and attribute conversion": api/matrix-feature-conversion.md
+          - "Checked helper operations": api/matrix-helper-operations.md
+          - "Owned positional matrix selection and shape transforms": api/matrix-indexing.md
+          - "Checked built-in integer matrix arithmetic": api/matrix-integer-arithmetic.md
+          - "Dense real least squares": api/matrix-least-squares.md
+          - "Direct floating linear systems": api/matrix-linear-systems.md
+          - "Pivoted real LU and determinant range": api/matrix-lu-determinant.md
+          - "Native numerical memory ownership": api/matrix-memory-ownership.md
+          - "One matrix implementation module": api/matrix-module.md
+          - "Python numerical calls and thread ownership": api/matrix-numerical-threads.md
+          - "Checked matrix powers and derivatives": api/matrix-powers.md
+          - "Economy Householder QR": api/matrix-qr.md
+          - "Numerical rank and condition estimates": api/matrix-rank-condition.md
+          - "Shared logical matrix reductions": api/matrix-reductions.md
+          - "Solve residuals and refinement": api/matrix-solve-refined.md
+          - "Sparse LU, Cholesky and direct solve": api/matrix-sparse-factors.md
+          - "Sparse numerical materialization": api/matrix-sparse-materialization.md
+          - "Sparse numerical operations": api/matrix-sparse-operations.md
+          - "Matrix statistics and entrywise norms": api/matrix-statistics.md
+          - "Selected adjacency export": api/view-adjacency-export.md
+      - "Differentiable computation":
+          - Overview: api/topics/autodiff.md
+          - "Composing matrix gradients": api/matrix-arithmetic-autodiff.md
+          - "Cholesky derivatives": api/matrix-cholesky-derivatives.md
+          - "Factor output automatic differentiation": api/matrix-factor-autodiff.md
+          - "Real spectral derivatives": api/matrix-spectral-derivatives.md
+          - "QR and LU derivatives": api/matrix-triangular-derivatives.md
+      - "Graph algorithms and sampling":
+          - Overview: api/topics/algorithms.md
+          - "Algorithms API Reference": api/algorithms.md
+          - "BFS and DFS algorithm wrappers": api/bfs-dfs.md
+          - "Communities on immutable graph views": api/captured-community.md
+          - "Closeness and harmonic centrality": api/closeness.md
+          - "Louvain and Leiden modularity levels": api/community-modularity.md
+          - "Connected components": api/connected-components.md
+          - "Dijkstra algorithm wrapper": api/dijkstra.md
+          - "Two-level map-equation community detection": api/infomap.md
+          - "Label propagation": api/label-propagation.md
+          - "PageRank": api/pagerank.md
+          - "Checked traversal and weighted algorithms": api/pathfinding-validation.md
+          - "Structural summaries on exact selected topology": api/structural-summaries.md
+          - "Node sampling on graph selections": api/view-node-sampling.md
+      - "Builders and atomic execution":
+          - Overview: api/topics/execution.md
+          - "Atomic property builder runs": api/atomic-builder-properties.md
+          - "Atomic pipeline capability map": api/atomic-pipeline-capabilities.md
+          - "One property publication for a whole pipeline": api/atomic-pipelines.md
+          - "Checked builder aggregations": api/builder-aggregations.md
+          - "Effective timestamps for direct builder attachments": api/builder-attachment-times.md
+          - "Checked community builder helpers": api/builder-community.md
+          - "Checked elementary builder math": api/builder-elementary-math.md
+          - "Nested sampler for-each execution": api/builder-foreach.md
+          - "Builder optimization and statement order": api/builder-optimization-order.md
+          - "Checked path builder helpers": api/builder-paths.md
+          - "Checked builder power": api/builder-power.md
+          - "Checked builder mask sampling": api/builder-sampling.md
+          - "Bounded subgraph sampler selectors": api/builder-subgraph-sampling.md
+          - "Retained snapshot diffs": api/builder-temporal-diffs.md
+          - "Retained temporal windows and lifecycle queries": api/builder-temporal-windows.md
+          - "Checked temporal builder primitives": api/builder-temporal.md
+          - "Checked builder expressions and transformations": api/builder-transformations.md
+          - "Builder DSL API Reference": api/builder.md
+          - "Degree tables from captured pipeline inputs": api/captured-pipeline-degrees.md
+          - "Checked flow-map computation": api/checked-flow-compute.md
+          - "Checked numeric and topology loop plans": api/checked-numeric-loop-plans.md
+          - "Composer presets, explicit targets and contraction": api/composer-options.md
+          - "Durable computed writeback and topology edits": api/durable-pipeline-writeback.md
+          - "Durable pipeline execution": api/durable-pipelines.md
+          - "Nested computation over staged graph state": api/nested-pending-execution.md
+          - "Atomic topology across pipeline algorithms": api/outer-atomic-topology.md
+          - "Classic centrality over staged selected graph state": api/pending-classic-centrality.md
+          - "Classic community algorithms over staged selected graph state": api/pending-classic-communities.md
+          - "Classic path algorithms over staged graph state": api/pending-classic-paths.md
+          - "Core computation after staged topology changes": api/pending-core-compute.md
+          - "Subgraph computation over one staged graph": api/pending-subgraph-frames.md
+          - "Temporal decay over staged selected values": api/pending-temporal-decay.md
+          - "Properties after staged topology": api/pending-topology-properties.md
+          - "Structural, neighbor and path reads after staged topology": api/pending-topology-readers.md
+          - "Edge endpoint revisions in atomic step pipelines": api/pipeline-endpoint-revisions.md
+          - "Pipeline API Reference": api/pipeline.md
+          - "Sequential root loops with staged topology": api/root-topology-loops.md
+          - "Immutable captures of staged graph state": api/staged-graph-captures.md
+          - "Staged creation and captured algorithm tables": api/staged-topology-additions.md
+          - "Terminal removals in atomic builders": api/terminal-topology-pipelines.md
+          - "Nonpersistent builder attribute outputs": api/transient-builder-outputs.md
+          - "Typed graph and table pipeline values": api/typed-pipeline-values.md
+      - "History, time and branches":
+          - Overview: api/topics/history.md
+          - "Branch lifecycle and selected state reads": api/branch-state-reads.md
+          - "Logical property change records": api/change-records.md
+          - "Immutable effective-time indexes": api/effective-time-indexes.md
+          - "Immutable graph reads at effective time": api/effective-time-reads.md
+          - "Endpoint differences and raw restoration safety": api/endpoint-differences.md
+          - "Explicit checkpoints and published versions": api/explicit-checkpoints.md
+          - "Checked two-parent graph merges": api/graph-merges.md
+          - "Owned snapshots and state restoration": api/owned-snapshots.md
+          - "Property history: assignment, null and absence": api/property-history.md
+          - "Effective-time property intervals": api/property-intervals.md
+          - "Native three-way snapshot merge planning": api/snapshot-merge-planning.md
+          - "Restore an explicitly selected retained state": api/state-restoration.md
+          - "Temporal properties": api/temporal-properties.md
+      - "Hierarchy and retained groups":
+          - Overview: api/topics/hierarchy.md
+          - "Immutable retained group membership indexes": api/group-membership-indexes.md
+          - "Atomic meta-node composition": api/meta-composition.md
+          - "Retained subgraph membership": api/retained-subgraphs.md
+          - "SubgraphArray API Reference": api/subgrapharray.md
+      - "Persistence and reclamation":
+          - Overview: api/topics/storage.md
+          - "Durable checked graphs": api/durable-storage.md
+          - "Complete retained graph archives": api/graph-archives.md
+          - "Explicit history collection and branch pruning": api/history-retention.md
+          - "Explicit pool compaction": api/pool-compaction.md
+          - "Explicit retained-graph integrity checks": api/retained-integrity.md
+          - "Explicit retained-storage purge": api/retained-purge.md
+          - "Graph storage access and mutation ownership": api/storage-access.md
+          - "Explicit journal storage checkpoints": api/storage-checkpoints.md
+          - "Physical journal verification": api/storage-verification.md
+      - "Display and exploration":
+          - Overview: api/topics/visualization.md
+          - "Composite embedding": api/composite-embedding.md
+          - "Native display ownership and compatibility": api/display-foundation.md
+          - "N-dimensional spring-electric embedding": api/energy-embedding.md
+          - "Flat graph layout": api/flat-embedding.md
+          - "Two-component PCA projection": api/pca-projection.md
+          - "Realtime flat-layout errors": api/realtime-layout-errors.md
+          - "Undirected spectral embedding": api/spectral-embedding.md
+          - "Checked table visualization captures": api/table-visualization.md
+          - "Dense t-SNE projection": api/tsne-projection.md
+          - "Native UMAP-inspired neighbor layout": api/umap-inspired-projection.md
+          - "Frozen selected visualization sources": api/view-visualization.md
+      - "Release and compatibility boundaries":
+          - Overview: api/topics/qualification.md
+          - "Embedded core acceptance workflow": api/core-release-workflow.md
+          - "Floating consumer migration": api/float-consumer-migration.md
+          - "Qualifying the embedded 0.6.0 release": api/release-qualification.md
+  # END GENERATED REFERENCE
   - Appendices:
       - Overview: appendices/index.md
       - Glossary: appendices/glossary.md
       - Design Decisions: appendices/design-decisions.md
       - Performance Cookbook: appendices/performance-cookbook.md
+      - Temporal Extensions: appendices/temporal-extensions-guide.md
+      - Graph Maintenance: appendices/graph-maintenance-rollup.md
+  - Documentation:
+      - Contributing and organization: contributing/documentation.md
+      - Historical reviews: reviews/history.md
 
 extra:
   social:

@@ -1,3 +1,5 @@
+> Archived documentation report from 9 October 2025. This is not current implementation evidence.
+
 # Documentation Build Status
 
 **Status:** ✅ **SUCCESS**

@@ -1,0 +1,398 @@
+[
+  {
+    "slug": "graph",
+    "title": "Graph construction and properties",
+    "summary": "Graph owners, identity, typed values, schema and checked mutations.",
+    "intro": "A Graph owns the working state. Use bulk property operations and checked writes to publish changes; use a captured selection for repeatable reads.",
+    "start": [
+      "api/graph.md",
+      "api/property-values.md",
+      "api/external-identity.md",
+      "api/kinds-schema.md",
+      "api/publishing-writes.md"
+    ],
+    "pages": [
+      "api/automatic-publication.md",
+      "api/edgesaccessor.md",
+      "api/endpoint-revisions.md",
+      "api/external-identity.md",
+      "api/float64-properties.md",
+      "api/graph.md",
+      "api/kinds-schema.md",
+      "api/native-mutation-defaults.md",
+      "api/nodesaccessor.md",
+      "api/property-numeric-predicates.md",
+      "api/property-values.md",
+      "api/publishing-writes.md",
+      "api/schema-migration.md",
+      "api/write-coordinates.md"
+    ]
+  },
+  {
+    "slug": "views",
+    "title": "Views, queries and selections",
+    "summary": "Immutable captures, filters, traversal, indexes, patterns and copies.",
+    "intro": "GraphView retains a captured read without a write owner. Default Subgraph selections retain a captured read and an explicit owner for supported writes. Start with the ownership contract before choosing query or conversion methods.",
+    "start": [
+      "api/default-immutable-views.md",
+      "api/query-capture.md",
+      "api/captured-view-entities.md",
+      "api/ordered-pinned-queries.md",
+      "api/captured-view-algebra.md"
+    ],
+    "pages": [
+      "api/captured-view-algebra.md",
+      "api/captured-view-entities.md",
+      "api/captured-view-traversal.md",
+      "api/connected-degree-reads.md",
+      "api/current-full-view-cache.md",
+      "api/current-read-sharing.md",
+      "api/default-immutable-views.md",
+      "api/graph-copy.md",
+      "api/graph-patterns.md",
+      "api/graph-query-literals.md",
+      "api/ordered-pinned-queries.md",
+      "api/pinned-view-writes.md",
+      "api/python-owner-lifetimes.md",
+      "api/query-capture.md",
+      "api/query-indexes.md",
+      "api/selected-graph-copy.md",
+      "api/selected-property-scope.md",
+      "api/specialized-selections.md",
+      "api/subgraph-writes.md",
+      "api/subgraph.md"
+    ]
+  },
+  {
+    "slug": "arrays",
+    "title": "Columns and arrays",
+    "summary": "Entity arrays, numerical columns, reductions and alignment.",
+    "intro": "Attribute columns connect graph entities to bulk analytical operations. Check row identity, null handling and numerical types when combining columns.",
+    "start": [
+      "api/nodesarray.md",
+      "api/edgesarray.md",
+      "api/numarray.md",
+      "api/array-numeric-foundation.md"
+    ],
+    "pages": [
+      "api/array-numeric-foundation.md",
+      "api/array-reductions.md",
+      "api/array-slicing.md",
+      "api/arrayarray-reductions.md",
+      "api/connected-column-alignment.md",
+      "api/edgesarray.md",
+      "api/lazy-scalar-arrays.md",
+      "api/nodesarray.md",
+      "api/numarray-arithmetic.md",
+      "api/numarray-reductions.md",
+      "api/numarray.md"
+    ]
+  },
+  {
+    "slug": "tables",
+    "title": "Tables and writeback",
+    "summary": "Graph tables, relational operations, provenance and explicit publication.",
+    "intro": "Tables provide owned analytical rows with optional captured source provenance. Filtering or editing rows does not implicitly change a graph; writeback validates identities and the expected source state.",
+    "start": [
+      "api/graphtable.md",
+      "api/nodestable.md",
+      "api/edgestable.md",
+      "api/basetable.md",
+      "api/table-source-pins.md",
+      "api/table-writeback.md"
+    ],
+    "pages": [
+      "api/basetable.md",
+      "api/captured-table-attachment.md",
+      "api/checked-table-conversions.md",
+      "api/edgestable.md",
+      "api/entity-table-adapters.md",
+      "api/graph-table-bundles.md",
+      "api/graph-table-components.md",
+      "api/graph-table-features.md",
+      "api/graph-table-merge.md",
+      "api/graphtable.md",
+      "api/legacy-table-exports.md",
+      "api/nodestable.md",
+      "api/table-collection-ownership.md",
+      "api/table-collection-reductions.md",
+      "api/table-interchange.md",
+      "api/table-joins.md",
+      "api/table-materialization.md",
+      "api/table-numeric-dispatch.md",
+      "api/table-outliers.md",
+      "api/table-profiles.md",
+      "api/table-reshaping.md",
+      "api/table-row-operations.md",
+      "api/table-schema-invariants.md",
+      "api/table-source-pins.md",
+      "api/table-writeback.md"
+    ]
+  },
+  {
+    "slug": "matrices",
+    "title": "Matrices and numerical methods",
+    "summary": "Dense and sparse projections, arithmetic, solvers and decompositions.",
+    "intro": "Graph projections produce owned numerical matrices with row identities. Each numerical method specifies its supported shape, dtype and dense or sparse domain.",
+    "start": [
+      "api/graphmatrix.md",
+      "api/view-adjacency-export.md",
+      "api/matrix-arithmetic.md",
+      "api/matrix-linear-systems.md",
+      "api/matrix-decompositions.md"
+    ],
+    "pages": [
+      "api/connected-matrix-scope.md",
+      "api/float64-defaults.md",
+      "api/float64-numerical-results.md",
+      "api/graph-matrix-construction.md",
+      "api/graph-matrix-transforms.md",
+      "api/graphmatrix.md",
+      "api/matrix-arithmetic.md",
+      "api/matrix-checked-backend.md",
+      "api/matrix-cholesky.md",
+      "api/matrix-complex-eigen.md",
+      "api/matrix-constructor-boundaries.md",
+      "api/matrix-csr.md",
+      "api/matrix-decompositions.md",
+      "api/matrix-dot-products.md",
+      "api/matrix-economy-svd.md",
+      "api/matrix-feature-conversion.md",
+      "api/matrix-helper-operations.md",
+      "api/matrix-indexing.md",
+      "api/matrix-integer-arithmetic.md",
+      "api/matrix-least-squares.md",
+      "api/matrix-linear-systems.md",
+      "api/matrix-lu-determinant.md",
+      "api/matrix-memory-ownership.md",
+      "api/matrix-module.md",
+      "api/matrix-numerical-threads.md",
+      "api/matrix-powers.md",
+      "api/matrix-qr.md",
+      "api/matrix-rank-condition.md",
+      "api/matrix-reductions.md",
+      "api/matrix-solve-refined.md",
+      "api/matrix-sparse-factors.md",
+      "api/matrix-sparse-materialization.md",
+      "api/matrix-sparse-operations.md",
+      "api/matrix-statistics.md",
+      "api/view-adjacency-export.md"
+    ]
+  },
+  {
+    "slug": "autodiff",
+    "title": "Differentiable computation",
+    "summary": "Tracked arithmetic and supported decomposition derivatives.",
+    "intro": "Gradients belong to numerical computation tapes. Graph properties are updated only through an explicit write. Consult each derivative contract for spectral, shape and sparse restrictions.",
+    "start": [
+      "api/matrix-arithmetic-autodiff.md",
+      "api/matrix-factor-autodiff.md",
+      "api/matrix-spectral-derivatives.md"
+    ],
+    "pages": [
+      "api/matrix-arithmetic-autodiff.md",
+      "api/matrix-cholesky-derivatives.md",
+      "api/matrix-factor-autodiff.md",
+      "api/matrix-spectral-derivatives.md",
+      "api/matrix-triangular-derivatives.md"
+    ]
+  },
+  {
+    "slug": "algorithms",
+    "title": "Graph algorithms and sampling",
+    "summary": "Paths, centrality, communities, structural summaries and sampling.",
+    "intro": "Choose an algorithm together with its input view, directedness and weight domain. Captured results and property-writing wrappers have different effects and execution boundaries.",
+    "start": [
+      "api/algorithms.md",
+      "api/bfs-dfs.md",
+      "api/dijkstra.md",
+      "api/pagerank.md",
+      "api/captured-community.md",
+      "api/view-node-sampling.md"
+    ],
+    "pages": [
+      "api/algorithms.md",
+      "api/bfs-dfs.md",
+      "api/captured-community.md",
+      "api/closeness.md",
+      "api/community-modularity.md",
+      "api/connected-components.md",
+      "api/dijkstra.md",
+      "api/infomap.md",
+      "api/label-propagation.md",
+      "api/pagerank.md",
+      "api/pathfinding-validation.md",
+      "api/structural-summaries.md",
+      "api/view-node-sampling.md"
+    ]
+  },
+  {
+    "slug": "execution",
+    "title": "Builders and atomic execution",
+    "summary": "Expressions, pipelines, staged state, typed outputs and publication.",
+    "intro": "Builders and pipelines compose computation and explicit writes. Their contracts describe which routes share staged changes, roll back together and publish at one boundary.",
+    "start": [
+      "api/builder.md",
+      "api/pipeline.md",
+      "api/atomic-pipelines.md",
+      "api/atomic-pipeline-capabilities.md",
+      "api/typed-pipeline-values.md"
+    ],
+    "pages": [
+      "api/atomic-builder-properties.md",
+      "api/atomic-pipeline-capabilities.md",
+      "api/atomic-pipelines.md",
+      "api/builder-aggregations.md",
+      "api/builder-attachment-times.md",
+      "api/builder-community.md",
+      "api/builder-elementary-math.md",
+      "api/builder-foreach.md",
+      "api/builder-optimization-order.md",
+      "api/builder-paths.md",
+      "api/builder-power.md",
+      "api/builder-sampling.md",
+      "api/builder-subgraph-sampling.md",
+      "api/builder-temporal-diffs.md",
+      "api/builder-temporal-windows.md",
+      "api/builder-temporal.md",
+      "api/builder-transformations.md",
+      "api/builder.md",
+      "api/captured-pipeline-degrees.md",
+      "api/checked-flow-compute.md",
+      "api/checked-numeric-loop-plans.md",
+      "api/composer-options.md",
+      "api/durable-pipeline-writeback.md",
+      "api/durable-pipelines.md",
+      "api/nested-pending-execution.md",
+      "api/outer-atomic-topology.md",
+      "api/pending-classic-centrality.md",
+      "api/pending-classic-communities.md",
+      "api/pending-classic-paths.md",
+      "api/pending-core-compute.md",
+      "api/pending-subgraph-frames.md",
+      "api/pending-temporal-decay.md",
+      "api/pending-topology-properties.md",
+      "api/pending-topology-readers.md",
+      "api/pipeline-endpoint-revisions.md",
+      "api/pipeline.md",
+      "api/root-topology-loops.md",
+      "api/staged-graph-captures.md",
+      "api/staged-topology-additions.md",
+      "api/terminal-topology-pipelines.md",
+      "api/transient-builder-outputs.md",
+      "api/typed-pipeline-values.md"
+    ]
+  },
+  {
+    "slug": "history",
+    "title": "History, time and branches",
+    "summary": "Deltas, effective time, checkpoints, reconstruction, merge and restore.",
+    "intro": "History retains accepted changes and their time context. A reconstructed read, a checkpoint and a published restoration serve different purposes; use the contracts below to choose the operation.",
+    "start": [
+      "api/change-records.md",
+      "api/effective-time-reads.md",
+      "api/explicit-checkpoints.md",
+      "api/graph-merges.md",
+      "api/state-restoration.md"
+    ],
+    "pages": [
+      "api/branch-state-reads.md",
+      "api/change-records.md",
+      "api/effective-time-indexes.md",
+      "api/effective-time-reads.md",
+      "api/endpoint-differences.md",
+      "api/explicit-checkpoints.md",
+      "api/graph-merges.md",
+      "api/owned-snapshots.md",
+      "api/property-history.md",
+      "api/property-intervals.md",
+      "api/snapshot-merge-planning.md",
+      "api/state-restoration.md",
+      "api/temporal-properties.md"
+    ]
+  },
+  {
+    "slug": "hierarchy",
+    "title": "Hierarchy and retained groups",
+    "summary": "Subgraph collections, retained group revisions and meta-node composition.",
+    "intro": "Ordinary graph selections and retained hierarchical groups have different lifetimes. Retained groups identify a source revision so expansion remains meaningful after the owner changes.",
+    "start": [
+      "api/subgrapharray.md",
+      "api/retained-subgraphs.md",
+      "api/meta-composition.md",
+      "api/group-membership-indexes.md"
+    ],
+    "pages": [
+      "api/group-membership-indexes.md",
+      "api/meta-composition.md",
+      "api/retained-subgraphs.md",
+      "api/subgrapharray.md"
+    ]
+  },
+  {
+    "slug": "storage",
+    "title": "Persistence and reclamation",
+    "summary": "Journals, archives, verification, recovery and explicit collection.",
+    "intro": "Embedded persistence records accepted graph changes and retained history. Active exports, full archives and recoverable journals have different guarantees. Collection and pool reclamation are explicit operations.",
+    "start": [
+      "api/durable-storage.md",
+      "api/graph-archives.md",
+      "api/storage-verification.md",
+      "api/history-retention.md",
+      "api/retained-purge.md",
+      "api/pool-compaction.md"
+    ],
+    "pages": [
+      "api/durable-storage.md",
+      "api/graph-archives.md",
+      "api/history-retention.md",
+      "api/pool-compaction.md",
+      "api/retained-integrity.md",
+      "api/retained-purge.md",
+      "api/storage-access.md",
+      "api/storage-checkpoints.md",
+      "api/storage-verification.md"
+    ]
+  },
+  {
+    "slug": "visualization",
+    "title": "Display and exploration",
+    "summary": "Captured graph visualization, table display and numerical layouts.",
+    "intro": "Display and visualization inspect analytical values or an exact captured selection. Layouts and embeddings are numerical outputs; they do not become graph properties without explicit publication.",
+    "start": [
+      "api/display-foundation.md",
+      "api/view-visualization.md",
+      "api/table-visualization.md",
+      "api/energy-embedding.md"
+    ],
+    "pages": [
+      "api/composite-embedding.md",
+      "api/display-foundation.md",
+      "api/energy-embedding.md",
+      "api/flat-embedding.md",
+      "api/pca-projection.md",
+      "api/realtime-layout-errors.md",
+      "api/spectral-embedding.md",
+      "api/table-visualization.md",
+      "api/tsne-projection.md",
+      "api/umap-inspired-projection.md",
+      "api/view-visualization.md"
+    ]
+  },
+  {
+    "slug": "qualification",
+    "title": "Release and compatibility boundaries",
+    "summary": "Release evidence, compatibility migrations and qualification procedures.",
+    "intro": "These pages describe release checks and migration boundaries. Use the capability matrix for the reviewed support evidence and the planning checklist for open work.",
+    "start": [
+      "api/release-qualification.md",
+      "api/core-release-workflow.md",
+      "api/float-consumer-migration.md"
+    ],
+    "pages": [
+      "api/core-release-workflow.md",
+      "api/float-consumer-migration.md",
+      "api/release-qualification.md"
+    ]
+  }
+]

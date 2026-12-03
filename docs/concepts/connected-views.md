@@ -1,4 +1,6 @@
-# Connected Views: The Transformation Graph
+# Object relationships and transformations
+
+This page maps conversions between Groggy objects. For captured reads, mutable owners and explicit connected compatibility selections, read [views and ownership](views-and-ownership.md).
 
 ## Everything is a Graph
 
