@@ -116,7 +116,9 @@ Frozen Subgraphs retain their captured topology and values after owner changes o
 deactivation. Live selections capture their current state and reject stale members.
 These helpers publish no mutation. Callback weights remain caller-supplied values;
 the helper pins topology, not state read by arbitrary callback code. The callback
-runs once per selected adjacency occurrence before shortest-path traversal.
+runs once per selected adjacency occurrence before shortest-path traversal. Caller
+mutations performed inside the callback are not rolled back if a later weight
+validation fails.
 
 Existing `bfs_layers`, `dijkstra` and `collect_edge_weights` retain their map return
 types. The traversal helpers return an empty map on failure instead of partial or

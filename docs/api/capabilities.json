@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "462b3ae392647f58b1e07d3b87ad842d4b5f46a4",
+  "reviewed_runtime": "135d48c2a41d59b811d3724a2e9ce9d784cfae80",
   "updated": "2026-12-03",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/builder-child-alias-local-qualification-2026-12-03.json",
+  "local_receipt": "notes/benchmarks/legacy-path-helper-local-qualification-2026-12-03.json",
   "features": [
     {
       "id": "graph-model",
@@ -1052,9 +1052,10 @@
       "status": "bounded",
       "rust": {
         "support": "available",
-        "surface": "Native registered BFS and DFS kernels",
+        "surface": "Native registered/captured BFS and DFS kernels; checked Subgraph BFS helper",
         "sources": [
-          "src/algorithms/pathfinding/bfs_dfs.rs"
+          "src/algorithms/pathfinding/bfs_dfs.rs",
+          "src/algorithms/pathfinding/utils.rs"
         ]
       },
       "python": {
@@ -1069,10 +1070,12 @@
       "evidence": {
         "contracts": [
           "docs/api/bfs-dfs.md",
-          "docs/api/pending-classic-paths.md"
+          "docs/api/pending-classic-paths.md",
+          "docs/api/pathfinding-validation.md"
         ],
         "native_tests": [
-          "src/algorithms/pathfinding/bfs_dfs.rs"
+          "src/algorithms/pathfinding/bfs_dfs.rs",
+          "tests/legacy_path_helpers.rs"
         ],
         "python_tests": [
           "tests/test_traversal_wrappers.py"
@@ -1091,9 +1094,10 @@
       "status": "bounded",
       "rust": {
         "support": "available",
-        "surface": "Native registered Dijkstra kernels",
+        "surface": "Native registered/captured Dijkstra kernels and checked Subgraph callback/weight helpers",
         "sources": [
-          "src/algorithms/pathfinding/dijkstra.rs"
+          "src/algorithms/pathfinding/dijkstra.rs",
+          "src/algorithms/pathfinding/utils.rs"
         ]
       },
       "python": {
@@ -1104,14 +1108,16 @@
         ]
       },
       "persistence": "Only accepted graph properties are retained in history/archive/journal. Detached algorithm results are transient. Captured-table kernels can run in supported durable step builders, with explicit table.attach for persistence; direct classic-wrapper durable invocation remains unsupported.",
-      "limits": "Finite nonnegative lengths; selected minimum parallel edge retains actual identity. Remaining algorithm-family/secondary-caller certification is separate.",
+      "limits": "Finite nonnegative lengths. Distance results use minimum selected parallel weights; direct path APIs retain edge-instance IDs. Checked Subgraph helpers pin source/topology; compatibility helpers keep map return types. Raw CSR preconditions and broader algorithm-family/secondary-caller certification remain separate.",
       "evidence": {
         "contracts": [
           "docs/api/dijkstra.md",
-          "docs/api/pending-classic-paths.md"
+          "docs/api/pending-classic-paths.md",
+          "docs/api/pathfinding-validation.md"
         ],
         "native_tests": [
-          "tests/pathfinding_validation.rs"
+          "tests/pathfinding_validation.rs",
+          "tests/legacy_path_helpers.rs"
         ],
         "python_tests": [
           "tests/test_dijkstra_wrapper.py"

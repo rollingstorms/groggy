@@ -1,5 +1,15 @@
 # Groggy roadmap status — 2026-10-24
 
+**Captured legacy path helpers — 2026-12-03:**
+[Completed compatibility slice](legacy-path-helper-closeout-2026-12-03.md) fixes
+frozen weight reads, compact integers and invalid-source/error handling through
+shared checked kernels. Existing map signatures remain; new `try_` helpers expose
+errors. Unused private centrality traversal skeletons are retired. Source
+`135d48c2` passes **1,758 Rust / 4,271 packaged Python / 313 examples**, strict
+Clippy, serial crash recovery and all **500 source / 62 packaged-file** comparisons.
+Final platform qualification and bounded preparation timings are recorded separately.
+The broader audit parents remain open: **218 checked / 50 open / 268 total**.
+
 **Ordinary public-builder aliases — 2026-12-03:**
 [Native immutable bindings](ordinary-builder-aliases-2026-12-03.md) replace facade
 name substitution in algorithm and sampler builders. Saved values survive source
@@ -326,21 +336,26 @@ not represent building its basic engine contract from scratch.
 
 ## Continue in this order
 
-1. Finish the remaining native mutation/publication and compound pipeline audits
-   under 09.4b.2; composer leaf 09.4b.2b is now complete.
-2. Complete legacy view/source-pin migration and retained pool/meta recovery;
-   these underpin dependable history and connected table behavior.
-3. Finish timestamp reconstruction and timeline validation, then complete
-   rewiring/revert, branch/merge/retention and storage lifecycle behavior.
-4. Complete query/index/pipeline consistency and remaining architecture moves.
-5. Close documented numerical/algorithm/performance/conformance/release gaps with
-   representative fixtures and measured limits.
-6. Resume Graphiti provenance, ingest, retrieval and driver integration after the
-   core behavior is dependable.
+1. Finish the remaining selected-source/liveness and direction/weight domain
+   conformance under 01.2 / 02.2 / 03.2 / 28.16. The legacy Subgraph path-helper
+   defects are repaired; raw-history and alternate readers retain explicit limits.
+2. Continue broader public/alternate-plan compatibility under 09.4b.2 / 30.1 /
+   AR7.8. Canonical native child/provisional topology and ordinary/compiled aliases
+   are complete; custom/streaming effects and A14.1 naming/cache policy remain.
+3. Finish remaining property/schema/portable-reference contracts and conformance
+   under 07.3 / 07.4 / 08.3. Preserve immutable group revisions and explicit rebuilds.
+4. Address measured storage/analytics scale limits under 10.4 / 32.2 / 32.3; retain
+   documented bounded measurements while A15 workload/budget decisions remain open.
+5. Complete remaining algorithm scope, provenance and service/concurrency work
+   within the expanded release target, without implying these broad parents close
+   from a narrower successful fixture.
+6. Keep release documentation, capability records and exact-source qualification
+   synchronized after each completed component. The nine deferred retrieval and
+   integration rows remain outside this release scope.
 
-This order does not create a new approval gate. Existing workbook answers remain
-the implementation authority; unresolved policy decisions stay visible in the
-appendix and their corresponding checklist entries.
+This order uses the existing checklist and workbook answers. Unresolved policy
+questions stay in their corresponding appendix/checklist entries. See the latest
+working handoff for the concrete next slice; historical blocks below are records.
 
 ## Current verification baseline
 

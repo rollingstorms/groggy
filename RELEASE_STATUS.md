@@ -9,6 +9,18 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Current captured legacy path helpers — 2026-12-03
+
+[Closeout](notes/planning/legacy-path-helper-closeout-2026-12-03.md) brings three
+public Rust Subgraph helpers onto captured checked authorities while preserving
+compatibility signatures. Compact weights, explicit fallible APIs and source/error
+regressions are complete; unused private traversal skeletons are retired.
+Source **135d48c2** passes **1,758 Rust / 4,271 packaged Python / 313 examples**,
+strict Clippy, serial crash recovery and **500 source / 62 packaged-file** checks.
+[Local receipt](notes/benchmarks/legacy-path-helper-local-qualification-2026-12-03.json).
+Final platform and bounded preparation-cost evidence are recorded separately.
+Expanded scope remains unfinished; fixed inventory stays **218 checked / 50 open**.
+
 ## Current ordinary public-builder aliases — 2026-12-03
 
 [Facade closeout](notes/planning/ordinary-builder-aliases-2026-12-03.md) makes

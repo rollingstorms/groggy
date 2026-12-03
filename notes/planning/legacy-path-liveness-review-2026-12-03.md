@@ -44,7 +44,14 @@ Only Groggy APIs are used. The checked classic algorithm wrappers do not call
 these legacy convenience functions. This probe therefore does not invalidate the
 captured-kernel qualification or claim that all Python paths have this defect.
 
-## Next bounded work within the same open rows
+## Implemented follow-up
+
+The three reproduced public Subgraph-helper defects are repaired in
+`3bd84bf9`; dead private centrality traversal skeletons are retired in `e4bc6104`.
+See the [closeout and compatibility contract](legacy-path-helper-closeout-2026-12-03.md).
+The probes above remain historical before-fix evidence.
+
+## Original next bounded work within the same open rows
 
 Bring legacy weight collection onto captured source reads, and finish checked
 source/error behavior for these compatibility helpers. Cover retained reads after

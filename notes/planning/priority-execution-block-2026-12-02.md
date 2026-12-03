@@ -1,6 +1,26 @@
 # Priority execution block — 2026-12-02
 
-## Latest working handoff — 2026-12-03
+## Latest working handoff — captured legacy paths, 2026-12-03
+
+Final production source **135d48c2**. `3bd84bf9` adds checked captured helpers and
+compatibility regressions; `e4bc6104` retires unused private centrality skeletons;
+`135d48c2` borrows captured values through shared numeric decoding.
+[Contract, finished component checklist and remaining limits](legacy-path-helper-closeout-2026-12-03.md).
+
+Final local gates pass **1,758 native / 4,271 packaged Python / 313 examples**,
+strict Clippy, serial crash recovery, **500 production sources / 62 packaged
+Python/stub files** and explicit source/input comparisons.
+[Local receipt](../benchmarks/legacy-path-helper-local-qualification-2026-12-03.json).
+Final platform and bounded preparation-cost receipts follow separately.
+
+Continue remaining legacy/alternate reader and adjacency domain conformance under
+01.2 / 02.2 / 03.2 / 28.16, then the broader public/alternate-plan boundaries under
+09.4b.2 / AR7.8. Canonical child/provisional topology is complete. Custom/streaming,
+A14.1/A15 and other expanded-release parents remain open. Fixed inventory is
+**218 checked / 50 open / 268 total**: 41 release rows and nine deferred.
+
+
+## Earlier builder handoff — 2026-12-03
 
 Final production source **462b3ae3**; later commits change only qualification,
 checklist or audit documentation. All work is pushed to `groggy-roadmap-2026-10-20`.

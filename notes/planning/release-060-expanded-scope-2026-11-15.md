@@ -1,5 +1,15 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+**Captured legacy path helpers — 2026-12-03:**
+[Completed compatibility slice](legacy-path-helper-closeout-2026-12-03.md) fixes
+frozen weight reads, compact integers and invalid-source/error handling through
+shared checked kernels. Existing map signatures remain; new `try_` helpers expose
+errors. Unused private centrality traversal skeletons are retired. Source
+`135d48c2` passes **1,758 Rust / 4,271 packaged Python / 313 examples**, strict
+Clippy, serial crash recovery and all **500 source / 62 packaged-file** comparisons.
+Final platform qualification and bounded preparation timings are recorded separately.
+The broader audit parents remain open: **218 checked / 50 open / 268 total**.
+
 **Ordinary public-builder aliases — 2026-12-03:**
 [Native immutable bindings](ordinary-builder-aliases-2026-12-03.md) replace facade
 name substitution in algorithm and sampler builders. Saved values survive source
