@@ -603,7 +603,7 @@ fn table_writeback_to_removed_rows_and_invalid_topology_discard_the_whole_durabl
             {"id":"graph.remove_nodes","params":{"ids":[0]}},
             {"id":"table.attach","params":{"source":"table","columns":{"x":"copied"}}}
         ]),
-        json!([{"id":"graph.remove_nodes","params":{"ids":[4]}}]),
+        json!([{"id":"graph.remove_nodes","params":{"ids":[5]}}]),
         json!([{"id":"graph.set_edge_endpoints","params":{"revisions":[[0,0,2],[0,2,0]]}}]),
     ] {
         let temp = tempfile::tempdir().unwrap();

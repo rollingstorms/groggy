@@ -155,11 +155,11 @@ impl PropertyBatch {
         Ok(base)
     }
 
-    fn is_added_node(&self, id: NodeId) -> bool {
+    pub(crate) fn is_added_node(&self, id: NodeId) -> bool {
         self.allocation_base
             .is_some_and(|(base, _)| id >= base && id - base < self.add_nodes)
     }
-    fn is_added_edge(&self, id: EdgeId) -> bool {
+    pub(crate) fn is_added_edge(&self, id: EdgeId) -> bool {
         self.allocation_base
             .is_some_and(|(_, base)| id >= base && id - base < self.add_edges.len())
     }

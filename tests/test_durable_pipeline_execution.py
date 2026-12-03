@@ -298,7 +298,7 @@ def test_durable_computed_columns_endpoint_revision_and_external_cascade(
             step("graph.remove_nodes", ids=[0]),
             step("table.attach", source="table", columns={"score": "copied"}),
         ],
-        [step("graph.remove_nodes", ids=[2])],
+        [step("graph.remove_nodes", ids=[3])],
         [step("graph.set_edge_endpoints", revisions=[[0, 0, 1], [0, 1, 0]])],
     ],
 )

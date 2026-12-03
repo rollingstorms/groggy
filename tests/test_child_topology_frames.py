@@ -316,7 +316,7 @@ def test_issued_child_captures_remain_readable_after_own_removal_and_owner_close
 
 
 @pytest.mark.parametrize(
-    "failure", ["late_output", "late_property", "provisional_removal"]
+    "failure", ["late_output", "late_property", "removed_property_assignment"]
 )
 def test_child_failures_preserve_graph_journal_and_allocation(tmp_path, failure):
     graph = fixture(count=1)
@@ -457,4 +457,218 @@ def test_child_can_rescue_an_original_edge_after_own_endpoint_removal(
     assert reopened.read_view_at(14).edge_endpoints(0) == (0, 1)
     assert reopened.read_view_at(15).edge_endpoints(0) == (1, 2)
     assert reopened.read_view_at(20).node_ids == [1, 2]
+    reopened.close()
+
+
+@pytest.mark.parametrize("directed", [False, True])
+@pytest.mark.parametrize("nodes", [False, True])
+@pytest.mark.parametrize("retain_before_removal", [False, True])
+def test_child_provisional_removal_keeps_lifecycle_and_immutable_outputs(
+    tmp_path, directed, nodes, retain_before_removal
+):
+    graph = fixture(directed, count=1)
+    path = tmp_path / "transient.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    head = graph.current_state_id
+    creation = (
+        step("graph.add_nodes", count=2, output="created", effective_at=10)
+        if nodes
+        else step(
+            "graph.add_edges",
+            edges=[[0, 0], [0, 0]],
+            output="created",
+            effective_at=10,
+        )
+    )
+    removal = step(
+        "graph.remove_nodes" if nodes else "graph.remove_edges",
+        source="created",
+        effective_at=20,
+    )
+    body = [creation]
+    if retain_before_removal:
+        body += fresh()
+    body += [removal]
+    if not retain_before_removal:
+        body += fresh()
+    operation = sampler(body)
+    memory = graph.view().sample(operation)
+    results = operation.run_durable(store)
+    expected_nodes = [0, 1, 2] if nodes and retain_before_removal else [0]
+    expected_edges = [0, 1] if not nodes and retain_before_removal else []
+    assert memory_ids(memory) == [expected_nodes]
+    assert [part.node_ids for part in results] == [expected_nodes]
+    assert memory[0].edge_ids.to_list() == results[0].edge_ids == expected_edges
+    assert graph.current_state_id == store.current_state_id == head + 1
+    assert graph.node_count() == store.node_count() == 1
+    assert graph.edge_count() == store.edge_count() == 0
+    store.close()
+    reopened = DurableGraph.open(path)
+    assert reopened.current_state_id == head + 1
+    assert reopened.read_view_at(9).node_ids == [0]
+    at_creation = reopened.read_view_at(10)
+    assert at_creation.node_ids == ([0, 1, 2] if nodes else [0])
+    assert at_creation.edge_ids == ([] if nodes else [0, 1])
+    assert reopened.read_view_at(20).node_ids == [0]
+    assert reopened.read_view_at(20).edge_ids == []
+    assert results[0].node_ids == expected_nodes
+    assert results[0].edge_ids == expected_edges
+    reopened.close()
+    # Transient identities are retained, not optimized out or recycled.
+    assert graph.add_node() == (3 if nodes else 1)
+    if not nodes:
+        assert graph.add_edge(0, 0) == 2
+
+
+@pytest.mark.parametrize("explicit_times", [False, True])
+@pytest.mark.parametrize("nodes", [False, True])
+def test_root_provisional_removal_uses_the_same_working_selection(
+    tmp_path, explicit_times, nodes
+):
+    graph = fixture(count=1)
+    path = tmp_path / "root-transient.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    clock = {"effective_at": 10} if explicit_times else {}
+    removal_clock = {"effective_at": 20} if explicit_times else {}
+    operation = BuiltSampler.from_native_steps(
+        "root transient lifecycle",
+        [
+            (
+                step("graph.add_nodes", count=2, output="created", **clock)
+                if nodes
+                else step(
+                    "graph.add_edges", edges=[[0, 0], [0, 0]], output="created", **clock
+                )
+            ),
+            step(
+                "graph.remove_nodes" if nodes else "graph.remove_edges",
+                source="created",
+                **removal_clock,
+            ),
+            *fresh(),
+        ],
+        atomic=True,
+    )
+    assert memory_ids(graph.view().sample(operation)) == [[0]]
+    assert [part.node_ids for part in operation.run_durable(store)] == [[0]]
+    store.close()
+    reopened = DurableGraph.open(path)
+    assert reopened.read_view().node_ids == [0]
+    if explicit_times:
+        assert reopened.read_view_at(10).node_ids == ([0, 1, 2] if nodes else [0])
+        assert reopened.read_view_at(10).edge_ids == ([] if nodes else [0, 1])
+        assert reopened.read_view_at(20).node_ids == [0]
+    assert reopened.read_view_at(2**63 - 1).edge_ids == []
+    reopened.close()
+    assert graph.add_node() == (3 if nodes else 1)
+
+
+def test_sibling_cannot_remove_an_earlier_childs_provisional_entity(tmp_path):
+    graph = Graph()
+    batch = GraphBatch(effective_at=0)
+    batch.add_node()
+    batch.add_node()
+    graph.writer().apply_batch(batch)
+    path = tmp_path / "sibling-removal.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    head = graph.current_state_id
+    before = path.read_bytes()
+    operation = sampler(
+        [
+            step("graph.add_nodes", count=1, output="created", effective_at=10),
+            # The first child owns 2; the second child owns 3, not 2.
+            step("graph.remove_nodes", ids=[2], effective_at=20),
+        ]
+    )
+    with pytest.raises(RuntimeError, match="outside"):
+        graph.view().sample(operation)
+    with pytest.raises(RuntimeError, match="outside"):
+        operation.run_durable(store)
+    assert graph.current_state_id == store.current_state_id == head
+    assert path.read_bytes() == before
+    assert graph.node_count() == store.node_count() == 2
+    store.close()
+    assert graph.add_node() == 2
+
+
+@pytest.mark.parametrize("failure", ["reversed_time", "duplicate", "new_edge_endpoint"])
+def test_invalid_provisional_lifecycles_reject_without_consuming_ids(tmp_path, failure):
+    graph = fixture(count=1)
+    path = tmp_path / "invalid-transient.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    head = graph.current_state_id
+    before = path.read_bytes()
+    body = [step("graph.add_nodes", count=1, output="created", effective_at=10)]
+    if failure == "new_edge_endpoint":
+        # The core forbids creating an edge to a node removed in this batch.
+        body.append(step("graph.add_edges", edges=[[0, {"added": 0}]], effective_at=15))
+    body.append(
+        step(
+            "graph.remove_nodes",
+            **({"ids": [1, 1]} if failure == "duplicate" else {"source": "created"}),
+            effective_at=5 if failure == "reversed_time" else 20,
+        )
+    )
+    operation = sampler(body)
+    with pytest.raises(RuntimeError):
+        graph.view().sample(operation)
+    with pytest.raises(RuntimeError):
+        operation.run_durable(store)
+    assert graph.current_state_id == store.current_state_id == head
+    assert path.read_bytes() == before
+    assert graph.node_count() == store.node_count() == 1
+    store.close()
+    assert graph.add_node() == 1
+
+
+def test_provisional_edge_removal_before_birth_rejects_the_entire_operation(tmp_path):
+    graph = fixture(count=1)
+    path = tmp_path / "reversed-edge.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    head = graph.current_state_id
+    before = path.read_bytes()
+    operation = sampler(
+        [
+            step("graph.add_edges", edges=[[0, 0]], output="created", effective_at=10),
+            step("graph.remove_edges", source="created", effective_at=5),
+        ]
+    )
+    with pytest.raises(RuntimeError, match="before creation"):
+        graph.view().sample(operation)
+    with pytest.raises(RuntimeError, match="before creation"):
+        operation.run_durable(store)
+    assert graph.current_state_id == store.current_state_id == head
+    assert path.read_bytes() == before
+    store.close()
+    assert graph.add_edge(0, 0) == 0
+
+
+def test_root_removal_preserves_explicit_cascade_clock_authority(tmp_path):
+    graph = Graph()
+    batch = GraphBatch(effective_at=0)
+    batch.add_node()
+    batch.add_node()
+    batch.add_edge(0, 1)
+    graph.writer().apply_batch(batch)
+    path = tmp_path / "cascade-clock.journal"
+    store = DurableGraph.create_from_graph(path, graph)
+    operation = BuiltSampler.from_native_steps(
+        "root cascade clocks",
+        [
+            step("graph.remove_nodes", ids=[0], effective_at=20),
+            # The edge is absent from a fresh pending view, but accepted-root
+            # authority still allows overriding its canonical cascade clock.
+            step("graph.remove_edges", ids=[0], effective_at=10),
+            *fresh(),
+        ],
+        atomic=True,
+    )
+    assert memory_ids(graph.view().sample(operation)) == [[1]]
+    assert [part.node_ids for part in operation.run_durable(store)] == [[1]]
+    store.close()
+    reopened = DurableGraph.open(path)
+    assert reopened.read_view_at(9).edge_ids == [0]
+    assert reopened.read_view_at(10).node_ids == [0, 1]
+    assert reopened.read_view_at(10).edge_ids == []
+    assert reopened.read_view_at(20).node_ids == [1]
     reopened.close()

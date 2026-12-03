@@ -765,24 +765,32 @@ impl<'a> ReadStepScope<'a> {
         } else {
             "graph.remove_edges target"
         };
+        let batch = ctx
+            .property_batch
+            .as_ref()
+            .ok_or_else(|| anyhow!("missing atomic effect scope"))?;
         match &self.source {
             Source::Memory(s) => {
                 let owner = s.graph();
                 let graph = owner.borrow();
                 validate_targets(ctx, &ids, "topology removal cancelled", label, |id| {
                     if nodes {
-                        s.nodes().contains(&id) && graph.has_node(id)
+                        (s.nodes().contains(&id) || (!self.fixed && batch.is_added_node(id)))
+                            && (graph.has_node(id) || batch.is_added_node(id))
                     } else {
-                        s.edges().contains(&id) && graph.has_edge(id)
+                        (s.edges().contains(&id) || (!self.fixed && batch.is_added_edge(id)))
+                            && (graph.has_edge(id) || batch.is_added_edge(id))
                     }
                 })?;
             }
             Source::Detached { base, current, .. } => {
                 validate_targets(ctx, &ids, "topology removal cancelled", label, |id| {
                     if nodes {
-                        base.contains_node(id) && current.contains_node(id)
+                        (current.contains_node(id) || (!self.fixed && batch.is_added_node(id)))
+                            && (base.contains_node(id) || batch.is_added_node(id))
                     } else {
-                        base.contains_edge(id) && current.contains_edge(id)
+                        (current.contains_edge(id) || (!self.fixed && batch.is_added_edge(id)))
+                            && (base.contains_edge(id) || batch.is_added_edge(id))
                     }
                 })?
             }
