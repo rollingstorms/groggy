@@ -137,5 +137,7 @@ ordering. Canonical assignments to removed entities, new edges with removed
 endpoints, provisional-edge revision and unported execution remain guarded.
 Accepted-root cascade-clock authority stays compatible. Local qualification passes
 at `16fa23c0`: 1,746 Rust / 4,123 packaged Python tests / 311 examples, strict Clippy,
-source/artifact checks and serial recovery. Platform run 47129234786 is pending.
+source/artifact checks and serial recovery. Platform run 47129234786 passed all
+21 qualification jobs, 19 wheels and source rebuilding ([receipt](../benchmarks/provisional-removal-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, other wheels ran application/ownership checks.
 The fixed 218 checked / 50 open inventory is unchanged.

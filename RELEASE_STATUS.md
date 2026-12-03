@@ -20,7 +20,10 @@ At **16fa23c0**, local gates pass **1,746 Rust / 4,123 packaged Python tests / 3
 examples**, strict Clippy, 501 source/62 packaged-file checks and serial recovery.
 [Local receipt](notes/benchmarks/provisional-removal-local-qualification-2026-12-03.json).
 [Platform run 47129234786](https://github.com/rollingstorms/groggy/actions/runs/47129234786)
-is pending. Canonical removed-property/new-edge-endpoint conflicts and provisional
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this source;
+[verified CI receipt](notes/benchmarks/provisional-removal-ci-qualification-2026-12-03.json).
+Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and the source rebuild ran smoke checks. Publication was skipped. Canonical removed-property/new-edge-endpoint conflicts and provisional
 edge revisions remain guarded. Fixed inventory remains **218 checked / 50 open**;
 no parent requirement is closed by this component. Unreleased.
 

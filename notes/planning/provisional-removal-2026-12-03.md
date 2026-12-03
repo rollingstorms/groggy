@@ -70,5 +70,7 @@ Previous invalid-target tests now use an ID beyond the pending allocation range;
 positive cases cover the newly supported in-range behavior.
 
 [Platform run 47129234786](https://github.com/rollingstorms/groggy/actions/runs/47129234786)
-targets this exact source and is pending. The successful append-only source
-`d90d4b9e` matrix is separate evidence. No release or publication was made.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this source;
+[verified CI receipt](../benchmarks/provisional-removal-ci-qualification-2026-12-03.json).
+Full maintained Python/docs ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped. No release.

@@ -8,7 +8,9 @@ birth within one publication and correctly replays equal-time transient edge rem
 Canonical property/removal conflicts and provisional-edge revision remain guarded.
 Local gates pass at `16fa23c0`: **1,746 Rust / 4,123 packaged Python tests / 311
 examples**, strict Clippy, source/artifact checks and serial recovery. Platform
-qualification is pending for this source. No stable row is added or parent closed.
+qualification passed all 21 jobs, 19 wheels and source rebuilding ([receipt](../benchmarks/provisional-removal-ci-qualification-2026-12-03.json));
+full Python/docs ran on Linux 3.12, other wheels ran application/ownership checks.
+No stable row is added or parent closed.
 
 **Current append-only geometry follow-up — 2026-12-03:**
 [Validated cache extension](append-geometry-2026-12-03.md) improves the earlier
