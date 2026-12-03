@@ -72,7 +72,11 @@ One serial SIGKILL checkpoint-recovery test passes separately. See the
 [local receipt](../benchmarks/durable-topology-cache-local-qualification-2026-12-02.json)
 and [wheel receipt](../benchmarks/durable-topology-identity-wheel-qualification-2026-12-02.json).
 [Manual platform run 47028648450](https://github.com/rollingstorms/groggy/actions/runs/47028648450)
-targets this exact source; its final evidence is recorded separately on completion.
+passed all 21 qualification jobs, 19 wheels and the source rebuild at this exact
+source; [verified CI receipt](../benchmarks/durable-topology-cache-ci-qualification-2026-12-02.json).
+The maintained Python/docs suites ran on Linux 3.12; other wheels ran
+application/ownership checks and the source rebuild ran isolated smoke checks.
+Publication was skipped.
 The earlier successful standalone sampler matrix qualifies `50d70cc6`, not this
 newer cache source. The owner-approved child-topology policy is recorded in the standalone
 sampler closeout and workbook appendix; this optimization does not enable that

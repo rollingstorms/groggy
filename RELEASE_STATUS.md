@@ -17,7 +17,11 @@ dirty-target validation. At **f3f338b5**, local gates pass **1,740 Rust / 4,041
 packaged Python tests / 310 examples**, strict Clippy, all source/artifact checks
 and separate serial crash recovery. [Local receipt](notes/benchmarks/durable-topology-cache-local-qualification-2026-12-02.json).
 [Final platform run](https://github.com/rollingstorms/groggy/actions/runs/47028648450)
-is qualifying this newer source. Bounded allocation/timing evidence and connected
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source; [verified CI receipt](notes/benchmarks/durable-topology-cache-ci-qualification-2026-12-02.json).
+The maintained Python/docs suites ran on Linux 3.12; other wheels ran
+application/ownership checks and the source rebuild ran isolated smoke checks.
+Publication was skipped. Bounded allocation/timing evidence and connected
 controls are recorded in the linked component note; no broad performance guarantee
 is claimed. Counts remain 218 checked / 50 open, including 41 release rows and nine
 deferred. Child topology policy is settled; its implementation and frontend/IR

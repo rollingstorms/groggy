@@ -80,6 +80,11 @@ finite component at `f3f338b5`: weak cache keys, root/capture/revision invalidat
 complete dirty-target tracking and fresh immutable properties. Local gates pass
 1,740 Rust / 4,041 Python tests / 310 examples plus serial crash recovery. Matched
 allocation and public-call controls are recorded with source/artifact pins.
+The [verified platform receipt](../benchmarks/durable-topology-cache-ci-qualification-2026-12-02.json)
+confirms all 21 qualification jobs, 19 wheels, source rebuilding and all 500
+production-source comparisons. Maintained Python/docs suites ran on Linux 3.12;
+other wheels ran application/ownership checks, and source rebuilding ran smoke
+checks. Publication was skipped.
 Child topology selection/rollback policy is now owner-approved; implementation
 remains guarded. No stable checklist row is added or broad parent closed.
 
