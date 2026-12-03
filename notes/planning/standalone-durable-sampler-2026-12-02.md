@@ -63,3 +63,17 @@ unsupported boundaries. No service scheduling or concurrent access to the durabl
 owner is authorized. No performance speedup, production workload budget or complete
 parent-row certification is claimed. Fixed inventory remains 218 checked / 50 open:
 41 expanded-release rows and nine deferred.
+
+## Owner decision for the next topology slice
+
+On 2026-12-02 the owner accepted these child execution rules explicitly:
+
+- A working child contains its original surviving members plus entities created
+  by that child. Creations belonging to siblings remain outside the child.
+- Previously returned views preserve their immutable capture state.
+- If an earlier child removes something a later child requires, reject the whole
+  atomic operation. Do not silently skip the invalid child or partially publish.
+
+This settles the selection policy for the existing fixed-child/provisional
+requirement in 09.4b.2 / 30.1 / AR7.8. Recording this answer does not implement
+child topology or remove its current explicit execution guard.

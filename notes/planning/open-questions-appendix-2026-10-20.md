@@ -1,5 +1,16 @@
 # Groggy open questions appendix - 2026-10-20
 
+## Owner answer — child topology scope, 2026-12-02
+
+The owner explicitly accepted: each working child contains its original surviving
+members plus its own newly created entities; sibling creations stay outside it.
+Earlier returned views remain immutable. If an earlier child removes an entity
+required by a later child, fail the whole atomic operation. This settles the
+selection policy for 09.4b.2 / 30.1 / AR7.8, without claiming implementation; the
+current child-topology guard remains until canonical staging/recovery is complete.
+See [the recorded answer](standalone-durable-sampler-2026-12-02.md#owner-decision-for-the-next-topology-slice).
+
+
 **Priority block — 2026-12-02:**
 [Four completed core slices and policy closeout](priority-execution-block-2026-12-02.md):
 seven retained-history producers, all 38 checked register forms with typed edge
