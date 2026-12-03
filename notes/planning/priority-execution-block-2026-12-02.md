@@ -70,3 +70,13 @@ open question. Custom/streaming effects keep their explicit unsupported boundari
 1,736 Rust / 4,041 packaged Python tests / 310 examples, strict Clippy, exact source
 and wheel comparisons, plus a separately passing serial checkpoint crash test.
 The linked closeout records CI qualification and the remaining parent scope.
+
+## Detached child geometry follow-up
+
+[Exact-source geometry reuse](durable-topology-cache-2026-12-02.md) closes another
+finite component at `f3f338b5`: weak cache keys, root/capture/revision invalidation,
+complete dirty-target tracking and fresh immutable properties. Local gates pass
+1,740 Rust / 4,041 Python tests / 310 examples plus serial crash recovery. Matched
+allocation and public-call controls are recorded with source/artifact pins.
+Child topology selection/rollback policy is now owner-approved; implementation
+remains guarded. No stable checklist row is added or broad parent closed.

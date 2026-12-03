@@ -1,0 +1,1235 @@
+{
+  "date": "2026-12-02",
+  "baseline_runtime": "50d70cc6ed64c1f68878ad5ddcc0962548bed5ad",
+  "runtime": "f3f338b5fbb7060f838551b97d2b221375263cce",
+  "baseline_production_source_tree_sha256": "ca87d5c9745aad34bde591d2ccc5282283cdb901e84c1287c9ccad3bf0d2b9c4",
+  "production_source_tree_sha256": "c659070e4b2dc8c13363e35c9ef99dc2a5ec2ec52f386b4e704708dffb8e8db8",
+  "scope": "Isolated-node singleton foreach only. Native before/after use identical bench code and allocator instrumentation. Initial before run was not fully load-isolated. Final native after and sequential public controls ran after our builds ended; an additional final-source run under build load is included. Public before/after use unpacked, locally qualified wheels without installation. Native timing excludes setup/capture/acceptance; public timing includes full call and durable append/sync for writes. No universal speed, RSS, scale or service latency claim.",
+  "baseline_wheel_sha256": "6a181536a89bbeaa2483a5f7a8f93d2ef4e67233a1c9f765423cc6f967fd76d7",
+  "wheel_sha256": "503c023ab46c6e487e990b431d1adae27875825f88efe6d18d00bb179e11792b",
+  "benchmark_source_sha256": {
+    "benches/durable_sampler_frames.rs": "56a95785f311d02226cf0e366ce36898b4d09b248778d9515165ba742360b60b",
+    "benches/sampler_memory_control.py": "993169cbdb2c7a4d3c1dfa524ffde8089b1a43df67be9d80875cc3792096573e"
+  },
+  "measurements": {
+    "native_before": {
+      "cases": [
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 6191,
+            "end_additional_requested_bytes": 109012,
+            "execute_ns": 2870583,
+            "peak_additional_requested_bytes": 176796,
+            "requested_bytes": 1097605
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 6191,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 2847084,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 1097605
+            },
+            {
+              "allocation_calls": 6191,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 3966625,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 1097605
+            },
+            {
+              "allocation_calls": 6191,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 1315750,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 1097605
+            },
+            {
+              "allocation_calls": 6191,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 2870583,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 1097605
+            },
+            {
+              "allocation_calls": 6191,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 3256333,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 1097605
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 7328,
+            "end_additional_requested_bytes": 121875,
+            "execute_ns": 3248333,
+            "peak_additional_requested_bytes": 197390,
+            "requested_bytes": 1211814
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 7328,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 3248333,
+              "peak_additional_requested_bytes": 197390,
+              "requested_bytes": 1211814
+            },
+            {
+              "allocation_calls": 7328,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 3227583,
+              "peak_additional_requested_bytes": 197390,
+              "requested_bytes": 1211814
+            },
+            {
+              "allocation_calls": 7328,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 3423791,
+              "peak_additional_requested_bytes": 197390,
+              "requested_bytes": 1211814
+            },
+            {
+              "allocation_calls": 7328,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 2875458,
+              "peak_additional_requested_bytes": 197390,
+              "requested_bytes": 1211814
+            },
+            {
+              "allocation_calls": 7328,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 3359417,
+              "peak_additional_requested_bytes": 197390,
+              "requested_bytes": 1211814
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 69118,
+            "end_additional_requested_bytes": 1183252,
+            "execute_ns": 118304208,
+            "peak_additional_requested_bytes": 1499666,
+            "requested_bytes": 80159681
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 69118,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 117128625,
+              "peak_additional_requested_bytes": 1499666,
+              "requested_bytes": 80159681
+            },
+            {
+              "allocation_calls": 69118,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 125206958,
+              "peak_additional_requested_bytes": 1499666,
+              "requested_bytes": 80159681
+            },
+            {
+              "allocation_calls": 69118,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 116900791,
+              "peak_additional_requested_bytes": 1499666,
+              "requested_bytes": 80159681
+            },
+            {
+              "allocation_calls": 69118,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 120454958,
+              "peak_additional_requested_bytes": 1499666,
+              "requested_bytes": 80159681
+            },
+            {
+              "allocation_calls": 69118,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 118304208,
+              "peak_additional_requested_bytes": 1499666,
+              "requested_bytes": 80159681
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 80457,
+            "end_additional_requested_bytes": 1310415,
+            "execute_ns": 126468500,
+            "peak_additional_requested_bytes": 1706985,
+            "requested_bytes": 81312326
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 80457,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 119012125,
+              "peak_additional_requested_bytes": 1706985,
+              "requested_bytes": 81312326
+            },
+            {
+              "allocation_calls": 80455,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 126468500,
+              "peak_additional_requested_bytes": 1706985,
+              "requested_bytes": 81290422
+            },
+            {
+              "allocation_calls": 80457,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 130402375,
+              "peak_additional_requested_bytes": 1706985,
+              "requested_bytes": 81312326
+            },
+            {
+              "allocation_calls": 80457,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 126671125,
+              "peak_additional_requested_bytes": 1706985,
+              "requested_bytes": 81312326
+            },
+            {
+              "allocation_calls": 80455,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 125480875,
+              "peak_additional_requested_bytes": 1706985,
+              "requested_bytes": 81290422
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 365133,
+            "end_additional_requested_bytes": 5642260,
+            "execute_ns": 2526324166,
+            "peak_additional_requested_bytes": 8107282,
+            "requested_bytes": 1507947905
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 365133,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 2696408834,
+              "peak_additional_requested_bytes": 8107282,
+              "requested_bytes": 1507947905
+            },
+            {
+              "allocation_calls": 365133,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 3500240250,
+              "peak_additional_requested_bytes": 8107282,
+              "requested_bytes": 1507947905
+            },
+            {
+              "allocation_calls": 365133,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 2452113291,
+              "peak_additional_requested_bytes": 8107282,
+              "requested_bytes": 1507947905
+            },
+            {
+              "allocation_calls": 365133,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 2429292208,
+              "peak_additional_requested_bytes": 8107282,
+              "requested_bytes": 1507947905
+            },
+            {
+              "allocation_calls": 365133,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 2526324166,
+              "peak_additional_requested_bytes": 8107282,
+              "requested_bytes": 1507947905
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 421810,
+            "end_additional_requested_bytes": 6277423,
+            "execute_ns": 3339840209,
+            "peak_additional_requested_bytes": 9144050,
+            "requested_bytes": 1513683718
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 421812,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 2813143042,
+              "peak_additional_requested_bytes": 9144050,
+              "requested_bytes": 1513705622
+            },
+            {
+              "allocation_calls": 421808,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 3012077750,
+              "peak_additional_requested_bytes": 9144050,
+              "requested_bytes": 1513661814
+            },
+            {
+              "allocation_calls": 421810,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 3879458000,
+              "peak_additional_requested_bytes": 9144050,
+              "requested_bytes": 1513683718
+            },
+            {
+              "allocation_calls": 421810,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 7814938750,
+              "peak_additional_requested_bytes": 9144050,
+              "requested_bytes": 1513683718
+            },
+            {
+              "allocation_calls": 421812,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 3339840209,
+              "peak_additional_requested_bytes": 9144050,
+              "requested_bytes": 1513705622
+            }
+          ],
+          "writes": true
+        }
+      ],
+      "scope": "Isolated-node singleton foreach on durable sampler native execution. Five samples after two warmups, fresh equal source for each. Setup, plan capture, acceptance, correctness checks and journal I/O excluded from timing/counters. System allocator requested-byte counters include instrumentation overhead; exclude allocator overhead/RSS. No production budget or broad scale guarantee."
+    },
+    "native_after": {
+      "cases": [
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 4784,
+            "end_additional_requested_bytes": 109012,
+            "execute_ns": 436167,
+            "peak_additional_requested_bytes": 176796,
+            "requested_bytes": 609577
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 446917,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 436167,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 1244250,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 337667,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 407792,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 5922,
+            "end_additional_requested_bytes": 121875,
+            "execute_ns": 508458,
+            "peak_additional_requested_bytes": 197657,
+            "requested_bytes": 723862
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 497875,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 505292,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 508458,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 539459,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 571416,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 47107,
+            "end_additional_requested_bytes": 1183252,
+            "execute_ns": 3117375,
+            "peak_additional_requested_bytes": 1491708,
+            "requested_bytes": 6082661
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 3103958,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 2990667,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 3335416,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 3117375,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 3676625,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 58447,
+            "end_additional_requested_bytes": 1310415,
+            "execute_ns": 4359458,
+            "peak_additional_requested_bytes": 1699103,
+            "requested_bytes": 7235382
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 58445,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 5077792,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7213478
+            },
+            {
+              "allocation_calls": 58445,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 4069417,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7213478
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 3982666,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 4969167,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 4359458,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 235120,
+            "end_additional_requested_bytes": 5642260,
+            "execute_ns": 21859791,
+            "peak_additional_requested_bytes": 8071676,
+            "requested_bytes": 31520277
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 15668916,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 25186875,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 23191250,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 21026958,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 21859791,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 291798,
+            "end_additional_requested_bytes": 6277423,
+            "execute_ns": 21297166,
+            "peak_additional_requested_bytes": 9108711,
+            "requested_bytes": 37256166
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 291802,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 21260459,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37299974
+            },
+            {
+              "allocation_calls": 291798,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 20943083,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37256166
+            },
+            {
+              "allocation_calls": 291802,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 29876625,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37299974
+            },
+            {
+              "allocation_calls": 291796,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 21297166,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37234262
+            },
+            {
+              "allocation_calls": 291796,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 27513375,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37234262
+            }
+          ],
+          "writes": true
+        }
+      ],
+      "scope": "Isolated-node singleton foreach on durable sampler native execution. Five samples after two warmups, fresh equal source for each. Setup, plan capture, acceptance, correctness checks and journal I/O excluded from timing/counters. System allocator requested-byte counters include instrumentation overhead; exclude allocator overhead/RSS. No production budget or broad scale guarantee."
+    },
+    "native_after_during_build_load": {
+      "cases": [
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 4784,
+            "end_additional_requested_bytes": 109012,
+            "execute_ns": 341166,
+            "peak_additional_requested_bytes": 176796,
+            "requested_bytes": 609577
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 629167,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 351125,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 334125,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 341166,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            },
+            {
+              "allocation_calls": 4784,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 109012,
+              "execute_ns": 340208,
+              "peak_additional_requested_bytes": 176796,
+              "requested_bytes": 609577
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 5922,
+            "end_additional_requested_bytes": 121875,
+            "execute_ns": 525542,
+            "peak_additional_requested_bytes": 197657,
+            "requested_bytes": 723862
+          },
+          "nodes": 100,
+          "samples": [
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 458917,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 525542,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 462042,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 1463708,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            },
+            {
+              "allocation_calls": 5922,
+              "checksum": 4950,
+              "end_additional_requested_bytes": 121875,
+              "execute_ns": 1491875,
+              "peak_additional_requested_bytes": 197657,
+              "requested_bytes": 723862
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 47107,
+            "end_additional_requested_bytes": 1183252,
+            "execute_ns": 4823792,
+            "peak_additional_requested_bytes": 1491708,
+            "requested_bytes": 6082661
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 4269042,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 3393125,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 4823792,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 5830250,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            },
+            {
+              "allocation_calls": 47107,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1183252,
+              "execute_ns": 24971208,
+              "peak_additional_requested_bytes": 1491708,
+              "requested_bytes": 6082661
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 58447,
+            "end_additional_requested_bytes": 1310415,
+            "execute_ns": 9895250,
+            "peak_additional_requested_bytes": 1699103,
+            "requested_bytes": 7235382
+          },
+          "nodes": 1000,
+          "samples": [
+            {
+              "allocation_calls": 58445,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 9895250,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7213478
+            },
+            {
+              "allocation_calls": 58445,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 4783459,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7213478
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 4657542,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 13708792,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            },
+            {
+              "allocation_calls": 58447,
+              "checksum": 499500,
+              "end_additional_requested_bytes": 1310415,
+              "execute_ns": 23059041,
+              "peak_additional_requested_bytes": 1699103,
+              "requested_bytes": 7235382
+            }
+          ],
+          "writes": true
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 235120,
+            "end_additional_requested_bytes": 5642260,
+            "execute_ns": 83970584,
+            "peak_additional_requested_bytes": 8071676,
+            "requested_bytes": 31520277
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 157869667,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 84021875,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 49856708,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 83970584,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            },
+            {
+              "allocation_calls": 235120,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 5642260,
+              "execute_ns": 40491000,
+              "peak_additional_requested_bytes": 8071676,
+              "requested_bytes": 31520277
+            }
+          ],
+          "writes": false
+        },
+        {
+          "edges": 0,
+          "medians": {
+            "allocation_calls": 291798,
+            "end_additional_requested_bytes": 6277423,
+            "execute_ns": 90264791,
+            "peak_additional_requested_bytes": 9108711,
+            "requested_bytes": 37256166
+          },
+          "nodes": 5000,
+          "samples": [
+            {
+              "allocation_calls": 291798,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 141688292,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37256166
+            },
+            {
+              "allocation_calls": 291796,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 80920209,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37234262
+            },
+            {
+              "allocation_calls": 291796,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 90264791,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37234262
+            },
+            {
+              "allocation_calls": 291800,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 64544333,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37278070
+            },
+            {
+              "allocation_calls": 291800,
+              "checksum": 12497500,
+              "end_additional_requested_bytes": 6277423,
+              "execute_ns": 158479416,
+              "peak_additional_requested_bytes": 9108711,
+              "requested_bytes": 37278070
+            }
+          ],
+          "writes": true
+        }
+      ],
+      "scope": "Isolated-node singleton foreach on durable sampler native execution. Five samples after two warmups, fresh equal source for each. Setup, plan capture, acceptance, correctness checks and journal I/O excluded from timing/counters. System allocator requested-byte counters include instrumentation overhead; exclude allocator overhead/RSS. No production budget or broad scale guarantee."
+    },
+    "public_memory_before": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh isolated-node source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            2325834,
+            2294375,
+            2102416,
+            2775042,
+            2768583
+          ],
+          "median_ns": 2325834
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            4670000,
+            4390875,
+            4239375,
+            4274708,
+            4407041
+          ],
+          "median_ns": 4390875
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            11320666,
+            11913458,
+            13138417,
+            10889625,
+            13674292
+          ],
+          "median_ns": 11913458
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            21246958,
+            21216625,
+            27248166,
+            21842541,
+            26237208
+          ],
+          "median_ns": 21842541
+        }
+      ]
+    },
+    "public_memory_after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh isolated-node source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. No allocator/RSS or production budget claim.",
+      "durable": false,
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            2345625,
+            2267417,
+            2286958,
+            2210083,
+            2208583
+          ],
+          "median_ns": 2267417
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            4392167,
+            7149791,
+            4915250,
+            4827375,
+            4814959
+          ],
+          "median_ns": 4827375
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            11485208,
+            11396625,
+            10649125,
+            13365709,
+            11087708
+          ],
+          "median_ns": 11396625
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            20610542,
+            26143375,
+            20938000,
+            21451875,
+            24824208
+          ],
+          "median_ns": 21451875
+        }
+      ]
+    },
+    "public_durable_before": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh isolated-node source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            107394750,
+            107127208,
+            107499083,
+            109421459,
+            107744875
+          ],
+          "median_ns": 107499083
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            131831542,
+            127481458,
+            127620667,
+            127884292,
+            123308750
+          ],
+          "median_ns": 127620667
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            2320640792,
+            2322320542,
+            2321734708,
+            2323066334,
+            2317466792
+          ],
+          "median_ns": 2321734708
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            2654821792,
+            2629431708,
+            2637148208,
+            2651150834,
+            2636097625
+          ],
+          "median_ns": 2637148208
+        }
+      ]
+    },
+    "public_durable_after": {
+      "scope": "Python public sampler control. Five samples after two warmups. Equal fresh isolated-node source per sample. Measures public sample/run_durable call including native execution, handle construction, output marshalling and acceptance (including append/sync for durable writes); excludes graph/journal setup and correctness checks. No allocator/RSS or production budget claim.",
+      "durable": true,
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            3998292,
+            4328375,
+            5398750,
+            3615625,
+            3696541
+          ],
+          "median_ns": 3998292
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            11866042,
+            10773208,
+            12167166,
+            10872833,
+            10825333
+          ],
+          "median_ns": 10872833
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": false,
+          "samples_ns": [
+            19895250,
+            19630167,
+            18349708,
+            26224750,
+            27566292
+          ],
+          "median_ns": 19895250
+        },
+        {
+          "nodes": 5000,
+          "edges": 0,
+          "writes": true,
+          "samples_ns": [
+            43875792,
+            50716333,
+            47565834,
+            47866750,
+            42432208
+          ],
+          "median_ns": 47565834
+        }
+      ]
+    }
+  }
+}

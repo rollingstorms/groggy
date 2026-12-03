@@ -14,6 +14,14 @@ rejects contaminated payloads.
 
 Implemented capabilities, within their documented boundaries:
 
+- Standalone atomic samplers support durable execution through the shared native
+  executor/journal coordinator, validate outputs before acceptance and retain
+  individual immutable sample pins. Supported worker computation releases the GIL.
+- Exact-source geometry reuse now covers detached child frames, reducing repeated
+  topology construction and allocation on measured singleton foreach fixtures.
+  Weak cache keys retain no source payload; changed roots/topology revalidate all
+  targets. Public-call controls and performance limits remain explicit.
+
 - Checked bulk mutations and automatic Python mutation publication, with one
   delta per accepted batch and explicit effective timestamps or a batch clock.
 - Retained-state and effective-time reads, explicit checkpoints, tracked restore,

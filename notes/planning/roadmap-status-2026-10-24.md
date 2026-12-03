@@ -1,5 +1,18 @@
 # Groggy roadmap status — 2026-10-24
 
+**Execution/performance follow-up — 2026-12-02:**
+[Standalone durable sampler dispatch](standalone-durable-sampler-2026-12-02.md)
+is complete, and [exact-source child geometry reuse](durable-topology-cache-2026-12-02.md)
+removes repeated full-root scans from detached foreach frames. Latest source
+`f3f338b5` passes **1,740 Rust / 4,041 packaged Python tests / 310 examples**,
+strict Clippy and artifact/source checks, plus separate serial crash recovery.
+Raw allocation/timing receipts retain their bounded fixture and control limits.
+Fixed inventory remains **218 checked / 50 open** (41 expanded-release rows,
+nine deferred); two components close within existing overlapping parent rows.
+The owner-approved child-topology scope/rollback policy is recorded in the workbook
+appendix; alternate frontend/IR and child topology implementation remain open.
+
+
 **Priority block — 2026-12-02:**
 [Four completed core slices and policy closeout](priority-execution-block-2026-12-02.md):
 seven retained-history producers, all 38 checked register forms with typed edge
