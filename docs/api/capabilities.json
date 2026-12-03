@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "5cf2684298c3bbef59b343c8109a85365a0082d1",
+  "reviewed_runtime": "50d70cc6ed64c1f68878ad5ddcc0962548bed5ad",
   "updated": "2026-12-02",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/atomic-sampler-local-qualification-2026-12-02.json",
+  "local_receipt": "notes/benchmarks/standalone-durable-sampler-local-qualification-2026-12-02.json",
   "features": [
     {
       "id": "graph-model",
@@ -889,7 +889,7 @@
       "status": "partial",
       "rust": {
         "support": "available",
-        "surface": "Pipeline.run_durable, sealed read kernels and shared StepExecutor; pending batch/prepared effects",
+        "surface": "Pipeline.run_durable and StepSamplePipeline.prepare_durable/run_durable; sealed read kernels and shared StepExecutor; pending batch/prepared effects",
         "sources": [
           "src/algorithms/mod.rs",
           "src/algorithms/property_batch/prepared.rs",
@@ -911,12 +911,13 @@
           "src/algorithms/steps/attributes.rs",
           "src/algorithms/steps/community.rs",
           "src/algorithms/steps/temporal.rs",
-          "src/subgraphs/subgraph/binding.rs"
+          "src/subgraphs/subgraph/binding.rs",
+          "src/algorithms/builder.rs"
         ]
       },
       "python": {
         "support": "available",
-        "surface": "Pipeline and atomic step_pipeline builders; run_durable with checked arithmetic, ordinary nested loop bodies and all five structural steps and all eight aggregation steps, 35 numeric/topology loop instruction forms, explicit writeback/topology/schema; unoptimized AlgorithmBuilder arithmetic; supported unoptimized AlgorithmBuilder message-pass blocks; checked flow/residual maps and immutable aliases; supported declarative expression/structured-iteration builders with either optimization setting; all four predicate/rank steps; node/edge/reservoir sampling masks; selected edge-weight transformation; community seed/gain/propagation and numerical decay columns",
+        "surface": "Pipeline and atomic step_pipeline builders; run_durable with checked arithmetic, ordinary nested loop bodies and all five structural steps and all eight aggregation steps, 38 numeric/topology loop instruction forms, explicit writeback/topology/schema; unoptimized AlgorithmBuilder arithmetic; supported unoptimized AlgorithmBuilder message-pass blocks; checked flow/residual maps and immutable aliases; supported declarative expression/structured-iteration builders with either optimization setting; all four predicate/rank steps; node/edge/reservoir sampling masks; selected edge-weight transformation; community seed/gain/propagation and numerical decay columns; BuiltSampler.run_durable returns immutable GraphView samples with optional per-call schema",
         "sources": [
           "python-groggy/python/groggy/builder/algorithm_builder.py",
           "python-groggy/src/ffi/api/pipeline.rs",
@@ -925,7 +926,7 @@
         ]
       },
       "persistence": "Certified memory programs accept one delta; supported durable programs journal one acceptance, including explicitly attached computed columns. Read-only computations/outputs create no history.",
-      "limits": "Certified memory execution and supported durable programs share sealed native read kernels, one pending operation and one acceptance. Root topology loops, thirteen classic wrappers, all structural/aggregation/filtering steps, supported message blocks and declarative expressions, flow/residual/alias values, sampling masks, shared arithmetic/normalization and 38 loop instruction forms retain their documented domains. Ordinary bodies recursively prepare sealed children; workers make no registry or custom Step/Algorithm callbacks. Maps, columns, graph/table captures and aliases preserve immutable bindings with copy-on-write mutation. Computation alone creates no graph history; explicit attachment stages writeback. Expressions preserve incidence counts versus distinct-neighbor values, ordered async visibility and public ExprContext/StepInput/Expr.eval shapes. Predicates retain typed equality, exact mixed comparisons and stable ranks; masks never alter membership. Seeded sampling retains local RNG and selected IDs, rejecting oversized counts while capping reservoir requests. Normalization rejects invalid epsilon, NaN/reversed clip bounds, nonfinite inputs and unrepresentable intermediates; unbounded clip sides remain valid. Remaining: unported entry points, direct standalone sampler durable dispatch and custom Rust mapping callbacks, fixed-child/provisional topology domains, remaining expression lowering/alternate plans/public IR, streaming and A14 naming/cache/run-history decisions. Selected adjacency rebuilding/sorting, output allocation and first aliased mutation remain costs. Bounded alias timings do not establish general latency, allocator/RSS or A15 production budgets. Extreme-value normalization requiring scaled intermediates remains outside the current finite f64 contract. Edge-weight scaling shares selected pending reads; omitted factor and legacy unit/nonnumeric behavior remain, while malformed/nonfinite explicit factors and numeric overflow reject. Community helper columns retain seeded/default-neighborhood/modularity/typed-vote definitions. Numerical decay preserves node/column/edge layouts and caller-supplied elapsed time; it makes no retained-history lookup. Signed min/mean normalization now shares the finite checked divisor contract in native maps and register plans; all declared instruction forms now share checked lowering. Four collection producers and certified foreach bodies share immutable selected worker reads, preserving legacy memory payload identity; fixed child topology stays guarded. Shortest-path maps, Yen node paths and seeded random walks share the same selected native kernels on workers; their checked weights, tie/RNG and output domains are unchanged. Collection adapters share immutable membership; empty foreach validates all selectors before preserving their pins without child-frame projection. Bounded matched memory-path timings/RSS are recorded separately. Normalization factories reject explicit malformed controls and validate epsilon/clip domains before atomic execution; valid defaults and alias precedence remain. Nonfinite clamped results reject before installation. All seven temporal snapshot/diff/window/lifecycle producers use captured immutable accepted records on durable workers, including Context-selected heads and nested fixed frames. Snapshot materialization/provenance and index head checks remain; provisional node history rejects. Full-owner diff reads do not expand selected durable write authority. History capture adds O(retained versions) reference metadata only to programs requiring it; bounded costs are recorded separately. Edge registers retain sparse edge IDs and typed values with explicit edge-variable imports/exports. Node/edge domains never collapse by matching IDs; node-shaped JIT pointer projection refuses edge registers. The public batch executor is a thin compatibility facade; the duplicate interpreter/private owner cache are retired. Policy 30.2 is closed: ordinary runs/intermediates are transient; naming/cache and an optional run-recording API remain under the builder scope. Standalone samplers now support explicit atomic mode through the shared builder program/coordinator. Final output arrays and immutable pins validate before publication; native-spec encoding and atomic effect ordering are preserved. Direct standalone execution retains creator-thread/GIL ownership, while step-builder durable sampling keeps its separate supported route.",
+      "limits": "Certified memory execution and supported durable programs share sealed native read kernels, one pending operation and one acceptance. Root topology loops, thirteen classic wrappers, all structural/aggregation/filtering steps, supported message blocks and declarative expressions, flow/residual/alias values, sampling masks, shared arithmetic/normalization and 38 loop instruction forms retain their documented domains. Ordinary bodies recursively prepare sealed children; workers make no registry or custom Step/Algorithm callbacks. Maps, columns, graph/table captures and aliases preserve immutable bindings with copy-on-write mutation. Computation alone creates no graph history; explicit attachment stages writeback. Expressions preserve incidence counts versus distinct-neighbor values, ordered async visibility and public ExprContext/StepInput/Expr.eval shapes. Predicates retain typed equality, exact mixed comparisons and stable ranks; masks never alter membership. Seeded sampling retains local RNG and selected IDs, rejecting oversized counts while capping reservoir requests. Normalization rejects invalid epsilon, NaN/reversed clip bounds, nonfinite inputs and unrepresentable intermediates; unbounded clip sides remain valid. Remaining: unported entry points and custom Rust mapping callbacks, fixed-child/provisional topology domains, remaining expression lowering/alternate plans/public IR, streaming and A14 naming/cache/run-history decisions. Selected adjacency rebuilding/sorting, output allocation and first aliased mutation remain costs. Bounded alias timings do not establish general latency, allocator/RSS or A15 production budgets. Extreme-value normalization requiring scaled intermediates remains outside the current finite f64 contract. Edge-weight scaling shares selected pending reads; omitted factor and legacy unit/nonnumeric behavior remain, while malformed/nonfinite explicit factors and numeric overflow reject. Community helper columns retain seeded/default-neighborhood/modularity/typed-vote definitions. Numerical decay preserves node/column/edge layouts and caller-supplied elapsed time; it makes no retained-history lookup. Signed min/mean normalization now shares the finite checked divisor contract in native maps and register plans; all declared instruction forms now share checked lowering. Four collection producers and certified foreach bodies share immutable selected worker reads, preserving legacy memory payload identity; fixed child topology stays guarded. Shortest-path maps, Yen node paths and seeded random walks share the same selected native kernels on workers; their checked weights, tie/RNG and output domains are unchanged. Collection adapters share immutable membership; empty foreach validates all selectors before preserving their pins without child-frame projection. Bounded matched memory-path timings/RSS are recorded separately. Normalization factories reject explicit malformed controls and validate epsilon/clip domains before atomic execution; valid defaults and alias precedence remain. Nonfinite clamped results reject before installation. All seven temporal snapshot/diff/window/lifecycle producers use captured immutable accepted records on durable workers, including Context-selected heads and nested fixed frames. Snapshot materialization/provenance and index head checks remain; provisional node history rejects. Full-owner diff reads do not expand selected durable write authority. History capture adds O(retained versions) reference metadata only to programs requiring it; bounded costs are recorded separately. Edge registers retain sparse edge IDs and typed values with explicit edge-variable imports/exports. Node/edge domains never collapse by matching IDs; node-shaped JIT pointer projection refuses edge registers. The public batch executor is a thin compatibility facade; the duplicate interpreter/private owner cache are retired. Policy 30.2 is closed: ordinary runs/intermediates are transient; naming/cache and an optional run-recording API remain under the builder scope. Standalone samplers now support explicit atomic mode through the shared builder program/coordinator. Final output arrays and immutable pins validate before publication; native-spec encoding and atomic effect ordering are preserved. Connected standalone execution retains creator-thread/GIL ownership. Explicit atomic BuiltSampler.run_durable shares detached capture/execution and journal acceptance, releases the GIL for supported native work, validates final GraphViewArray output before publication and preserves individual child capture moments. Pending samples retain no accepted write-state coordinate. Readonly samplers publish no history.",
       "evidence": {
         "contracts": [
           "docs/api/atomic-pipeline-capabilities.md",
@@ -939,7 +940,8 @@
           "notes/planning/checked-edge-registers-2026-12-02.md",
           "notes/planning/batch-executor-consolidation-2026-12-02.md",
           "notes/planning/pipeline-history-policy-closeout-2026-12-02.md",
-          "notes/planning/atomic-standalone-sampler-2026-12-02.md"
+          "notes/planning/atomic-standalone-sampler-2026-12-02.md",
+          "docs/api/builder-subgraph-sampling.md"
         ],
         "native_tests": [
           "tests/pipeline_endpoint_revisions.rs",
@@ -959,7 +961,8 @@
           "tests/durable_decay_steps.rs",
           "tests/durable_temporal_steps.rs",
           "tests/checked_edge_registers.rs",
-          "tests/atomic_sampler.rs"
+          "tests/atomic_sampler.rs",
+          "tests/durable_sampler.rs"
         ],
         "python_tests": [
           "tests/test_staged_revision_endpoints.py",
@@ -981,7 +984,8 @@
           "tests/test_durable_decay_steps.py",
           "tests/test_durable_temporal_steps.py",
           "tests/test_checked_edge_registers.py",
-          "tests/test_atomic_sampler_pipeline.py"
+          "tests/test_atomic_sampler_pipeline.py",
+          "tests/test_durable_sampler.py"
         ]
       },
       "python_exports": [

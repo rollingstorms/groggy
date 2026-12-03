@@ -52,7 +52,8 @@ deferred**. Only policy row 30.2 changes status. The four implementation slices
 finish concrete components of overlapping parents; no stable row is added.
 
 1. Remaining public facade/IR and alternate execution metadata/lowering, including
-   direct standalone sampler durable dispatch and preserved native typed result contracts.
+   preserved native typed result contracts. Direct standalone sampler durable
+   dispatch is now complete in the follow-up below.
 2. Remaining fixed-child/provisional topology through canonical staging/publication,
    with explicit selection/allocation rules and full failure/recovery behavior.
 3. Expanded-release domain/reference/scale certification, provenance and the
@@ -61,3 +62,11 @@ finish concrete components of overlapping parents; no stable row is added.
 A14.1 naming/cache and A15 production workload/budget choices remain owner questions.
 Ordinary compute is transient under settled A14.2; that decision is no longer an
 open question. Custom/streaming effects keep their explicit unsupported boundaries.
+
+## Standalone durable sampler follow-up
+
+[The direct route is complete](standalone-durable-sampler-2026-12-02.md) at
+`50d70cc6`, using the shared detached executor and journal coordinator. Qualification:
+1,736 Rust / 4,041 packaged Python tests / 310 examples, strict Clippy, exact source
+and wheel comparisons, plus a separately passing serial checkpoint crash test.
+The linked closeout records CI qualification and the remaining parent scope.

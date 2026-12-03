@@ -42,7 +42,17 @@ with optimization enabled/disabled, root creation/edges, schema rejection, whole
 operation rollback, closed owners and GIL release. The public documentation has
 an executable standalone durable sampler workflow.
 
-Final qualification and source receipts are recorded after the final gates.
+Source `50d70cc6ed64c1f68878ad5ddcc0962548bed5ad` passes **1,736 native tests**
+(53 ignored), **4,041 packaged Python tests** (one skipped, 23 established warnings),
+**310 executable examples**, strict all-target Clippy, formatting and Python 3.8
+syntax. All 500 production files match the source commit; all 62 packaged
+Python/stub files match the wheel. One serial SIGKILL checkpoint-recovery test
+passed separately from the 1,736 count. See the
+[local receipt](../benchmarks/standalone-durable-sampler-local-qualification-2026-12-02.json)
+and [wheel receipt](../benchmarks/standalone-durable-sampler-wheel-qualification-2026-12-02.json).
+[Manual CI run 47025654629](https://github.com/rollingstorms/groggy/actions/runs/47025654629)
+targets this exact source; platform evidence is recorded separately on completion.
+The previous successful matrix qualifies `5cf26842`, not this newer source.
 
 ## Remaining boundaries
 

@@ -9,6 +9,20 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Standalone durable sampler follow-up — 2026-12-02
+
+[Standalone atomic samplers](notes/planning/standalone-durable-sampler-2026-12-02.md)
+now share detached execution and journal acceptance through `run_durable`, with
+GIL release for supported native computation and per-child immutable capture pins.
+Source **50d70cc6** passes **1,736 Rust / 4,041 packaged Python tests / 310 examples**,
+strict Clippy, all source/artifact checks and separate serial crash recovery.
+[Local qualification](notes/benchmarks/standalone-durable-sampler-local-qualification-2026-12-02.json).
+[Manual CI](https://github.com/rollingstorms/groggy/actions/runs/47025654629)
+is qualifying this newer source. Remaining execution priorities are alternate
+frontend/IR lowering and fixed-child/provisional topology. The inventory remains
+**218 checked / 50 open**, including **41 expanded-release rows and nine deferred**.
+The broader overlapping parents remain open; no new stable checklist row is added.
+
 ## Current priority block — 2026-12-02
 
 [Four completed core slices](notes/planning/priority-execution-block-2026-12-02.md)
