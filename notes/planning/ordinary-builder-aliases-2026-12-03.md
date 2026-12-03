@@ -90,3 +90,11 @@ ran after that probe and all local jobs ended: 1k nodes / 1 and 100 aliases,
 **18.07→17.61 / 18.48→18.00 ms**. Timings varied across repeated runs, including
 the earlier root-only measurements above. No speedup or unchanged-cost claim
 follows; real bindings still perform lookup/validation and retain shared values.
+
+## Final platform handoff
+
+[Combined-source run 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
+targets final production source 462b3ae3 (the publication commit has identical
+production bytes). It is in progress; no platform pass is claimed until the full
+receipt is verified. Manual qualification never publishes a package. Earlier
+intermediate matrices were cancelled as superseded and are not credited.

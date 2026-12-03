@@ -18,7 +18,9 @@ fallback retains semantics; malformed aliases reject. Loop and foreach share the
 gates pass **4,271 Python tests / 313 examples** and all source/artifact checks.
 All 439 Rust sources and Cargo inputs match qualified 0e3f2b63: **1,750 native
 tests**, strict Clippy and serial crash recovery apply unchanged. [Local receipt](notes/benchmarks/builder-child-alias-local-qualification-2026-12-03.json).
-Final platform qualification is recorded separately. Bounded readonly alias
+[Final combined-source platform run 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
+is in progress. Intermediate matrices were cancelled as superseded; no partial
+platform result is credited as complete. Bounded readonly alias
 controls show the cost of real binding versus name substitution; no broad
 performance guarantee. Fixed inventory remains **218 checked / 50 open**.
 Unreleased; no package publication.

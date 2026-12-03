@@ -187,3 +187,14 @@ retires the obsolete no-op branch and passes **4,271 Python / 313 examples**.
 Native sources and their 1,750-test qualification are unchanged. Final combined
 artifact/source receipts and readonly controls are linked in the facade closeout.
 Intermediate matrices were cancelled as superseded; final CI follows separately.
+
+## Liveness source-review continuation
+
+[Bounded pool/legacy-path review](legacy-path-liveness-review-2026-12-03.md) records
+four production direct-pool uses and reproduces current-owner weight reads plus
+invalid-source fallback behavior in the public legacy Rust convenience helpers.
+Certified classic wrappers use the checked source-aware path instead. This is
+concrete work in existing 02.2 / 03.2, not a new stable row or blanket algorithm
+regression. Its source-pinned probe earns no extra suite/test-count credit.
+Final combined-source matrix: [47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940),
+in progress; no package publication.

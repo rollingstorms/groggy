@@ -91,3 +91,11 @@ controls and non-None plans; no truncating integer conversion happens during IR
 construction/export. Native validation rejects invalid controls/plans. Focused
 regressions exercise the actual optimized builder, including rejection at zero
 iterations. This completes the metadata component rather than adding a new row.
+
+## Final platform handoff
+
+[Combined-source run 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
+targets final production source 462b3ae3 (the publication commit has identical
+production bytes). It is in progress; no platform pass is claimed until the full
+receipt is verified. Manual qualification never publishes a package. Earlier
+intermediate matrices were cancelled as superseded and are not credited.

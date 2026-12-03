@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-03",
+  "runtime": "462b3ae392647f58b1e07d3b87ad842d4b5f46a4",
+  "scope": "Bounded source review of direct pool() references under src/algorithms plus reproduced legacy public path-utility behavior. Not a complete liveness/domain audit or a new checklist requirement. Certified classic wrappers use checked_dijkstra_weights, not collect_edge_weights/bfs_layers/dijkstra legacy convenience helpers.",
+  "reviewed_source_sha256": {
+    "src/algorithms/pathfinding/utils.rs": "53e5f3100f73fc81e377a052addd873394a35b9429d3e74411a9cf74ae556c5e",
+    "src/algorithms/pathfinding/astar.rs": "52640375501fcf8abe12cc9d4dd8fe05e9503a450ec72fd1d48593960046add4",
+    "src/algorithms/property_batch.rs": "8b4c58896eba1edd607450c30df266499263401955f97b124172382680ce80f8",
+    "src/algorithms/pipeline.rs": "21be806b06ba1343014f93dace6c8e74fa8c4b42558110632435358793cfe471",
+    "src/algorithms/read.rs": "5b50999991c17047cbad655248173255e0470845e7dc1bb3169a23a2d0096d68",
+    "src/api/graph.rs": "42026fb425ebd17d171015f720c81023f7e3c36425d8511ee03e456f914f24cb"
+  },
+  "probe_source": "use groggy::{algorithms::pathfinding::utils::{bfs_layers, collect_edge_weights, dijkstra}, subgraphs::Subgraph, AttrValue, Graph};\nfn main() {\n    let mut graph = Graph::new();\n    graph.add_nodes(2).unwrap();\n    let edge = graph.add_edge(0, 1).unwrap();\n    graph.set_edge_attr(edge, \"weight\".into(), AttrValue::Float64(1.0000000001)).unwrap();\n    let owner = graph.into_shared();\n    let view = owner.borrow().read_view().unwrap();\n    let selected = Subgraph::from_frozen_view(owner.clone(), view.clone(), \"audit\".into());\n    owner.borrow_mut().set_edge_attr(edge, \"weight\".into(), AttrValue::Float64(9.0000000001)).unwrap();\n    let weights = collect_edge_weights(&selected, &\"weight\".into());\n    println!(\"frozen weight: {:?}; legacy helper weight: {:?}\", view.edge_attr(edge, &\"weight\".into()).unwrap(), weights.get(&(0,1)));\n    println!(\"unknown-source BFS: {:?}\", bfs_layers(&selected, 999));\n    println!(\"unknown-source Dijkstra: {:?}\", dijkstra(&selected, 999, |_, _| 1.0));\n}\n",
+  "probe_sha256": "915e07f76a05bb4e3020d636e550cffe8a4fb5f35562e3f9abb1c3ee8bbb4f74",
+  "observed_stdout": "frozen weight: Some(Float64(1.0000000001)); legacy helper weight: Some(9.0000000001)\nunknown-source BFS: {999: 0}\nunknown-source Dijkstra: {999: 0.0}\n",
+  "native_library_sha256": "9a859f406aa8584e89b46e032a1f444b4211a0a8ba526c206518fe36698801eb",
+  "build_command": "rustc --edition=2021 /tmp/groggy-legacy-path-audit.rs --extern groggy=python-groggy/target/debug/deps/libgroggy.rlib -L dependency=python-groggy/target/debug/deps -o /tmp/groggy-legacy-path-audit",
+  "remaining_existing_rows": [
+    "02.2",
+    "03.2",
+    "01.2"
+  ],
+  "limits": "Legacy Rust utility results are not evidence that captured AlgorithmRead kernels or certified classic wrappers read current owner state. No production change or additional test-count credit from this probe."
+}
