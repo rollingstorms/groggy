@@ -33,11 +33,12 @@
         ]
       },
       "persistence": "Allocated IDs, accepted membership and endpoint revisions are retained; allocation alone does not mean active membership.",
-      "limits": "Default undirected; explicit directed, parallel instances and loops. Full secondary/legacy liveness and algorithm-specific direction audits remain open.",
+      "limits": "Default undirected; explicit directed, parallel instances and loops. Full secondary/legacy liveness and algorithm-specific direction audits remain open. Direct legacy traversal option/inplace exceptions are recorded in legacy-traversal-options-review-2026-12-03.md; captured/registered routes have separate qualified domains.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
-          "docs/api/endpoint-revisions.md"
+          "docs/api/endpoint-revisions.md",
+          "notes/planning/legacy-traversal-options-review-2026-12-03.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",

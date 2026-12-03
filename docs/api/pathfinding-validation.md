@@ -134,6 +134,20 @@ algorithm input. Repeated analysis should retain `view.algorithm_input()` explic
 to reuse prepared topology. Raw CSR buffer utilities have separate caller-supplied
 index/buffer/weight preconditions and are not covered by this checked Subgraph API.
 
+## Legacy direct-traversal remainder
+
+The direct `Graph` / `TraversalEngine` route has separate known gaps from the
+registered algorithms and captured helpers above. Native traversal can ignore
+node-set and edge filters; DFS with a node-count limit can return an edge outside
+its returned node set. Python `Graph.bfs(inplace=True)` currently writes visit
+ordinals rather than actual hop distances. Use `read_view().bfs_distances(start)`
+for correct owned distance rows or the checked BFS algorithm for explicit result
+attachment. These legacy routes are not fully option-certified.
+
+[Reproductions and next implementation scope](../../notes/planning/legacy-traversal-options-review-2026-12-03.md)
+record the actual affected entry points and separate native-only options from the
+Python-visible inplace issue. This is remaining work in existing checklist rows.
+
 ## Remaining audit
 
 These fixes do not complete all graph algorithms. Girvan–Newman has an explicit supported domain. Bounded Louvain/Leiden multilevel work is documented in [community modularity](community-modularity.md), with remaining limits made explicit. Other repaired algorithms have dedicated API documents; this does not certify every caller or input domain. Public Subgraph convenience helpers now have checked alternatives as described above; raw CSR buffer routines retain caller-supplied preconditions. Broader max-path/heuristic options, filters, cancellation, pinned view ownership, and algorithm-specific directed/weight definitions remain items 21/26/28/30. Algorithm persistence remains the legacy manual-grouping API, not a newly durable mutation boundary.
