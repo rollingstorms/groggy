@@ -4,8 +4,7 @@ import pytest
 
 from groggy import DurableGraph, Graph, GraphBatch, Pipeline
 from groggy.builder import step_pipeline
-from groggy.builder.ir.batch import (IRToBatchCompiler,
-                                     compile_loop_to_batch_plan)
+from groggy.builder.ir.batch import compile_loop_to_batch_plan
 
 BIG = 9007199254740993
 
@@ -128,6 +127,8 @@ def test_alias_captures_before_redefinition_and_preserves_exact_domain(
 
 
 def test_reusing_a_compiler_produces_independent_plans():
+    from groggy.builder.ir.batch import IRToBatchCompiler
+
     compiler = IRToBatchCompiler()
     first = compiler.compile_loop_body(
         [{"type": "alias", "source": "input", "target": "first"}]
