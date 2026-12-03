@@ -134,18 +134,18 @@ impl Graph {
         let additions = changes
             .edges_added
             .iter()
-            .map(|&(id, u, v)| (K::EdgeAdded(id), (u, v)))
-            .chain(
-                changes
-                    .edge_endpoint_changes
-                    .iter()
-                    .map(|c| (K::EdgeEndpoints(c.edge_id), c.new_endpoints)),
-            )
+            .map(|&(id, u, v)| (id, (u, v)))
+            .collect();
+        let revisions = changes
+            .edge_endpoint_changes
+            .iter()
+            .map(|c| (c.edge_id, c.new_endpoints))
             .collect();
         let patch = crate::state::history::TopologyPatch::from_metadata(
             &metadata,
             self.history.next_state_id(),
             &additions,
+            &revisions,
         )?;
         self.history.validate_effective_topology(
             left,

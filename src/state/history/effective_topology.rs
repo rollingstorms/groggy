@@ -31,7 +31,8 @@ impl TopologyPatch {
     pub(crate) fn from_metadata(
         metadata: &PublicationMetadata,
         state: StateId,
-        endpoints: &HashMap<ChangeKey, (NodeId, NodeId)>,
+        birth_endpoints: &HashMap<EdgeId, (NodeId, NodeId)>,
+        revised_endpoints: &HashMap<EdgeId, (NodeId, NodeId)>,
     ) -> GraphResult<Self> {
         metadata.validate_transient_lifetimes()?;
         let mut patch = Self::default();
@@ -53,7 +54,13 @@ impl TopologyPatch {
                     .or_default()
                     .push(((at, state, metadata.edge_removal_phase(*id)), None)),
                 ChangeKey::EdgeAdded(id) | ChangeKey::EdgeEndpoints(id) => {
-                    let endpoints = endpoints.get(key).copied().ok_or_else(|| {
+                    let endpoints = if matches!(key, ChangeKey::EdgeAdded(_)) {
+                        birth_endpoints.get(id)
+                    } else {
+                        revised_endpoints.get(id)
+                    }
+                    .copied()
+                    .ok_or_else(|| {
                         GraphError::InvalidInput("Missing effective edge addition endpoints".into())
                     })?;
                     patch.edges.entry(*id).or_default().push((
@@ -118,16 +125,16 @@ impl EffectiveTopology {
             .delta
             .edges_added
             .iter()
-            .map(|&(id, from, to)| (ChangeKey::EdgeAdded(id), (from, to)))
-            .chain(
-                commit
-                    .delta
-                    .edge_endpoint_changes
-                    .iter()
-                    .map(|c| (ChangeKey::EdgeEndpoints(c.edge_id), c.new_endpoints)),
-            )
+            .map(|&(id, u, v)| (id, (u, v)))
             .collect();
-        let Ok(patch) = TopologyPatch::from_metadata(metadata, commit.id, &additions) else {
+        let revisions = commit
+            .delta
+            .edge_endpoint_changes
+            .iter()
+            .map(|c| (c.edge_id, c.new_endpoints))
+            .collect();
+        let Ok(patch) = TopologyPatch::from_metadata(metadata, commit.id, &additions, &revisions)
+        else {
             self.precise = false;
             return;
         };
