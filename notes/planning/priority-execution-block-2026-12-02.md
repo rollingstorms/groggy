@@ -80,3 +80,7 @@ complete dirty-target tracking and fresh immutable properties. Local gates pass
 allocation and public-call controls are recorded with source/artifact pins.
 Child topology selection/rollback policy is now owner-approved; implementation
 remains guarded. No stable checklist row is added or broad parent closed.
+
+Next implementation: [child topology execution plan](child-topology-execution-plan-2026-12-02.md),
+using the owner-approved membership/rollback rules. Current guards stay intact
+until frame authority, provisional references and output validation move together.

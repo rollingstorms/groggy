@@ -81,3 +81,7 @@ On 2026-12-02 the owner accepted these child execution rules explicitly:
 This settles the selection policy for the existing fixed-child/provisional
 requirement in 09.4b.2 / 30.1 / AR7.8. Recording this answer does not implement
 child topology or remove its current explicit execution guard.
+
+The [concrete executor/staging plan](child-topology-execution-plan-2026-12-02.md)
+maps the accepted rules to the current guard, frame capture, provisional endpoint
+and foreach output boundaries. It records exit fixtures without claiming support.
