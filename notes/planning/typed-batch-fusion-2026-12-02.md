@@ -52,9 +52,11 @@ match the wheel. The serial SIGKILL checkpoint-recovery test passes separately.
 and [wheel receipt](../benchmarks/typed-batch-fusion-wheel-qualification-2026-12-02.json).
 
 [Manual platform run 47032880894](https://github.com/rollingstorms/groggy/actions/runs/47032880894)
-targets this exact source; platform qualification remains pending until its final
-receipts are verified. Earlier full platform qualification at `f3f338b5` does not
-certify this compiler change. No release tag/package publication was made.
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source. The [verified CI receipt](../benchmarks/typed-batch-fusion-ci-qualification-2026-12-03.json)
+checks all 500 production sources. Maintained Python/docs suites ran on Linux 3.12;
+other wheels ran application/ownership checks and source rebuilding ran isolated
+smoke checks. Publication was skipped; no release tag/package publication was made.
 
 ## Measured trade-off
 

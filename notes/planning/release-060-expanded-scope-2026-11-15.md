@@ -1,6 +1,6 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
-Current compiler follow-up: [typed automatic fusion](typed-batch-fusion-2026-12-02.md) preserves exact runtime integers and supported shapes; local gates pass at `b895b4c7`. Platform qualification is pending. Fixed checklist counts are unchanged.
+Current compiler follow-up: [typed automatic fusion](typed-batch-fusion-2026-12-02.md) preserves exact runtime integers and supported shapes; local gates pass at `b895b4c7`. Platform qualification passed all 21 jobs, 19 wheels and source rebuilding ([verified receipt](../benchmarks/typed-batch-fusion-ci-qualification-2026-12-03.json)); full maintained Python/docs ran on Linux 3.12, with application/ownership checks on other wheels. Fixed checklist counts are unchanged.
 
 Current follow-up: [completed core slices, durable sampler dispatch and geometry reuse](priority-execution-block-2026-12-02.md).
 Current fixed counts are **218 checked / 50 open** (41 expanded-release rows,

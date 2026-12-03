@@ -1,6 +1,6 @@
 # Groggy 0.6.0 release qualification
 
-Updated 2026-12-02. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-03. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 
@@ -17,8 +17,10 @@ still needed by in-place updates. At **b895b4c7**, local gates pass **1,740 Rust
 4,071 packaged Python tests / 310 examples**, strict Clippy, all source/artifact
 checks and serial crash recovery. [Local receipt](notes/benchmarks/typed-batch-fusion-local-qualification-2026-12-02.json).
 [Platform run 47032880894](https://github.com/rollingstorms/groggy/actions/runs/47032880894)
-is pending for this exact source. The earlier completed matrix below qualifies
-`f3f338b5`. Counts remain **218 checked / 50 open**, including **41 release rows
+passed all 21 qualification jobs, 19 wheels and source rebuilding at this exact
+source; [verified CI receipt](notes/benchmarks/typed-batch-fusion-ci-qualification-2026-12-03.json).
+Maintained Python/docs suites ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran isolated smoke checks. Publication was skipped. Counts remain **218 checked / 50 open**, including **41 release rows
 and nine deferred**. Unreleased.
 
 ## Earlier geometry/cache follow-up — 2026-12-02

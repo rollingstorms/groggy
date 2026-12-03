@@ -100,5 +100,9 @@ of products used by later in-place updates. Code `b895b4c7` passes 1,740 Rust /
 4,071 packaged Python tests / 310 examples, strict Clippy, all source/artifact
 checks and serial crash recovery. Explicit fused APIs stay available. Matched
 public-call controls record the cost of preserving ordinary runtime-typed kernels.
-Platform run 47032880894 is pending. This finishes another component of the existing
+Platform run 47032880894 passed all 21 qualification jobs, 19 wheels and source
+rebuilding; [verified receipt](../benchmarks/typed-batch-fusion-ci-qualification-2026-12-03.json).
+Maintained Python/docs suites ran on Linux 3.12; other wheels ran application/ownership
+checks and source rebuilding ran smoke checks. Publication was skipped. This finishes
+another component of the existing
 frontend/execution parents; no stable row is added or broad parent closed.
