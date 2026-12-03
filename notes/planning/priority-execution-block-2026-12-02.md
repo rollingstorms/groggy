@@ -1,5 +1,36 @@
 # Priority execution block — 2026-12-02
 
+## Latest working handoff — 2026-12-03
+
+Final production source **462b3ae3**; later commits change only qualification,
+checklist or audit documentation. All work is pushed to `groggy-roadmap-2026-10-20`.
+
+| Finished component this block | Implementation commits |
+| --- | --- |
+| Ordered typed compiled aliases, exact value domains and supported edge/legacy binary lowering; shared compiler inventory and correct named exports | `83d40293` |
+| Complete isolated loop metadata, preserved zero/invalid controls and supplied plans | `fbf1579d`, `0e3f2b63` |
+| Native immutable aliases in ordinary algorithm/sampler builders, including shared loop/foreach body lowering and compiled child imports | `1d1c3049`, `462b3ae3` |
+
+Final local gates: **1,750 native / 4,271 packaged Python / 313 executable examples**,
+strict Clippy, serial crash recovery, Python 3.8 syntax and **501 source / 62 packaged
+file** comparisons. Native sources/Cargo inputs are unchanged after their native
+qualification. [Final receipt](../benchmarks/builder-child-alias-local-qualification-2026-12-03.json).
+Bounded timings and their limitations are in the linked facade closeout.
+
+[Final platform matrix 47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940)
+is still in progress at local handoff. Its Linux 3.12 full maintained suite and
+source-distribution rebuild have passed; no complete 21-job/19-wheel claim is made
+without the final verified receipt. Superseded intermediate runs were cancelled.
+No package publication or release tag.
+
+The next concrete existing task is the [legacy Rust path-helper remainder](legacy-path-liveness-review-2026-12-03.md):
+captured weight reads, compressed integer decoding and checked invalid-source/error
+behavior while preserving reviewed compatibility. Certified classic wrappers use
+the separate checked source-aware path. Broader liveness/domain conformance and
+A14.1/A15 decisions remain open. Fixed master inventory remains **218 checked /
+50 open / 268 total**, with 41 expanded-release rows and nine deferred.
+
+
 The original four implementation slices are complete toward expanded 0.6.0.
 Three follow-ups below finish standalone durable sampler dispatch, exact-source
 geometry reuse and typed automatic IR fusion. One existing policy row closes from the owner's recorded answer
