@@ -1,0 +1,452 @@
+{
+  "runtime": "28c97b1569a27fd8859a11ca6262b0f27e402372",
+  "date": "2026-12-04",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "2f2ec6b2c3d21721dbe2de3ecd84f107d0c4ae2a2634d7290a7f5aa5c2663573",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "helper": "benches/legacy_path_helpers.rs",
+  "helper_commit": "761e09f71e942e22caae5e728ca822249f355528",
+  "helper_sha256": "9974bfa8b39751194d4c561f8179f5323fcb11bd8b6778661d8da955a1ec4ac7",
+  "helper_source": "//! Bounded public-helper preparation cost, not a graph-wide performance claim.\nuse groggy::{\n    algorithms::pathfinding::utils::{try_bfs_layers, try_collect_edge_weights, try_dijkstra},\n    subgraphs::Subgraph,\n    types::GraphType,\n    AttrValue, Graph,\n};\nuse serde_json::json;\nuse std::time::Instant;\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let mut cases = Vec::new();\n    for count in [1_000usize, 10_000] {\n        let mut graph = Graph::new_with_type_manual(GraphType::Directed);\n        let nodes = graph.add_nodes(count)?;\n        for i in 1..count {\n            let edge = graph.add_edge(nodes[i - 1], nodes[i])?;\n            graph.set_edge_attr(edge, \"w\".into(), AttrValue::Float64(2.))?;\n        }\n        let owner = graph.into_shared();\n        let live = Subgraph::from_nodes(\n            owner.clone(),\n            nodes.iter().copied().collect(),\n            \"bench\".into(),\n        )?;\n        let view = live.pin_view()?;\n        let frozen = Subgraph::from_frozen_view(owner.clone(), view.clone(), \"frozen\".into());\n        let input = view.algorithm_input()?;\n        for (mode, selection) in [(\"live\", &live), (\"frozen\", &frozen)] {\n            let mut bfs = Vec::new();\n            let mut dijkstra = Vec::new();\n            let mut weights = Vec::new();\n            let mut prepared = Vec::new();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = try_bfs_layers(selection, nodes[0])?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], count - 1);\n                if iteration >= 2 {\n                    bfs.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_dijkstra(selection, nodes[0], |_, _| 2.)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], 2. * (count - 1) as f64);\n                if iteration >= 2 {\n                    dijkstra.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_collect_edge_weights(selection, &\"w\".into())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count - 1);\n                assert!(result.values().all(|&weight| weight == 2.));\n                if iteration >= 2 {\n                    weights.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = input.bfs_distances(nodes[0], None)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as i64));\n                if iteration >= 2 {\n                    prepared.push(elapsed);\n                }\n            }\n            cases.push(json!({\"nodes\":count,\"edges\":count-1,\"mode\":mode,\"bfs_seconds\":bfs,\"callback_dijkstra_seconds\":dijkstra,\"weight_collection_seconds\":weights,\"reused_prepared_bfs_seconds\":prepared}));\n        }\n        for filtered in [false, true] {\n            let mut bfs = Vec::new();\n            let mut dfs = Vec::new();\n            let options = groggy::query::TraversalOptions {\n                node_filter: filtered\n                    .then(|| groggy::query::NodeFilter::NodeSet(nodes.iter().copied().collect())),\n                ..Default::default()\n            };\n            let mut graph = owner.borrow_mut();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = graph.bfs(nodes[0], options.clone())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.nodes.len(), count);\n                assert_eq!(result.edges.len(), count - 1);\n                if iteration >= 2 {\n                    bfs.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = graph.dfs(nodes[0], options.clone())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.nodes.len(), count);\n                assert_eq!(result.edges.len(), count - 1);\n                if iteration >= 2 {\n                    dfs.push(elapsed);\n                }\n            }\n            cases.push(json!({\"nodes\":count,\"edges\":count-1,\"direct_owner\":true,\"filtered\":filtered,\"direct_bfs_seconds\":bfs,\"direct_dfs_seconds\":dfs}));\n        }\n    }\n    println!(\n        \"{}\",\n        serde_json::to_string_pretty(&json!({\n            \"fixture\":\"directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing\",\n            \"boundary\":\"Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.\",\n            \"cases\":cases\n        }))?\n    );\n    Ok(())\n}\n",
+  "executable_sha256": "60b73f878977aae408e25b66b9928614932231c5f87db9cc13b02e186f121ff5",
+  "primary_run": {
+    "boundary": "Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.",
+    "cases": [
+      {
+        "bfs_seconds": [
+          0.000174417,
+          0.000180208,
+          0.000184208,
+          0.000189291,
+          0.000190333
+        ],
+        "callback_dijkstra_seconds": [
+          0.000273458,
+          0.000281166,
+          0.000284416,
+          0.00026975,
+          0.000269459
+        ],
+        "edges": 999,
+        "mode": "live",
+        "nodes": 1000,
+        "reused_prepared_bfs_seconds": [
+          1.0541e-05,
+          1.025e-05,
+          1.0917e-05,
+          1.0209e-05,
+          9.875e-06
+        ],
+        "weight_collection_seconds": [
+          0.000320875,
+          0.000347708,
+          0.000345292,
+          0.000343292,
+          0.000339375
+        ]
+      },
+      {
+        "bfs_seconds": [
+          0.000113167,
+          0.000106833,
+          0.000111375,
+          0.000117375,
+          0.0001265
+        ],
+        "callback_dijkstra_seconds": [
+          0.00020825,
+          0.000202833,
+          0.000196792,
+          0.000201875,
+          0.0002075
+        ],
+        "edges": 999,
+        "mode": "frozen",
+        "nodes": 1000,
+        "reused_prepared_bfs_seconds": [
+          8.5e-06,
+          9.417e-06,
+          8.625e-06,
+          8.959e-06,
+          9.792e-06
+        ],
+        "weight_collection_seconds": [
+          0.000223958,
+          0.000232417,
+          0.000225,
+          0.000244209,
+          0.000263375
+        ]
+      },
+      {
+        "direct_bfs_seconds": [
+          0.000206833,
+          0.000208375,
+          0.000215125,
+          0.000206375,
+          0.000203417
+        ],
+        "direct_dfs_seconds": [
+          0.000163584,
+          0.000161584,
+          0.000173917,
+          0.000162959,
+          0.000163625
+        ],
+        "direct_owner": true,
+        "edges": 999,
+        "filtered": false,
+        "nodes": 1000
+      },
+      {
+        "direct_bfs_seconds": [
+          0.000268959,
+          0.00026625,
+          0.00025975,
+          0.000269667,
+          0.000284833
+        ],
+        "direct_dfs_seconds": [
+          0.000220042,
+          0.000233417,
+          0.000231166,
+          0.000227333,
+          0.000230625
+        ],
+        "direct_owner": true,
+        "edges": 999,
+        "filtered": true,
+        "nodes": 1000
+      },
+      {
+        "bfs_seconds": [
+          0.001997209,
+          0.002043458,
+          0.002016208,
+          0.002165083,
+          0.002162583
+        ],
+        "callback_dijkstra_seconds": [
+          0.002817083,
+          0.003846334,
+          0.003030084,
+          0.003250667,
+          0.002980417
+        ],
+        "edges": 9999,
+        "mode": "live",
+        "nodes": 10000,
+        "reused_prepared_bfs_seconds": [
+          9.3417e-05,
+          0.000127291,
+          0.000100125,
+          9.375e-05,
+          0.000102875
+        ],
+        "weight_collection_seconds": [
+          0.005681917,
+          0.007061541,
+          0.006194833,
+          0.006586667,
+          0.005828875
+        ]
+      },
+      {
+        "bfs_seconds": [
+          0.001266125,
+          0.001359583,
+          0.0013355,
+          0.001308,
+          0.001319042
+        ],
+        "callback_dijkstra_seconds": [
+          0.002263166,
+          0.002315875,
+          0.00241575,
+          0.002439584,
+          0.002282333
+        ],
+        "edges": 9999,
+        "mode": "frozen",
+        "nodes": 10000,
+        "reused_prepared_bfs_seconds": [
+          9.4583e-05,
+          9.2208e-05,
+          8.7709e-05,
+          9.2083e-05,
+          9.4375e-05
+        ],
+        "weight_collection_seconds": [
+          0.00536575,
+          0.005681042,
+          0.005581583,
+          0.00573575,
+          0.005620958
+        ]
+      },
+      {
+        "direct_bfs_seconds": [
+          0.002063291,
+          0.002653375,
+          0.002580334,
+          0.002460041,
+          0.002313791
+        ],
+        "direct_dfs_seconds": [
+          0.002182375,
+          0.002294583,
+          0.001857333,
+          0.002029084,
+          0.001906125
+        ],
+        "direct_owner": true,
+        "edges": 9999,
+        "filtered": false,
+        "nodes": 10000
+      },
+      {
+        "direct_bfs_seconds": [
+          0.003481417,
+          0.00363925,
+          0.003421625,
+          0.00350825,
+          0.003765458
+        ],
+        "direct_dfs_seconds": [
+          0.002646,
+          0.002608167,
+          0.003161167,
+          0.0058015,
+          0.003396708
+        ],
+        "direct_owner": true,
+        "edges": 9999,
+        "filtered": true,
+        "nodes": 10000
+      }
+    ],
+    "fixture": "directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing"
+  },
+  "boundary": "Quiet primary run after all known local qualification/build/dispatch processes finished; computer otherwise unisolated. Two warmups/five samples. Directed chain only. Direct-owner timing includes cloning the supplied TraversalOptions (including NodeSet when filtered); property/graph construction and correctness assertions excluded. Active frozen read retains warm owner capture. No before/after, broad speed, cold-owner, allocator/RSS or production-scale guarantee.",
+  "uncredited_preliminary_run": {
+    "reason": "May overlap qualification receipt/commit activity; retained without timing credit.",
+    "data": {
+      "boundary": "Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.",
+      "cases": [
+        {
+          "bfs_seconds": [
+            0.000317292,
+            0.000392917,
+            0.000325416,
+            0.000321334,
+            0.000278333
+          ],
+          "callback_dijkstra_seconds": [
+            0.000507125,
+            0.000544833,
+            0.000506541,
+            0.00050025,
+            0.000436916
+          ],
+          "edges": 999,
+          "mode": "live",
+          "nodes": 1000,
+          "reused_prepared_bfs_seconds": [
+            2.4167e-05,
+            1.9084e-05,
+            1.8334e-05,
+            1.9375e-05,
+            1.4875e-05
+          ],
+          "weight_collection_seconds": [
+            0.001106125,
+            0.000664375,
+            0.000606834,
+            0.000497708,
+            0.00046775
+          ]
+        },
+        {
+          "bfs_seconds": [
+            0.000182125,
+            0.000187375,
+            0.000192542,
+            0.000199416,
+            0.000175209
+          ],
+          "callback_dijkstra_seconds": [
+            0.000345,
+            0.000362292,
+            0.00043075,
+            0.00032125,
+            0.000318167
+          ],
+          "edges": 999,
+          "mode": "frozen",
+          "nodes": 1000,
+          "reused_prepared_bfs_seconds": [
+            1.5833e-05,
+            1.4791e-05,
+            2.5625e-05,
+            1.3792e-05,
+            1.375e-05
+          ],
+          "weight_collection_seconds": [
+            0.000385209,
+            0.000387667,
+            0.000467959,
+            0.00036575,
+            0.000366291
+          ]
+        },
+        {
+          "direct_bfs_seconds": [
+            0.0003025,
+            0.000306709,
+            0.000308208,
+            0.00029675,
+            0.000318166
+          ],
+          "direct_dfs_seconds": [
+            0.00024975,
+            0.000245083,
+            0.000236583,
+            0.000245792,
+            0.000234542
+          ],
+          "direct_owner": true,
+          "edges": 999,
+          "filtered": false,
+          "nodes": 1000
+        },
+        {
+          "direct_bfs_seconds": [
+            0.000377833,
+            0.000379916,
+            0.000405791,
+            0.000345167,
+            0.000356708
+          ],
+          "direct_dfs_seconds": [
+            0.000320333,
+            0.000327708,
+            0.000293208,
+            0.000299959,
+            0.000297375
+          ],
+          "direct_owner": true,
+          "edges": 999,
+          "filtered": true,
+          "nodes": 1000
+        },
+        {
+          "bfs_seconds": [
+            0.002071667,
+            0.002015416,
+            0.001934417,
+            0.002034125,
+            0.002172791
+          ],
+          "callback_dijkstra_seconds": [
+            0.003245,
+            0.0031065,
+            0.002813666,
+            0.003031125,
+            0.003158708
+          ],
+          "edges": 9999,
+          "mode": "live",
+          "nodes": 10000,
+          "reused_prepared_bfs_seconds": [
+            9.5666e-05,
+            8.9625e-05,
+            9.4666e-05,
+            9.4417e-05,
+            9.3833e-05
+          ],
+          "weight_collection_seconds": [
+            0.006473458,
+            0.006382125,
+            0.006273375,
+            0.006708167,
+            0.006404209
+          ]
+        },
+        {
+          "bfs_seconds": [
+            0.001382709,
+            0.001357,
+            0.00144875,
+            0.001347958,
+            0.001434667
+          ],
+          "callback_dijkstra_seconds": [
+            0.002407209,
+            0.002385542,
+            0.002388583,
+            0.002454666,
+            0.002347292
+          ],
+          "edges": 9999,
+          "mode": "frozen",
+          "nodes": 10000,
+          "reused_prepared_bfs_seconds": [
+            9.25e-05,
+            9.0042e-05,
+            8.9333e-05,
+            9.6583e-05,
+            8.5417e-05
+          ],
+          "weight_collection_seconds": [
+            0.005599875,
+            0.005533292,
+            0.005356167,
+            0.005939,
+            0.0059815
+          ]
+        },
+        {
+          "direct_bfs_seconds": [
+            0.00285475,
+            0.002717208,
+            0.002818459,
+            0.002643083,
+            0.002803834
+          ],
+          "direct_dfs_seconds": [
+            0.0022985,
+            0.002274084,
+            0.002347708,
+            0.002360208,
+            0.002356
+          ],
+          "direct_owner": true,
+          "edges": 9999,
+          "filtered": false,
+          "nodes": 10000
+        },
+        {
+          "direct_bfs_seconds": [
+            0.003805208,
+            0.004085834,
+            0.003668584,
+            0.003578958,
+            0.003480458
+          ],
+          "direct_dfs_seconds": [
+            0.00325,
+            0.002935583,
+            0.003326209,
+            0.00319425,
+            0.002987417
+          ],
+          "direct_owner": true,
+          "edges": 9999,
+          "filtered": true,
+          "nodes": 10000
+        }
+      ],
+      "fixture": "directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing"
+    }
+  }
+}

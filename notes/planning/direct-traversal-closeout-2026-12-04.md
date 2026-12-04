@@ -10,7 +10,7 @@ Completes the four reproduced cases within existing 01.2 / 02.2 / 03.2 / 09.4b.2
 - [x] Native scalar metadata validation and correct Python inplace BFS distances.
 - [x] One column-oriented component-node predicate pass with explicit input validation.
 - [x] Seven native regressions and six Python parameter cases.
-- [ ] Final-source local qualification and measured timing receipt.
+- [x] Final-source local qualification and measured timing receipt.
 - [ ] Final-source platform qualification.
 
 ## Implemented at e8406397
@@ -63,7 +63,27 @@ production sources and 62 packaged Python/stub files match pinned source/artifac
 bytes. New Python tests pass black/isort and Python 3.8 syntax checks.
 [Local receipt](../benchmarks/direct-traversal-local-qualification-2026-12-04.json),
 [wheel receipt](../benchmarks/direct-traversal-final-wheel-qualification-2026-12-04.json).
-Final platform evidence and bounded direct-call timings follow separately.
+[Platform run 47371063923](https://github.com/rollingstorms/groggy/actions/runs/47371063923)
+is in progress at identical production bytes (workflow head `e854d72f`); no full
+platform pass yet. Manual qualification never publishes a package.
+
+### Bounded direct-call timings
+
+[Benchmark source, executable pin and every sample](../benchmarks/direct-traversal-performance-2026-12-04.json).
+Directed chains, two warmups and five samples; median milliseconds:
+
+| Nodes | Node filter | BFS | DFS |
+| --- | --- | ---: | ---: |
+| 1,000 | none | 0.207 | 0.164 |
+| 1,000 | all-ID NodeSet | 0.269 | 0.231 |
+| 10,000 | none | 2.460 | 2.029 |
+| 10,000 | all-ID NodeSet | 3.508 | 3.161 |
+
+Timings include copying supplied options/NodeSet; setup and assertions are
+excluded. Owner capture is warm. The quiet primary run followed all known local
+jobs; an initial possibly overlapping run is retained without timing credit.
+This is not a before/after or general no-regression claim, and does not certify
+high-degree shapes, cold capture, RSS or production-scale budgets.
 The earlier path-helper source 135d48c2 passed all 21 platform qualification jobs,
 19 wheels and 500 production-source comparisons; publication was skipped. Its
 [verified CI receipt](../benchmarks/legacy-path-helper-ci-qualification-2026-12-04.json)
