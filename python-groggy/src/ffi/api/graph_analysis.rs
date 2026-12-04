@@ -330,12 +330,7 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result
-                .nodes
-                .iter()
-                .enumerate()
-                .map(|(order, &node_id)| (node_id, groggy::AttrValue::Int(order as i64)))
-                .collect();
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref
@@ -402,12 +397,7 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result
-                .nodes
-                .iter()
-                .enumerate()
-                .map(|(order, &node_id)| (node_id, groggy::AttrValue::Int(order as i64)))
-                .collect();
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref

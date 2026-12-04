@@ -119,202 +119,150 @@ impl TraversalEngine {
     pub fn bfs(
         &mut self,
         pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
+        space: &GraphSpace,
         start: NodeId,
         options: TraversalOptions,
     ) -> GraphResult<TraversalResult> {
-        if !space.contains_node(start) {
-            return Err(GraphError::node_not_found(start, "traverse from start"));
-        }
-        let start_time = std::time::Instant::now();
-
-        // Get fresh snapshot with guaranteed consistent adjacency data
-        let (_, _, _, neighbors) = space.snapshot(pool);
-
-        // 🚀 PERFORMANCE: Use Arc reference directly - no O(E) clone needed!
-        // The Arc allows zero-copy sharing of the adjacency map
-
-        // 🚀 PERFORMANCE: Skip bulk pre-filtering - filter nodes individually during traversal
-        // This is much faster for sparse traversals that only visit a small subset of nodes
-
-        let mut visited = HashSet::new();
-        let mut queue = VecDeque::new();
-        let mut result_nodes = Vec::new();
-        let mut result_edges = Vec::new();
-        let mut levels = HashMap::new();
-
-        // Initialize BFS
-        queue.push_back((start, 0)); // (node_id, level)
-        visited.insert(start);
-        levels.insert(start, 0);
-
-        let mut max_depth = 0;
-
-        while let Some((current_node, level)) = queue.pop_front() {
-            // Check termination conditions - skip nodes beyond max depth
-            if let Some(max_depth_limit) = options.max_depth {
-                if level > max_depth_limit {
-                    continue;
-                }
-            }
-
-            if let Some(max_nodes) = options.max_nodes {
-                if result_nodes.len() >= max_nodes {
-                    break;
-                }
-            }
-
-            result_nodes.push(current_node);
-            max_depth = max_depth.max(level);
-
-            // Find neighbors using fresh adjacency map - O(1) lookup, O(degree) iteration - FAST!
-            if let Some(node_neighbors) = neighbors.get(&current_node) {
-                // Check if we can still explore deeper before processing neighbors
-                let next_level = level + 1;
-                let can_explore_deeper = match options.max_depth {
-                    Some(max_depth_limit) => next_level <= max_depth_limit,
-                    None => true,
-                };
-
-                if can_explore_deeper {
-                    for &(neighbor, edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor) {
-                            // 🚀 FAST: Individual node filtering - only check nodes we actually encounter
-                            if self.should_visit_node(pool, space, neighbor, &options)? {
-                                visited.insert(neighbor);
-                                queue.push_back((neighbor, next_level));
-                                result_edges.push(edge_id);
-                                levels.insert(neighbor, next_level);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let duration = start_time.elapsed();
-        self.stats
-            .record_traversal("bfs".to_string(), result_nodes.len(), duration);
-
-        Ok(TraversalResult {
-            algorithm: TraversalAlgorithm::BFS,
-            nodes: result_nodes,
-            edges: result_edges,
-            paths: Vec::new(),
-            metadata: TraversalMetadata {
-                start_node: Some(start),
-                end_node: None,
-                max_depth,
-                nodes_visited: visited.len(),
-                execution_time: duration,
-                levels: Some(levels),
-                discovery_order: None,
-            },
-        })
+        self.traverse(pool, space, start, options, false)
     }
 
-    /// Depth-First Search from a starting node
-    ///
-    /// PERFORMANCE: O(V + E) with cached adjacency map - FAST!
-    /// FEATURES: Iterative implementation, minimal overhead
+    /// Ascending-neighbor DFS discovery tree with filters and accepted-node limits.
     pub fn dfs(
         &mut self,
         pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
+        space: &GraphSpace,
         start: NodeId,
         options: TraversalOptions,
     ) -> GraphResult<TraversalResult> {
+        self.traverse(pool, space, start, options, true)
+    }
+
+    fn traverse(
+        &mut self,
+        pool: &GraphPool,
+        space: &GraphSpace,
+        start: NodeId,
+        options: TraversalOptions,
+        dfs: bool,
+    ) -> GraphResult<TraversalResult> {
+        let start_time = std::time::Instant::now();
         if !space.contains_node(start) {
             return Err(GraphError::node_not_found(start, "traverse from start"));
         }
-        let start_time = std::time::Instant::now();
-
-        // Get fresh snapshot with guaranteed consistent adjacency data
-        let (_, _, _, neighbors) = space.snapshot(pool);
-
-        // 🚀 PERFORMANCE: Use Arc reference directly - no O(E) clone needed!
-        // The Arc allows zero-copy sharing of the adjacency map
-
-        // 🚀 PERFORMANCE: Skip bulk pre-filtering - filter nodes individually during traversal
-        // This is much faster for sparse traversals that only visit a small subset of nodes
-
+        let source = super::filtering::Live::new(pool, space, None);
+        let eligible_nodes = options
+            .node_filter
+            .as_ref()
+            .map(|filter| {
+                super::filtering::nodes(&source, &space.node_ids(), filter)
+                    .map(|ids| ids.into_iter().collect::<HashSet<_>>())
+            })
+            .transpose()?;
+        let eligible_edges = options
+            .edge_filter
+            .as_ref()
+            .map(|filter| {
+                super::filtering::edges(&source, &space.edge_ids(), filter)
+                    .map(|ids| ids.into_iter().collect::<HashSet<_>>())
+            })
+            .transpose()?;
+        let allowed = |id| {
+            eligible_nodes
+                .as_ref()
+                .is_none_or(|nodes| nodes.contains(&id))
+        };
+        if !allowed(start) {
+            return Err(GraphError::InvalidInput(
+                "Traversal start is excluded by the node filter".into(),
+            ));
+        }
+        if let Some(target) = options.target_node {
+            if !space.contains_node(target) || !allowed(target) {
+                return Err(GraphError::InvalidInput(
+                    "Traversal target is inactive or excluded by the node filter".into(),
+                ));
+            }
+        }
+        let adjacency = space.snapshot(pool).3;
+        let mut frontier = VecDeque::from([(start, 0usize, None)]);
+        let mut scheduled = HashSet::from([start]);
         let mut visited = HashSet::new();
-        let mut stack = Vec::new();
-        let mut result_nodes = Vec::new();
-        let mut result_edges = Vec::new();
-        let mut edge_set = HashSet::new(); // O(1) duplicate check instead of O(n)
-        let mut discovery_order = HashMap::new();
-        let mut discovery_count = 0;
-
-        // Initialize DFS with depth tracking
-        stack.push((start, 0)); // (node, depth)
-
-        while let Some((current_node, depth)) = stack.pop() {
-            if !visited.contains(&current_node) {
-                // Check depth limit before processing
-                if let Some(max_depth_limit) = options.max_depth {
-                    if depth > max_depth_limit {
-                        continue;
-                    }
-                }
-
-                // 🚀 FAST: Individual node filtering - only check nodes we actually encounter
-                if self.should_visit_node(pool, space, current_node, &options)? {
-                    visited.insert(current_node);
-                    result_nodes.push(current_node);
-                    discovery_order.insert(current_node, discovery_count);
-                    discovery_count += 1;
-
-                    // Check termination conditions
-                    if let Some(max_nodes) = options.max_nodes {
-                        if result_nodes.len() >= max_nodes {
-                            break;
-                        }
-                    }
-
-                    // Get neighbors from fresh adjacency map - O(1) lookup - FAST!
-                    if let Some(node_neighbors) = neighbors.get(&current_node) {
-                        // Check if we can explore deeper
-                        let next_depth = depth + 1;
-                        let can_explore_deeper = match options.max_depth {
-                            Some(max_depth_limit) => next_depth <= max_depth_limit,
-                            None => true,
-                        };
-
-                        if can_explore_deeper {
-                            // Add in reverse order for consistent DFS traversal
-                            for &(neighbor, edge_id) in node_neighbors.iter().rev() {
-                                if !visited.contains(&neighbor) {
-                                    stack.push((neighbor, next_depth));
-                                    if edge_set.insert(edge_id) {
-                                        // O(1) check + insert
-                                        result_edges.push(edge_id);
-                                    }
-                                }
-                            }
-                        }
-                    }
+        let mut nodes = Vec::new();
+        let mut edges = Vec::new();
+        let mut values = HashMap::new();
+        let mut max_depth = 0;
+        while let Some((node, depth, parent_edge)) = if dfs {
+            frontier.pop_back()
+        } else {
+            frontier.pop_front()
+        } {
+            if options.max_nodes.is_some_and(|limit| nodes.len() >= limit) {
+                break;
+            }
+            if !visited.insert(node) {
+                continue;
+            }
+            values.insert(node, if dfs { nodes.len() } else { depth });
+            nodes.push(node);
+            if let Some(edge) = parent_edge {
+                edges.push(edge);
+            }
+            max_depth = max_depth.max(depth);
+            if options.target_node == Some(node) {
+                break;
+            }
+            if options.max_depth.is_some_and(|limit| depth >= limit) {
+                continue;
+            }
+            let mut row: Vec<_> = adjacency
+                .get(&node)
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|(neighbor, edge)| {
+                    allowed(*neighbor)
+                        && eligible_edges.as_ref().is_none_or(|ids| ids.contains(edge))
+                })
+                .collect();
+            row.sort_unstable();
+            if dfs {
+                row.reverse();
+            }
+            for (neighbor, edge) in row {
+                if !visited.contains(&neighbor) && (dfs || scheduled.insert(neighbor)) {
+                    frontier.push_back((neighbor, depth + 1, Some(edge)));
                 }
             }
         }
-
         let duration = start_time.elapsed();
-        self.stats
-            .record_traversal("dfs".to_string(), result_nodes.len(), duration);
-
+        self.stats.record_traversal(
+            if dfs { "dfs" } else { "bfs" }.into(),
+            nodes.len(),
+            duration,
+        );
+        let count = nodes.len();
+        let (levels, discovery_order) = if dfs {
+            (None, Some(values))
+        } else {
+            (Some(values), None)
+        };
         Ok(TraversalResult {
-            algorithm: TraversalAlgorithm::DFS,
-            nodes: result_nodes,
-            edges: result_edges,
+            algorithm: if dfs {
+                TraversalAlgorithm::DFS
+            } else {
+                TraversalAlgorithm::BFS
+            },
+            nodes,
+            edges,
             paths: Vec::new(),
             metadata: TraversalMetadata {
                 start_node: Some(start),
-                end_node: None,
-                max_depth: 0, // DFS doesn't track depth easily
-                nodes_visited: discovery_count,
+                end_node: options.target_node,
+                max_depth,
+                nodes_visited: count,
                 execution_time: duration,
-                levels: None,
-                discovery_order: Some(discovery_order),
+                levels,
+                discovery_order,
             },
         })
     }
@@ -868,47 +816,12 @@ impl TraversalEngine {
         node_id: NodeId,
         filter: &NodeFilter,
     ) -> GraphResult<bool> {
-        match filter {
-            NodeFilter::HasAttribute { name } => {
-                Ok(space.get_node_attr_index(node_id, name).is_some())
-            }
-            NodeFilter::AttributeEquals { name, value } => {
-                if let Some(index) = space.get_node_attr_index(node_id, name) {
-                    if let Some(attr_value) = pool.get_attr_by_index(name, index, true) {
-                        return Ok(attr_value == value);
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::AttributeFilter { name, filter } => {
-                if let Some(index) = space.get_node_attr_index(node_id, name) {
-                    if let Some(attr_value) = pool.get_attr_by_index(name, index, true) {
-                        return Ok(filter.matches(attr_value));
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::And(filters) => {
-                for f in filters {
-                    if !self.should_visit_node_inline(pool, space, node_id, f)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            NodeFilter::Or(filters) => {
-                for f in filters {
-                    if self.should_visit_node_inline(pool, space, node_id, f)? {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::Not(filter) => {
-                Ok(!self.should_visit_node_inline(pool, space, node_id, filter)?)
-            }
-            _ => Ok(true), // Accept other filter types for now
-        }
+        Ok(super::filtering::nodes(
+            &super::filtering::Live::new(pool, space, None),
+            &[node_id],
+            filter,
+        )?
+        .contains(&node_id))
     }
 
     /// Pre-filter nodes using bulk operations for O(n) performance instead of O(n²)
@@ -1215,6 +1128,32 @@ pub struct TraversalResult {
     pub edges: Vec<EdgeId>,
     pub paths: Vec<Path>,
     pub metadata: TraversalMetadata,
+}
+
+impl TraversalResult {
+    /// Checked scalar rows for explicit BFS-distance or DFS-order attachment.
+    /// Interpretation and range validation finish before the caller publishes writes.
+    pub fn attribute_values(&self) -> GraphResult<Vec<(NodeId, crate::AttrValue)>> {
+        let values = match self.algorithm {
+            TraversalAlgorithm::BFS => self.metadata.levels.as_ref(),
+            TraversalAlgorithm::DFS => self.metadata.discovery_order.as_ref(),
+            _ => None,
+        }
+        .ok_or_else(|| {
+            GraphError::InvalidInput("Traversal has no scalar result metadata".into())
+        })?;
+        self.nodes
+            .iter()
+            .map(|&node| {
+                let value = values.get(&node).ok_or_else(|| {
+                    GraphError::InvalidInput("Missing traversal scalar row".into())
+                })?;
+                let value = i64::try_from(*value)
+                    .map_err(|_| GraphError::InvalidInput("Traversal scalar exceeds i64".into()))?;
+                Ok((node, crate::AttrValue::Int(value)))
+            })
+            .collect()
+    }
 }
 
 /// Type of traversal algorithm
