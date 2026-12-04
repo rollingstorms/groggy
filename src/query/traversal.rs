@@ -185,7 +185,10 @@ impl TraversalEngine {
         }
         let adjacency = space.snapshot(pool).3;
         let mut frontier = VecDeque::from([(start, 0usize, None)]);
-        let mut scheduled = HashSet::from([start]);
+        let mut scheduled = HashSet::new();
+        if !dfs {
+            scheduled.insert(start);
+        }
         let mut visited = HashSet::new();
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
@@ -199,7 +202,7 @@ impl TraversalEngine {
             if options.max_nodes.is_some_and(|limit| nodes.len() >= limit) {
                 break;
             }
-            if !visited.insert(node) {
+            if dfs && !visited.insert(node) {
                 continue;
             }
             values.insert(node, if dfs { nodes.len() } else { depth });
@@ -214,22 +217,42 @@ impl TraversalEngine {
             if options.max_depth.is_some_and(|limit| depth >= limit) {
                 continue;
             }
-            let mut row: Vec<_> = adjacency
-                .get(&node)
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|(neighbor, edge)| {
-                    allowed(*neighbor)
-                        && eligible_edges.as_ref().is_none_or(|ids| ids.contains(edge))
-                })
-                .collect();
-            row.sort_unstable();
-            if dfs {
-                row.reverse();
+            let raw = adjacency.get(&node).map_or(&[][..], Vec::as_slice);
+            let pre_filtered =
+                raw.len() > 1 && (eligible_nodes.is_some() || eligible_edges.is_some());
+            let mut row = if pre_filtered {
+                std::borrow::Cow::Owned(
+                    raw.iter()
+                        .copied()
+                        .filter(|(neighbor, edge)| {
+                            allowed(*neighbor)
+                                && eligible_edges.as_ref().is_none_or(|ids| ids.contains(edge))
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                std::borrow::Cow::Borrowed(raw)
+            };
+            if row.len() > 1 {
+                row.to_mut().sort_unstable();
             }
-            for (neighbor, edge) in row {
-                if !visited.contains(&neighbor) && (dfs || scheduled.insert(neighbor)) {
+            for index in 0..row.len() {
+                let index = if dfs { row.len() - 1 - index } else { index };
+                let (neighbor, edge) = row[index];
+                if !pre_filtered
+                    && (!allowed(neighbor)
+                        || eligible_edges
+                            .as_ref()
+                            .is_some_and(|ids| !ids.contains(&edge)))
+                {
+                    continue;
+                }
+                let unseen = if dfs {
+                    !visited.contains(&neighbor)
+                } else {
+                    scheduled.insert(neighbor)
+                };
+                if unseen {
                     frontier.push_back((neighbor, depth + 1, Some(edge)));
                 }
             }
