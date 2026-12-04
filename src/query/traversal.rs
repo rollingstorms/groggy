@@ -457,21 +457,7 @@ impl TraversalEngine {
         space: &GraphSpace,
         options: TraversalOptions,
     ) -> GraphResult<ConnectedComponentsResult> {
-        // Use all active nodes if no specific nodes provided
-        let nodes = match &options.node_filter {
-            Some(NodeFilter::NodeSet(node_set)) => node_set.iter().copied().collect(),
-            None => space.get_active_nodes().iter().copied().collect(),
-            _ => {
-                // Apply other filters to active nodes
-                let active_nodes: Vec<NodeId> = space.get_active_nodes().iter().copied().collect();
-                self.query_engine.filter_nodes_columnar(
-                    &active_nodes,
-                    pool,
-                    space,
-                    options.node_filter.as_ref().unwrap(),
-                )?
-            }
-        };
+        let nodes = space.node_ids();
 
         self.connected_components_for_nodes(pool, space, nodes, options)
     }
@@ -485,6 +471,23 @@ impl TraversalEngine {
         options: TraversalOptions,
     ) -> GraphResult<ConnectedComponentsResult> {
         let start_time = std::time::Instant::now();
+        let mut seen = HashSet::new();
+        for &node in &nodes {
+            if !space.contains_node(node) || !seen.insert(node) {
+                return Err(GraphError::InvalidInput(
+                    "Component nodes must be active and unique".into(),
+                ));
+            }
+        }
+        let nodes = if let Some(filter) = &options.node_filter {
+            super::filtering::nodes(
+                &super::filtering::Live::new(pool, space, None),
+                &nodes,
+                filter,
+            )?
+        } else {
+            nodes
+        };
 
         if nodes.is_empty() {
             return Ok(ConnectedComponentsResult {
@@ -599,7 +602,6 @@ impl TraversalEngine {
         let preprocessing_time = preprocess_start.elapsed();
 
         let traversal_start = std::time::Instant::now();
-        let has_node_filter = options.node_filter.is_some();
 
         let mut components = Vec::new();
         let mut component_count = 0;
@@ -611,10 +613,6 @@ impl TraversalEngine {
 
             let csr_index = node_csr_indices[start_index];
             if csr_index == usize::MAX {
-                continue;
-            }
-
-            if has_node_filter && !self.should_visit_node(pool, space, start_node, &options)? {
                 continue;
             }
 
@@ -669,12 +667,6 @@ impl TraversalEngine {
                     };
 
                     if state.component_ids[neighbor_index] == usize::MAX {
-                        if has_node_filter
-                            && !self.should_visit_node(pool, space, neighbor, &options)?
-                        {
-                            continue;
-                        }
-
                         state.component_ids[neighbor_index] = component_count;
                         state.component_membership[neighbor_index] = true;
                         state.component_work_queue.push(neighbor_index);
@@ -791,38 +783,6 @@ impl TraversalEngine {
     === HELPER METHODS ===
     Internal utility methods for traversal algorithms
     */
-
-    /// Check if a node should be visited based on traversal options (FAST: individual filtering)
-    /// This is much faster than bulk pre-filtering for sparse traversals
-    fn should_visit_node(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        node_id: NodeId,
-        options: &TraversalOptions,
-    ) -> GraphResult<bool> {
-        if let Some(ref filter) = options.node_filter {
-            self.should_visit_node_inline(pool, space, node_id, filter)
-        } else {
-            Ok(true)
-        }
-    }
-
-    /// Inline node filter matching for maximum performance
-    fn should_visit_node_inline(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        node_id: NodeId,
-        filter: &NodeFilter,
-    ) -> GraphResult<bool> {
-        Ok(super::filtering::nodes(
-            &super::filtering::Live::new(pool, space, None),
-            &[node_id],
-            filter,
-        )?
-        .contains(&node_id))
-    }
 
     /// Pre-filter nodes using bulk operations for O(n) performance instead of O(n²)
     /// NOTE: This is slower for sparse traversals - kept for compatibility
