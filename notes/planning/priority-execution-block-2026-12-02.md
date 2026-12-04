@@ -11,7 +11,7 @@ validates explicit node lists. The four reproduced legacy cases are finished.
 Local gates pass **1,765 Rust / 4,277 packaged Python / 313 examples**, strict
 Clippy, serial crash recovery and all **500 source / 62 packaged-file** checks.
 [Local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json).
-[Platform run 47371063923](https://github.com/rollingstorms/groggy/actions/runs/47371063923)
+[Final platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
 is in progress; bounded direct-call timings and limits are in the closeout. Existing native
 child/provisional topology remains complete. Next bounded candidates are component
 edge filters / unsupported option handling and wider source/domain certification.

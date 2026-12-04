@@ -17,7 +17,7 @@ Python inplace scalar attachment. Component-node filters share one bulk pass.
 Source **4b03b3b5** passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
 strict Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
 [Local receipt](notes/benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json).
-[Platform run 47371063923](https://github.com/rollingstorms/groggy/actions/runs/47371063923)
+[Final platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
 is in progress at identical production bytes. Bounded direct-call timings and their
 limits are in the closeout. No publication;
 expanded release remains unfinished, with **218 checked / 50 open**.

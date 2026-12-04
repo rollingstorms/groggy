@@ -68,9 +68,18 @@ Final source **4b03b3b5** passes **1,765 Rust / 4,277 maintained Python / 313 ex
 strict all-target Clippy, formatting, serial recovery and all **500 source / 62
 packaged-file** comparisons. [Final local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json)
 and [final wheel receipt](../benchmarks/direct-traversal-borrowed-wheel-qualification-2026-12-04.json).
-Final-source platform qualification and matched timing results follow separately.
+[Final-source platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
+is in progress at identical production bytes (workflow head `7c368e9c`); no final
+platform pass yet. [Final matched controls and every sample](../benchmarks/direct-traversal-borrowed-performance-2026-12-04.json)
+compare qualified baseline 135d48c2 with final 4b03b3b5. Two sweeps with opposite
+artifact order give public-call median ratios **0.87–1.04x** across 1k/10k directed
+chains/stars. Fresh manual owners, process warmups, graph setup/assertions excluded;
+public dispatch/traversal/immutable result capture included. No universal speed or
+no-regression guarantee. These public preparation boundaries differ from the
+separate warm-owner Rust controls. The initial cost increases remain recorded in
+the earlier controls; they are not relabeled as final-source timings.
 
-## Qualification
+## Initial correct-source qualification (28c97b15)
 
 Initial correct source **28c97b15** passes **1,765 Rust tests**, 53 ignored, ten
 passing doctests across 247 suite rows, strict all-target Clippy, formatting and
@@ -84,7 +93,7 @@ bytes. New Python tests pass black/isort and Python 3.8 syntax checks.
 is in progress at identical production bytes (workflow head `e854d72f`); no full
 platform pass yet. Manual qualification never publishes a package.
 
-### Bounded direct-call timings
+### Initial correct-source bounded direct-call timings
 
 [Benchmark source, executable pin and every sample](../benchmarks/direct-traversal-performance-2026-12-04.json).
 Directed chains, two warmups and five samples; median milliseconds:
