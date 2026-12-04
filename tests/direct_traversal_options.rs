@@ -219,3 +219,35 @@ fn directed_sparse_parallel_loop_depths_match_captured_reference() {
         }
     }
 }
+
+#[test]
+fn component_filters_share_query_semantics_and_explicit_lists_reject_invalid_members() {
+    let mut graph = star();
+    let filter = NodeFilter::NodeSet(HashSet::from([0, 1, 999]));
+    let result = graph
+        .connected_components(TraversalOptions {
+            node_filter: Some(filter),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        result
+            .components
+            .iter()
+            .flat_map(|c| c.nodes.iter().copied())
+            .collect::<HashSet<_>>(),
+        HashSet::from([0, 1])
+    );
+    let result = graph
+        .connected_components(TraversalOptions {
+            node_filter: Some(NodeFilter::DegreeRange { min: 2, max: 9 }),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(result.components[0].nodes, vec![0]);
+    for nodes in [vec![0, 999], vec![0, 0]] {
+        assert!(groggy::query::TraversalEngine::new()
+            .connected_components_for_nodes(&graph.pool(), graph.space(), nodes, Default::default())
+            .is_err());
+    }
+}
