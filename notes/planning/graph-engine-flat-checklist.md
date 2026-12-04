@@ -5,13 +5,13 @@
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest completed slice: [captured legacy path helpers](legacy-path-helper-closeout-2026-12-03.md).
-Source `135d48c2` passes **1,758 Rust / 4,271 packaged Python / 313 examples**,
+Latest completed slice: [direct traversal compatibility](direct-traversal-closeout-2026-12-04.md).
+Source `28c97b15` passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
-[Bounded preparation costs](../benchmarks/legacy-path-helper-performance-2026-12-03.json)
-are recorded. [Platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
-is in progress; no full matrix pass yet. Next concrete slice:
-[legacy traversal options and BFS inplace values](legacy-traversal-options-review-2026-12-03.md).
+Final platform and bounded direct-call timing evidence follow separately.
+The earlier path-helper platform run passed all 21 jobs / 19 wheels; its receipt
+is linked in that component's closeout. Remaining concrete work includes component
+edge-filter/unsupported-option behavior and wider reader/domain certification.
 
 [Latest working handoff](priority-execution-block-2026-12-02.md) ·
 [Expanded release scope](release-060-expanded-scope-2026-11-15.md) ·
@@ -53,7 +53,7 @@ currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
-| 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Start with the four reproduced direct-traversal gaps linked above. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
+| 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct BFS/DFS and component-node predicate repairs are complete; continue remaining option/reader domains. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and A14.1 naming/cache policy remain. |
 | 3 | Remaining property/value-change and schema-evolution contracts. | 07.3, 07.4, 08.3 | Preserve f64 defaults, immutable group revisions and the recorded owner answers; verify remaining value/storage paths. |
 | 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |
@@ -82,7 +82,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **01.1 — Established graph baseline.** Verify empty construction, undirected default, explicit directed creation, and the one-node/no-edge minimum in Rust and Python. Evidence: `engine_contract` suites.
 - [ ] **01.2 — Review: extend conformance with each repaired surface.** Cover the established contract across history, properties, views, queries, tables, algorithms, and persistence; keep baseline checks distinct from full conformance.
 - [x] **02.1 — Live read authority.** Graph/entity/subgraph reads check GraphSpace membership; allocated pool slots do not imply active entities. Removed-entity Rust/Python regressions pass.
-- [ ] **02.2 — Partial: finish the wider liveness audit.** Apply the same rule to remaining algorithms, secondary indexes, historical readers, and migrated views. Preserve explicit retained-history inspection until purge. The three reproduced legacy public Subgraph path-helper defects are repaired through captured checked authorities; unused private centrality skeletons are retired. Bounded direct-pool/index review, compatibility contracts and remaining raw-history/CSR boundaries are recorded in `legacy-path-helper-closeout-2026-12-03.md`. The next four concrete legacy traversal-option/inplace gaps are reproduced in `legacy-traversal-options-review-2026-12-03.md`; no new row.
+- [ ] **02.2 — Partial: finish the wider liveness audit.** Apply the same rule to remaining algorithms, secondary indexes, historical readers, and migrated views. Preserve explicit retained-history inspection until purge. The three reproduced legacy public Subgraph path-helper defects are repaired through captured checked authorities; unused private centrality skeletons are retired. Bounded direct-pool/index review, compatibility contracts and remaining raw-history/CSR boundaries are recorded in `legacy-path-helper-closeout-2026-12-03.md`. The four direct traversal-option/inplace cases are repaired in `direct-traversal-closeout-2026-12-04.md`, with shared component-node predicates and whole explicit-input validation. Other component/path options and broader domains remain open; no new row.
 - [x] **03.1 — Core direction semantics.** Repair lookup/filtering, Graph BFS/DFS, shortest/all paths, adjacency matrices, and pathfinding CSR reversal for directed versus undirected graphs.
 - [ ] **03.2 — Partial: unify every adjacency caller.** Completed: selected pending structural/path/neighbor computations, all thirteen classic wrappers, eight aggregation steps, root/child topology frames, authorized provisional entities and captured retained-history producers use their shared native authorities. Remaining: secondary/legacy adjacency callers and complete promised direction/weight/parallel/self-loop domain certification, plus alternate adapters. Evidence and precise supported boundaries: `priority-execution-block-2026-12-02.md`, `provisional-edge-revisions-2026-12-03.md`, `ordered-typed-loop-bindings-2026-12-03.md`.
 - [x] **04.1 — Edge-instance identity.** Preserve distinct IDs for parallel edges and loops; return the actual selected shortest-path edge; enumerate parallel simple-path instances; retain identity in recorded snapshots.

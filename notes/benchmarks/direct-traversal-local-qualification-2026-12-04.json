@@ -1,0 +1,53 @@
+{
+  "runtime": "28c97b1569a27fd8859a11ca6262b0f27e402372",
+  "date": "2026-12-04",
+  "scope": "Direct BFS/DFS share predicates, accepted discovery trees, limits and targets. Rust validates scalar attachment metadata; Python inplace BFS writes hop distances. Seven native tests include exhaustive small-graph depth/reference checks; six Python cases cover preserved immutable reads. Local qualification only.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "2f2ec6b2c3d21721dbe2de3ecd84f107d0c4ae2a2634d7290a7f5aa5c2663573",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1765,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 247,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4277,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 313,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for the new regression file; no Python production changes"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "ea2a9952d6ef621a767f5c2bc3bf7d1f812d14585dd8ce5fac4552a23f18b3bb",
+    "qualification_receipt": "notes/benchmarks/direct-traversal-final-wheel-qualification-2026-12-04.json"
+  },
+  "platform_boundary": "New native source requires its own final platform matrix. Earlier 47211021503 qualifies earlier path-helper source only. Unreleased; no package publication.",
+  "performance_boundary": "No throughput claim. Optional filters may scan active columns/edges once; unfiltered calls retain owner adjacency and row sorting. No new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-direct-traversal-final-native.log": "c550bc299a0bd492e7acdc704610b17a0e65cce4b061181bebe5a9edbe07ac24",
+    "/tmp/groggy-direct-traversal-final-clippy.log": "bd5df26a4dc069aaaa94eb052c7a105a6c58f0376add8a20c69682f9b11198fb",
+    "/tmp/groggy-direct-traversal-final-serial.log": "4a6f2c8907e6ecb83c0b52d00322f2dd483dd753b210ab677b2c900700152c90",
+    "/tmp/groggy-direct-traversal-final-develop.log": "41abdcaafcffd871ec82daa3774b0bd22a96aea55d584fa00028e5035aa1a8b4",
+    "/tmp/groggy-direct-traversal-final-wheel-build.log": "5725e2d7bd51fefc10c380ec0bdee87b5bf1943708ee833bb2dade464dc935ed",
+    "/tmp/groggy-direct-traversal-final-wheel-gates.log": "85ad196ae25e055ff58196f3ed503cb1c9fe82422503be47672c08ea4404e64a"
+  }
+}

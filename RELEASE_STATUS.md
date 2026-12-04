@@ -1,6 +1,6 @@
 # Groggy 0.6.0 release qualification
 
-Updated 2026-12-03. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-04. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 
@@ -8,6 +8,17 @@ The owner now targets all remaining hierarchical groups except group 8:
 **41 unchecked rows in scope; nine retrieval/integration rows deferred**.
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
+
+## Current direct traversal compatibility — 2026-12-04
+
+[Closeout](notes/planning/direct-traversal-closeout-2026-12-04.md) completes direct
+BFS/DFS node/edge predicates, accepted discovery trees, budgets/targets and correct
+Python inplace scalar attachment. Component-node filters share one bulk pass.
+Source **28c97b15** passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
+strict Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
+[Local receipt](notes/benchmarks/direct-traversal-local-qualification-2026-12-04.json).
+Final platform and direct-call timing evidence follow separately. No publication;
+expanded release remains unfinished, with **218 checked / 50 open**.
 
 ## Current captured legacy path helpers — 2026-12-03
 
@@ -21,7 +32,7 @@ strict Clippy, serial crash recovery and **500 source / 62 packaged-file** check
 [Bounded preparation costs](notes/benchmarks/legacy-path-helper-performance-2026-12-03.json)
 are explicit; retaining AlgorithmRead avoids repeated preparation/output work.
 [Final platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
-is in progress at identical production bytes; no full matrix pass yet.
+passed all 21 jobs / 19 wheels / 500 production-source comparisons; publication skipped.
 Expanded scope remains unfinished; fixed inventory stays **218 checked / 50 open**.
 
 ## Current ordinary public-builder aliases — 2026-12-03

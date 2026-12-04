@@ -134,19 +134,21 @@ algorithm input. Repeated analysis should retain `view.algorithm_input()` explic
 to reuse prepared topology. Raw CSR buffer utilities have separate caller-supplied
 index/buffer/weight preconditions and are not covered by this checked Subgraph API.
 
-## Legacy direct-traversal remainder
+## Direct traversal options and inplace results
 
-The direct `Graph` / `TraversalEngine` route has separate known gaps from the
-registered algorithms and captured helpers above. Native traversal can ignore
-node-set and edge filters; DFS with a node-count limit can return an edge outside
-its returned node set. Python `Graph.bfs(inplace=True)` currently writes visit
-ordinals rather than actual hop distances. Use `read_view().bfs_distances(start)`
-for correct owned distance rows or the checked BFS algorithm for explicit result
-attachment. These legacy routes are not fully option-certified.
+Direct Graph/TraversalEngine BFS and DFS now share native predicate semantics for
+node/edge filters. Start and target must be active and satisfy the node filter.
+Node budgets count accepted results (zero returns empty); a supplied target stops
+when accepted. Depth limits constrain discovery. Results contain only accepted
+nodes and discovery-tree edges, ordered by ascending neighbor and edge IDs.
+Python `Graph.bfs(inplace=True)` attaches true hop distances; DFS attaches native
+discovery ordinals, after metadata/range validation and through one bulk setter.
+Earlier immutable views remain unchanged.
 
-[Reproductions and next implementation scope](../../notes/planning/legacy-traversal-options-review-2026-12-03.md)
-record the actual affected entry points and separate native-only options from the
-Python-visible inplace issue. This is remaining work in existing checklist rows.
+Filtering may scan active columns/edges before traversal; unfiltered traversal
+keeps its adjacency snapshot fast path. Sorting rows adds deterministic-order
+cost. Other option consumers retain separate certification requirements.
+[Implementation and boundaries](../../notes/planning/direct-traversal-closeout-2026-12-04.md).
 
 ## Remaining audit
 

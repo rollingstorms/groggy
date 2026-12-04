@@ -1,6 +1,23 @@
 # Priority execution block — 2026-12-02
 
-## Latest working handoff — captured legacy paths, 2026-12-03
+## Latest working handoff — direct traversal, 2026-12-04
+
+Source **28c97b15**, with tests at `8324f2ac` / `3bd22cb9`. `e8406397`
+shares direct BFS/DFS predicates, accepted discovery trees, budgets/targets and
+native scalar attachment; `28c97b15` filters component-node columns once and
+validates explicit node lists. The four reproduced legacy cases are finished.
+[Closeout, supported domains and remaining limits](direct-traversal-closeout-2026-12-04.md).
+
+Local gates pass **1,765 Rust / 4,277 packaged Python / 313 examples**, strict
+Clippy, serial crash recovery and all **500 source / 62 packaged-file** checks.
+[Local receipt](../benchmarks/direct-traversal-local-qualification-2026-12-04.json).
+Final platform and direct-call timings follow separately. Existing native
+child/provisional topology remains complete. Next bounded candidates are component
+edge filters / unsupported option handling and wider source/domain certification.
+Fixed inventory: **218 checked / 50 open / 268 total**, 41 release rows and nine deferred.
+
+
+## Earlier working handoff — captured legacy paths, 2026-12-03
 
 Final production source **135d48c2**. `3bd84bf9` adds checked captured helpers and
 compatibility regressions; `e4bc6104` retires unused private centrality skeletons;

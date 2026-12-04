@@ -8,7 +8,13 @@ are separate paths from the direct `Graph` / `TraversalEngine` compatibility API
 [Probe source, exact output and source/native pins](../benchmarks/legacy-traversal-options-review-2026-12-03.json).
 Only Groggy APIs are used. These probes add evidence, not maintained-test count.
 
-## Reproduced remainder
+## Implemented follow-up
+
+All four reproduced cases are repaired in the [2026-12-04 closeout](direct-traversal-closeout-2026-12-04.md).
+The probes below remain before-fix evidence. Component node predicates also use
+one shared column pass; other option consumers retain explicit separate scope.
+
+## Reproduced remainder (historical)
 
 | Existing surface | Reproduction / cause |
 | --- | --- |

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "135d48c2a41d59b811d3724a2e9ce9d784cfae80",
-  "updated": "2026-12-03",
+  "reviewed_runtime": "28c97b1569a27fd8859a11ca6262b0f27e402372",
+  "updated": "2026-12-04",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/legacy-path-helper-local-qualification-2026-12-03.json",
+  "local_receipt": "notes/benchmarks/direct-traversal-local-qualification-2026-12-04.json",
   "features": [
     {
       "id": "graph-model",
@@ -33,22 +33,24 @@
         ]
       },
       "persistence": "Allocated IDs, accepted membership and endpoint revisions are retained; allocation alone does not mean active membership.",
-      "limits": "Default undirected; explicit directed, parallel instances and loops. Full secondary/legacy liveness and algorithm-specific direction audits remain open. Direct legacy traversal option/inplace exceptions are recorded in legacy-traversal-options-review-2026-12-03.md; captured/registered routes have separate qualified domains.",
+      "limits": "Default undirected; explicit directed, parallel instances and loops. Full secondary/legacy liveness and algorithm-specific direction audits remain open. Direct BFS/DFS filters, budgets, targets and scalar attachment share native semantics. Component-node filters share bulk predicates; remaining component/path option certification stays separate.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/endpoint-revisions.md",
-          "notes/planning/legacy-traversal-options-review-2026-12-03.md"
+          "notes/planning/direct-traversal-closeout-2026-12-04.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",
           "tests/active_state_contract.rs",
-          "tests/batch_identity.rs"
+          "tests/batch_identity.rs",
+          "tests/direct_traversal_options.rs"
         ],
         "python_tests": [
           "tests/test_engine_contract.py",
           "tests/test_active_state_contract.py",
-          "tests/test_edge_identity_contract.py"
+          "tests/test_edge_identity_contract.py",
+          "tests/test_direct_traversal_inplace.py"
         ]
       },
       "python_exports": [
