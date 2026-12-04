@@ -3,7 +3,7 @@
 **Direct traversal compatibility — 2026-12-04:**
 [Finished component slice](direct-traversal-closeout-2026-12-04.md) repairs all four
 reproduced direct BFS/DFS cases, shares native predicates/scalar attachment and
-filters component-node columns once. Source `28c97b15` passes **1,765 Rust /
+filters component-node columns once. Source `4b03b3b5` passes **1,765 Rust /
 4,277 packaged Python / 313 examples**, strict Clippy, serial recovery and
 **500 source / 62 packaged-file** comparisons. Bounded direct-call costs are
 recorded; final platform qualification is separate. Fixed inventory remains

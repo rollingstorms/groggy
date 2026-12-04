@@ -2,7 +2,7 @@
 
 ## Latest working handoff — direct traversal, 2026-12-04
 
-Source **28c97b15**, with tests at `8324f2ac` / `3bd22cb9`. `e8406397`
+Source **4b03b3b5**, with tests at `8324f2ac` / `3bd22cb9`. `e8406397`
 shares direct BFS/DFS predicates, accepted discovery trees, budgets/targets and
 native scalar attachment; `28c97b15` filters component-node columns once and
 validates explicit node lists. The four reproduced legacy cases are finished.
@@ -10,7 +10,7 @@ validates explicit node lists. The four reproduced legacy cases are finished.
 
 Local gates pass **1,765 Rust / 4,277 packaged Python / 313 examples**, strict
 Clippy, serial crash recovery and all **500 source / 62 packaged-file** checks.
-[Local receipt](../benchmarks/direct-traversal-local-qualification-2026-12-04.json).
+[Local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json).
 [Platform run 47371063923](https://github.com/rollingstorms/groggy/actions/runs/47371063923)
 is in progress; bounded direct-call timings and limits are in the closeout. Existing native
 child/provisional topology remains complete. Next bounded candidates are component

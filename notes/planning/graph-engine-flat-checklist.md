@@ -6,7 +6,7 @@ This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
 Latest completed slice: [direct traversal compatibility](direct-traversal-closeout-2026-12-04.md).
-Source `28c97b15` passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
+Source `4b03b3b5` passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 Final platform and bounded direct-call timing evidence follow separately.
 The earlier path-helper platform run passed all 21 jobs / 19 wheels; its receipt

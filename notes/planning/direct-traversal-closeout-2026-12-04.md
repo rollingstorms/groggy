@@ -53,9 +53,26 @@ options, lower-level raw-buffer/history APIs and broader domain/scale gates rema
 in their existing parent scope. Python native ownership still requires the creator
 thread for these live-owner calls; this is not a new GIL-release guarantee.
 
+## Allocation follow-up — 4b03b3b5
+
+Matched public controls against qualified source 135d48c2 showed variable BFS
+cost increases for the initial correct implementation. [Both serial sweeps and
+all samples](../benchmarks/direct-traversal-public-controls-2026-12-04.json) are
+retained with opposite artifact ordering; no statistical/universal claim follows.
+Review identified redundant BFS discovery tracking and a neighbor-vector allocation
+for each nonempty row. The follow-up keeps one BFS set, borrows unfiltered trivial
+rows, and copies only eligible pairs for filtered multi-neighbor rows before
+sorting. It preserves all source/filter/budget/target/attachment semantics.
+
+Final source **4b03b3b5** passes **1,765 Rust / 4,277 maintained Python / 313 examples**,
+strict all-target Clippy, formatting, serial recovery and all **500 source / 62
+packaged-file** comparisons. [Final local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json)
+and [final wheel receipt](../benchmarks/direct-traversal-borrowed-wheel-qualification-2026-12-04.json).
+Final-source platform qualification and matched timing results follow separately.
+
 ## Qualification
 
-Final native source **28c97b15** passes **1,765 Rust tests**, 53 ignored, ten
+Initial correct source **28c97b15** passes **1,765 Rust tests**, 53 ignored, ten
 passing doctests across 247 suite rows, strict all-target Clippy, formatting and
 serial crash recovery. The rebuilt wheel passes **4,277 maintained Python tests**,
 one skipped, 23 established warnings, and **313 executable examples**. All 500

@@ -1,0 +1,53 @@
+{
+  "runtime": "4b03b3b58536f5a5dbb91f918c8cfb965655ddea",
+  "date": "2026-12-04",
+  "scope": "Direct BFS/DFS share predicates, accepted discovery trees, limits and targets. Rust validates scalar attachment metadata; Python inplace BFS writes hop distances. Seven native tests include exhaustive small-graph depth/reference checks; six Python cases cover preserved immutable reads. BFS retains one discovery set; trivial unfiltered neighbor rows are borrowed and filtered multi-neighbor rows copy only eligible pairs. Local qualification only.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "90a1363dd8d253ea7a8a6cd05eb099b28bd7328c38563b66bd838ad164e2fb8f",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1765,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 247,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4277,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 313,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for the new regression file; no Python production changes"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "1f9203e2a9e55fecffd1fa03d499ebe2a4094c5541b32ead32cb41ecc260f21c",
+    "qualification_receipt": "notes/benchmarks/direct-traversal-borrowed-wheel-qualification-2026-12-04.json"
+  },
+  "platform_boundary": "New native source requires its own final platform matrix. Earlier 47211021503 qualifies earlier path-helper source only. Unreleased; no package publication.",
+  "performance_boundary": "No throughput claim. Optional filters may scan active columns/edges once; unfiltered calls retain owner adjacency and row sorting. No new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-direct-traversal-borrowed-native.log": "039532804f9982f05b08340465ab959234ce7620f3c2a1d6b00f3f72fef39570",
+    "/tmp/groggy-direct-traversal-borrowed-clippy.log": "7636c5842b8b34a78fc52bfa6e413d3c13f3f4c005d91975af1ac51db9c63bb4",
+    "/tmp/groggy-direct-traversal-borrowed-serial.log": "a8a4096ad2a3b9801531ea83f7e65830fef7eac704ba4f85b7ef84a07a76b310",
+    "/tmp/groggy-direct-traversal-borrowed-develop.log": "caef7489e87035599596294b87aa9b757498bc5bb6f22b6b86b477711864254e",
+    "/tmp/groggy-direct-traversal-borrowed-wheel-build.log": "3664c18413bff7b4d4e62b032b83d88a4ef73592a28841af0744d13e6596c97d",
+    "/tmp/groggy-direct-traversal-borrowed-wheel-gates.log": "b6c490a4cdbc5f99ef44d06d7b69d4d8b89bc9eaefc92262e28d1a52142450d9"
+  }
+}
