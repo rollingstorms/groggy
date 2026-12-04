@@ -90,8 +90,11 @@ bytes. New Python tests pass black/isort and Python 3.8 syntax checks.
 [Local receipt](../benchmarks/direct-traversal-local-qualification-2026-12-04.json),
 [wheel receipt](../benchmarks/direct-traversal-final-wheel-qualification-2026-12-04.json).
 [Platform run 47371063923](https://github.com/rollingstorms/groggy/actions/runs/47371063923)
-is in progress at identical production bytes (workflow head `e854d72f`); no full
-platform pass yet. Manual qualification never publishes a package.
+passed all **21 required jobs / 19 wheel combinations**, including the extracted-source
+rebuild and all **500 production-source** comparisons at identical production bytes
+(workflow head `e854d72f`). [Verified CI receipt](../benchmarks/direct-traversal-ci-qualification-2026-12-04.json).
+Only Linux CPython 3.12 runs the maintained full Python suite; other wheel jobs
+exercise their application/ownership gates. Manual qualification never publishes a package.
 
 ### Initial correct-source bounded direct-call timings
 
