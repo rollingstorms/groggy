@@ -117,3 +117,30 @@ The earlier path-helper source 135d48c2 passed all 21 platform qualification job
 19 wheels and 500 production-source comparisons; publication was skipped. Its
 [verified CI receipt](../benchmarks/legacy-path-helper-ci-qualification-2026-12-04.json)
 qualifies that earlier source, not this changed traversal implementation.
+
+## Next bounded slice in existing rows
+
+Continue 02.2 / 03.2 / 28.16 and their existing conformance parents; no new
+stable checklist rows are needed.
+
+1. Exercise direct component results against the existing captured component
+   authority (`AlgorithmRead::connected_components`), including reverse directed
+   edges, isolates, sparse IDs, parallel edges and self-loops. Compare membership
+   and retained edge instances independently of component order. Keep weak and
+   strong semantics explicit; forward reachability alone is not a component
+   equivalence relation.
+2. Finish direct component `edge_filter` handling through the shared native
+   predicate executor. Check a filtered bridge, all edges excluded, contradictory
+   node/edge predicates and invalid typed predicates. Returned components must
+   retain only accepted internal edge instances; owner state stays unchanged.
+3. Cover every supplied component depth/node/target option. Implement its defined
+   contract or reject it explicitly before traversal; do not silently ignore it
+   or return a truncated partition labeled as complete.
+4. Then cover direct `PathFindingOptions.max_path_length` and `heuristic`, including
+   zero limits, start-equals-end, unreachable endpoints and invalid option input.
+   Existing checked A* is a separate implemented API; its evidence does not imply
+   that the direct Dijkstra wrapper honors a heuristic string.
+
+These are acceptance boundaries for the next slice, not completed tests or a
+claim that all algorithm/reader domains have been audited. Reuse native core
+logic and preserve the existing thin FFI and bulk-publication boundaries.
