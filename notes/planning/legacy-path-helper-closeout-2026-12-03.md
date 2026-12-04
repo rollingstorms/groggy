@@ -12,7 +12,7 @@ No new stable checklist row or broader parent closeout.
 - [x] Retire unused private centrality traversal skeletons.
 - [x] Add exhaustive small-graph and retained-source regressions.
 - [x] Record final-source native, packaged Python and executable-example qualification.
-- [ ] Record final-source platform qualification.
+- [x] Record final-source platform qualification.
 - [x] Record bounded public-helper preparation costs.
 
 ## Finished implementation
@@ -63,9 +63,10 @@ pinned source/artifact bytes. No Python production code changed.
 [Local receipt](../benchmarks/legacy-path-helper-local-qualification-2026-12-03.json),
 [wheel receipt](../benchmarks/legacy-path-helper-wheel-qualification-2026-12-03.json).
 [Final platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
-is in progress at the identical production source (workflow head `6ee3c295`).
-No full platform pass is credited before its final receipt. Publication is skipped
-by the manual qualification workflow.
+passed all **21 qualification jobs / 19 wheels / 500 source comparisons** at
+identical production bytes (workflow head `6ee3c295`). The [verified receipt](../benchmarks/legacy-path-helper-ci-qualification-2026-12-04.json)
+records full maintained Python/docs on Linux 3.12, application/ownership checks on
+other wheels and a source rebuild. Publication was skipped.
 
 ## Bounded preparation costs
 
