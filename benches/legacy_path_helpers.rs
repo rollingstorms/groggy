@@ -24,7 +24,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "bench".into(),
         )?;
         let view = live.pin_view()?;
-        let frozen = Subgraph::from_frozen_view(owner, view.clone(), "frozen".into());
+        let frozen = Subgraph::from_frozen_view(owner.clone(), view.clone(), "frozen".into());
         let input = view.algorithm_input()?;
         for (mode, selection) in [("live", &live), ("frozen", &frozen)] {
             let mut bfs = Vec::new();
@@ -66,6 +66,35 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             cases.push(json!({"nodes":count,"edges":count-1,"mode":mode,"bfs_seconds":bfs,"callback_dijkstra_seconds":dijkstra,"weight_collection_seconds":weights,"reused_prepared_bfs_seconds":prepared}));
+        }
+        for filtered in [false, true] {
+            let mut bfs = Vec::new();
+            let mut dfs = Vec::new();
+            let options = groggy::query::TraversalOptions {
+                node_filter: filtered
+                    .then(|| groggy::query::NodeFilter::NodeSet(nodes.iter().copied().collect())),
+                ..Default::default()
+            };
+            let mut graph = owner.borrow_mut();
+            for iteration in 0..7 {
+                let start = Instant::now();
+                let result = graph.bfs(nodes[0], options.clone())?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.nodes.len(), count);
+                assert_eq!(result.edges.len(), count - 1);
+                if iteration >= 2 {
+                    bfs.push(elapsed);
+                }
+                let start = Instant::now();
+                let result = graph.dfs(nodes[0], options.clone())?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.nodes.len(), count);
+                assert_eq!(result.edges.len(), count - 1);
+                if iteration >= 2 {
+                    dfs.push(elapsed);
+                }
+            }
+            cases.push(json!({"nodes":count,"edges":count-1,"direct_owner":true,"filtered":filtered,"direct_bfs_seconds":bfs,"direct_dfs_seconds":dfs}));
         }
     }
     println!(
