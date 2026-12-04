@@ -1,0 +1,464 @@
+{
+  "date": "2026-12-04",
+  "scope": "Public default BFS/DFS controls for baseline135d48c2 versus the initial correct traversal28c97b15. A later allocation follow-up is qualified separately; these raw results are not relabeled as its timings.",
+  "helper": "benches/direct_traversal_public.py",
+  "helper_sha256": "6ea9f69fa9d98e465b932184aeef08e1281570be0a1d11e9b050374a6bc94bf2",
+  "helper_source": "\"\"\"Matched public traversal cost for a qualified unpacked wheel on PYTHONPATH.\"\"\"\n\nimport argparse\nimport json\nimport statistics\nimport time\nfrom pathlib import Path\n\nimport groggy\nfrom groggy import Graph\n\n\ndef main():\n    parser = argparse.ArgumentParser(description=__doc__)\n    parser.add_argument(\"output\", type=Path)\n    args = parser.parse_args()\n    if args.output.exists():\n        parser.error(\"Output already exists\")\n    cases = []\n    for count in (1000, 10000):\n        for shape in (\"chain\", \"star\"):\n            for method in (\"bfs\", \"dfs\"):\n                samples = []\n                for iteration in range(7):\n                    graph = Graph(manual=True, directed=True)\n                    graph.add_nodes(count)\n                    graph.add_edges(\n                        [\n                            (node - 1 if shape == \"chain\" else 0, node)\n                            for node in range(1, count)\n                        ]\n                    )\n                    head = graph.current_state_id\n                    started = time.perf_counter_ns()\n                    result = getattr(graph, method)(0)\n                    elapsed = time.perf_counter_ns() - started\n                    assert len(result.nodes) == count\n                    assert len(result.edges) == count - 1\n                    assert set(result.node_ids.to_list()) == set(range(count))\n                    assert graph.current_state_id == head\n                    if iteration >= 2:\n                        samples.append(elapsed)\n                cases.append(\n                    {\n                        \"nodes\": count,\n                        \"shape\": shape,\n                        \"method\": method,\n                        \"samples_ns\": samples,\n                        \"median_ns\": statistics.median(samples),\n                    }\n                )\n    args.output.write_text(\n        json.dumps(\n            {\n                \"package\": str(Path(groggy.__file__).resolve()),\n                \"scope\": \"Directed chains/stars; fresh manual owner per call; unfiltered nonpersistent public BFS/DFS. Two warmups/five samples. Timer includes Python/native dispatch and immutable result construction, excludes graph setup and assertions. Both source versions return valid equal membership. No inplace/filter correctness inference; no allocator/RSS or production-scale claim.\",\n                \"cases\": cases,\n            },\n            indent=2,\n        )\n        + \"\\n\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+  "baseline": {
+    "runtime": "135d48c2a41d59b811d3724a2e9ce9d784cfae80",
+    "wheel_sha256": "4f72d46f70f744aa59ceda35ee4f905165a53fd62a7f6981cbccb02080563ad7"
+  },
+  "initial_repair": {
+    "runtime": "28c97b1569a27fd8859a11ca6262b0f27e402372",
+    "wheel_sha256": "ea2a9952d6ef621a767f5c2bc3bf7d1f812d14585dd8ce5fac4552a23f18b3bb"
+  },
+  "runs": [
+    {
+      "order": "baseline then initial repair",
+      "baseline": {
+        "package": "/private/tmp/groggy-direct-public-before/groggy/__init__.py",
+        "scope": "Directed chains/stars; fresh manual owner per call; unfiltered nonpersistent public BFS/DFS. Two warmups/five samples. Timer includes Python/native dispatch and immutable result construction, excludes graph setup and assertions. Both source versions return valid equal membership. No inplace/filter correctness inference; no allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              1152583,
+              1206916,
+              1204917,
+              1191542,
+              1170834
+            ],
+            "median_ns": 1191542
+          },
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              1304666,
+              1259167,
+              3081250,
+              1348792,
+              1443292
+            ],
+            "median_ns": 1348792
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              941875,
+              906875,
+              1000875,
+              1160875,
+              1539458
+            ],
+            "median_ns": 1000875
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              1021750,
+              990833,
+              1633208,
+              1045584,
+              1025541
+            ],
+            "median_ns": 1025541
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              14384583,
+              13732292,
+              12332334,
+              13182584,
+              14928583
+            ],
+            "median_ns": 13732292
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              15968625,
+              12136708,
+              13899000,
+              14298458,
+              14310417
+            ],
+            "median_ns": 14298458
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              9798333,
+              10182875,
+              9641792,
+              9949209,
+              10520209
+            ],
+            "median_ns": 9949209
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              10326083,
+              10368083,
+              10506917,
+              10202583,
+              8993959
+            ],
+            "median_ns": 10326083
+          }
+        ]
+      },
+      "initial_repair": {
+        "package": "/private/tmp/groggy-direct-public-after/groggy/__init__.py",
+        "scope": "Directed chains/stars; fresh manual owner per call; unfiltered nonpersistent public BFS/DFS. Two warmups/five samples. Timer includes Python/native dispatch and immutable result construction, excludes graph setup and assertions. Both source versions return valid equal membership. No inplace/filter correctness inference; no allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              1251500,
+              1202041,
+              1181083,
+              1190250,
+              1186750
+            ],
+            "median_ns": 1190250
+          },
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              1211125,
+              1200500,
+              1522750,
+              1262750,
+              1269167
+            ],
+            "median_ns": 1262750
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              1016333,
+              1059000,
+              995667,
+              966625,
+              997250
+            ],
+            "median_ns": 997250
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              944584,
+              974000,
+              956209,
+              978292,
+              984083
+            ],
+            "median_ns": 974000
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              14280042,
+              14208375,
+              15062625,
+              13442042,
+              13767042
+            ],
+            "median_ns": 14208375
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              13498292,
+              13380125,
+              12908167,
+              13465708,
+              12822583
+            ],
+            "median_ns": 13380125
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              10858042,
+              11394917,
+              11451833,
+              10486666,
+              10385084
+            ],
+            "median_ns": 10858042
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              9616333,
+              9378125,
+              10065500,
+              10087917,
+              10257833
+            ],
+            "median_ns": 10065500
+          }
+        ]
+      }
+    },
+    {
+      "order": "initial repair then baseline",
+      "baseline": {
+        "package": "/private/tmp/groggy-direct-public-before/groggy/__init__.py",
+        "scope": "Directed chains/stars; fresh manual owner per call; unfiltered nonpersistent public BFS/DFS. Two warmups/five samples. Timer includes Python/native dispatch and immutable result construction, excludes graph setup and assertions. Both source versions return valid equal membership. No inplace/filter correctness inference; no allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              979667,
+              916583,
+              938416,
+              872458,
+              917375
+            ],
+            "median_ns": 917375
+          },
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              1001958,
+              997916,
+              971250,
+              999333,
+              995292
+            ],
+            "median_ns": 997916
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              783708,
+              739291,
+              775833,
+              775167,
+              828708
+            ],
+            "median_ns": 775833
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              966208,
+              974084,
+              976375,
+              958792,
+              973458
+            ],
+            "median_ns": 973458
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              13247541,
+              12903209,
+              10646959,
+              9996084,
+              10675541
+            ],
+            "median_ns": 10675541
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              11781375,
+              10741000,
+              10589292,
+              12297750,
+              13764792
+            ],
+            "median_ns": 11781375
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              8189084,
+              8003375,
+              9156583,
+              9827917,
+              9919292
+            ],
+            "median_ns": 9156583
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              7938958,
+              8215458,
+              10187542,
+              9786042,
+              10189792
+            ],
+            "median_ns": 9786042
+          }
+        ]
+      },
+      "initial_repair": {
+        "package": "/private/tmp/groggy-direct-public-after/groggy/__init__.py",
+        "scope": "Directed chains/stars; fresh manual owner per call; unfiltered nonpersistent public BFS/DFS. Two warmups/five samples. Timer includes Python/native dispatch and immutable result construction, excludes graph setup and assertions. Both source versions return valid equal membership. No inplace/filter correctness inference; no allocator/RSS or production-scale claim.",
+        "cases": [
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              1254458,
+              1264625,
+              1235583,
+              1229084,
+              1229958
+            ],
+            "median_ns": 1235583
+          },
+          {
+            "nodes": 1000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              1208791,
+              1205292,
+              1230500,
+              1343333,
+              1515208
+            ],
+            "median_ns": 1230500
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              928167,
+              937750,
+              923458,
+              868083,
+              894917
+            ],
+            "median_ns": 923458
+          },
+          {
+            "nodes": 1000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              908000,
+              855542,
+              812583,
+              715208,
+              798208
+            ],
+            "median_ns": 812583
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "bfs",
+            "samples_ns": [
+              15569709,
+              13837750,
+              12786667,
+              10927875,
+              10651167
+            ],
+            "median_ns": 12786667
+          },
+          {
+            "nodes": 10000,
+            "shape": "chain",
+            "method": "dfs",
+            "samples_ns": [
+              11797792,
+              9998333,
+              10174083,
+              10282250,
+              10512958
+            ],
+            "median_ns": 10282250
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "bfs",
+            "samples_ns": [
+              10174833,
+              9986792,
+              10437083,
+              10130417,
+              10116667
+            ],
+            "median_ns": 10130417
+          },
+          {
+            "nodes": 10000,
+            "shape": "star",
+            "method": "dfs",
+            "samples_ns": [
+              7952625,
+              8010917,
+              9842000,
+              9758167,
+              9883625
+            ],
+            "median_ns": 9758167
+          }
+        ]
+      }
+    }
+  ],
+  "boundary": "Two serial sweeps with opposite artifact order. Each case uses fresh directed manual owners; process warmups do not warm each owner. Includes public dispatch/traversal/immutable result capture, excludes graph setup/assertions. Both versions return valid equal membership. Computer unisolated; no statistical or universal speed conclusion. All samples retained, including observed BFS cost increases."
+}
