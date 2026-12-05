@@ -1,0 +1,735 @@
+{
+  "date": "2026-12-05",
+  "before_runtime": "72e28be56e009a457a8a58f0fbb2474f5a3188e6",
+  "initial_runtime": "b7d7a0947d45b74c79769ac0663b27c7ce80fd26",
+  "final_runtime": "1765e7f87e3d10c52dd238aff740af6b4a941553",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "helper": "benches/manual_creation_rows.py",
+  "helper_sha256": "8cdc7d81328228987ff8899feac4dcce1db3782fe88441f6993e162b2cd40e67",
+  "helper_source": "\"\"\"Matched public manual bulk-row creation using isolated unpacked wheels.\"\"\"\n\nimport hashlib\nimport json\nimport statistics\nimport sys\nimport tempfile\nimport time\nimport zipfile\nfrom pathlib import Path\n\nwheel = Path(sys.argv[1]).resolve()\nwith tempfile.TemporaryDirectory(prefix=\"groggy-row-control-\") as work:\n    with zipfile.ZipFile(wheel) as archive:\n        archive.extractall(work)\n    sys.path.insert(0, work)\n    import groggy\n    from groggy import Graph\n\n    assert Path(work) in Path(groggy.__file__).parents\n    cases = []\n    for count in (1000, 10000):\n        for kind in (\"nodes\", \"edges\"):\n            samples, warmups = [], []\n            for repeat in range(7):\n                graph = Graph(directed=True, manual=True)\n                if kind == \"nodes\":\n                    rows = [{\"score\": i, \"tag\": \"sample\"} for i in range(count)]\n                    operation = graph.add_nodes\n                else:\n                    graph.add_nodes(count)\n                    rows = [\n                        (i, (i + 1) % count, {\"weight\": i * 0.5, \"tag\": \"sample\"})\n                        for i in range(count)\n                    ]\n                    operation = graph.add_edges\n                start = time.perf_counter_ns()\n                ids = operation(rows)\n                elapsed = time.perf_counter_ns() - start\n                assert ids == list(range(count))\n                assert graph.current_state_id == 0\n                assert graph.has_uncommitted_changes()\n                if kind == \"nodes\":\n                    assert graph.get_node_attr(ids[-1], \"score\") == count - 1\n                    assert graph.get_node_attr(ids[0], \"tag\") == \"sample\"\n                else:\n                    assert graph.get_edge_attr(ids[-1], \"weight\") == (count - 1) * 0.5\n                    assert graph.get_edge_attr(ids[0], \"tag\") == \"sample\"\n                (warmups if repeat < 2 else samples).append(elapsed)\n            cases.append(\n                {\n                    \"rows\": count,\n                    \"kind\": kind,\n                    \"warmups_ns\": warmups,\n                    \"samples_ns\": samples,\n                    \"median_ns\": statistics.median(samples),\n                }\n            )\n    print(\n        json.dumps(\n            {\n                \"wheel\": wheel.name,\n                \"wheel_sha256\": hashlib.sha256(wheel.read_bytes()).hexdigest(),\n                \"package\": str(Path(groggy.__file__).relative_to(work)),\n                \"cases\": cases,\n            }\n        )\n    )\n",
+  "scope": "Public manual bulk node/edge row creation, two properties per row. Graph/input construction and assertions excluded; complete public call including translation, preparation, storage and returned IDs included. Both sources retain the same valid values, original IDs and deferred publication on these controls.",
+  "method": "Two warmups and five timed samples, four cases, opposite artifact orders. Initial and final sweeps each ran after their complete local gates ended. 80 initial plus 80 final measured samples, every warmup retained. Isolated unpacked wheels; no installation or external graph libraries.",
+  "interpretation": "Initial consolidation adds about 8-22% in these controls. Skipping unused timestamp membership preparation brings final ratios to about 0.90-1.15x, with improved node controls and mixed edge controls. The existing explicit timestamp path is unchanged; this is no proof of a universal speedup or no-regression.",
+  "limits": "Machine otherwise unisolated, five samples per case, no statistical-confidence/allocator/RSS/production-scale guarantee. Default-clock membership-key scratch is skipped by construction; other row validation and temporary reference/column work remain. Publishing/explicit-clock performance is not measured by this manual control.",
+  "summary": [
+    {
+      "phase": "initial",
+      "sweep": "forward",
+      "rows": 1000,
+      "kind": "nodes",
+      "before_median_ns": 1482583,
+      "after_median_ns": 1633084,
+      "after_before_ratio": 1.1015126977713896
+    },
+    {
+      "phase": "initial",
+      "sweep": "forward",
+      "rows": 1000,
+      "kind": "edges",
+      "before_median_ns": 1708750,
+      "after_median_ns": 1926042,
+      "after_before_ratio": 1.1271643013899049
+    },
+    {
+      "phase": "initial",
+      "sweep": "forward",
+      "rows": 10000,
+      "kind": "nodes",
+      "before_median_ns": 15169666,
+      "after_median_ns": 17661208,
+      "after_before_ratio": 1.1642450137003675
+    },
+    {
+      "phase": "initial",
+      "sweep": "forward",
+      "rows": 10000,
+      "kind": "edges",
+      "before_median_ns": 17637125,
+      "after_median_ns": 21552375,
+      "after_before_ratio": 1.221989128046663
+    },
+    {
+      "phase": "initial",
+      "sweep": "reverse",
+      "rows": 1000,
+      "kind": "nodes",
+      "before_median_ns": 1524250,
+      "after_median_ns": 1639583,
+      "after_before_ratio": 1.075665409217648
+    },
+    {
+      "phase": "initial",
+      "sweep": "reverse",
+      "rows": 1000,
+      "kind": "edges",
+      "before_median_ns": 1667000,
+      "after_median_ns": 2024542,
+      "after_before_ratio": 1.2144823035392922
+    },
+    {
+      "phase": "initial",
+      "sweep": "reverse",
+      "rows": 10000,
+      "kind": "nodes",
+      "before_median_ns": 14810083,
+      "after_median_ns": 17992750,
+      "after_before_ratio": 1.2148986605949474
+    },
+    {
+      "phase": "initial",
+      "sweep": "reverse",
+      "rows": 10000,
+      "kind": "edges",
+      "before_median_ns": 17309250,
+      "after_median_ns": 20190667,
+      "after_before_ratio": 1.166466889091093
+    },
+    {
+      "phase": "final",
+      "sweep": "forward",
+      "rows": 1000,
+      "kind": "nodes",
+      "before_median_ns": 1409333,
+      "after_median_ns": 1391792,
+      "after_before_ratio": 0.9875536867440129
+    },
+    {
+      "phase": "final",
+      "sweep": "forward",
+      "rows": 1000,
+      "kind": "edges",
+      "before_median_ns": 1733042,
+      "after_median_ns": 1682458,
+      "after_before_ratio": 0.9708120172505917
+    },
+    {
+      "phase": "final",
+      "sweep": "forward",
+      "rows": 10000,
+      "kind": "nodes",
+      "before_median_ns": 14957708,
+      "after_median_ns": 14408708,
+      "after_before_ratio": 0.9632965157496055
+    },
+    {
+      "phase": "final",
+      "sweep": "forward",
+      "rows": 10000,
+      "kind": "edges",
+      "before_median_ns": 17278958,
+      "after_median_ns": 18030792,
+      "after_before_ratio": 1.0435115358229357
+    },
+    {
+      "phase": "final",
+      "sweep": "reverse",
+      "rows": 1000,
+      "kind": "nodes",
+      "before_median_ns": 1460708,
+      "after_median_ns": 1313166,
+      "after_before_ratio": 0.898992817181805
+    },
+    {
+      "phase": "final",
+      "sweep": "reverse",
+      "rows": 1000,
+      "kind": "edges",
+      "before_median_ns": 1680250,
+      "after_median_ns": 1694625,
+      "after_before_ratio": 1.0085552745127213
+    },
+    {
+      "phase": "final",
+      "sweep": "reverse",
+      "rows": 10000,
+      "kind": "nodes",
+      "before_median_ns": 14887375,
+      "after_median_ns": 14224916,
+      "after_before_ratio": 0.955501960553825
+    },
+    {
+      "phase": "final",
+      "sweep": "reverse",
+      "rows": 10000,
+      "kind": "edges",
+      "before_median_ns": 15390500,
+      "after_median_ns": 17737709,
+      "after_before_ratio": 1.1525102498294402
+    }
+  ],
+  "runs": {
+    "initial": {
+      "before-forward": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              12868208,
+              1497375
+            ],
+            "samples_ns": [
+              1536750,
+              1482583,
+              1461875,
+              1502542,
+              1465000
+            ],
+            "median_ns": 1482583
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1866833,
+              1668125
+            ],
+            "samples_ns": [
+              2043875,
+              1708750,
+              1708417,
+              1673750,
+              1728750
+            ],
+            "median_ns": 1708750
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              16394667,
+              15074667
+            ],
+            "samples_ns": [
+              15876250,
+              14743125,
+              14731000,
+              15461833,
+              15169666
+            ],
+            "median_ns": 15169666
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              18351041,
+              18153625
+            ],
+            "samples_ns": [
+              19953875,
+              17430000,
+              17429666,
+              18582125,
+              17637125
+            ],
+            "median_ns": 17637125
+          }
+        ]
+      },
+      "after-forward": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "df4667217967129a1c6870d78defd98e5a4429d93654ef940965d8125c392b83",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              13441375,
+              1667292
+            ],
+            "samples_ns": [
+              1616958,
+              1617750,
+              1725292,
+              1633084,
+              2269208
+            ],
+            "median_ns": 1633084
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              2059083,
+              1954125
+            ],
+            "samples_ns": [
+              2197833,
+              1969458,
+              1926042,
+              1814292,
+              1911750
+            ],
+            "median_ns": 1926042
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              19824500,
+              17812292
+            ],
+            "samples_ns": [
+              17852208,
+              16978083,
+              17661208,
+              19588250,
+              16987125
+            ],
+            "median_ns": 17661208
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              20773500,
+              20613916
+            ],
+            "samples_ns": [
+              22428667,
+              21552375,
+              20345250,
+              23496042,
+              20844209
+            ],
+            "median_ns": 21552375
+          }
+        ]
+      },
+      "after-reverse": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "df4667217967129a1c6870d78defd98e5a4429d93654ef940965d8125c392b83",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              13163834,
+              1886375
+            ],
+            "samples_ns": [
+              1651667,
+              1639583,
+              1607500,
+              1605041,
+              1779542
+            ],
+            "median_ns": 1639583
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              2006708,
+              1937750
+            ],
+            "samples_ns": [
+              2131792,
+              2024542,
+              1875833,
+              2171083,
+              1942375
+            ],
+            "median_ns": 2024542
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              19093000,
+              18262000
+            ],
+            "samples_ns": [
+              18892666,
+              17552958,
+              17051083,
+              18302250,
+              17992750
+            ],
+            "median_ns": 17992750
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              20487708,
+              21566750
+            ],
+            "samples_ns": [
+              20190667,
+              17521583,
+              19882292,
+              20438875,
+              21852625
+            ],
+            "median_ns": 20190667
+          }
+        ]
+      },
+      "before-reverse": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              15193500,
+              1487542
+            ],
+            "samples_ns": [
+              1578458,
+              1426125,
+              1524250,
+              1526125,
+              1467417
+            ],
+            "median_ns": 1524250
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1850791,
+              1600125
+            ],
+            "samples_ns": [
+              1645916,
+              1806000,
+              1667000,
+              1671375,
+              1644084
+            ],
+            "median_ns": 1667000
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              16985583,
+              15852500
+            ],
+            "samples_ns": [
+              16313375,
+              14875875,
+              14810083,
+              14679500,
+              14479791
+            ],
+            "median_ns": 14810083
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              17755625,
+              16036333
+            ],
+            "samples_ns": [
+              15006250,
+              15172708,
+              17309250,
+              17644875,
+              18369000
+            ],
+            "median_ns": 17309250
+          }
+        ]
+      }
+    },
+    "final": {
+      "before-forward": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              12542542,
+              1503125
+            ],
+            "samples_ns": [
+              1466583,
+              1389542,
+              1495000,
+              1409333,
+              1338083
+            ],
+            "median_ns": 1409333
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1682292,
+              1659458
+            ],
+            "samples_ns": [
+              1757625,
+              1581166,
+              2705084,
+              1733042,
+              1566709
+            ],
+            "median_ns": 1733042
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              16738958,
+              14905041
+            ],
+            "samples_ns": [
+              14882583,
+              14350417,
+              15120584,
+              15581708,
+              14957708
+            ],
+            "median_ns": 14957708
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              17243334,
+              19971375
+            ],
+            "samples_ns": [
+              18481500,
+              17278958,
+              17346959,
+              17033792,
+              17085917
+            ],
+            "median_ns": 17278958
+          }
+        ]
+      },
+      "after-forward": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "070c83b5efa14bc24dfca9aca2c067ed78ff837accd4389c528f720a324885f4",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              12676708,
+              1434041
+            ],
+            "samples_ns": [
+              1391792,
+              1381958,
+              1461375,
+              1346000,
+              1395042
+            ],
+            "median_ns": 1391792
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1829334,
+              1705333
+            ],
+            "samples_ns": [
+              1796583,
+              1682458,
+              1624459,
+              1643333,
+              2191292
+            ],
+            "median_ns": 1682458
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              15393709,
+              15059833
+            ],
+            "samples_ns": [
+              15509417,
+              14408708,
+              15145667,
+              13998750,
+              13944250
+            ],
+            "median_ns": 14408708
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              16286750,
+              16919875
+            ],
+            "samples_ns": [
+              18924541,
+              24862167,
+              17438000,
+              18030792,
+              18014834
+            ],
+            "median_ns": 18030792
+          }
+        ]
+      },
+      "after-reverse": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "070c83b5efa14bc24dfca9aca2c067ed78ff837accd4389c528f720a324885f4",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              11834875,
+              1356917
+            ],
+            "samples_ns": [
+              1285583,
+              1304708,
+              1313166,
+              1804083,
+              1444416
+            ],
+            "median_ns": 1313166
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1701084,
+              1698792
+            ],
+            "samples_ns": [
+              1630250,
+              1794375,
+              1652417,
+              1694625,
+              1724666
+            ],
+            "median_ns": 1694625
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              16165291,
+              14229958
+            ],
+            "samples_ns": [
+              14256084,
+              14317917,
+              14003583,
+              14224916,
+              14054834
+            ],
+            "median_ns": 14224916
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              17224625,
+              17404000
+            ],
+            "samples_ns": [
+              17791167,
+              18103959,
+              17737709,
+              17406167,
+              17683291
+            ],
+            "median_ns": 17737709
+          }
+        ]
+      },
+      "before-reverse": {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+        "package": "groggy/__init__.py",
+        "cases": [
+          {
+            "rows": 1000,
+            "kind": "nodes",
+            "warmups_ns": [
+              14508833,
+              1453166
+            ],
+            "samples_ns": [
+              1451541,
+              1468917,
+              1460708,
+              1475750,
+              1381417
+            ],
+            "median_ns": 1460708
+          },
+          {
+            "rows": 1000,
+            "kind": "edges",
+            "warmups_ns": [
+              1817667,
+              1752542
+            ],
+            "samples_ns": [
+              1614333,
+              1708792,
+              1680250,
+              1778375,
+              1645083
+            ],
+            "median_ns": 1680250
+          },
+          {
+            "rows": 10000,
+            "kind": "nodes",
+            "warmups_ns": [
+              16943625,
+              15126292
+            ],
+            "samples_ns": [
+              14633834,
+              14903750,
+              14887375,
+              14622208,
+              15466333
+            ],
+            "median_ns": 14887375
+          },
+          {
+            "rows": 10000,
+            "kind": "edges",
+            "warmups_ns": [
+              16806000,
+              15391875
+            ],
+            "samples_ns": [
+              15291792,
+              16121375,
+              17464375,
+              15390500,
+              14964666
+            ],
+            "median_ns": 15390500
+          }
+        ]
+      }
+    }
+  }
+}

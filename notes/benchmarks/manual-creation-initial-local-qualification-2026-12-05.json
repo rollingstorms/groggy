@@ -1,0 +1,53 @@
+{
+  "runtime": "b7d7a0947d45b74c79769ac0663b27c7ce80fd26",
+  "date": "2026-12-05",
+  "scope": "Shared native creation-row lowering across writers and manual ordinary APIs, one complete manual preflight and prepared storage execution, public node-row API grouped in the ordinary module. Existing pending state, publication policy, original IDs/kinds/types, rejection and recovery remain intact. Broader mutation boundaries remain open. Initial correct consolidation before skipping unused change-time key preparation.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "84d7fd69ff6d4c295ca50546d625d99daccac7a5a3baa191a69b90260bb34b76",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1785,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 253,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4405,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 315,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for new manual creation regression and benchmark helper; packaged Python/stub bytes unchanged from the preceding qualification"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "df4667217967129a1c6870d78defd98e5a4429d93654ef940965d8125c392b83",
+    "qualification_receipt": "notes/benchmarks/manual-creation-initial-wheel-qualification-2026-12-05.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier 47523763474 qualifies source 72e28be5 only. Unreleased; no package publication.",
+  "performance_boundary": "Shared creation preparation may add validation/temporary work. Separate matched public bulk-call controls retain all samples. No universal speed, allocation, RSS or production-scale claim; no new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-manual-creation-initial-native.log": "f54d9fba2898d0d01f7a2e43b03f219e2552d931c22de9ca2bbaa1ed8f6d80ef",
+    "/tmp/groggy-manual-creation-initial-clippy.log": "9b154ceb234d509bd71bf72fc30602985f872189bcdc65293b3cf2b2c67938a8",
+    "/tmp/groggy-manual-creation-initial-serial.log": "2fe9c5e0b7df8c31924c7c4cd3e3de5c84e3b667e6dc606643e0d67277b6a89f",
+    "/tmp/groggy-manual-creation-initial-develop.log": "283fbb192eb7601de4ce300c9eac86ddb69e32e2eb82813b0fc841bb3bb6daaa",
+    "/tmp/groggy-manual-creation-initial-wheel-build.log": "dbf56c9af658b263cd070cac21bcd1aa746e551bb0166ca19a8bf2a722661c0f",
+    "/tmp/groggy-manual-creation-initial-wheel-gates.log": "9f9e48cc8f0d1ad0102076f0845b4c8fae6366469dd22bdc35e8a866fb3fc5ad"
+  }
+}

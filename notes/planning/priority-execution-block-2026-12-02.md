@@ -1,5 +1,20 @@
 # Priority execution block — 2026-12-02
 
+## Latest working handoff — shared creation batches, 2026-12-05
+
+Final source **1765e7f8** shares creation-row lowering between writers/manual APIs,
+uses one prepared manual storage boundary and skips unused default-clock key
+membership work. [Finished component, timing controls and open work](manual-creation-closeout-2026-12-05.md).
+Combined local gates pass **1,785 Rust / 4,405 packaged Python / 315 examples**,
+strict Clippy, serial recovery and all **500 source / 62 packaged-file** checks.
+[Local receipt](../benchmarks/manual-creation-local-qualification-2026-12-05.json).
+Final-source platform qualification is pending; the preceding source 72e28be5
+already passed its own 21-job/19-wheel matrix. Initial measured cost increases
+and final opposite-order controls are retained; final ratios span 0.90–1.15x.
+Inventory remains **218 checked / 50 open / 268 total**. Broader publication,
+property/schema/provenance and A14.1/A15 work remains in the existing priorities.
+
+
 ## Latest working handoff — path outputs and scalar parity, 2026-12-05
 
 Source **72e28be5** completes explicit path order/cumulative output and shared

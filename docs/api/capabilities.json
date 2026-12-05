@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "72e28be56e009a457a8a58f0fbb2474f5a3188e6",
+  "reviewed_runtime": "1765e7f87e3d10c52dd238aff740af6b4a941553",
   "updated": "2026-12-05",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/scalar-arithmetic-local-qualification-2026-12-05.json",
+  "local_receipt": "notes/benchmarks/manual-creation-local-qualification-2026-12-05.json",
   "features": [
     {
       "id": "graph-model",
@@ -33,13 +33,14 @@
         ]
       },
       "persistence": "Allocated IDs, accepted membership and endpoint revisions are retained; allocation alone does not mean active membership.",
-      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open.",
+      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open. Ordinary creation rows share native batch lowering and manual preparation; default-clock batches skip unused explicit-time membership preparation. This does not certify every legacy/custom mutation route.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/endpoint-revisions.md",
           "notes/planning/direct-traversal-closeout-2026-12-04.md",
-          "notes/planning/component-path-options-closeout-2026-12-04.md"
+          "notes/planning/component-path-options-closeout-2026-12-04.md",
+          "docs/api/native-mutation-defaults.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",
@@ -48,7 +49,8 @@
           "tests/direct_traversal_options.rs",
           "tests/direct_component_options.rs",
           "tests/direct_path_options.rs",
-          "tests/direct_all_paths.rs"
+          "tests/direct_all_paths.rs",
+          "tests/manual_creation_batches.rs"
         ],
         "python_tests": [
           "tests/test_engine_contract.py",
@@ -57,7 +59,8 @@
           "tests/test_direct_traversal_inplace.py",
           "tests/test_direct_path_options.py",
           "tests/test_neighbor_id_inputs.py",
-          "tests/test_direct_traversal_limits.py"
+          "tests/test_direct_traversal_limits.py",
+          "tests/test_manual_creation_batches.py"
         ]
       },
       "python_exports": [

@@ -9,6 +9,17 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Shared ordinary creation batches — 2026-12-05
+
+[Completed finite consolidation](notes/planning/manual-creation-closeout-2026-12-05.md)
+shares row lowering, prepared manual execution and default-clock preparation.
+Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
+strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
+[Local receipt](notes/benchmarks/manual-creation-local-qualification-2026-12-05.json).
+Initial/final bounded timings are retained; final ratios span 0.90–1.15x.
+Final-source platform qualification is pending. Expanded scope remains
+**218 checked / 50 open**; no tag or publication.
+
 ## Path output and scalar builder compatibility — 2026-12-05
 
 [Completed implementation and evidence](notes/planning/path-output-scalar-closeout-2026-12-05.md).

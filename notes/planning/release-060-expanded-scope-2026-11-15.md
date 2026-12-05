@@ -1,5 +1,12 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+**Shared ordinary creation — 2026-12-05:**
+[Completed component](manual-creation-closeout-2026-12-05.md) records source
+1765e7f8, **1,785 Rust / 4,405 Python / 315 examples**, strict Clippy,
+serial recovery, exact source/wheel checks and initial/final timing controls.
+Final-source platform qualification is pending. Inventory remains **218 checked /
+50 open**; no broader parent closeout.
+
 **Path outputs and scalar compatibility — 2026-12-05:**
 [Completed implementation](path-output-scalar-closeout-2026-12-05.md) records
 source 72e28be5, **1,783 Rust / 4,399 Python / 314 examples**, strict Clippy,
