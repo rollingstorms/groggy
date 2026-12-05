@@ -1,5 +1,14 @@
 # Priority execution block — 2026-12-02
 
+## Owner decision update — A14.1, 2026-12-05
+
+Generated stable stage IDs with optional readable names and typed outputs are
+confirmed. See the [owner record](workbook-answers-2026-10-22.md#owner-answer--pipeline-intermediate-naming-2026-12-05).
+Earlier entries calling the naming choice unanswered are historical. Runtime
+identity/label verification and cache policy remain open under existing pipeline
+items; A15 workload/service targets remain unanswered. No master implementation
+row closes from this decision alone: **218 checked / 50 open / 268 total**.
+
 ## Latest working handoff — shared creation batches, 2026-12-05
 
 Final source **1765e7f8** shares creation-row lowering between writers/manual APIs,

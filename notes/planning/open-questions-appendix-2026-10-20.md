@@ -6,7 +6,7 @@ The owner selected zero-based path order by default, with cumulative weight
 available explicitly for the same chosen path. Implemented by 4d5bffe5 through
 native same-state preparation and one bulk attachment; see
 [recorded decision](workbook-answers-2026-10-22.md#owner-answer--shortest-path-output-2026-12-05)
-and [qualification](path-output-scalar-closeout-2026-12-05.md). A14.1 naming and
+and [qualification](path-output-scalar-closeout-2026-12-05.md). A14.1 naming is confirmed below;
 A15 workload/service targets remain open.
 
 
@@ -598,7 +598,7 @@ Code / record context:
 
 Roadmap: 30 / AR5. Timing: AFTER PRIMITIVE REPAIRS.
 
-**Current code / problem:** The pipeline/builder already exists. Nine typed captured graph/table read stages and explicit named outputs now use its native interpreter, with local/outer atomic output rollback and preserved source provenance (`typed-pipeline-values-2026-11-11.md`). Explicit immutable selected pending captures, including graph/table reads after staged removals, are also implemented (`staged-graph-capture-2026-11-12.md`). Existing-edge endpoint revisions and captured degree-table computation are also implemented (`pipeline-endpoint-revisions-2026-11-12.md`, `captured-pipeline-degrees-2026-11-12.md`). Additions, broader topology algorithms/effects and generated-name/cache policy remain open; A14.1 is still unanswered. A14.2 already confirms transient runs by default; it is not an unanswered policy.
+**Current code / problem:** The pipeline/builder already exists. Nine typed captured graph/table read stages and explicit named outputs now use its native interpreter, with local/outer atomic output rollback and preserved source provenance (`typed-pipeline-values-2026-11-11.md`). Explicit immutable selected pending captures, including graph/table reads after staged removals, are also implemented (`staged-graph-capture-2026-11-12.md`). Existing-edge endpoint revisions and captured degree-table computation are also implemented (`pipeline-endpoint-revisions-2026-11-12.md`, `captured-pipeline-degrees-2026-11-12.md`). Additions, broader topology algorithms/effects and generated-name implementation and cache policy remain open; A14.1 naming is confirmed below. A14.2 already confirms transient runs by default; it is not an unanswered policy.
 
 **Already agreed:** Pin each run to an input state. Keep pipeline execution on the corrected core and numerical operations.
 
@@ -610,7 +610,16 @@ Roadmap: 30 / AR5. Timing: AFTER PRIMITIVE REPAIRS.
 
 Suggested: generated stable stage IDs with optional readable names and typed outputs.
 
-Decision: ____________________
+Decision (2026-12-05): Confirmed by the owner. Generated stable stage IDs, optional
+readable names and typed outputs; naming every intermediate is not required.
+Implementation verification remains open. This answer does not choose persistent
+caching or require matching IDs across independently rebuilt plans.
+
+Code inspection: `AlgorithmBuilder._new_var` generates variable names from a
+monotonic counter, while operation constructors and `_rebuild_ir_from_steps`
+assign stage IDs from node-list positions. These mechanisms alone do not certify
+stable stage identity through plan transformations. Verify allocation, optional
+labels, typed outputs and identity preservation before closing implementation.
 
 ### A14.2 - Should a run be transient by default, with explicit persist-result/provenance operations rather than automatically creating history entities?
 

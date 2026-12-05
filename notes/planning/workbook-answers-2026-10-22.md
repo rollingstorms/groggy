@@ -5,6 +5,14 @@ explicit clarification replies in this chat. Accepted directions authorize futur
 implementation; they do not claim that the code already implements them. Only
 answered questions change status. Unanswered or qualified choices remain visible.
 
+## Owner answer — pipeline intermediate naming, 2026-12-05
+
+The owner accepted A14.1: generated stable stage IDs, optional readable names,
+and typed outputs. Callers need not name every intermediate. This settles the
+naming choice; implementation verification remains open. It does not select a
+new persistent cache policy or promise identical IDs across independently rebuilt
+plans. A14.2 still governs transient runs and explicit persistence.
+
 ## Owner answer — shortest-path output, 2026-12-05
 
 The owner chose path order and asked for explicit cumulative weight. Default
@@ -20,8 +28,7 @@ uses one bulk setter under the owner's publication mode. Earlier views stay
 immutable and errors/no path publish nothing. Native preparation returns owned
 rows without publication. [Contracts and qualification](path-output-scalar-closeout-2026-12-05.md).
 
-A14.1 naming and A15 workload/service budgets remain open pending their own
-answers. Runtime scalar arithmetic in 72e28be5 is a compatibility repair using
+A14.1 naming is now confirmed above; A15 workload/service budgets remain open. Runtime scalar arithmetic in 72e28be5 is a compatibility repair using
 existing native rules; it does not settle those policies.
 
 ## Release scope clarification — 2026-11-14
@@ -60,6 +67,7 @@ core scope; moving the adapter does not automatically defer those primitives.
 | A12.1 | Okay. | **Confirmed:** preserve documented compatibility default; expose explicit weak/strong component modes. This does not accept unrelated provisional self-loop degree changes. |
 | A12.2 | Yes. | **Confirmed:** one deterministic optimum by default; equal-optimum enumeration is a separate bounded operation. |
 | A13.2 | Change “S64/X64” default; confirmed f64 floating point. | **Confirmed:** f64 floating-point defaults/support; this is not an integer-width change. Keep real error/convergence domains and residual/tolerance evidence. Existing numerics already largely use f64; property storage/FFI still require migration. |
+| A14.1 | Accepted suggested direction (2026-12-05). | **Confirmed:** generated stable stage IDs with optional readable names and typed outputs; implementation verification remains open. Cache persistence and cross-plan identity are not settled by this answer. |
 | A14.2 | Correct. | **Confirmed:** pipeline runs are transient by default; persistence/provenance is explicit. |
 | A15.1 | Include compute time and wall time. | **Confirmed measurement addition:** report elapsed computation and end-to-end wall time; label process CPU separately when collected. Specific graph/vector/history/hardware fixtures and budgets remain unspecified. |
 | A16.1 | Explicitly. | **Recorded interpretation:** reject duplicate assignments by default; identical coalescing is an explicit option and conflicting assignments still fail. No implicit retry-key policy is chosen. |
@@ -82,7 +90,8 @@ A13.1 (shape/broadcast policy), A14.1
 (stage naming), A15.2 (service limits), A16.2 (durable retry key), and A17.2
 (adapter correction/fact identity). A07.1 remains tentative. A15.1/A17.1 supply
 measurement/fixture direction, not complete production targets. A03.1, A05.2 and A09 were clarified on 2026-10-23. A question
-being unanswered in this message does not undo earlier accepted behavior; existing
+being unanswered in this message does not undo earlier accepted behavior; A14.1
+was subsequently confirmed on 2026-12-05 as recorded above; existing
 exact-shape operations and other established contracts remain in force.
 
 ## Answers to the owner's explanatory questions
