@@ -191,3 +191,26 @@ fn component_traversal_only_options_reject_even_for_empty_selections() {
         }
     }
 }
+
+#[test]
+fn component_indexing_handles_nonzero_dense_spans_and_sparse_retained_ids() {
+    for keep in [[70, 71, 72], [13, 79, 99]] {
+        let mut graph = Graph::new_directed_manual();
+        graph.add_nodes(100).unwrap();
+        for node in 0..100 {
+            if !keep.contains(&node) {
+                graph.remove_node(node).unwrap();
+            }
+        }
+        let first = graph.add_edge(keep[2], keep[0]).unwrap();
+        let parallel = graph.add_edge(keep[2], keep[0]).unwrap();
+        let looping = graph.add_edge(keep[1], keep[1]).unwrap();
+        let result = graph.connected_components(Default::default()).unwrap();
+        assert_eq!(
+            groups(&result),
+            BTreeSet::from([vec![keep[0], keep[2]], vec![keep[1]]])
+        );
+        assert_eq!(result.components[0].edges, vec![first, parallel]);
+        assert_eq!(result.components[1].edges, vec![looping]);
+    }
+}

@@ -3,6 +3,7 @@
 //! PyGraphAnalysis helper class that handles all graph analysis operations.
 
 use crate::ffi::storage::array::PyBaseArray;
+use crate::ffi::storage::num_array::PyNumArray;
 use crate::ffi::storage::table::PyBaseTable;
 use crate::ffi::subgraphs::neighborhood::PyNeighborhoodArray;
 use crate::ffi::utils::graph_error_to_py_err;
@@ -24,119 +25,83 @@ impl PyGraphAnalysis {
     pub fn new(graph: Py<PyGraph>) -> PyResult<PyGraphAnalysis> {
         Ok(PyGraphAnalysis { graph })
     }
-    /// Get neighbors of nodes - Enhanced to accept int, list, BaseArray, NumArray
-    ///
-    /// Returns BaseTable with columns (node_id, neighbor_id) for bulk operations
-    /// or List[NodeId] for single node queries (backward compatibility)
+    fn checked_node_id(row: usize, id: i64) -> PyResult<NodeId> {
+        NodeId::try_from(id).map_err(|_| {
+            pyo3::exceptions::PyValueError::new_err(format!(
+                "nodes[{row}] must be a nonnegative integer ID"
+            ))
+        })
+    }
+
+    /// Translate a complete integer-ID column before invoking any graph read.
+    fn node_ids_from_array(array: &PyBaseArray) -> PyResult<Vec<NodeId>> {
+        array
+            .inner
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(row, value)| {
+                let id = value.as_int().ok_or_else(|| {
+                    pyo3::exceptions::PyTypeError::new_err(format!(
+                        "nodes[{row}] must be an integer ID"
+                    ))
+                })?;
+                Self::checked_node_id(row, id)
+            })
+            .collect()
+    }
+
+    /// Get one neighbor list or a bulk (node_id, neighbor_id) table.
     pub fn neighbors(&mut self, py: Python, nodes: Option<&PyAny>) -> PyResult<PyObject> {
-        if let Some(nodes_input) = nodes {
-            // Try to extract as single int first (most common case)
-            if let Ok(single_node) = nodes_input.extract::<NodeId>() {
-                // Single node: return list for backward compatibility
-                let neighbors = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors(single_node)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                return Ok(PyList::new(py, neighbors).to_object(py));
-            }
-
-            // Try to extract as list of ints
-            if let Ok(node_list) = nodes_input.extract::<Vec<NodeId>>() {
-                // Multiple nodes: use bulk operation, return BaseTable
-                let table = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors_bulk(&node_list)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                return Ok(py_table.to_object(py));
-            }
-
-            // Try to extract from BaseArray
-            if let Ok(base_array) = nodes_input.extract::<PyRef<PyBaseArray>>() {
-                // Extract node IDs from BaseArray
-                let node_ids: Vec<NodeId> = base_array
-                    .inner
-                    .as_slice()
-                    .iter()
-                    .filter_map(|v| {
-                        if let groggy::types::AttrValue::Int(id) = v {
-                            Some(*id as NodeId)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
-
-                // Use bulk operation
-                let table = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors_bulk(&node_ids)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                return Ok(py_table.to_object(py));
-            }
-
-            // Try to extract from NumArray (via its base property)
-            if let Ok(num_array) = nodes_input.getattr("base") {
-                if let Ok(base_array) = num_array.extract::<PyRef<PyBaseArray>>() {
-                    let node_ids: Vec<NodeId> = base_array
-                        .inner
-                        .as_slice()
-                        .iter()
-                        .filter_map(|v| {
-                            if let groggy::types::AttrValue::Int(id) = v {
-                                Some(*id as NodeId)
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-
-                    let table = {
-                        let graph_ref = self.graph.borrow(py);
-                        let result = graph_ref
-                            .inner
-                            .borrow()
-                            .neighbors_bulk(&node_ids)
-                            .map_err(graph_error_to_py_err);
-                        drop(graph_ref);
-                        result
-                    }?;
-
-                    let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                    return Ok(py_table.to_object(py));
-                }
-            }
-
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "nodes must be a NodeId, list of NodeIds, BaseArray, or NumArray",
-            ))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                "nodes parameter is required",
-            ))
+        let nodes = nodes.ok_or_else(|| {
+            pyo3::exceptions::PyValueError::new_err("nodes parameter is required")
+        })?;
+        if let Ok(node) = nodes.extract::<NodeId>() {
+            let graph = self.graph.borrow(py);
+            let neighbors = graph
+                .inner
+                .borrow()
+                .neighbors(node)
+                .map_err(graph_error_to_py_err)?;
+            return Ok(PyList::new(py, neighbors).to_object(py));
         }
+        let node_ids = if let Ok(array) = nodes.extract::<PyRef<PyBaseArray>>() {
+            Self::node_ids_from_array(&array)?
+        } else if let Ok(array) = nodes.extract::<PyRef<PyNumArray>>() {
+            if !matches!(array.get_dtype(), "int32" | "int64") {
+                return Err(pyo3::exceptions::PyTypeError::new_err(
+                    "nodes NumArray must have an integer dtype",
+                ));
+            }
+            array
+                .to_int64_vec()?
+                .into_iter()
+                .enumerate()
+                .map(|(row, id)| Self::checked_node_id(row, id))
+                .collect::<PyResult<Vec<_>>>()?
+        } else if let Ok(ids) = nodes.extract::<Vec<NodeId>>() {
+            ids
+        } else if let Ok(base) = nodes
+            .getattr("base")
+            .and_then(|base| base.extract::<PyRef<PyBaseArray>>())
+        {
+            // Retain the historical BaseArray adapter protocol, with strict rows.
+            Self::node_ids_from_array(&base)?
+        } else {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "nodes must be a NodeId, list of NodeIds, BaseArray, or NumArray",
+            ));
+        };
+        let table = {
+            let graph = self.graph.borrow(py);
+            let result = graph
+                .inner
+                .borrow()
+                .neighbors_bulk(&node_ids)
+                .map_err(graph_error_to_py_err);
+            result
+        }?;
+        Ok(Py::new(py, PyBaseTable::from_table(table))?.to_object(py))
     }
 
     /// Get neighborhood sampling - PURE DELEGATION to core

@@ -1775,7 +1775,15 @@ impl PyGraph {
         max_path_length: Option<usize>,
     ) -> PyResult<PyObject> {
         let analysis_handler = PyGraphAnalysis::new(Py::new(py, self.clone())?)?;
-        analysis_handler.shortest_path(py, source, target, weight_attribute, inplace, attr_name, max_path_length)
+        analysis_handler.shortest_path(
+            py,
+            source,
+            target,
+            weight_attribute,
+            inplace,
+            attr_name,
+            max_path_length,
+        )
     }
 
     /// BFS traversal - delegates to PyGraphAnalysis helper

@@ -227,3 +227,14 @@ failure on long chains, but collecting every result is not a bounded-memory or
 large-graph throughput guarantee. Tests compare all returned edge sequences with
 an independent recursive enumerator on tiny multigraphs and check a 10,000-node
 single chain (`tests/direct_all_paths.rs`).
+
+## Python neighbor ID arrays
+
+`Graph.neighbors` translates an entire `BaseArray` or integer `NumArray` before
+calling the native bulk reader. Each row must be an integer ID in the platform's
+nonnegative ID range. Compact integers and int32/int64 numeric arrays are valid;
+nulls, booleans, text and floating arrays reject. Invalid rows no longer disappear
+silently, and negative integers no longer wrap to huge unsigned IDs. Unknown or
+deactivated IDs still reject through the native active-state authority. Scalar
+IDs retain the list result; collections retain the two-column neighbor table.
+This is array-input conformance, not certification of every legacy ID adapter.
