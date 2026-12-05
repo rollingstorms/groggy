@@ -97,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             cases.push(json!({"nodes":count,"edges":count-1,"direct_owner":true,"filtered":filtered,"direct_bfs_seconds":bfs,"direct_dfs_seconds":dfs}));
         }
     }
+    cases.extend(component_cases()?);
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
@@ -106,4 +107,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }))?
     );
     Ok(())
+}
+
+/// Default undirected owner calls are valid on both compared implementations.
+fn component_cases() -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {
+    let mut cases = Vec::new();
+    for count in [1_000usize, 10_000] {
+        for shape in ["chain", "star", "pairs", "isolates"] {
+            let mut graph = Graph::new_with_type_manual(GraphType::Undirected);
+            graph.add_nodes(count)?;
+            for node in 1..count {
+                match shape {
+                    "chain" => {
+                        graph.add_edge(node - 1, node)?;
+                    }
+                    "star" => {
+                        graph.add_edge(0, node)?;
+                    }
+                    "pairs" if node % 2 == 1 => {
+                        graph.add_edge(node - 1, node)?;
+                    }
+                    _ => {}
+                }
+            }
+            let expected = match shape {
+                "isolates" => count,
+                "pairs" => count / 2,
+                _ => 1,
+            };
+            let head = graph.current_state_id();
+            let mut samples = Vec::new();
+            for iteration in 0..7 {
+                let start = Instant::now();
+                let result = graph.connected_components(Default::default())?;
+                let elapsed = start.elapsed().as_secs_f64();
+                assert_eq!(result.total_components, expected);
+                assert_eq!(
+                    result
+                        .components
+                        .iter()
+                        .map(|c| c.nodes.len())
+                        .sum::<usize>(),
+                    count
+                );
+                assert_eq!(graph.current_state_id(), head);
+                if iteration >= 2 {
+                    samples.push(elapsed);
+                }
+            }
+            cases.push(
+                json!({"nodes": count, "shape": shape, "direct_components_seconds": samples}),
+            );
+        }
+    }
+    Ok(cases)
 }
