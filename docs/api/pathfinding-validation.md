@@ -238,3 +238,20 @@ silently, and negative integers no longer wrap to huge unsigned IDs. Unknown or
 deactivated IDs still reject through the native active-state authority. Scalar
 IDs retain the list result; collections retain the two-column neighbor table.
 This is array-input conformance, not certification of every legacy ID adapter.
+
+## Python traversal budgets and targets
+
+`Graph.bfs` and `Graph.dfs` accept keyword-only `max_nodes` and `target`, in addition
+to the existing depth and inplace arguments. They delegate to the same native
+accepted-node budgets and target preflight. A zero budget returns an empty
+selection; an empty inplace result publishes no change. Nonempty inplace results
+write one bulk column using native hop distances (BFS) or discovery order (DFS).
+Earlier captured values remain unchanged. Targets stop on acceptance and must be
+active even if the node budget prevents reaching them.
+
+The historical `Graph.neighborhood(max_nodes=...)` parameter did not enforce a
+cap. Explicit caps now raise `NotImplementedError`; omitted caps retain the
+existing complete neighborhood behavior. Use bounded BFS/DFS for a discovery tree,
+or the uncapped neighborhood API for its existing neighborhood result. This guard
+does not implement a neighborhood truncation policy. Tests:
+`tests/test_direct_traversal_limits.py`.

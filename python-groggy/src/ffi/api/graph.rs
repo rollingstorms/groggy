@@ -1787,7 +1787,7 @@ impl PyGraph {
     }
 
     /// BFS traversal - delegates to PyGraphAnalysis helper
-    #[pyo3(signature = (start, max_depth = None, inplace = None, attr_name = None))]
+    #[pyo3(signature = (start, max_depth = None, inplace = None, attr_name = None, *, max_nodes = None, target = None))]
     fn bfs(
         &mut self,
         py: Python,
@@ -1795,13 +1795,15 @@ impl PyGraph {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         let mut analysis_handler = PyGraphAnalysis::new(Py::new(py, self.clone())?)?;
-        analysis_handler.bfs(py, start, max_depth, inplace, attr_name)
+        analysis_handler.bfs(py, start, max_depth, inplace, attr_name, max_nodes, target)
     }
 
     /// DFS traversal - delegates to PyGraphAnalysis helper  
-    #[pyo3(signature = (start, max_depth = None, inplace = None, attr_name = None))]
+    #[pyo3(signature = (start, max_depth = None, inplace = None, attr_name = None, *, max_nodes = None, target = None))]
     fn dfs(
         &mut self,
         py: Python,
@@ -1809,9 +1811,11 @@ impl PyGraph {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         let mut analysis_handler = PyGraphAnalysis::new(Py::new(py, self.clone())?)?;
-        analysis_handler.dfs(py, start, max_depth, inplace, attr_name)
+        analysis_handler.dfs(py, start, max_depth, inplace, attr_name, max_nodes, target)
     }
 
     // === MATRIX OPERATIONS (delegate to PyGraphMatrixHelper) ===
@@ -3490,7 +3494,7 @@ impl PyGraph {
         let node_ids = self.inner.borrow().node_ids();
         if !node_ids.is_empty() {
             // Trigger a minimal BFS to warm the traversal snapshot cache
-            let _ = self.bfs(py, node_ids[0], Some(1), None, None);
+            let _ = self.bfs(py, node_ids[0], Some(1), None, None, None, None);
         }
 
         Ok(())
@@ -3523,7 +3527,7 @@ impl PyGraph {
             if !node_ids.is_empty() {
                 let start_node = sample_node.unwrap_or(node_ids[0]);
                 // Minimal BFS to warm adjacency cache
-                let _ = self.bfs(py, start_node, Some(1), None, None);
+                let _ = self.bfs(py, start_node, Some(1), None, None, None, None);
             }
         }
 

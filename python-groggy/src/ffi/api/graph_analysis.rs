@@ -113,7 +113,11 @@ impl PyGraphAnalysis {
         max_nodes: Option<usize>,
     ) -> PyResult<PyNeighborhoodArray> {
         let radius = radius.unwrap_or(1);
-        let _max_nodes = max_nodes.unwrap_or(100);
+        if max_nodes.is_some() {
+            return Err(pyo3::exceptions::PyNotImplementedError::new_err(
+                "neighborhood max_nodes is not implemented; use bfs(max_depth=..., max_nodes=...) for a bounded discovery tree",
+            ));
+        }
 
         let graph_handle = {
             let graph = self.graph.borrow(py);
@@ -266,6 +270,8 @@ impl PyGraphAnalysis {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         use crate::ffi::subgraphs::subgraph::PySubgraph;
         use groggy::query::TraversalOptions;
@@ -279,8 +285,8 @@ impl PyGraphAnalysis {
             node_filter: None,
             edge_filter: None,
             max_depth,
-            max_nodes: None,
-            target_node: None,
+            max_nodes,
+            target_node: target,
         };
 
         // Perform BFS traversal using core API
@@ -296,7 +302,8 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result.attribute_values().map_err(graph_error_to_py_err)?;
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> =
+                result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref
@@ -333,6 +340,8 @@ impl PyGraphAnalysis {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         use crate::ffi::subgraphs::subgraph::PySubgraph;
         use groggy::query::TraversalOptions;
@@ -346,8 +355,8 @@ impl PyGraphAnalysis {
             node_filter: None,
             edge_filter: None,
             max_depth,
-            max_nodes: None,
-            target_node: None,
+            max_nodes,
+            target_node: target,
         };
 
         // Perform DFS traversal using core API
@@ -363,7 +372,8 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result.attribute_values().map_err(graph_error_to_py_err)?;
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> =
+                result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref
@@ -391,4 +401,5 @@ impl PyGraphAnalysis {
         let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
         Ok(Py::new(py, py_subgraph)?.to_object(py))
     }
+
 }
