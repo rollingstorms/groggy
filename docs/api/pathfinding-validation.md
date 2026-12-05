@@ -209,6 +209,48 @@ an immutable path subgraph, or `None`; the Rust `Path` additionally retains orde
 nodes/edges and total cost. Supplying a negative Python bound rejects during type
 translation. Captured path values remain readable after owner mutation.
 
+## Python shortest-path node output
+
+The default remains a read-only immutable Subgraph (or `None`). Explicit
+`inplace=True` now publishes one bulk node column on the selected path. This
+repairs the historical no-op arguments; existing positional arguments retain
+their positions.
+
+```python
+path = graph.shortest_path(source, target, "cost", inplace=True)
+# Selected nodes carry integer path_order: 0, 1, 2, ... from source.
+
+weighted = graph.shortest_path(
+    source, target, "cost", inplace=True,
+    inplace_output="cumulative_weight", attr_name="cost_from_source",
+)
+```
+
+`inplace_output="order"` is the default, with default property `path_order`.
+`"cumulative_weight"` writes f64 values starting at 0.0, with default property
+`path_cumulative_weight`. Both describe the same minimum-cost route for the
+supplied weight attribute and optional hop bound. For edge weights 2, 5 and 1,
+cumulative node values are 0, 2, 7 and 8. Exact selected parallel-edge instances
+are used. Missing weights count as one; without a weight attribute every edge
+counts as one. Unknown output modes reject before computation, even on a read.
+Valid output modes have no attachment effect unless inplace is true.
+
+Output preparation uses the native selected path and weights under one graph
+borrow. One existing bulk setter publishes the complete column under the owner's
+publication mode. A zero-edge path writes zero on its sole node; no reachable
+path writes nothing. Unselected nodes and older values on them stay unchanged.
+Rejected search/output preparation publishes nothing. The returned Subgraph
+captures the post-write state, while earlier views remain immutable. Later
+property/weight changes do not alter returned values.
+
+Rust `Graph::shortest_path_with_node_values` returns owned ordered path and scalar
+rows without publishing. Python's Subgraph contains membership and properties;
+its node-ID iteration is not path order. Read the stored order values when order
+matters. Native output preparation adds O(P) work/storage for P path nodes;
+cumulative mode also reads P-1 selected weights. This does not add an all-source
+or production-scale distance guarantee. Tests: `tests/direct_path_node_values.rs`
+and `tests/test_direct_path_node_values.py`.
+
 ## Direct Rust simple-path enumeration
 
 `Graph::all_paths(start, end, max_length)` uses an inclusive **edge-count** bound,

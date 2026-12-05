@@ -209,10 +209,22 @@ impl PyGraphAnalysis {
         source: NodeId,
         target: NodeId,
         weight_attribute: Option<AttrName>,
-        _inplace: Option<bool>,
-        _attr_name: Option<String>,
+        inplace: Option<bool>,
+        attr_name: Option<String>,
         max_path_length: Option<usize>,
+        inplace_output: &str,
     ) -> PyResult<PyObject> {
+        use groggy::query::PathNodeOutput;
+        let output = match inplace_output {
+            "order" => PathNodeOutput::Order,
+            "cumulative_weight" => PathNodeOutput::CumulativeWeight,
+            _ => {
+                return Err(pyo3::exceptions::PyValueError::new_err(
+                    "inplace_output must be 'order' or 'cumulative_weight'",
+                ))
+            }
+        };
+        let inplace = inplace.unwrap_or(false);
         // DELEGATION: Use core shortest_path implementation with proper options
         let path = {
             let options = groggy::query::PathFindingOptions {
@@ -222,11 +234,32 @@ impl PyGraphAnalysis {
             };
 
             let graph_ref = self.graph.borrow_mut(py);
-            let result = graph_ref
-                .inner
-                .borrow_mut()
-                .shortest_path(source, target, options)
-                .map_err(graph_error_to_py_err);
+            let mut graph = graph_ref.inner.borrow_mut();
+            let result = if inplace {
+                graph
+                    .shortest_path_with_node_values(source, target, options, output)
+                    .and_then(|result| {
+                        result
+                            .map(|result| {
+                                let name = attr_name.unwrap_or_else(|| match output {
+                                    PathNodeOutput::Order => "path_order".into(),
+                                    PathNodeOutput::CumulativeWeight => {
+                                        "path_cumulative_weight".into()
+                                    }
+                                });
+                                graph.set_node_attrs(std::collections::HashMap::from([(
+                                    name,
+                                    result.values,
+                                )]))?;
+                                Ok(result.path)
+                            })
+                            .transpose()
+                    })
+            } else {
+                graph.shortest_path(source, target, options)
+            }
+            .map_err(graph_error_to_py_err);
+            drop(graph);
             drop(graph_ref);
             result
         }?;

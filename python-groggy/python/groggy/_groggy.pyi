@@ -5244,10 +5244,18 @@ class Graph:
         """
         ...
 
-    def shortest_path(self, *args, **kwargs) -> Any:
-        """
-        Get shortest path - delegates to PyGraphAnalysis helper
-        """
+    def shortest_path(
+        self,
+        source: int,
+        target: int,
+        weight_attribute: Optional[str] = None,
+        inplace: Optional[bool] = None,
+        attr_name: Optional[str] = None,
+        *,
+        max_path_length: Optional[int] = None,
+        inplace_output: str = "order",
+    ) -> Optional[Subgraph]:
+        """Capture a shortest path; optionally attach order or cumulative weight."""
         ...
 
     def shortest_path_subgraph(self, *args, **kwargs) -> Any:

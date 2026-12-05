@@ -1,14 +1,9 @@
-//! Graph Traversal Algorithms - Efficient pathfinding and connectivity analysis.
+//! Read-only graph traversal, pathfinding and weak components.
 //!
-//! ARCHITECTURE ROLE:
-//! This module provides high-performance graph traversal algorithms that leverage
-//! the columnar storage and parallel processing capabilities of the graph system.
-//!
-//! DESIGN PHILOSOPHY:
-//! - Performance-first: Use columnar topology access and parallel processing
-//! - Memory-efficient: Reuse data structures and avoid unnecessary allocations
-//! - Modular: Each algorithm implements common traits for consistency
-//! - Configurable: Support filtering, early termination, and custom constraints
+//! Traversals use active GraphSpace membership and shared column predicates.
+//! Adjacency preparation and deterministic neighbor sorting have their own costs;
+//! accepted-node limits do not bound snapshot/preflight work. Execution is serial.
+//! TraversalConfig retains compatibility fields, not enforced resource limits.
 
 use crate::errors::{GraphError, GraphResult};
 use crate::query::query::{EdgeFilter, NodeFilter, QueryEngine};
@@ -17,7 +12,6 @@ use crate::storage::pool::GraphPool;
 use crate::types::{AttrName, EdgeId, NodeId};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
-// use rayon::prelude::*; // TODO: Re-enable when parallel traversal is implemented
 
 /// High-performance graph traversal engine
 ///
@@ -25,7 +19,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 /// - Execute BFS, DFS, and shortest path algorithms
 /// - Find connected components and analyze connectivity
 /// - Support filtered traversals and early termination
-/// - Provide parallel implementations for large graphs
+/// - Reuse native weak-component labels and Dijkstra state
 ///
 /// NOT RESPONSIBLE FOR:
 /// - Graph modification (read-only operations)
@@ -95,7 +89,7 @@ impl TraversalEngine {
         }
     }
 
-    /// Create traversal engine with custom configuration
+    /// Retain compatibility configuration; resource/performance fields are reserved.
     pub fn with_config(config: TraversalConfig) -> Self {
         Self {
             state_pool: TraversalStatePool::new(),
@@ -112,8 +106,8 @@ impl TraversalEngine {
 
     /// Breadth-First Search from a starting node
     ///
-    /// PERFORMANCE: O(V + E) with cached adjacency map - FAST!
-    /// FEATURES: Early termination, filtering, minimal overhead
+    /// Discover an ascending-neighbor BFS tree with accepted-node limits.
+    /// Snapshot/filter preparation and sorting precede the serial walk.
     pub fn bfs(
         &mut self,
         pool: &GraphPool,
@@ -295,8 +289,10 @@ impl TraversalEngine {
 
     /// Find shortest path between two nodes using Dijkstra's algorithm
     ///
-    /// PERFORMANCE: O((V + E) log V) with binary heap optimization
-    /// FEATURES: Supports edge weights, early termination at target
+    /// Whole-active-graph weight validation precedes search and trivial results.
+    /// Ordinary search uses a binary heap; binding hop limits use exact-hop
+    /// relaxation with O(L*E) work and O(L*V) predecessor entries, in addition
+    /// to adjacency preparation. Explored nonfinite sums reject.
     pub fn shortest_path(
         &mut self,
         pool: &GraphPool,
@@ -891,14 +887,17 @@ struct TraversalState {
     predecessors: HashMap<NodeId, (NodeId, EdgeId)>,
 }
 
-/// Configuration for traversal algorithms
+/// Compatibility configuration; these fields currently do not alter execution.
+///
+/// Traversals run serially, no memory budget is enforced, and statistics are
+/// collected regardless of track_performance. These are not resource guarantees.
 #[derive(Debug, Clone)]
 pub struct TraversalConfig {
-    /// Use parallel processing when nodes/edges exceed this threshold
+    /// Reserved parallel threshold; currently ignored.
     pub parallel_threshold: usize,
-    /// Maximum memory to use for state (bytes)
+    /// Reserved state-memory budget in bytes; currently ignored.
     pub max_memory: usize,
-    /// Enable performance tracking
+    /// Reserved statistics toggle; currently ignored.
     pub track_performance: bool,
 }
 
@@ -1027,6 +1026,62 @@ pub struct Path {
     pub metadata: PathMetadata,
 }
 
+/// Scalar node output to prepare from the selected shortest path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathNodeOutput {
+    /// Zero-based position from source to target.
+    Order,
+    /// Weight accumulated along the selected edge instances, starting at zero.
+    CumulativeWeight,
+}
+
+/// A selected path and owned node values prepared from the same graph state.
+#[derive(Debug, Clone)]
+pub struct PathNodeValues {
+    pub path: Path,
+    pub values: Vec<(NodeId, crate::AttrValue)>,
+}
+
+impl Path {
+    pub(crate) fn node_values(
+        &self,
+        output: PathNodeOutput,
+        mut edge_weight: impl FnMut(EdgeId) -> GraphResult<f64>,
+    ) -> GraphResult<Vec<(NodeId, crate::AttrValue)>> {
+        if self.nodes.is_empty() || self.edges.len() != self.nodes.len() - 1 {
+            return Err(GraphError::InvalidInput(
+                "Invalid path shape for node output".into(),
+            ));
+        }
+        let mut cumulative = 0.0;
+        self.nodes
+            .iter()
+            .enumerate()
+            .map(|(position, &node)| {
+                let value = match output {
+                    PathNodeOutput::Order => {
+                        crate::AttrValue::Int(i64::try_from(position).map_err(|_| {
+                            GraphError::InvalidInput("Path order exceeds i64".into())
+                        })?)
+                    }
+                    PathNodeOutput::CumulativeWeight => {
+                        if position > 0 {
+                            cumulative += edge_weight(self.edges[position - 1])?;
+                            if !cumulative.is_finite() {
+                                return Err(GraphError::InvalidInput(
+                                    "Cumulative path weight must remain finite".into(),
+                                ));
+                            }
+                        }
+                        crate::AttrValue::Float64(cumulative)
+                    }
+                };
+                Ok((node, value))
+            })
+            .collect()
+    }
+}
+
 /// Metadata about a path
 #[derive(Debug, Clone)]
 pub struct PathMetadata {
@@ -1120,38 +1175,3 @@ impl Default for TraversalEngine {
         Self::new()
     }
 }
-
-/*
-=== IMPLEMENTATION NOTES ===
-
-PERFORMANCE OPTIMIZATIONS:
-1. Columnar topology access for cache-friendly iteration
-2. Parallel processing for large graphs using Rayon
-3. State pooling to avoid allocations
-4. Early termination conditions
-5. Efficient data structures (BinaryHeap for Dijkstra)
-
-MEMORY EFFICIENCY:
-1. Reusable state objects
-2. In-place operations where possible
-3. Configurable memory limits
-4. Lazy evaluation for expensive operations
-
-ALGORITHM IMPLEMENTATIONS:
-1. BFS: Level-by-level with parallel processing per level
-2. DFS: Iterative to avoid stack overflow
-3. Shortest Path: Dijkstra with early termination
-4. Connected Components: Union-find approach with BFS
-
-EXTENSIBILITY:
-1. Common TraversalOptions for all algorithms
-2. Pluggable filtering during traversal
-3. Configurable performance vs memory trade-offs
-4. Statistics tracking for optimization
-
-INTEGRATION:
-1. Uses existing NodeFilter/EdgeFilter from query engine
-2. Leverages GraphSpace's columnar topology
-3. Compatible with GraphPool's attribute system
-4. Consistent error handling with rest of system
-*/

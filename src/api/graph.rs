@@ -1970,6 +1970,47 @@ impl Graph {
             .map_err(|e| e.into())
     }
 
+    /// Select a shortest path and prepare scalar node values from the same state.
+    ///
+    /// This is read-only. Callers may publish `values` with one bulk setter.
+    /// Cumulative weights use the exact selected edge instances and the same
+    /// missing-weight rule as the search; owned rows survive later mutations.
+    pub fn shortest_path_with_node_values(
+        &mut self,
+        start: NodeId,
+        end: NodeId,
+        options: crate::query::PathFindingOptions,
+        output: crate::query::PathNodeOutput,
+    ) -> Result<Option<crate::query::PathNodeValues>, GraphError> {
+        let weight_attribute = options.weight_attribute.clone();
+        let pool = self.pool.borrow();
+        let path = self
+            .traversal_engine
+            .shortest_path(&pool, &self.space, start, end, options)?;
+        path.map(|path| {
+            let values = path.node_values(output, |edge| {
+                let value = weight_attribute
+                    .as_ref()
+                    .and_then(|name| {
+                        self.space
+                            .get_edge_attr_index(edge, name)
+                            .map(|index| (name, index))
+                    })
+                    .map(|(name, index)| {
+                        pool.get_attr_by_index(name, index, false).ok_or_else(|| {
+                            GraphError::InvalidInput(format!(
+                                "Missing stored weight for edge {edge}"
+                            ))
+                        })
+                    })
+                    .transpose()?;
+                crate::query::weights::dijkstra_weight(value, edge)
+            })?;
+            Ok(crate::query::PathNodeValues { path, values })
+        })
+        .transpose()
+    }
+
     /// Find all simple paths between two nodes
     pub fn all_paths(
         &mut self,
