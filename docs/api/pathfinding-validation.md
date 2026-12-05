@@ -155,3 +155,24 @@ cost. Other option consumers retain separate certification requirements.
 These fixes do not complete all graph algorithms. Girvan–Newman has an explicit supported domain. Bounded Louvain/Leiden multilevel work is documented in [community modularity](community-modularity.md), with remaining limits made explicit. Other repaired algorithms have dedicated API documents; this does not certify every caller or input domain. Public Subgraph convenience helpers now have checked alternatives as described above; raw CSR buffer routines retain caller-supplied preconditions. Broader max-path/heuristic options, filters, cancellation, pinned view ownership, and algorithm-specific directed/weight definitions remain items 21/26/28/30. Algorithm persistence remains the legacy manual-grouping API, not a newly durable mutation boundary.
 
 Tests cover live/dead endpoints, invalid/missing/zero/compact weights, reverse traversal, parallel minima, tiny-cost improvements, output range rejection, and direct distances compared with an independent Floyd-Warshall fixture. Python tests exercise the same public graph entry points. NetworkX was not available in the current test environment; no external graph backend comparison is claimed by this slice.
+
+## Direct Rust component options
+
+`Graph::connected_components` and `TraversalEngine::connected_components_for_nodes`
+return complete weak components: stored edge orientation does not split membership.
+Use the captured `GraphView::connected_components(ComponentMode::Strong)` API when
+strong connectivity is required. The direct wrappers share the existing native
+component labeling kernel with captured reads.
+
+Node predicates run once over the selected active node column; edge predicates run
+once over the active edge column with the canonical query semantics. Only accepted
+edges with both endpoints in the filtered node selection contribute connectivity
+or appear in results. Parallel edge IDs and self-loops remain distinct facts;
+excluding all edges leaves isolated selected nodes. Explicit selections must have
+active, unique IDs. Roots are the smallest member IDs; nodes and edges are sorted,
+and components sort by descending size, then root ID.
+
+Supplied `max_depth`, `max_nodes` or `target_node` reject, even on an empty graph.
+Those controls define bounded traversals, not a complete component partition.
+Preparation and labeling use O(V+E) memory, with sorting costs for deterministic
+result identity. All calls are read-only. Tests: `tests/direct_component_options.rs`.
