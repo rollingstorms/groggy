@@ -4,13 +4,13 @@ use std::collections::BTreeSet;
 fn enumerate(
     edges: &[(usize, usize, usize)],
     directed: bool,
-    current: usize,
-    target: usize,
+    endpoints: (usize, usize),
     limit: usize,
     visited: &mut BTreeSet<usize>,
     path: &mut Vec<usize>,
     output: &mut BTreeSet<Vec<usize>>,
 ) {
+    let (current, target) = endpoints;
     if current == target {
         output.insert(path.clone());
         return;
@@ -29,7 +29,15 @@ fn enumerate(
         };
         if let Some(next) = next.filter(|node| !visited.contains(node)) {
             path.push(edge);
-            enumerate(edges, directed, next, target, limit, visited, path, output);
+            enumerate(
+                edges,
+                directed,
+                (next, target),
+                limit,
+                visited,
+                path,
+                output,
+            );
             path.pop();
         }
     }
@@ -86,8 +94,7 @@ fn iterative_enumeration_matches_independent_edge_path_sets() {
                         enumerate(
                             &edges,
                             kind == GraphType::Directed,
-                            source,
-                            target,
+                            (source, target),
                             limit.min(3),
                             &mut BTreeSet::new(),
                             &mut Vec::new(),
