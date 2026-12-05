@@ -1763,7 +1763,7 @@ impl PyGraph {
     }
 
     /// Get shortest path - delegates to PyGraphAnalysis helper
-    #[pyo3(signature = (source, target, weight_attribute = None, inplace = None, attr_name = None))]
+    #[pyo3(signature = (source, target, weight_attribute = None, inplace = None, attr_name = None, *, max_path_length = None))]
     fn shortest_path(
         &self,
         py: Python,
@@ -1772,9 +1772,10 @@ impl PyGraph {
         weight_attribute: Option<AttrName>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_path_length: Option<usize>,
     ) -> PyResult<PyObject> {
         let analysis_handler = PyGraphAnalysis::new(Py::new(py, self.clone())?)?;
-        analysis_handler.shortest_path(py, source, target, weight_attribute, inplace, attr_name)
+        analysis_handler.shortest_path(py, source, target, weight_attribute, inplace, attr_name, max_path_length)
     }
 
     /// BFS traversal - delegates to PyGraphAnalysis helper

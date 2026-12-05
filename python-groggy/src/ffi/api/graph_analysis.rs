@@ -242,12 +242,13 @@ impl PyGraphAnalysis {
         weight_attribute: Option<AttrName>,
         _inplace: Option<bool>,
         _attr_name: Option<String>,
+        max_path_length: Option<usize>,
     ) -> PyResult<PyObject> {
         // DELEGATION: Use core shortest_path implementation with proper options
         let path = {
             let options = groggy::query::PathFindingOptions {
                 weight_attribute,
-                max_path_length: None,
+                max_path_length,
                 heuristic: None,
             };
 

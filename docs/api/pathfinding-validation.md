@@ -201,3 +201,10 @@ finite hop constraint, not a latency or memory-budget promise. Explored distance
 overflow rejects instead of returning an infinite path, in both bounded and
 ordinary Dijkstra. Reads publish no mutation. Independent exhaustive simple-path
 checks: `tests/direct_path_options.rs`.
+
+Python exposes the same bound as the keyword-only
+`Graph.shortest_path(source, target, weight_attribute=None, *, max_path_length=None)`
+argument (existing compatibility arguments retain their positions). The result is
+an immutable path subgraph, or `None`; the Rust `Path` additionally retains ordered
+nodes/edges and total cost. Supplying a negative Python bound rejects during type
+translation. Captured path values remain readable after owner mutation.
