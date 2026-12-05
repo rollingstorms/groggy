@@ -17,10 +17,12 @@ the same production bytes (workflow head `52a0b6dc`).
 [Verified receipt](../benchmarks/component-path-options-ci-qualification-2026-12-04.json); publication skipped. The older 4b03b3b5 matrix passed all
 21 required jobs / 19 wheels and is recorded separately.
 
-This runtime is qualified; keep the evidence tied to its source. One owner question remains about
-shortest_path inplace output (order versus cumulative distance versus rejection).
-Without that answer, continue independent publication/frontend and property/schema/
-provenance work in the existing priorities; do not restart the finished finite
+This runtime is qualified; keep the evidence tied to its source. The owner chose
+zero-based shortest_path inplace order on 2026-12-05, with cumulative weight
+requested explicitly over the same chosen path and captured weights. Both Python
+outputs still need implementation; see the component/path closeout decision.
+Continue publication/frontend and property/schema/provenance work after that
+bounded output task; do not restart the finished finite
 option review. Wider reader/raw-history/CSR, alternate-plan, A14.1/A15 and scale
 parents remain open. Inventory: **218 checked / 50 open / 268 total**, 41 release
 rows and nine deferred. No new stable row; no tag or publication.
