@@ -4,7 +4,8 @@
 [Completed component](manual-creation-closeout-2026-12-05.md) records source
 1765e7f8, **1,785 Rust / 4,405 Python / 315 examples**, strict Clippy,
 serial recovery, exact source/wheel checks and initial/final timing controls.
-Final-source platform qualification is pending. Inventory remains **218 checked /
+[Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
+19 wheels; the verified receipt is in the closeout. Inventory remains **218 checked /
 50 open**; no broader parent closeout.
 
 **Path outputs and scalar compatibility — 2026-12-05:**

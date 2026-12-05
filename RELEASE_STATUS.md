@@ -17,7 +17,9 @@ Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 [Local receipt](notes/benchmarks/manual-creation-local-qualification-2026-12-05.json).
 Initial/final bounded timings are retained; final ratios span 0.90–1.15x.
-Final-source platform qualification is pending. Expanded scope remains
+[Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
+19 wheels / 500 production-source comparisons.
+[Verified receipt](notes/benchmarks/manual-creation-ci-qualification-2026-12-05.json); publication skipped. Expanded scope remains
 **218 checked / 50 open**; no tag or publication.
 
 ## Path output and scalar builder compatibility — 2026-12-05

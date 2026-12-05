@@ -14,7 +14,7 @@ rows; no blanket mutation-parent closeout. Inventory remains **218 checked /
 - [x] Preserve failed-input state, columns and allocation high-water marks.
 - [x] Skip unused change-key membership work when no explicit timestamp overrides exist.
 - [x] Final combined-source qualification and matched timing controls.
-- [ ] Final-source platform qualification.
+- [x] Final-source platform qualification.
 
 ## Implementation
 
@@ -86,13 +86,25 @@ Final ratios span **0.90–1.15x**, with improved node controls and mixed edge
 controls. The machine was otherwise unisolated; this does not establish a
 universal speedup/no-regression or a production budget. Publishing/explicit-clock
 performance and allocation peaks are outside these manual controls.
-Final-source platform qualification is pending.
-No per-entity FFI loop or new persistent cache is introduced. Row preparation is
-linear in supplied rows/properties; default-clock membership scratch is skipped.
+[Final-source platform run 47527530459](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all **21 required jobs /
+19 wheels**, source rebuild and **500 production-source comparisons**. Workflow
+head 676306f8 has identical production bytes to 1765e7f8.
+[Verified CI receipt](../benchmarks/manual-creation-ci-qualification-2026-12-05.json). Only Linux CPython 3.12 runs the
+maintained full Python/docs suites; other wheels run ownership/application gates.
+Publication is skipped.
+No per-entity FFI loop or new persistent cache is introduced. Lowering scans
+supplied rows/properties; shared preparation also sorts property names and checks
+target/value domains. Default-clock membership scratch is skipped.
 Explicit overrides retain their existing membership preparation. These are
 bounded public bulk-call timings, not allocator/RSS or universal speed claims.
 
 ## Remaining existing work
+
+The prepared storage executor still calls checked edge insertion after batch
+preparation. The final edge controls include that repeated endpoint validation
+alongside other preparation/translation costs; no isolated cause or universal
+regression is inferred from the timings. Trusted storage-insertion consolidation
+is a possible follow-up within the existing AR3/32.2 scope.
 
 Native plain/manual and other legacy mutation routes, broader alternate/custom
 execution, property/schema/provenance contracts and A14.1/A15 decisions remain

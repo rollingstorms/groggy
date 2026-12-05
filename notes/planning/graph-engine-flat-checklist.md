@@ -8,7 +8,8 @@ finished implementation slices.
 Latest completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
-Final-source platform qualification is pending. Initial/final costs are recorded;
+[Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
+19 wheels / 500 source comparisons; its verified receipt is in the closeout. Initial/final costs are recorded;
 final bounded manual bulk-call ratios are 0.90–1.15x. No broad parent is closed.
 
 Preceding completed slices: [path output and scalar builder compatibility](path-output-scalar-closeout-2026-12-05.md).

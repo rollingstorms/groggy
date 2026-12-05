@@ -8,8 +8,10 @@ membership work. [Finished component, timing controls and open work](manual-crea
 Combined local gates pass **1,785 Rust / 4,405 packaged Python / 315 examples**,
 strict Clippy, serial recovery and all **500 source / 62 packaged-file** checks.
 [Local receipt](../benchmarks/manual-creation-local-qualification-2026-12-05.json).
-Final-source platform qualification is pending; the preceding source 72e28be5
-already passed its own 21-job/19-wheel matrix. Initial measured cost increases
+[Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
+19 wheels / 500 source comparisons, at source-equivalent workflow head 676306f8.
+[Verified receipt](../benchmarks/manual-creation-ci-qualification-2026-12-05.json); publication skipped. The preceding
+source 72e28be5 passed its own separately retained matrix. Initial measured cost increases
 and final opposite-order controls are retained; final ratios span 0.90–1.15x.
 Inventory remains **218 checked / 50 open / 268 total**. Broader publication,
 property/schema/provenance and A14.1/A15 work remains in the existing priorities.
