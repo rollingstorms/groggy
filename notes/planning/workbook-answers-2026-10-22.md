@@ -5,6 +5,25 @@ explicit clarification replies in this chat. Accepted directions authorize futur
 implementation; they do not claim that the code already implements them. Only
 answered questions change status. Unanswered or qualified choices remain visible.
 
+## Owner answer — shortest-path output, 2026-12-05
+
+The owner chose path order and asked for explicit cumulative weight. Default
+inplace shortest-path output is therefore integer zero-based order from source
+to target. Explicit cumulative output starts at 0.0 and accumulates the weights
+of the exact selected edge instances from the same source state. Search still
+uses the requested weight attribute and hop constraint.
+
+Implemented in **4d5bffe5**: Python inplace_output selects order or
+cumulative_weight; default property names are path_order and
+path_cumulative_weight, with attr_name overrides. The complete selected column
+uses one bulk setter under the owner's publication mode. Earlier views stay
+immutable and errors/no path publish nothing. Native preparation returns owned
+rows without publication. [Contracts and qualification](path-output-scalar-closeout-2026-12-05.md).
+
+A14.1 naming and A15 workload/service budgets remain open pending their own
+answers. Runtime scalar arithmetic in 72e28be5 is a compatibility repair using
+existing native rules; it does not settle those policies.
+
 ## Release scope clarification — 2026-11-14
 
 Graphiti integration will not be part of the Groggy core package. The owner

@@ -1,13 +1,24 @@
 # Groggy open questions appendix - 2026-10-20
 
+## Owner answer — path output, 2026-12-05
+
+The owner selected zero-based path order by default, with cumulative weight
+available explicitly for the same chosen path. Implemented by 4d5bffe5 through
+native same-state preparation and one bulk attachment; see
+[recorded decision](workbook-answers-2026-10-22.md#owner-answer--shortest-path-output-2026-12-05)
+and [qualification](path-output-scalar-closeout-2026-12-05.md). A14.1 naming and
+A15 workload/service targets remain open.
+
+
 ## Owner answer — child topology scope, 2026-12-02
 
 The owner explicitly accepted: each working child contains its original surviving
 members plus its own newly created entities; sibling creations stay outside it.
 Earlier returned views remain immutable. If an earlier child removes an entity
 required by a later child, fail the whole atomic operation. This settles the
-selection policy for 09.4b.2 / 30.1 / AR7.8, without claiming implementation; the
-current child-topology guard remains until canonical staging/recovery is complete.
+selection policy for 09.4b.2 / 30.1 / AR7.8. Its supported canonical
+implementation is now complete in [working child topology](working-child-topology-2026-12-03.md);
+remaining alternate/custom routes retain their explicit guards.
 See [the recorded answer](standalone-durable-sampler-2026-12-02.md#owner-decision-for-the-next-topology-slice).
 
 
