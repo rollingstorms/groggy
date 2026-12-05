@@ -520,7 +520,8 @@ impl TraversalEngine {
         }))
     }
 
-    /// Find all simple paths between two nodes (up to maximum length)
+    /// Find all simple edge-instance paths with at most `max_length` edges.
+    /// The zero-edge path is valid when start equals end. Uses heap DFS frames.
     ///
     /// WARNING: Can be expensive for large graphs or long paths
     pub fn all_paths(
@@ -539,22 +540,45 @@ impl TraversalEngine {
         }
         let start_time = std::time::Instant::now();
 
+        let adjacency = space.snapshot(pool).3;
+        let max_length = max_length.min(space.node_count().saturating_sub(1));
         let mut all_paths = Vec::new();
-        let mut current_path = Vec::new();
-        let mut current_edges = Vec::new();
-        let mut visited = HashSet::new();
-
-        self.find_all_paths_recursive(
-            pool,
-            space,
-            start,
-            end,
-            max_length,
-            &mut current_path,
-            &mut current_edges,
-            &mut visited,
-            &mut all_paths,
-        )?;
+        let mut path_nodes = vec![start];
+        let mut path_edges = Vec::new();
+        let mut visited = HashSet::from([start]);
+        // One heap frame per current path node, storing the next adjacency row
+        // position. Each edge instance gets its own branch, including parallels.
+        let mut positions = vec![0];
+        while let Some(position) = positions.last_mut() {
+            let node = path_nodes[path_nodes.len() - 1];
+            if node == end {
+                all_paths.push(Path {
+                    nodes: path_nodes.clone(),
+                    edges: path_edges.clone(),
+                    total_weight: path_edges.len() as f64,
+                    metadata: PathMetadata {
+                        algorithm: "all_paths".into(),
+                        is_simple: true,
+                        length: path_edges.len(),
+                    },
+                });
+            } else if path_edges.len() < max_length {
+                let row = adjacency.get(&node).map_or(&[][..], Vec::as_slice);
+                if let Some(&(neighbor, edge)) = row.get(*position) {
+                    *position += 1;
+                    if visited.insert(neighbor) {
+                        path_nodes.push(neighbor);
+                        path_edges.push(edge);
+                        positions.push(0);
+                    }
+                    continue;
+                }
+            }
+            positions.pop();
+            visited.remove(&node);
+            path_nodes.pop();
+            path_edges.pop();
+        }
 
         let duration = start_time.elapsed();
         self.stats
@@ -780,60 +804,6 @@ impl TraversalEngine {
                 length: path_length,
             },
         })
-    }
-
-    /// Recursive helper for finding all paths
-    fn find_all_paths_recursive(
-        &mut self,
-        pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
-        current: NodeId,
-        target: NodeId,
-        max_length: usize,
-        path: &mut Vec<NodeId>,
-        path_edges: &mut Vec<EdgeId>,
-        visited: &mut HashSet<NodeId>,
-        all_paths: &mut Vec<Path>,
-    ) -> GraphResult<()> {
-        if path.len() >= max_length {
-            return Ok(());
-        }
-
-        path.push(current);
-        visited.insert(current);
-
-        if current == target {
-            // Found a path - convert to Path structure
-            let total_weight = path_edges.len() as f64;
-
-            all_paths.push(Path {
-                nodes: path.clone(),
-                edges: path_edges.clone(),
-                total_weight,
-                metadata: PathMetadata {
-                    algorithm: "all_paths".to_string(),
-                    is_simple: true,
-                    length: path.len() - 1,
-                },
-            });
-        } else {
-            // The snapshot adjacency applies the graph's direction policy.
-            let (_, _, _, neighbors) = space.snapshot(pool);
-            for &(neighbor, edge_id) in neighbors.get(&current).into_iter().flatten() {
-                if !visited.contains(&neighbor) {
-                    path_edges.push(edge_id);
-                    self.find_all_paths_recursive(
-                        pool, space, neighbor, target, max_length, path, path_edges, visited,
-                        all_paths,
-                    )?;
-                    path_edges.pop();
-                }
-            }
-        }
-
-        path.pop();
-        visited.remove(&current);
-        Ok(())
     }
 
     /// Get traversal statistics

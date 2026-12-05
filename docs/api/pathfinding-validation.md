@@ -208,3 +208,22 @@ argument (existing compatibility arguments retain their positions). The result i
 an immutable path subgraph, or `None`; the Rust `Path` additionally retains ordered
 nodes/edges and total cost. Supplying a negative Python bound rejects during type
 translation. Captured path values remain readable after owner mutation.
+
+## Direct Rust simple-path enumeration
+
+`Graph::all_paths(start, end, max_length)` uses an inclusive **edge-count** bound,
+matching `Path.metadata.length` and the shortest-path hop option. Earlier code
+counted nodes before accepting the target, incorrectly excluding paths exactly at
+the limit and the zero-edge start-equals-end path. This is a boundary correction.
+
+The implementation captures adjacency once and uses heap DFS frames instead of
+native recursion. Each returned path is node-simple, retains exact parallel-edge
+IDs and follows the graph's directed/undirected policy. `total_weight` is the
+unit-weight edge count; this API does not accept a weight property. A large bound
+is capped at V-1, and unknown/deactivated endpoints still reject before work.
+
+The number of simple paths can be exponential. Heap traversal avoids call-stack
+failure on long chains, but collecting every result is not a bounded-memory or
+large-graph throughput guarantee. Tests compare all returned edge sequences with
+an independent recursive enumerator on tiny multigraphs and check a 10,000-node
+single chain (`tests/direct_all_paths.rs`).
