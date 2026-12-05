@@ -18,7 +18,8 @@ Python exposes traversal budgets/targets and path bounds. Final production
 source **33f87541** passes **1,778 Rust / 4,299 Python / 313 examples**, strict
 Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
 [Local receipt](notes/benchmarks/component-path-options-local-qualification-2026-12-04.json).
-Final platform qualification is pending. Initial component cost increases and
+[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450) is in progress with identical production bytes
+at workflow head `52a0b6dc`. Initial component cost increases and
 final bounded controls remain recorded; no universal speed or scale claim.
 The legacy Python path inplace output choice remains open. Expanded scope is
 unfinished: **218 checked / 50 open**. No tag or package publication.

@@ -85,8 +85,9 @@ isort and Python 3.8 syntax checks. No pre-commit tool/config is installed.
 - [Wheel/artifact receipt](../benchmarks/component-path-options-wheel-qualification-2026-12-04.json).
 - [Every timing sample and input/executable pin](../benchmarks/component-path-options-performance-2026-12-04.json).
 
-Final platform qualification will be recorded separately. Manual qualification
-skips package publication. Earlier source 4b03b3b5 passed its own complete matrix;
+[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450) is in progress at workflow
+head `52a0b6dc`, with the same 500 production-source bytes as `33f87541`. The verified
+receipt will be recorded after completion. Manual qualification skips package publication. Earlier source 4b03b3b5 passed its own complete matrix;
 that pass does not qualify this combined source.
 
 ## Timing follow-up and costs
