@@ -176,3 +176,28 @@ Supplied `max_depth`, `max_nodes` or `target_node` reject, even on an empty grap
 Those controls define bounded traversals, not a complete component partition.
 Preparation and labeling use O(V+E) memory, with sorting costs for deterministic
 result identity. All calls are read-only. Tests: `tests/direct_component_options.rs`.
+
+## Direct Rust shortest-path options
+
+`PathFindingOptions.max_path_length` is an inclusive bound on the number of edge
+instances, not nodes or total weight. The result minimizes cost among paths within
+that bound. Zero allows only the trivial start-equals-end path; an unreachable or
+over-budget goal returns `None`. Source/target and whole-active-graph weight
+validation still run before trivial results. Any supplied `heuristic` rejects;
+use checked A* for heuristic search.
+
+A binding hop limit uses exact-hop relaxation layers, keeping a costlier short
+prefix when a cheaper long prefix cannot reach the goal within budget. Equal-cost
+end results retain the shortest hop count; equal-cost paths with the same length
+have no canonical tie promise. Original edge-instance IDs, f64 costs, reverse
+undirected traversal, compact numeric weights, missing-as-one and removed-edge
+exclusion are preserved. A limit of V-1 or greater uses ordinary Dijkstra because
+nonnegative shortest paths have a simple representative. Extremely large limits
+do not allocate by the supplied integer.
+
+For a binding limit L, worst-case work is O(L*E) and predecessor storage O(L*V),
+in addition to selected-weight validation and adjacency preparation. This is a
+finite hop constraint, not a latency or memory-budget promise. Explored distance
+overflow rejects instead of returning an infinite path, in both bounded and
+ordinary Dijkstra. Reads publish no mutation. Independent exhaustive simple-path
+checks: `tests/direct_path_options.rs`.

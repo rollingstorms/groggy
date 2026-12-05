@@ -311,6 +311,12 @@ impl TraversalEngine {
         if !space.contains_node(end) {
             return Err(GraphError::node_not_found(end, "traverse to end"));
         }
+        if options.heuristic.is_some() {
+            return Err(GraphError::InvalidInput(
+                "Direct shortest_path does not support a heuristic; use the checked A* algorithm"
+                    .into(),
+            ));
+        }
         // Validate the whole selected weighted graph before early target exit.
         let mut weights = HashMap::new();
         if let Some(name) = &options.weight_attribute {
@@ -340,6 +346,21 @@ impl TraversalEngine {
             }
         }
         let start_time = std::time::Instant::now();
+        // Nonnegative shortest paths have a simple representative, so a bound
+        // of V-1 or more imposes no additional constraint on the ordinary search.
+        if let Some(limit) = options
+            .max_path_length
+            .filter(|&limit| limit < space.node_count().saturating_sub(1))
+        {
+            let neighbors = space.snapshot(pool).3;
+            let result = Self::bounded_shortest_path(&neighbors, &weights, start, end, limit)?;
+            self.stats.record_traversal(
+                "shortest_path".into(),
+                result.as_ref().map_or(0, |path| path.nodes.len()),
+                start_time.elapsed(),
+            );
+            return Ok(result);
+        }
 
         let mut state = self.state_pool.get_state();
         state.distances.clear();
@@ -397,6 +418,12 @@ impl TraversalEngine {
                 // Calculate edge weight
                 let edge_weight = weights.get(&edge_id).copied().unwrap_or(1.0);
                 let new_distance = distance + edge_weight;
+                if !new_distance.is_finite() {
+                    self.state_pool.return_state(state);
+                    return Err(GraphError::InvalidInput(
+                        "Shortest path distance must remain finite".into(),
+                    ));
+                }
 
                 // Update if we found a shorter path
                 if !state.distances.contains_key(&neighbor)
@@ -419,6 +446,78 @@ impl TraversalEngine {
             .record_traversal("shortest_path".to_string(), 0, duration);
 
         Ok(None)
+    }
+
+    /// Minimum finite cost with at most `limit` edges. A layer retains the best
+    /// cost for each exact hop count; a cheap long prefix cannot erase a costlier
+    /// short prefix. Equal-cost end results keep the earlier (shorter) path.
+    fn bounded_shortest_path(
+        neighbors: &HashMap<NodeId, Vec<(NodeId, EdgeId)>>,
+        weights: &HashMap<EdgeId, f64>,
+        start: NodeId,
+        end: NodeId,
+        limit: usize,
+    ) -> GraphResult<Option<Path>> {
+        let mut current = HashMap::from([(start, 0.0_f64)]);
+        let mut predecessors = HashMap::new();
+        let mut best = (start == end).then_some((0.0, 0));
+        for hops in 1..=limit {
+            if best.is_some_and(|(cost, _)| cost == 0.0) {
+                break;
+            }
+            let mut next = HashMap::new();
+            for (&node, &distance) in &current {
+                for &(neighbor, edge) in neighbors.get(&node).into_iter().flatten() {
+                    let candidate = distance + weights.get(&edge).copied().unwrap_or(1.0);
+                    if !candidate.is_finite() {
+                        return Err(GraphError::InvalidInput(
+                            "Shortest path distance must remain finite".into(),
+                        ));
+                    }
+                    if next.get(&neighbor).is_none_or(|&old| candidate < old) {
+                        next.insert(neighbor, candidate);
+                        predecessors.insert((neighbor, hops), (node, edge));
+                    }
+                }
+            }
+            if let Some(&cost) = next.get(&end) {
+                if best.is_none_or(|(old, _)| cost < old) {
+                    best = Some((cost, hops));
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            current = next;
+        }
+        let Some((total_weight, mut hops)) = best else {
+            return Ok(None);
+        };
+        let length = hops;
+        let mut nodes = vec![end];
+        let mut edges = Vec::with_capacity(hops);
+        let mut node = end;
+        while hops > 0 {
+            let &(previous, edge) = predecessors.get(&(node, hops)).ok_or_else(|| {
+                GraphError::InvalidInput("Missing bounded path predecessor".into())
+            })?;
+            nodes.push(previous);
+            edges.push(edge);
+            node = previous;
+            hops -= 1;
+        }
+        nodes.reverse();
+        edges.reverse();
+        Ok(Some(Path {
+            nodes,
+            edges,
+            total_weight,
+            metadata: PathMetadata {
+                algorithm: "shortest_path".into(),
+                is_simple: true,
+                length,
+            },
+        }))
     }
 
     /// Find all simple paths between two nodes (up to maximum length)
@@ -875,9 +974,9 @@ impl Default for TraversalOptions {
 pub struct PathFindingOptions {
     /// Attribute name to use as edge weight
     pub weight_attribute: Option<AttrName>,
-    /// Maximum path length to consider
+    /// Maximum number of edge instances in the minimum-cost path (zero is valid).
     pub max_path_length: Option<usize>,
-    /// Heuristic function for A* (future)
+    /// Reserved for A*; any supplied value rejects in direct shortest_path.
     pub heuristic: Option<String>,
 }
 
