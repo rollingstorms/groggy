@@ -512,41 +512,45 @@ impl GraphBatch {
         }
 
         let mut available = HashSet::new();
-        available.extend((next_node_id..node_end).map(ChangeKey::NodeAdded));
-        available.extend(removed_nodes.iter().copied().map(ChangeKey::NodeRemoved));
-        available.extend((next_edge_id..edge_end).map(ChangeKey::EdgeAdded));
-        available.extend(removed_edges.iter().copied().map(ChangeKey::EdgeRemoved));
-        for (name, values) in &node_attrs {
+        // Only explicit overrides consult this membership set. Default-clock
+        // batches need no cloned ChangeKeys or per-operation timestamp scratch.
+        if !self.change_times.is_empty() {
+            available.extend((next_node_id..node_end).map(ChangeKey::NodeAdded));
+            available.extend(removed_nodes.iter().copied().map(ChangeKey::NodeRemoved));
+            available.extend((next_edge_id..edge_end).map(ChangeKey::EdgeAdded));
+            available.extend(removed_edges.iter().copied().map(ChangeKey::EdgeRemoved));
+            for (name, values) in &node_attrs {
+                available.extend(
+                    values
+                        .iter()
+                        .map(|(id, _)| ChangeKey::NodeAttribute(*id, name.clone())),
+                );
+            }
+            for (name, values) in &edge_attrs {
+                available.extend(
+                    values
+                        .iter()
+                        .map(|(id, _)| ChangeKey::EdgeAttribute(*id, name.clone())),
+                );
+            }
+            for (name, ids) in &unset_node_attrs {
+                available.extend(
+                    ids.iter()
+                        .map(|id| ChangeKey::NodeAttribute(*id, name.clone())),
+                );
+            }
+            for (name, ids) in &unset_edge_attrs {
+                available.extend(
+                    ids.iter()
+                        .map(|id| ChangeKey::EdgeAttribute(*id, name.clone())),
+                );
+            }
             available.extend(
-                values
+                endpoint_changes
                     .iter()
-                    .map(|(id, _)| ChangeKey::NodeAttribute(*id, name.clone())),
+                    .map(|c| ChangeKey::EdgeEndpoints(c.edge_id)),
             );
         }
-        for (name, values) in &edge_attrs {
-            available.extend(
-                values
-                    .iter()
-                    .map(|(id, _)| ChangeKey::EdgeAttribute(*id, name.clone())),
-            );
-        }
-        for (name, ids) in &unset_node_attrs {
-            available.extend(
-                ids.iter()
-                    .map(|id| ChangeKey::NodeAttribute(*id, name.clone())),
-            );
-        }
-        for (name, ids) in &unset_edge_attrs {
-            available.extend(
-                ids.iter()
-                    .map(|id| ChangeKey::EdgeAttribute(*id, name.clone())),
-            );
-        }
-        available.extend(
-            endpoint_changes
-                .iter()
-                .map(|c| ChangeKey::EdgeEndpoints(c.edge_id)),
-        );
         let mut change_times = BTreeMap::new();
         for (position, (target, at)) in self.change_times.into_iter().enumerate() {
             let key = match target {
