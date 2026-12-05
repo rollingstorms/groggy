@@ -8,7 +8,8 @@ finished implementation slices.
 Latest completed slice: [component/path options and Python reader bindings](component-path-options-closeout-2026-12-04.md).
 Source `33f87541` passes **1,778 Rust / 4,299 packaged Python / 313 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
-Final platform qualification is pending; bounded component timing controls retain
+Final platform qualification passes all 21 required jobs / 19 wheels / 500 source
+comparisons; bounded component timing controls retain
 all samples and the initial cost increase. The preceding traversal source passed
 all 21 required jobs / 19 wheels. Wider reader/ID/raw-history/CSR domains and the
 Python path-output choice remain in their existing parents; this finite option
@@ -54,7 +55,7 @@ currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
-| 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct BFS/DFS and component-node predicate repairs are complete; continue remaining option/reader domains. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
+| 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and A14.1 naming/cache policy remain. |
 | 3 | Remaining property/value-change and schema-evolution contracts. | 07.3, 07.4, 08.3 | Preserve f64 defaults, immutable group revisions and the recorded owner answers; verify remaining value/storage paths. |
 | 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |

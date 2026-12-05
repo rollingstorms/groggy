@@ -11,11 +11,13 @@ arrays and Python budgets/targets are implemented and committed.
 Combined gates pass **1,778 Rust / 4,299 Python / 313 examples**, strict Clippy,
 serial recovery and **500 source / 62 packaged-file** checks.
 [Local receipt](../benchmarks/component-path-options-local-qualification-2026-12-04.json).
-[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450) is in progress at the same production bytes
-(workflow head `52a0b6dc`). The older 4b03b3b5 matrix passed all
+[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450)
+passed all 21 required jobs / 19 wheels / 500 production-source comparisons at
+the same production bytes (workflow head `52a0b6dc`).
+[Verified receipt](../benchmarks/component-path-options-ci-qualification-2026-12-04.json); publication skipped. The older 4b03b3b5 matrix passed all
 21 required jobs / 19 wheels and is recorded separately.
 
-Keep this runtime fixed for qualification. One owner question remains about
+This runtime is qualified; keep the evidence tied to its source. One owner question remains about
 shortest_path inplace output (order versus cumulative distance versus rejection).
 Without that answer, continue independent publication/frontend and property/schema/
 provenance work in the existing priorities; do not restart the finished finite

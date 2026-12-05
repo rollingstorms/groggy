@@ -146,6 +146,7 @@ stable checklist rows are needed.
    Existing checked A* is a separate implemented API; its evidence does not imply
    that the direct Dijkstra wrapper honors a heuristic string.
 
-These are acceptance boundaries for the next slice, not completed tests or a
-claim that all algorithm/reader domains have been audited. Reuse native core
-logic and preserve the existing thin FFI and bulk-publication boundaries.
+These were the acceptance boundaries for the next slice. The linked closeout
+records their implemented native contracts, focused tests and qualification;
+broader algorithm/reader domains remain open. The shared native core, thin FFI
+and bulk-publication boundaries are preserved.

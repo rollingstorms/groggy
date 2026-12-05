@@ -6,7 +6,8 @@ native weak components and compact/sparse indexing, honors path hop bounds,
 uses heap simple-path frames and validates Python reader arrays/budgets/targets.
 Source `33f87541` passes **1,778 Rust / 4,299 Python / 313 examples**, strict
 Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
-Final platform qualification is pending. Timing controls preserve the initial
+Final platform qualification passes all 21 required jobs / 19 wheels / 500 source
+comparisons; the verified receipt is in the closeout. Timing controls preserve the initial
 cost increase and final samples. Inventory remains **218 checked / 50 open**;
 the legacy path-output choice and broader parent domains remain open.
 

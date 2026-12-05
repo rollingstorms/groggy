@@ -15,7 +15,7 @@ the contracts below; broader reader/algorithm certification remains open.
 - [x] Python path bounds and BFS/DFS budgets/targets; empty inplace output is a no-op.
 - [x] Complete integer-ID array translation before bulk neighbor reads.
 - [x] Combined local qualification and bounded timing controls.
-- [ ] Final-source platform qualification.
+- [x] Final-source platform qualification.
 
 ## Implementation and contracts
 
@@ -85,9 +85,13 @@ isort and Python 3.8 syntax checks. No pre-commit tool/config is installed.
 - [Wheel/artifact receipt](../benchmarks/component-path-options-wheel-qualification-2026-12-04.json).
 - [Every timing sample and input/executable pin](../benchmarks/component-path-options-performance-2026-12-04.json).
 
-[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450) is in progress at workflow
-head `52a0b6dc`, with the same 500 production-source bytes as `33f87541`. The verified
-receipt will be recorded after completion. Manual qualification skips package publication. Earlier source 4b03b3b5 passed its own complete matrix;
+[Platform run 47475873450](https://github.com/rollingstorms/groggy/actions/runs/47475873450)
+passed **all 21 required jobs / 19 wheel combinations**, the extracted-source
+rebuild and all **500 production-source** comparisons at workflow head `52a0b6dc`,
+with identical production bytes to `33f87541`.
+[Verified CI receipt](../benchmarks/component-path-options-ci-qualification-2026-12-04.json).
+Only Linux CPython 3.12 runs the maintained full Python suite and examples; the
+other wheel jobs exercise their application/ownership gates. Publication was skipped. Earlier source 4b03b3b5 passed its own complete matrix;
 that pass does not qualify this combined source.
 
 ## Timing follow-up and costs
@@ -127,7 +131,9 @@ inferred from elapsed time; this is separate from the completed read/bound slice
 
 Raw pool/history/CSR preconditions, wider reader/ID adapter domains, alternate
 frontend/publication compatibility, A14.1/A15 and broader algorithm/scale gates
-remain in their existing rows. Do not restart this finite option inventory unless
+remain in their existing rows. Release documentation row 34.2 also retains cleanup
+of legacy traversal Rustdoc claims about parallel execution, memory budgets and
+linear-time traversal; the implemented cost/constraint boundaries are stated here. Do not restart this finite option inventory unless
 a new concrete case appears. Resolve the path-output choice when answered, then
 continue the existing publication/frontend and property/schema/provenance
 priorities. Fixed inventory: **218 checked / 50 open / 268 total**, with **41**
