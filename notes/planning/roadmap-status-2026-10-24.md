@@ -6,7 +6,8 @@ reproduced direct BFS/DFS cases, shares native predicates/scalar attachment and
 filters component-node columns once. Source `4b03b3b5` passes **1,765 Rust /
 4,277 packaged Python / 313 examples**, strict Clippy, serial recovery and
 **500 source / 62 packaged-file** comparisons. Bounded direct-call costs are
-recorded; final platform qualification is separate. Fixed inventory remains
+recorded. Final platform qualification passes all 21 required jobs / 19 wheels;
+its verified receipt is in the closeout. Fixed inventory remains
 **218 checked / 50 open / 268 total**; no broader parent closeout.
 
 **Captured legacy path helpers — 2026-12-03:**

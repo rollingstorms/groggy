@@ -11,7 +11,7 @@ Completes the four reproduced cases within existing 01.2 / 02.2 / 03.2 / 09.4b.2
 - [x] One column-oriented component-node predicate pass with explicit input validation.
 - [x] Seven native regressions and six Python parameter cases.
 - [x] Final-source local qualification and measured timing receipt.
-- [ ] Final-source platform qualification.
+- [x] Final-source platform qualification.
 
 ## Implemented at e8406397
 
@@ -69,8 +69,10 @@ strict all-target Clippy, formatting, serial recovery and all **500 source / 62
 packaged-file** comparisons. [Final local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json)
 and [final wheel receipt](../benchmarks/direct-traversal-borrowed-wheel-qualification-2026-12-04.json).
 [Final-source platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
-is in progress at identical production bytes (workflow head `7c368e9c`); no final
-platform pass yet. [Final matched controls and every sample](../benchmarks/direct-traversal-borrowed-performance-2026-12-04.json)
+passed all **21 required jobs / 19 wheels**, the extracted-source rebuild and
+all **500 production-source** comparisons at identical production bytes (workflow
+head `7c368e9c`). [Verified CI receipt](../benchmarks/direct-traversal-borrowed-ci-qualification-2026-12-04.json).
+Publication was skipped; only Linux CPython 3.12 runs the maintained full Python suite. [Final matched controls and every sample](../benchmarks/direct-traversal-borrowed-performance-2026-12-04.json)
 compare qualified baseline 135d48c2 with final 4b03b3b5. Two sweeps with opposite
 artifact order give public-call median ratios **0.87–1.04x** across 1k/10k directed
 chains/stars. Fresh manual owners, process warmups, graph setup/assertions excluded;

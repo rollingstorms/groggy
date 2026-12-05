@@ -8,7 +8,8 @@ finished implementation slices.
 Latest completed slice: [direct traversal compatibility](direct-traversal-closeout-2026-12-04.md).
 Source `4b03b3b5` passes **1,765 Rust / 4,277 packaged Python / 313 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
-Final platform and bounded direct-call timing evidence follow separately.
+Final platform qualification passes all 21 required jobs / 19 wheels; the verified
+receipt and bounded direct-call timing evidence are in the closeout.
 The earlier path-helper platform run passed all 21 jobs / 19 wheels; its receipt
 is linked in that component's closeout. Remaining concrete work includes component
 edge-filter/unsupported-option behavior and wider reader/domain certification.

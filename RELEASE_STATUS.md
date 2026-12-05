@@ -18,7 +18,9 @@ Source **4b03b3b5** passes **1,765 Rust / 4,277 packaged Python / 313 examples**
 strict Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
 [Local receipt](notes/benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json).
 [Final platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
-is in progress at identical production bytes. Bounded direct-call timings and their
+passed all 21 required jobs / 19 wheels / 500 production-source comparisons.
+[Verified receipt](notes/benchmarks/direct-traversal-borrowed-ci-qualification-2026-12-04.json).
+Bounded direct-call timings and their
 limits are in the closeout. No publication;
 expanded release remains unfinished, with **218 checked / 50 open**.
 

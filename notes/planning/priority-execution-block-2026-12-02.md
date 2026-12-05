@@ -12,7 +12,9 @@ Local gates pass **1,765 Rust / 4,277 packaged Python / 313 examples**, strict
 Clippy, serial crash recovery and all **500 source / 62 packaged-file** checks.
 [Local receipt](../benchmarks/direct-traversal-borrowed-local-qualification-2026-12-04.json).
 [Final platform run 47374861179](https://github.com/rollingstorms/groggy/actions/runs/47374861179)
-is in progress; bounded direct-call timings and limits are in the closeout. Existing native
+passed all 21 required jobs / 19 wheels / 500 production-source comparisons.
+[Verified receipt](../benchmarks/direct-traversal-borrowed-ci-qualification-2026-12-04.json);
+publication skipped. Bounded direct-call timings and limits are in the closeout. Existing native
 child/provisional topology remains complete. Next bounded candidates are component
 edge filters / unsupported option handling and wider source/domain certification.
 Fixed inventory: **218 checked / 50 open / 268 total**, 41 release rows and nine deferred.
@@ -32,7 +34,8 @@ Python/stub files** and explicit source/input comparisons.
 [Bounded preparation-cost receipt](../benchmarks/legacy-path-helper-performance-2026-12-03.json)
 compares convenience helpers with explicitly retained prepared BFS, with all
 limitations recorded. [Platform run 47211021503](https://github.com/rollingstorms/groggy/actions/runs/47211021503)
-is in progress at the identical production source; no full matrix pass yet.
+passed all 21 required jobs / 19 wheels at the identical production source.
+[Verified receipt](../benchmarks/legacy-path-helper-ci-qualification-2026-12-04.json); publication skipped.
 
 Next concrete slice: [direct legacy traversal options and BFS inplace values](legacy-traversal-options-review-2026-12-03.md).
 Four reproduced gaps remain under existing 01.2 / 02.2 / 03.2 / 19.2 / 28.16;
