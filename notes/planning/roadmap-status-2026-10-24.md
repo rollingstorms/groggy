@@ -1,5 +1,15 @@
 # Groggy roadmap status — 2026-10-24
 
+**Component/path option compatibility — 2026-12-04:**
+[Completed bounded slice](component-path-options-closeout-2026-12-04.md) shares
+native weak components and compact/sparse indexing, honors path hop bounds,
+uses heap simple-path frames and validates Python reader arrays/budgets/targets.
+Source `33f87541` passes **1,778 Rust / 4,299 Python / 313 examples**, strict
+Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
+Final platform qualification is pending. Timing controls preserve the initial
+cost increase and final samples. Inventory remains **218 checked / 50 open**;
+the legacy path-output choice and broader parent domains remain open.
+
 **Direct traversal compatibility — 2026-12-04:**
 [Finished component slice](direct-traversal-closeout-2026-12-04.md) repairs all four
 reproduced direct BFS/DFS cases, shares native predicates/scalar attachment and

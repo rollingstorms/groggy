@@ -120,7 +120,10 @@ The earlier path-helper source 135d48c2 passed all 21 platform qualification job
 [verified CI receipt](../benchmarks/legacy-path-helper-ci-qualification-2026-12-04.json)
 qualifies that earlier source, not this changed traversal implementation.
 
-## Next bounded slice in existing rows
+## Original acceptance plan — completed by the next slice
+
+[Component/path closeout](component-path-options-closeout-2026-12-04.md) completes
+the four acceptance boundaries below, with scoped evidence and remaining limits.
 
 Continue 02.2 / 03.2 / 28.16 and their existing conformance parents; no new
 stable checklist rows are needed.

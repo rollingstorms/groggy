@@ -1,0 +1,1069 @@
+{
+  "date": "2026-12-04",
+  "baseline_runtime": "4b03b3b58536f5a5dbb91f918c8cfb965655ddea",
+  "initial_correct_runtime": "69ef3e792ea54cbf557938d7151be46dfbabb962",
+  "runtime": "33f87541f52198d90ea9811400721ad110cef52a",
+  "native_benchmark_optimized_source": "0da4553881262e8658f125c08c3fb605239b78b5",
+  "native_core_equivalence": {
+    "files": 362,
+    "sha256": "9dd5225c0d1b06b97567128a11cb821c5b0f39f982695cd56324461b58d29191"
+  },
+  "scope": "Default direct Graph::connected_components on valid undirected chains, stars, pairs and isolates, 1k/10k nodes. Directed and filtered defect cases have separate correctness regressions and are not treated as a valid before/after control.",
+  "boundary": "Manual graph setup and correctness assertions excluded; complete native owner call and owned result construction included. Each graph gets two warmups and five samples. Both artifact orders are retained. Old CSR cache is warm; new local CSR preparation is included. No universal speed, RSS, FFI, production-scale or statistical no-regression claim.",
+  "raw_header_boundary": "The inherited helper-program header describes its older BFS/weight cases. This receipt credits only the direct_components_seconds cases and preserves every component sample. Unrelated helper timings are not used to qualify this change.",
+  "helper": {
+    "path": "benches/legacy_path_helpers.rs",
+    "commit": "54fefe0894f38578e4b7c27132295731cfe394d3",
+    "sha256": "8505daf94bd3436dfccf20897fb484f20bd920ac17eac5a29b5ecab5e0fd7868",
+    "source": "//! Bounded public-helper preparation cost, not a graph-wide performance claim.\nuse groggy::{\n    algorithms::pathfinding::utils::{try_bfs_layers, try_collect_edge_weights, try_dijkstra},\n    subgraphs::Subgraph,\n    types::GraphType,\n    AttrValue, Graph,\n};\nuse serde_json::json;\nuse std::time::Instant;\n\nfn main() -> Result<(), Box<dyn std::error::Error>> {\n    let mut cases = Vec::new();\n    for count in [1_000usize, 10_000] {\n        let mut graph = Graph::new_with_type_manual(GraphType::Directed);\n        let nodes = graph.add_nodes(count)?;\n        for i in 1..count {\n            let edge = graph.add_edge(nodes[i - 1], nodes[i])?;\n            graph.set_edge_attr(edge, \"w\".into(), AttrValue::Float64(2.))?;\n        }\n        let owner = graph.into_shared();\n        let live = Subgraph::from_nodes(\n            owner.clone(),\n            nodes.iter().copied().collect(),\n            \"bench\".into(),\n        )?;\n        let view = live.pin_view()?;\n        let frozen = Subgraph::from_frozen_view(owner.clone(), view.clone(), \"frozen\".into());\n        let input = view.algorithm_input()?;\n        for (mode, selection) in [(\"live\", &live), (\"frozen\", &frozen)] {\n            let mut bfs = Vec::new();\n            let mut dijkstra = Vec::new();\n            let mut weights = Vec::new();\n            let mut prepared = Vec::new();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = try_bfs_layers(selection, nodes[0])?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], count - 1);\n                if iteration >= 2 {\n                    bfs.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_dijkstra(selection, nodes[0], |_, _| 2.)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[&nodes[count - 1]], 2. * (count - 1) as f64);\n                if iteration >= 2 {\n                    dijkstra.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = try_collect_edge_weights(selection, &\"w\".into())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count - 1);\n                assert!(result.values().all(|&weight| weight == 2.));\n                if iteration >= 2 {\n                    weights.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = input.bfs_distances(nodes[0], None)?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.len(), count);\n                assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as i64));\n                if iteration >= 2 {\n                    prepared.push(elapsed);\n                }\n            }\n            cases.push(json!({\"nodes\":count,\"edges\":count-1,\"mode\":mode,\"bfs_seconds\":bfs,\"callback_dijkstra_seconds\":dijkstra,\"weight_collection_seconds\":weights,\"reused_prepared_bfs_seconds\":prepared}));\n        }\n        for filtered in [false, true] {\n            let mut bfs = Vec::new();\n            let mut dfs = Vec::new();\n            let options = groggy::query::TraversalOptions {\n                node_filter: filtered\n                    .then(|| groggy::query::NodeFilter::NodeSet(nodes.iter().copied().collect())),\n                ..Default::default()\n            };\n            let mut graph = owner.borrow_mut();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = graph.bfs(nodes[0], options.clone())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.nodes.len(), count);\n                assert_eq!(result.edges.len(), count - 1);\n                if iteration >= 2 {\n                    bfs.push(elapsed);\n                }\n                let start = Instant::now();\n                let result = graph.dfs(nodes[0], options.clone())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.nodes.len(), count);\n                assert_eq!(result.edges.len(), count - 1);\n                if iteration >= 2 {\n                    dfs.push(elapsed);\n                }\n            }\n            cases.push(json!({\"nodes\":count,\"edges\":count-1,\"direct_owner\":true,\"filtered\":filtered,\"direct_bfs_seconds\":bfs,\"direct_dfs_seconds\":dfs}));\n        }\n    }\n    cases.extend(component_cases()?);\n    println!(\n        \"{}\",\n        serde_json::to_string_pretty(&json!({\n            \"fixture\":\"directed chain with f64 edge weights; manual graph construction outside timing; two warmups and five samples; correctness assertions outside timing\",\n            \"boundary\":\"Within-source public-call preparation versus explicitly retained AlgorithmRead only; no before/after, RSS, production-scale or general regression claim. Live owner capture is warm because a frozen view remains retained.\",\n            \"cases\":cases\n        }))?\n    );\n    Ok(())\n}\n\n/// Default undirected owner calls are valid on both compared implementations.\nfn component_cases() -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {\n    let mut cases = Vec::new();\n    for count in [1_000usize, 10_000] {\n        for shape in [\"chain\", \"star\", \"pairs\", \"isolates\"] {\n            let mut graph = Graph::new_with_type_manual(GraphType::Undirected);\n            graph.add_nodes(count)?;\n            for node in 1..count {\n                match shape {\n                    \"chain\" => {\n                        graph.add_edge(node - 1, node)?;\n                    }\n                    \"star\" => {\n                        graph.add_edge(0, node)?;\n                    }\n                    \"pairs\" if node % 2 == 1 => {\n                        graph.add_edge(node - 1, node)?;\n                    }\n                    _ => {}\n                }\n            }\n            let expected = match shape {\n                \"isolates\" => count,\n                \"pairs\" => count / 2,\n                _ => 1,\n            };\n            let head = graph.current_state_id();\n            let mut samples = Vec::new();\n            for iteration in 0..7 {\n                let start = Instant::now();\n                let result = graph.connected_components(Default::default())?;\n                let elapsed = start.elapsed().as_secs_f64();\n                assert_eq!(result.total_components, expected);\n                assert_eq!(\n                    result\n                        .components\n                        .iter()\n                        .map(|c| c.nodes.len())\n                        .sum::<usize>(),\n                    count\n                );\n                assert_eq!(graph.current_state_id(), head);\n                if iteration >= 2 {\n                    samples.push(elapsed);\n                }\n            }\n            cases.push(\n                json!({\"nodes\": count, \"shape\": shape, \"direct_components_seconds\": samples}),\n            );\n        }\n    }\n    Ok(cases)\n}\n"
+  },
+  "executables": {
+    "baseline": {
+      "sha256": "e723e30820cf60dee4180e08175ccab438f5a5e6c682b7241577cf875da04b21",
+      "path": "/tmp/groggy-direct-components-baseline-helper"
+    },
+    "initial_correct": {
+      "sha256": "d10a766bc586a6b82d7c061bcf4b3c5131c9706cb69b6f70341e93c7edcba4fe",
+      "path": "/tmp/groggy-direct-components-final-helper"
+    },
+    "optimized": {
+      "sha256": "dff4a0243e750cdc7bfd59c1617a636b97101dc760bb5fb29ad7315fb8d2ee50",
+      "path": "/tmp/groggy-direct-components-optimized-helper"
+    }
+  },
+  "inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+  },
+  "initial_correct_controls": {
+    "forward": {
+      "baseline": {
+        "raw_output_sha256": "963762e97eb99b072199c34052b1d812243e837836af2250d02d4bf874bc4db2",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              8.7459e-05,
+              8.775e-05,
+              8.725e-05,
+              8.7792e-05,
+              9.3834e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              7.2083e-05,
+              7.8125e-05,
+              7.2917e-05,
+              8.7917e-05,
+              6.6458e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              9.35e-05,
+              8.2209e-05,
+              8.6292e-05,
+              9.8792e-05,
+              9.1542e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000110416,
+              9.6333e-05,
+              9.6333e-05,
+              9.4333e-05,
+              0.000108542
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.000888917,
+              0.00091275,
+              0.001044834,
+              0.000888042,
+              0.000884
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.00080525,
+              0.000808458,
+              0.000800292,
+              0.000813375,
+              0.000852875
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.0009945,
+              0.00103975,
+              0.001255916,
+              0.001011875,
+              0.00101925
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000855125,
+              0.000829209,
+              0.000807042,
+              0.000729958,
+              0.000728375
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      },
+      "final": {
+        "raw_output_sha256": "657c22a494ee51eb35c682a4a36bb496c18d92c5b97c606f90f680861b2b94ac",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              0.000164084,
+              0.000161792,
+              0.000171542,
+              0.000161417,
+              0.000211084
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.000169708,
+              0.000160375,
+              0.000167417,
+              0.000159417,
+              0.000163709
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.000167792,
+              0.000166667,
+              0.000175125,
+              0.000177917,
+              0.00016775
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000168792,
+              0.000154791,
+              0.000159333,
+              0.000154958,
+              0.000163542
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.001637916,
+              0.001634209,
+              0.001677083,
+              0.001704291,
+              0.001653958
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.001622583,
+              0.001587042,
+              0.001640334,
+              0.00179775,
+              0.001675334
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.001750916,
+              0.001705708,
+              0.001682917,
+              0.00164175,
+              0.001625167
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.00153025,
+              0.001547875,
+              0.00153775,
+              0.001488583,
+              0.001467041
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      }
+    },
+    "reverse": {
+      "baseline": {
+        "raw_output_sha256": "384b93e5687d8d06a3c468b872d29d3945d87651b9dfdb1a7670e56869ea577a",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              7.9583e-05,
+              8.8083e-05,
+              7.9542e-05,
+              8.7584e-05,
+              7.6667e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              7.0375e-05,
+              7.025e-05,
+              7.0417e-05,
+              6.925e-05,
+              8.0625e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              8.9583e-05,
+              8.4709e-05,
+              8.5833e-05,
+              8.8208e-05,
+              9.8167e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              7.7708e-05,
+              7.5833e-05,
+              7.6583e-05,
+              7.6292e-05,
+              7.6625e-05
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.000789583,
+              0.0007635,
+              0.000779458,
+              0.000824666,
+              0.000736666
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.000697375,
+              0.000705375,
+              0.000639958,
+              0.00063475,
+              0.000641834
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.000781083,
+              0.00081075,
+              0.000781084,
+              0.000782417,
+              0.000783333
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000728,
+              0.00073825,
+              0.000772875,
+              0.000756542,
+              0.000737084
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      },
+      "final": {
+        "raw_output_sha256": "79b5cd6ed9eb338824997bca8cc1854629168be903c78245ccbbd114fbac9bc3",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              0.000162041,
+              0.000160417,
+              0.000163875,
+              0.000162666,
+              0.000156
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.000172416,
+              0.0001575,
+              0.000158083,
+              0.00016,
+              0.000162083
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.000169084,
+              0.000165625,
+              0.000168625,
+              0.000170042,
+              0.0001775
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000151167,
+              0.000157875,
+              0.00015575,
+              0.000155416,
+              0.00017525
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.001673791,
+              0.001689166,
+              0.0017705,
+              0.00181825,
+              0.001752292
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.002078,
+              0.001951709,
+              0.001912583,
+              0.001777459,
+              0.002034208
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.002009792,
+              0.001978625,
+              0.001834792,
+              0.00193025,
+              0.001983333
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.001844541,
+              0.00178,
+              0.001751708,
+              0.001661208,
+              0.001744166
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      }
+    }
+  },
+  "initial_correct_medians": [
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "chain",
+      "before_median_ms": 0.08775000000000001,
+      "after_median_ms": 0.164084,
+      "ratio": 1.8699031339031338
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "star",
+      "before_median_ms": 0.07291700000000001,
+      "after_median_ms": 0.163709,
+      "ratio": 2.2451417364949187
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "pairs",
+      "before_median_ms": 0.091542,
+      "after_median_ms": 0.167792,
+      "ratio": 1.8329509951716152
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "isolates",
+      "before_median_ms": 0.096333,
+      "after_median_ms": 0.159333,
+      "ratio": 1.6539815016660957
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "chain",
+      "before_median_ms": 0.8889170000000001,
+      "after_median_ms": 1.653958,
+      "ratio": 1.860643907136437
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "star",
+      "before_median_ms": 0.808458,
+      "after_median_ms": 1.640334,
+      "ratio": 2.02896625427666
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "pairs",
+      "before_median_ms": 1.01925,
+      "after_median_ms": 1.682917,
+      "ratio": 1.6511326956095167
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "isolates",
+      "before_median_ms": 0.807042,
+      "after_median_ms": 1.5302499999999999,
+      "ratio": 1.8961218870888998
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "chain",
+      "before_median_ms": 0.079583,
+      "after_median_ms": 0.162041,
+      "ratio": 2.0361258057625373
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "star",
+      "before_median_ms": 0.07037500000000001,
+      "after_median_ms": 0.16,
+      "ratio": 2.273534635879219
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "pairs",
+      "before_median_ms": 0.08820800000000001,
+      "after_median_ms": 0.169084,
+      "ratio": 1.9168782876836568
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "isolates",
+      "before_median_ms": 0.076583,
+      "after_median_ms": 0.15575,
+      "ratio": 2.0337411697112935
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "chain",
+      "before_median_ms": 0.779458,
+      "after_median_ms": 1.752292,
+      "ratio": 2.2480903396975846
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "star",
+      "before_median_ms": 0.641834,
+      "after_median_ms": 1.9517090000000001,
+      "ratio": 3.0408314299335966
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "pairs",
+      "before_median_ms": 0.782417,
+      "after_median_ms": 1.9786249999999999,
+      "ratio": 2.5288624863723563
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "isolates",
+      "before_median_ms": 0.73825,
+      "after_median_ms": 1.751708,
+      "ratio": 2.3727842871655946
+    }
+  ],
+  "initial_cost_followup": "Initial correct consolidation cost increases are retained. Read adapters now omit unused per-component timing/string-map profiling; classic algorithm contexts retain detailed metrics. The existing compact/sparse NodeIndexer is shared, duplicate-list validation uses the already-sorted IDs, and validated immutable endpoints are not revalidated during final grouping.",
+  "final_controls": {
+    "forward": {
+      "before": {
+        "raw_output_sha256": "f3fe570c2519620b01a90a12335dc406d02fabb054c6b1ce73552d59d77e6f4c",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              8.2208e-05,
+              8.6541e-05,
+              8.3875e-05,
+              8.2042e-05,
+              8.4417e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              7.95e-05,
+              8.0208e-05,
+              8.2292e-05,
+              0.000182459,
+              7.7459e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              9.7833e-05,
+              9.8542e-05,
+              9.6292e-05,
+              9.5459e-05,
+              9.55e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              9.25e-05,
+              8.7167e-05,
+              0.000102625,
+              9.0041e-05,
+              9.075e-05
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.0009185,
+              0.000912584,
+              0.000899792,
+              0.00088925,
+              0.0008615
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.0007965,
+              0.00081375,
+              0.000806875,
+              0.000832958,
+              0.000815583
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.000910208,
+              0.0010405,
+              0.001003584,
+              0.001019208,
+              0.000994333
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.00077675,
+              0.000759542,
+              0.0007365,
+              0.000728834,
+              0.000739875
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      },
+      "after": {
+        "raw_output_sha256": "2992e5473d866ade67c671fbc99631f733aa564b91eb380ab4d0718d996b63c4",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              8.1542e-05,
+              8.075e-05,
+              8.0583e-05,
+              7.9834e-05,
+              7.95e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              7.8875e-05,
+              7.8125e-05,
+              7.7708e-05,
+              7.7584e-05,
+              7.7375e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              6.8292e-05,
+              6.825e-05,
+              6.7542e-05,
+              6.7709e-05,
+              6.7292e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              4.125e-05,
+              4.1e-05,
+              4.0458e-05,
+              4.05e-05,
+              4.0292e-05
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.000913459,
+              0.000908917,
+              0.000932334,
+              0.000922167,
+              0.000906458
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.000904375,
+              0.000974792,
+              0.000898875,
+              0.000884542,
+              0.000872584
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.00082925,
+              0.000843041,
+              0.000866708,
+              0.000837708,
+              0.000783084
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.0004895,
+              0.00048175,
+              0.000468208,
+              0.000485834,
+              0.000553667
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      }
+    },
+    "reverse": {
+      "before": {
+        "raw_output_sha256": "f0abecef85cb9594ecc40ef3fd635a1ca1b4cbab893b167cac62e5adf2faa941",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              9.1875e-05,
+              9.4167e-05,
+              8.9417e-05,
+              8.3917e-05,
+              9.8625e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              7.6792e-05,
+              8.7792e-05,
+              7.3125e-05,
+              7.775e-05,
+              8.2875e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              9.5084e-05,
+              0.000109625,
+              9.9167e-05,
+              9.7875e-05,
+              9.2041e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              9.2708e-05,
+              9.2875e-05,
+              0.00010425,
+              9.1625e-05,
+              9.4292e-05
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.000829042,
+              0.000755125,
+              0.000810041,
+              0.000807625,
+              0.00082875
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.000715292,
+              0.000709625,
+              0.000702041,
+              0.000709916,
+              0.000700875
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.000788458,
+              0.00077,
+              0.000770917,
+              0.000793916,
+              0.000775042
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000743125,
+              0.000741042,
+              0.000749375,
+              0.000744209,
+              0.00075075
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      },
+      "after": {
+        "raw_output_sha256": "6e523c5dbd45f11432e4403b8fcd54923c6e7313328aecc90c2979d11bb45658",
+        "component_cases": [
+          {
+            "direct_components_seconds": [
+              8.9666e-05,
+              8.6291e-05,
+              8.9167e-05,
+              8.7875e-05,
+              8.5125e-05
+            ],
+            "nodes": 1000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              8.6417e-05,
+              8.1333e-05,
+              8.25e-05,
+              0.000127375,
+              9.0792e-05
+            ],
+            "nodes": 1000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              7.4792e-05,
+              7.5083e-05,
+              7.4416e-05,
+              7.2125e-05,
+              7.4833e-05
+            ],
+            "nodes": 1000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              4.425e-05,
+              4.4625e-05,
+              4.5083e-05,
+              4.1125e-05,
+              4.4458e-05
+            ],
+            "nodes": 1000,
+            "shape": "isolates"
+          },
+          {
+            "direct_components_seconds": [
+              0.001052625,
+              0.001025917,
+              0.001114667,
+              0.001051709,
+              0.001046084
+            ],
+            "nodes": 10000,
+            "shape": "chain"
+          },
+          {
+            "direct_components_seconds": [
+              0.001027709,
+              0.000982958,
+              0.00108525,
+              0.001022917,
+              0.000936958
+            ],
+            "nodes": 10000,
+            "shape": "star"
+          },
+          {
+            "direct_components_seconds": [
+              0.001090042,
+              0.000827541,
+              0.000833292,
+              0.000850541,
+              0.000824833
+            ],
+            "nodes": 10000,
+            "shape": "pairs"
+          },
+          {
+            "direct_components_seconds": [
+              0.000488583,
+              0.000531625,
+              0.000503333,
+              0.000500458,
+              0.000470041
+            ],
+            "nodes": 10000,
+            "shape": "isolates"
+          }
+        ]
+      }
+    }
+  },
+  "final_medians": [
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "chain",
+      "before_median_ms": 0.083875,
+      "after_median_ms": 0.080583,
+      "ratio": 0.9607511177347242
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "star",
+      "before_median_ms": 0.080208,
+      "after_median_ms": 0.077708,
+      "ratio": 0.9688310392978255
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "pairs",
+      "before_median_ms": 0.096292,
+      "after_median_ms": 0.06770899999999999,
+      "ratio": 0.7031632949777759
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "shape": "isolates",
+      "before_median_ms": 0.09075,
+      "after_median_ms": 0.0405,
+      "ratio": 0.4462809917355372
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "chain",
+      "before_median_ms": 0.8997919999999999,
+      "after_median_ms": 0.913459,
+      "ratio": 1.0151890659174565
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "star",
+      "before_median_ms": 0.81375,
+      "after_median_ms": 0.8988750000000001,
+      "ratio": 1.1046082949308755
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "pairs",
+      "before_median_ms": 1.003584,
+      "after_median_ms": 0.837708,
+      "ratio": 0.8347163765066004
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "shape": "isolates",
+      "before_median_ms": 0.739875,
+      "after_median_ms": 0.485834,
+      "ratio": 0.6566433519175536
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "chain",
+      "before_median_ms": 0.091875,
+      "after_median_ms": 0.087875,
+      "ratio": 0.9564625850340136
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "star",
+      "before_median_ms": 0.07775,
+      "after_median_ms": 0.086417,
+      "ratio": 1.1114726688102892
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "pairs",
+      "before_median_ms": 0.09787499999999999,
+      "after_median_ms": 0.074792,
+      "ratio": 0.7641583652618136
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "shape": "isolates",
+      "before_median_ms": 0.092875,
+      "after_median_ms": 0.044458,
+      "ratio": 0.47868640646029614
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "chain",
+      "before_median_ms": 0.8100409999999999,
+      "after_median_ms": 1.051709,
+      "ratio": 1.298340454372063
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "star",
+      "before_median_ms": 0.709625,
+      "after_median_ms": 1.0229169999999999,
+      "ratio": 1.441489519112207
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "pairs",
+      "before_median_ms": 0.775042,
+      "after_median_ms": 0.833292,
+      "ratio": 1.075157217286289
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "shape": "isolates",
+      "before_median_ms": 0.744209,
+      "after_median_ms": 0.500458,
+      "ratio": 0.6724696960128135
+    }
+  ],
+  "final_median_ratio_range": [
+    0.4462809917355372,
+    1.441489519112207
+  ],
+  "primary_component_sample_count": 160,
+  "initial_component_sample_count": 160,
+  "preliminary_uncredited_outputs": {
+    "/tmp/groggy-direct-components-before-performance.json": "7b4ec9ac11eb6d3dbe33bd2f57c865690ee5ef0700b843b48766f98133a5336e",
+    "/tmp/groggy-direct-components-baseline-performance.json": "71354f04f562ac1f613e5cae6ac25079a414c51cefa9066e719225b937419f5a",
+    "/tmp/groggy-direct-components-final-preliminary.json": "8b8ae442bcafcdb305b9c5ebf25e0bb073d5d7fef5ee4828e5b6a94339e9dda1",
+    "/tmp/groggy-direct-components-optimized-preliminary.json": "b360225658b8ee5d43daaddb766ad1da6ed6e9ecad047cf3c14859a0c3d9b8b4"
+  },
+  "qualification_receipt": "notes/benchmarks/component-path-options-local-qualification-2026-12-04.json",
+  "ffi_boundary": "Final combined runtime additionally includes FFI neighbor-array validation and traversal budget/target bindings. The native benchmark does not link FFI; all 362 core Rust source files match the optimized benchmark source byte for byte."
+}

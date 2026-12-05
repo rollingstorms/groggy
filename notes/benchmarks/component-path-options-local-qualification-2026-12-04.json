@@ -1,0 +1,53 @@
+{
+  "runtime": "33f87541f52198d90ea9811400721ad110cef52a",
+  "date": "2026-12-04",
+  "scope": "Direct complete weak components share the canonical native labeling kernel, bulk predicates and compact/sparse indexing. Read adapters omit unused profiling while classic algorithms preserve metrics and cancellation. Shortest paths honor edge-count bounds, reject reserved heuristics and explored nonfinite distances; Python exposes a keyword-only path bound and native BFS/DFS node budgets and targets; explicit unimplemented neighborhood caps reject. All-path enumeration has inclusive edge bounds and heap frames. Neighbor arrays translate every integer row before bulk reads. Full combined local qualification; broader parent domains remain open.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "8560939492cecb56522a05ffd526168f8328a3219ba90fc6ce4878f270ef2a2a",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1778,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 250,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4299,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 313,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for all three new regression files; no Python production changes"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "a832a0bbc820d9e7b39809444ad568d09840a6366b9c535741b79450e3e623b0",
+    "qualification_receipt": "notes/benchmarks/component-path-options-wheel-qualification-2026-12-04.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier 47374861179 qualifies source 4b03b3b5 only. Unreleased; no package publication.",
+  "performance_boundary": "Component before/after receipts retain every sample and initial cost increase. No universal speed, RSS, latency or production-scale claim. Bounded path relaxation can cost O(L*E) work/O(L*V) predecessors; path enumeration can return exponentially many results. No new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-component-path-options-native.log": "b76703a426b3cdd57227e8e6d7189472211862f80899e4cde11a0d3d644a9dcd",
+    "/tmp/groggy-component-path-options-clippy.log": "977d1035a89eecd487d8bf13b15d96a17b9fb16cb08702917316f196fab60cda",
+    "/tmp/groggy-component-path-options-serial.log": "8453a5f774d4f44682319a24e1273d4eab6be949e1c79b41699f01abc37a9df4",
+    "/tmp/groggy-component-path-options-develop.log": "6b93003a34a852dd15b9d15f53d4911068e61702a6c8f37636948a637d1c67f7",
+    "/tmp/groggy-component-path-options-wheel-build.log": "b58914c2ce5c628ec8a7ab63e0cab59c9e3d8a90b5b25f8ff1d1f8d51a40e5fb",
+    "/tmp/groggy-component-path-options-wheel-gates.log": "7ae2ce4c34e16dcd7449dcfc304d68c064b40406f19a61e2a25b6f92e7dec4c0"
+  }
+}

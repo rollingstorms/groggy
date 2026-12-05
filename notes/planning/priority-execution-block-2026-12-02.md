@@ -1,6 +1,28 @@
 # Priority execution block — 2026-12-02
 
-## Latest working handoff — direct traversal, 2026-12-04
+## Latest working handoff — component/path options, 2026-12-04
+
+Final production source **33f87541** completes the bounded direct component/path
+option inventory and Python reader bindings. Shared weak labels/indexing, optional
+read profiling, inclusive hop bounds, heap path enumeration, checked neighbor-ID
+arrays and Python budgets/targets are implemented and committed.
+[Component checklist, contracts, timing controls and open question](component-path-options-closeout-2026-12-04.md).
+
+Combined gates pass **1,778 Rust / 4,299 Python / 313 examples**, strict Clippy,
+serial recovery and **500 source / 62 packaged-file** checks.
+[Local receipt](../benchmarks/component-path-options-local-qualification-2026-12-04.json).
+Final platform qualification is pending. The older 4b03b3b5 matrix passed all
+21 required jobs / 19 wheels and is recorded separately.
+
+Keep this runtime fixed for qualification. One owner question remains about
+shortest_path inplace output (order versus cumulative distance versus rejection).
+Without that answer, continue independent publication/frontend and property/schema/
+provenance work in the existing priorities; do not restart the finished finite
+option review. Wider reader/raw-history/CSR, alternate-plan, A14.1/A15 and scale
+parents remain open. Inventory: **218 checked / 50 open / 268 total**, 41 release
+rows and nine deferred. No new stable row; no tag or publication.
+
+## Earlier working handoff — direct traversal, 2026-12-04
 
 Source **4b03b3b5**, with tests at `8324f2ac` / `3bd22cb9`. `e8406397`
 shares direct BFS/DFS predicates, accepted discovery trees, budgets/targets and

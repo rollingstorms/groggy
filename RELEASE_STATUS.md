@@ -9,6 +9,20 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Current component/path option compatibility — 2026-12-04
+
+[Completed slice](notes/planning/component-path-options-closeout-2026-12-04.md)
+shares complete weak component labels/predicates/indexing, honors hop bounds,
+uses iterative edge-limited path enumeration and validates Python reader inputs.
+Python exposes traversal budgets/targets and path bounds. Final production
+source **33f87541** passes **1,778 Rust / 4,299 Python / 313 examples**, strict
+Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
+[Local receipt](notes/benchmarks/component-path-options-local-qualification-2026-12-04.json).
+Final platform qualification is pending. Initial component cost increases and
+final bounded controls remain recorded; no universal speed or scale claim.
+The legacy Python path inplace output choice remains open. Expanded scope is
+unfinished: **218 checked / 50 open**. No tag or package publication.
+
 ## Current direct traversal compatibility — 2026-12-04
 
 [Closeout](notes/planning/direct-traversal-closeout-2026-12-04.md) completes direct
