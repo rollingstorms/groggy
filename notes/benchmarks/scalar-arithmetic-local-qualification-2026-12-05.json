@@ -1,0 +1,53 @@
+{
+  "runtime": "72e28be56e009a457a8a58f0fbb2474f5a3188e6",
+  "date": "2026-12-05",
+  "scope": "Combined shortest-path outputs and scalar builder arithmetic. Native scalar pairs use the same existing typed kernels as mapped/register arithmetic; the Python constant-folding pass retains its name but defers evaluation to native execution. Scoped outputs/types/failure/durable recovery are covered; broader parents remain open.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "e38488b7dc299d84638427986d1470f6557cd7622c4beac5fbd7da7083c6e33b",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1783,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 252,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4399,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 314,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for both new Python test files, benchmark helper, optimizer and updated packaged stub"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+    "qualification_receipt": "notes/benchmarks/scalar-arithmetic-wheel-qualification-2026-12-05.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier 47475873450 qualifies source 33f87541 only. Unreleased; no package publication.",
+  "performance_boundary": "Optional path node output adds O(P) work/storage; constant folding now leaves arithmetic to runtime, with a separate matched cost control. No universal speed, RSS or production-scale claim; no new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-scalar-arithmetic-native.log": "72ca7103f098c95b0397323e12605d5c854b75f08b5c4d12a2cf028fafaca887",
+    "/tmp/groggy-scalar-arithmetic-clippy.log": "65f1426dace82698eda037596b7a199a1087d8f8d7f158bc284bd99dc24544d8",
+    "/tmp/groggy-scalar-arithmetic-serial.log": "6b094b6606175002c5db8096e4aa8c77f02aa243f04e4e286000532d345f7e98",
+    "/tmp/groggy-scalar-arithmetic-develop.log": "120821caa1a14dc38672151da38016318c3dccb90583a845064ac68614b626a4",
+    "/tmp/groggy-scalar-arithmetic-wheel-build.log": "f434db1cc2a4e0678f5fabc3b6d2553fe959c054f9e59ab21e1d0558fe39034d",
+    "/tmp/groggy-scalar-arithmetic-wheel-gates.log": "875f4d1f4896f51ed4213d77a54b471d2498ea515a5c70864cf954d8238353aa"
+  }
+}

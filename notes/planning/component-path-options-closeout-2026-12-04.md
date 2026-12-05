@@ -124,22 +124,21 @@ retain their creator-thread/GIL requirements.
 
 ## Open work in existing parents
 
-The Python shortest_path inplace/attr_name arguments remain historical no-ops.
+At source 33f87541 the Python shortest_path inplace/attr_name arguments were no-ops; source 4d5bffe5 implements them. See [path output closeout](path-output-scalar-closeout-2026-12-05.md).
 Owner decision (2026-12-05): inplace output is zero-based path order. Cumulative
 weight should be available explicitly, separately from that default: start at
 0.0 and accumulate the exact selected edge instances using the requested weight
 attribute (missing weights retain the existing unit-weight rule). It describes
-the same chosen path, using weights from the same captured state. The Python
-API for that explicit output and both output implementations remain open; the
+the same chosen path, using weights from the same captured state. The implemented keyword is inplace_output="cumulative_weight"; the
 existing Rust Path exposes total_weight, while the Python Subgraph return drops
-that metadata. This decision does not qualify an unimplemented API.
+that metadata. The newer closeout qualifies this implementation separately.
 
 Raw pool/history/CSR preconditions, wider reader/ID adapter domains, alternate
 frontend/publication compatibility, A14.1/A15 and broader algorithm/scale gates
-remain in their existing rows. Release documentation row 34.2 also retains cleanup
-of legacy traversal Rustdoc claims about parallel execution, memory budgets and
-linear-time traversal; the implemented cost/constraint boundaries are stated here. Do not restart this finite option inventory unless
-a new concrete case appears. Implement the recorded path-output decision, then
+remain in their existing rows. Legacy traversal Rustdoc claims about parallel execution, memory budgets and
+linear-time traversal are corrected in 4d5bffe5; broader release documentation
+remains in row 34.2. Do not restart this finite option inventory unless
+a new concrete case appears. The recorded path-output decision is implemented;
 continue the existing publication/frontend and property/schema/provenance
 priorities. Fixed inventory: **218 checked / 50 open / 268 total**, with **41**
 expanded-release rows and **nine** deferred rows. This remains an unreleased branch.

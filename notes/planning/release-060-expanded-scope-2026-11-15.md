@@ -1,5 +1,11 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+**Path outputs and scalar compatibility — 2026-12-05:**
+[Completed implementation](path-output-scalar-closeout-2026-12-05.md) records
+source 72e28be5, **1,783 Rust / 4,399 Python / 314 examples**, strict Clippy,
+serial recovery and exact source/wheel comparisons. Platform qualification is
+pending for this source. The fixed inventory remains **218 checked / 50 open**.
+
 **Component/path option compatibility — 2026-12-04:**
 [Completed bounded slice](component-path-options-closeout-2026-12-04.md) shares
 native weak components and compact/sparse indexing, honors path hop bounds,
@@ -9,7 +15,7 @@ Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
 Final platform qualification passes all 21 required jobs / 19 wheels / 500 source
 comparisons; the verified receipt is in the closeout. Timing controls preserve the initial
 cost increase and final samples. Inventory remains **218 checked / 50 open**;
-the legacy path-output choice and broader parent domains remain open.
+the path-output decision is implemented in the newer slice above; broader parents remain open.
 
 **Direct traversal compatibility — 2026-12-04:**
 [Finished component slice](direct-traversal-closeout-2026-12-04.md) repairs all four

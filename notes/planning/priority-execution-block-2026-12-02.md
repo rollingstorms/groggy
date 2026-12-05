@@ -1,5 +1,21 @@
 # Priority execution block — 2026-12-02
 
+## Latest working handoff — path outputs and scalar parity, 2026-12-05
+
+Source **72e28be5** completes explicit path order/cumulative output and shared
+native scalar arithmetic. The Python constant-folding pass retains its name but
+no longer evaluates native arithmetic through Python operators. Both finite
+repairs are committed; [component checklist and remaining work](path-output-scalar-closeout-2026-12-05.md).
+
+Combined-source gates pass **1,783 Rust / 4,399 packaged Python / 314 examples**,
+strict Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
+[Local receipt](../benchmarks/scalar-arithmetic-local-qualification-2026-12-05.json).
+Platform qualification for this source is pending; the prior matrix is historical.
+Continue the existing publication/alternate-plan and property/schema/provenance
+priorities. No new traversal audit or stable checklist row. Inventory remains
+**218 checked / 50 open / 268 total**: 41 release rows and nine deferred.
+
+
 ## Latest working handoff — component/path options, 2026-12-04
 
 Final production source **33f87541** completes the bounded direct component/path
@@ -20,9 +36,8 @@ the same production bytes (workflow head `52a0b6dc`).
 This runtime is qualified; keep the evidence tied to its source. The owner chose
 zero-based shortest_path inplace order on 2026-12-05, with cumulative weight
 requested explicitly over the same chosen path and captured weights. Both Python
-outputs still need implementation; see the component/path closeout decision.
-Continue publication/frontend and property/schema/provenance work after that
-bounded output task; do not restart the finished finite
+outputs are implemented by 4d5bffe5; see the newer closeout above.
+Continue publication/frontend and property/schema/provenance work; do not restart the finished finite
 option review. Wider reader/raw-history/CSR, alternate-plan, A14.1/A15 and scale
 parents remain open. Inventory: **218 checked / 50 open / 268 total**, 41 release
 rows and nine deferred. No new stable row; no tag or publication.

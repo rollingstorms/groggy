@@ -1,6 +1,6 @@
 # Groggy 0.6.0 release qualification
 
-Updated 2026-12-04. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-05. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 
@@ -8,6 +8,17 @@ The owner now targets all remaining hierarchical groups except group 8:
 **41 unchecked rows in scope; nine retrieval/integration rows deferred**.
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
+
+## Path output and scalar builder compatibility — 2026-12-05
+
+[Completed implementation and evidence](notes/planning/path-output-scalar-closeout-2026-12-05.md).
+Source `72e28be5` supports path-order and explicit cumulative-weight bulk output,
+and native scalar arithmetic independent of Python optimization settings.
+Combined gates pass **1,783 Rust / 4,399 packaged Python / 314 examples**, strict
+Clippy, crash recovery and **500 source / 62 packaged-file** comparisons.
+[Local receipt](notes/benchmarks/scalar-arithmetic-local-qualification-2026-12-05.json).
+This source's platform qualification is pending. Expanded scope remains
+**218 checked / 50 open**; no tag or package publication.
 
 ## Current component/path option compatibility — 2026-12-04
 
@@ -23,7 +34,7 @@ passed all 21 required jobs / 19 wheels / 500 production-source comparisons at
 workflow head `52a0b6dc`, with identical production bytes.
 [Verified receipt](notes/benchmarks/component-path-options-ci-qualification-2026-12-04.json). Initial component cost increases and
 final bounded controls remain recorded; no universal speed or scale claim.
-The legacy Python path inplace output choice remains open. Expanded scope is
+The Python path output decision is implemented in the newer slice above. Expanded scope is
 unfinished: **218 checked / 50 open**. No tag or package publication.
 
 ## Current direct traversal compatibility — 2026-12-04

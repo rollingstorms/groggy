@@ -1,0 +1,974 @@
+{
+  "date": "2026-12-05",
+  "recorded_at": "2026-12-05T13:11:46.059492+00:00",
+  "before_runtime": "4d5bffe504ee38e3649bbaf920a66cb19dbcdffc",
+  "after_runtime": "72e28be56e009a457a8a58f0fbb2474f5a3188e6",
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "helper": "benches/builder_scalar_arithmetic.py",
+  "helper_sha256": "425c7e9d5f8f2cb1fdba4e2ea56ea78bd5be879a7d6b0cdf94b28c8e09705ab1",
+  "helper_source": "\"\"\"Matched valid optimized scalar-chain workload; no external graph libraries.\"\"\"\n\nimport hashlib\nimport json\nimport statistics\nimport sys\nimport tempfile\nimport time\nimport zipfile\nfrom pathlib import Path\n\nwheel = Path(sys.argv[1]).resolve()\nwith tempfile.TemporaryDirectory(prefix=\"groggy-scalar-control-\") as work:\n    with zipfile.ZipFile(wheel) as archive:\n        archive.extractall(work)\n    sys.path.insert(0, work)\n    import groggy\n    from groggy import Graph\n    from groggy.builder import AlgorithmBuilder\n\n    assert Path(work) in Path(groggy.__file__).parents\n    cases = []\n    for count in (1000, 10000):\n        for operations in (1, 100):\n            samples = []\n            warmups = []\n            for repeat in range(7):\n                graph = Graph()\n                nodes = graph.add_nodes(count)\n                head = graph.current_state_id\n                start = time.perf_counter_ns()\n                builder = AlgorithmBuilder(\"matched scalar control\")\n                scalar = builder.constant(1)\n                for _ in range(operations):\n                    scalar = builder.core.add(scalar, builder.constant(1))\n                column = builder.core.broadcast_scalar(scalar, builder.init_nodes(0))\n                builder.attach_as(\"answer\", column)\n                algorithm = builder.build(optimize=True)\n                built = time.perf_counter_ns()\n                graph.view().apply(algorithm, persist=True)\n                finished = time.perf_counter_ns()\n                assert graph.current_state_id == head + 1\n                assert graph.get_node_attr(nodes[0], \"answer\") == 1 + operations\n                assert graph.get_node_attr(nodes[-1], \"answer\") == 1 + operations\n                row = {\n                    \"build_ns\": built - start,\n                    \"run_ns\": finished - built,\n                    \"total_ns\": finished - start,\n                }\n                (warmups if repeat < 2 else samples).append(row)\n            cases.append(\n                {\n                    \"nodes\": count,\n                    \"scalar_additions\": operations,\n                    \"warmups\": warmups,\n                    \"samples\": samples,\n                    \"median_ns\": {\n                        key: statistics.median(row[key] for row in samples)\n                        for key in samples[0]\n                    },\n                }\n            )\n    print(\n        json.dumps(\n            {\n                \"wheel\": wheel.name,\n                \"wheel_sha256\": hashlib.sha256(wheel.read_bytes()).hexdigest(),\n                \"package\": str(Path(groggy.__file__).relative_to(work)),\n                \"cases\": cases,\n            }\n        )\n    )\n",
+  "scope": "Valid optimized scalar-add chains, explicit scalar broadcast and one bulk node attachment. Fresh graph construction and assertions excluded; build, run and combined durations retained separately. Both artifacts produce the same accepted values on this finite control.",
+  "method": "Two warmups and five measured samples per case, four cases, two artifact orders, 80 measured samples. Full local gates ended before these controls. Isolated unpacked wheel imports, no installation or external graph libraries.",
+  "limits": "Removing host constant arithmetic shifts work to native runtime and can cost more. No universal speedup/no-regression, RSS, statistical-confidence or production-scale claim. The machine was otherwise unisolated; source4d only executes these scalar pairs successfully when optimized. Unoptimized fixes and error-domain corrections cannot be treated as valid baseline equivalences.",
+  "summary": [
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "scalar_additions": 1,
+      "before_median_ns": {
+        "build_ns": 266958,
+        "run_ns": 2137333,
+        "total_ns": 2404291
+      },
+      "after_median_ns": {
+        "build_ns": 229917,
+        "run_ns": 2010917,
+        "total_ns": 2226834
+      },
+      "after_before_ratio": {
+        "build_ns": 0.8612478367383634,
+        "run_ns": 0.9408533906508719,
+        "total_ns": 0.9261915466971344
+      }
+    },
+    {
+      "sweep": "forward",
+      "nodes": 1000,
+      "scalar_additions": 100,
+      "before_median_ns": {
+        "build_ns": 5429875,
+        "run_ns": 2880166,
+        "total_ns": 8332208
+      },
+      "after_median_ns": {
+        "build_ns": 5029209,
+        "run_ns": 3108958,
+        "total_ns": 8239542
+      },
+      "after_before_ratio": {
+        "build_ns": 0.92621082437441,
+        "run_ns": 1.0794370880011777,
+        "total_ns": 0.9888785781631951
+      }
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "scalar_additions": 1,
+      "before_median_ns": {
+        "build_ns": 269125,
+        "run_ns": 22144166,
+        "total_ns": 22422416
+      },
+      "after_median_ns": {
+        "build_ns": 266000,
+        "run_ns": 22112584,
+        "total_ns": 22381625
+      },
+      "after_before_ratio": {
+        "build_ns": 0.988388295401765,
+        "run_ns": 0.9985738004312287,
+        "total_ns": 0.9981807937199988
+      }
+    },
+    {
+      "sweep": "forward",
+      "nodes": 10000,
+      "scalar_additions": 100,
+      "before_median_ns": {
+        "build_ns": 5276834,
+        "run_ns": 22033125,
+        "total_ns": 27284084
+      },
+      "after_median_ns": {
+        "build_ns": 5261500,
+        "run_ns": 23224667,
+        "total_ns": 28486167
+      },
+      "after_before_ratio": {
+        "build_ns": 0.9970940908885897,
+        "run_ns": 1.0540795733696422,
+        "total_ns": 1.044058030315403
+      }
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "scalar_additions": 1,
+      "before_median_ns": {
+        "build_ns": 250792,
+        "run_ns": 2105166,
+        "total_ns": 2382958
+      },
+      "after_median_ns": {
+        "build_ns": 250500,
+        "run_ns": 2018916,
+        "total_ns": 2269416
+      },
+      "after_before_ratio": {
+        "build_ns": 0.9988356885387094,
+        "run_ns": 0.9590293592049273,
+        "total_ns": 0.9523524963511736
+      }
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 1000,
+      "scalar_additions": 100,
+      "before_median_ns": {
+        "build_ns": 4896167,
+        "run_ns": 2460083,
+        "total_ns": 7301791
+      },
+      "after_median_ns": {
+        "build_ns": 5288583,
+        "run_ns": 3053791,
+        "total_ns": 9621708
+      },
+      "after_before_ratio": {
+        "build_ns": 1.0801475930048954,
+        "run_ns": 1.2413365727904302,
+        "total_ns": 1.317718899376879
+      }
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "scalar_additions": 1,
+      "before_median_ns": {
+        "build_ns": 261125,
+        "run_ns": 21727792,
+        "total_ns": 21983708
+      },
+      "after_median_ns": {
+        "build_ns": 233834,
+        "run_ns": 20967083,
+        "total_ns": 21224500
+      },
+      "after_before_ratio": {
+        "build_ns": 0.895486835806606,
+        "run_ns": 0.9649891254481817,
+        "total_ns": 0.9654649706955715
+      }
+    },
+    {
+      "sweep": "reverse",
+      "nodes": 10000,
+      "scalar_additions": 100,
+      "before_median_ns": {
+        "build_ns": 5150208,
+        "run_ns": 20770292,
+        "total_ns": 25502500
+      },
+      "after_median_ns": {
+        "build_ns": 5264791,
+        "run_ns": 21422375,
+        "total_ns": 26021542
+      },
+      "after_before_ratio": {
+        "build_ns": 1.022248227644398,
+        "run_ns": 1.0313949847214474,
+        "total_ns": 1.0203525928830506
+      }
+    }
+  ],
+  "runs": {
+    "before-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "6c89cebc81d7c74c69624881e2820eb4060848b4b48aa6de2e5074d07895e4de",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 1000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 279416,
+              "run_ns": 14483292,
+              "total_ns": 14762708
+            },
+            {
+              "build_ns": 249584,
+              "run_ns": 2057125,
+              "total_ns": 2306709
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 236791,
+              "run_ns": 1968459,
+              "total_ns": 2205250
+            },
+            {
+              "build_ns": 266958,
+              "run_ns": 2137333,
+              "total_ns": 2404291
+            },
+            {
+              "build_ns": 259833,
+              "run_ns": 2190625,
+              "total_ns": 2450458
+            },
+            {
+              "build_ns": 397708,
+              "run_ns": 1991167,
+              "total_ns": 2388875
+            },
+            {
+              "build_ns": 318250,
+              "run_ns": 2408958,
+              "total_ns": 2727208
+            }
+          ],
+          "median_ns": {
+            "build_ns": 266958,
+            "run_ns": 2137333,
+            "total_ns": 2404291
+          }
+        },
+        {
+          "nodes": 1000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5078042,
+              "run_ns": 3358708,
+              "total_ns": 8436750
+            },
+            {
+              "build_ns": 5040625,
+              "run_ns": 2899875,
+              "total_ns": 7940500
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5389708,
+              "run_ns": 2942500,
+              "total_ns": 8332208
+            },
+            {
+              "build_ns": 7540166,
+              "run_ns": 3103292,
+              "total_ns": 10643458
+            },
+            {
+              "build_ns": 5579709,
+              "run_ns": 2808041,
+              "total_ns": 8387750
+            },
+            {
+              "build_ns": 5318125,
+              "run_ns": 2861750,
+              "total_ns": 8179875
+            },
+            {
+              "build_ns": 5429875,
+              "run_ns": 2880166,
+              "total_ns": 8310041
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5429875,
+            "run_ns": 2880166,
+            "total_ns": 8332208
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 331542,
+              "run_ns": 23024000,
+              "total_ns": 23355542
+            },
+            {
+              "build_ns": 256250,
+              "run_ns": 22600667,
+              "total_ns": 22856917
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 269125,
+              "run_ns": 21897084,
+              "total_ns": 22166209
+            },
+            {
+              "build_ns": 278250,
+              "run_ns": 22144166,
+              "total_ns": 22422416
+            },
+            {
+              "build_ns": 264166,
+              "run_ns": 22306917,
+              "total_ns": 22571083
+            },
+            {
+              "build_ns": 280916,
+              "run_ns": 21398084,
+              "total_ns": 21679000
+            },
+            {
+              "build_ns": 264625,
+              "run_ns": 22501917,
+              "total_ns": 22766542
+            }
+          ],
+          "median_ns": {
+            "build_ns": 269125,
+            "run_ns": 22144166,
+            "total_ns": 22422416
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5679500,
+              "run_ns": 22830083,
+              "total_ns": 28509583
+            },
+            {
+              "build_ns": 6110542,
+              "run_ns": 21967042,
+              "total_ns": 28077584
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5624334,
+              "run_ns": 22673375,
+              "total_ns": 28297709
+            },
+            {
+              "build_ns": 5141042,
+              "run_ns": 22130417,
+              "total_ns": 27271459
+            },
+            {
+              "build_ns": 5276834,
+              "run_ns": 22007250,
+              "total_ns": 27284084
+            },
+            {
+              "build_ns": 5921875,
+              "run_ns": 21946125,
+              "total_ns": 27868000
+            },
+            {
+              "build_ns": 5100875,
+              "run_ns": 22033125,
+              "total_ns": 27134000
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5276834,
+            "run_ns": 22033125,
+            "total_ns": 27284084
+          }
+        }
+      ]
+    },
+    "after-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 1000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 394542,
+              "run_ns": 14294333,
+              "total_ns": 14688875
+            },
+            {
+              "build_ns": 261541,
+              "run_ns": 2144875,
+              "total_ns": 2406416
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 229917,
+              "run_ns": 1996917,
+              "total_ns": 2226834
+            },
+            {
+              "build_ns": 225709,
+              "run_ns": 1883166,
+              "total_ns": 2108875
+            },
+            {
+              "build_ns": 256750,
+              "run_ns": 2078250,
+              "total_ns": 2335000
+            },
+            {
+              "build_ns": 384417,
+              "run_ns": 2035208,
+              "total_ns": 2419625
+            },
+            {
+              "build_ns": 209000,
+              "run_ns": 2010917,
+              "total_ns": 2219917
+            }
+          ],
+          "median_ns": {
+            "build_ns": 229917,
+            "run_ns": 2010917,
+            "total_ns": 2226834
+          }
+        },
+        {
+          "nodes": 1000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5167667,
+              "run_ns": 3735583,
+              "total_ns": 8903250
+            },
+            {
+              "build_ns": 5457250,
+              "run_ns": 3186250,
+              "total_ns": 8643500
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5029209,
+              "run_ns": 3210333,
+              "total_ns": 8239542
+            },
+            {
+              "build_ns": 4979500,
+              "run_ns": 3121792,
+              "total_ns": 8101292
+            },
+            {
+              "build_ns": 6234959,
+              "run_ns": 3081416,
+              "total_ns": 9316375
+            },
+            {
+              "build_ns": 6760250,
+              "run_ns": 3108958,
+              "total_ns": 9869208
+            },
+            {
+              "build_ns": 4984208,
+              "run_ns": 3091250,
+              "total_ns": 8075458
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5029209,
+            "run_ns": 3108958,
+            "total_ns": 8239542
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 310291,
+              "run_ns": 23792000,
+              "total_ns": 24102291
+            },
+            {
+              "build_ns": 253667,
+              "run_ns": 22690250,
+              "total_ns": 22943917
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 262708,
+              "run_ns": 22418834,
+              "total_ns": 22681542
+            },
+            {
+              "build_ns": 278209,
+              "run_ns": 24262916,
+              "total_ns": 24541125
+            },
+            {
+              "build_ns": 269041,
+              "run_ns": 22112584,
+              "total_ns": 22381625
+            },
+            {
+              "build_ns": 253625,
+              "run_ns": 21653209,
+              "total_ns": 21906834
+            },
+            {
+              "build_ns": 266000,
+              "run_ns": 21343166,
+              "total_ns": 21609166
+            }
+          ],
+          "median_ns": {
+            "build_ns": 266000,
+            "run_ns": 22112584,
+            "total_ns": 22381625
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5130500,
+              "run_ns": 25964875,
+              "total_ns": 31095375
+            },
+            {
+              "build_ns": 5994625,
+              "run_ns": 24300500,
+              "total_ns": 30295125
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5266167,
+              "run_ns": 23915041,
+              "total_ns": 29181208
+            },
+            {
+              "build_ns": 5291833,
+              "run_ns": 26488500,
+              "total_ns": 31780333
+            },
+            {
+              "build_ns": 5083584,
+              "run_ns": 22257875,
+              "total_ns": 27341459
+            },
+            {
+              "build_ns": 5206542,
+              "run_ns": 17209458,
+              "total_ns": 22416000
+            },
+            {
+              "build_ns": 5261500,
+              "run_ns": 23224667,
+              "total_ns": 28486167
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5261500,
+            "run_ns": 23224667,
+            "total_ns": 28486167
+          }
+        }
+      ]
+    },
+    "after-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "05b8b8d9bafd72ebc4ec2eeea42f05a3e433d01c6ce50cdf6b7e2019266eb289",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 1000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 482958,
+              "run_ns": 14982125,
+              "total_ns": 15465083
+            },
+            {
+              "build_ns": 235666,
+              "run_ns": 2104167,
+              "total_ns": 2339833
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 2894500,
+              "run_ns": 2062709,
+              "total_ns": 4957209
+            },
+            {
+              "build_ns": 226792,
+              "run_ns": 1993041,
+              "total_ns": 2219833
+            },
+            {
+              "build_ns": 230667,
+              "run_ns": 1987500,
+              "total_ns": 2218167
+            },
+            {
+              "build_ns": 405875,
+              "run_ns": 2042292,
+              "total_ns": 2448167
+            },
+            {
+              "build_ns": 250500,
+              "run_ns": 2018916,
+              "total_ns": 2269416
+            }
+          ],
+          "median_ns": {
+            "build_ns": 250500,
+            "run_ns": 2018916,
+            "total_ns": 2269416
+          }
+        },
+        {
+          "nodes": 1000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5277125,
+              "run_ns": 3553292,
+              "total_ns": 8830417
+            },
+            {
+              "build_ns": 5233750,
+              "run_ns": 3041416,
+              "total_ns": 8275166
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5146083,
+              "run_ns": 4131458,
+              "total_ns": 9277541
+            },
+            {
+              "build_ns": 6567917,
+              "run_ns": 3053791,
+              "total_ns": 9621708
+            },
+            {
+              "build_ns": 7789291,
+              "run_ns": 3031084,
+              "total_ns": 10820375
+            },
+            {
+              "build_ns": 5153291,
+              "run_ns": 4767500,
+              "total_ns": 9920791
+            },
+            {
+              "build_ns": 5288583,
+              "run_ns": 2982458,
+              "total_ns": 8271041
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5288583,
+            "run_ns": 3053791,
+            "total_ns": 9621708
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 308708,
+              "run_ns": 23546250,
+              "total_ns": 23854958
+            },
+            {
+              "build_ns": 343916,
+              "run_ns": 22358459,
+              "total_ns": 22702375
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 233834,
+              "run_ns": 16211958,
+              "total_ns": 16445792
+            },
+            {
+              "build_ns": 219000,
+              "run_ns": 21133583,
+              "total_ns": 21352583
+            },
+            {
+              "build_ns": 254375,
+              "run_ns": 24390750,
+              "total_ns": 24645125
+            },
+            {
+              "build_ns": 257417,
+              "run_ns": 20967083,
+              "total_ns": 21224500
+            },
+            {
+              "build_ns": 221875,
+              "run_ns": 16701209,
+              "total_ns": 16923084
+            }
+          ],
+          "median_ns": {
+            "build_ns": 233834,
+            "run_ns": 20967083,
+            "total_ns": 21224500
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 4989083,
+              "run_ns": 23847708,
+              "total_ns": 28836791
+            },
+            {
+              "build_ns": 6058458,
+              "run_ns": 24612250,
+              "total_ns": 30670708
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 6250917,
+              "run_ns": 17780083,
+              "total_ns": 24031000
+            },
+            {
+              "build_ns": 4599167,
+              "run_ns": 21422375,
+              "total_ns": 26021542
+            },
+            {
+              "build_ns": 5264791,
+              "run_ns": 28728750,
+              "total_ns": 33993541
+            },
+            {
+              "build_ns": 5888083,
+              "run_ns": 23672583,
+              "total_ns": 29560666
+            },
+            {
+              "build_ns": 5209334,
+              "run_ns": 20453875,
+              "total_ns": 25663209
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5264791,
+            "run_ns": 21422375,
+            "total_ns": 26021542
+          }
+        }
+      ]
+    },
+    "before-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "6c89cebc81d7c74c69624881e2820eb4060848b4b48aa6de2e5074d07895e4de",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 1000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 267791,
+              "run_ns": 14332584,
+              "total_ns": 14600375
+            },
+            {
+              "build_ns": 229125,
+              "run_ns": 2073583,
+              "total_ns": 2302708
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 229458,
+              "run_ns": 2153500,
+              "total_ns": 2382958
+            },
+            {
+              "build_ns": 271167,
+              "run_ns": 2015750,
+              "total_ns": 2286917
+            },
+            {
+              "build_ns": 235208,
+              "run_ns": 2158000,
+              "total_ns": 2393208
+            },
+            {
+              "build_ns": 426792,
+              "run_ns": 2074625,
+              "total_ns": 2501417
+            },
+            {
+              "build_ns": 250792,
+              "run_ns": 2105166,
+              "total_ns": 2355958
+            }
+          ],
+          "median_ns": {
+            "build_ns": 250792,
+            "run_ns": 2105166,
+            "total_ns": 2382958
+          }
+        },
+        {
+          "nodes": 1000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 5159667,
+              "run_ns": 3513833,
+              "total_ns": 8673500
+            },
+            {
+              "build_ns": 5353667,
+              "run_ns": 2748041,
+              "total_ns": 8101708
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5169791,
+              "run_ns": 3396000,
+              "total_ns": 8565791
+            },
+            {
+              "build_ns": 5174666,
+              "run_ns": 2740500,
+              "total_ns": 7915166
+            },
+            {
+              "build_ns": 4896167,
+              "run_ns": 2329125,
+              "total_ns": 7225292
+            },
+            {
+              "build_ns": 4483417,
+              "run_ns": 2328083,
+              "total_ns": 6811500
+            },
+            {
+              "build_ns": 4841708,
+              "run_ns": 2460083,
+              "total_ns": 7301791
+            }
+          ],
+          "median_ns": {
+            "build_ns": 4896167,
+            "run_ns": 2460083,
+            "total_ns": 7301791
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 1,
+          "warmups": [
+            {
+              "build_ns": 304042,
+              "run_ns": 20340833,
+              "total_ns": 20644875
+            },
+            {
+              "build_ns": 312375,
+              "run_ns": 24842792,
+              "total_ns": 25155167
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 261125,
+              "run_ns": 23420000,
+              "total_ns": 23681125
+            },
+            {
+              "build_ns": 217125,
+              "run_ns": 16564375,
+              "total_ns": 16781500
+            },
+            {
+              "build_ns": 319417,
+              "run_ns": 21860500,
+              "total_ns": 22179917
+            },
+            {
+              "build_ns": 300042,
+              "run_ns": 21643208,
+              "total_ns": 21943250
+            },
+            {
+              "build_ns": 255916,
+              "run_ns": 21727792,
+              "total_ns": 21983708
+            }
+          ],
+          "median_ns": {
+            "build_ns": 261125,
+            "run_ns": 21727792,
+            "total_ns": 21983708
+          }
+        },
+        {
+          "nodes": 10000,
+          "scalar_additions": 100,
+          "warmups": [
+            {
+              "build_ns": 4657916,
+              "run_ns": 17590709,
+              "total_ns": 22248625
+            },
+            {
+              "build_ns": 5672083,
+              "run_ns": 22637083,
+              "total_ns": 28309166
+            }
+          ],
+          "samples": [
+            {
+              "build_ns": 5150208,
+              "run_ns": 22260583,
+              "total_ns": 27410791
+            },
+            {
+              "build_ns": 4481250,
+              "run_ns": 16784042,
+              "total_ns": 21265292
+            },
+            {
+              "build_ns": 4482500,
+              "run_ns": 20770292,
+              "total_ns": 25252792
+            },
+            {
+              "build_ns": 6016584,
+              "run_ns": 22610250,
+              "total_ns": 28626834
+            },
+            {
+              "build_ns": 5271167,
+              "run_ns": 20231333,
+              "total_ns": 25502500
+            }
+          ],
+          "median_ns": {
+            "build_ns": 5150208,
+            "run_ns": 20770292,
+            "total_ns": 25502500
+          }
+        }
+      ]
+    }
+  }
+}
