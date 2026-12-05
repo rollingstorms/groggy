@@ -29,21 +29,29 @@ impl Graph {
         if self.automatic_publication {
             self.try_add_nodes(count)
         } else {
-            let allocated = self.pool.borrow().statistics();
-            let prepared = GraphBatch {
+            self.stage_manual_batch(GraphBatch {
                 add_nodes: count,
                 ..Default::default()
-            }
-            .prepare(
-                |id| self.has_node(id),
-                |id| self.has_edge(id),
-                |id| self.pool.borrow().get_edge_endpoints(id),
-                allocated.node_count,
-                allocated.edge_count,
-            )?;
-            self.execute_prepared_mutation(prepared)
-                .map(|(nodes, _)| nodes)
+            })
+            .map(|(nodes, _)| nodes)
         }
+    }
+
+    /// Add nodes with properties, validating all rows before allocating IDs.
+    /// Rows preserve input order; manual construction stages one prepared batch.
+    pub fn add_nodes_with_attrs(
+        &mut self,
+        rows: Vec<HashMap<AttrName, AttrValue>>,
+    ) -> GraphResult<Vec<NodeId>> {
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        if self.automatic_publication {
+            return self.writer("groggy").add_nodes_with_attrs(rows);
+        }
+        self.validate_new_node_attrs(&rows)?;
+        self.stage_manual_batch(GraphBatch::from_node_rows(rows))
+            .map(|(nodes, _)| nodes)
     }
 
     /// Create edges with all initial properties in one checked operation.
@@ -58,19 +66,27 @@ impl Graph {
         if self.automatic_publication {
             return self.writer("groggy").add_edges_with_attrs(rows);
         }
-        let pairs: Vec<_> = rows
-            .iter()
-            .map(|&(source, target, _)| (source, target))
-            .collect();
-        let edges = self.add_edges(&pairs)?;
-        let mut columns: HashMap<AttrName, Vec<(EdgeId, AttrValue)>> = HashMap::new();
-        for (&edge, (_, _, attrs)) in edges.iter().zip(rows) {
-            for (name, value) in attrs {
-                columns.entry(name).or_default().push((edge, value));
-            }
+        self.stage_manual_batch(GraphBatch::from_edge_rows(rows))
+            .map(|(_, edges)| edges)
+    }
+
+    /// Prepare the whole ordinary manual operation before executing storage effects.
+    /// Existing pending work stays pending; this does not allocate a version or clock.
+    fn stage_manual_batch(&mut self, batch: GraphBatch) -> GraphResult<(Vec<NodeId>, Vec<EdgeId>)> {
+        if self.automatic_publication {
+            return Err(GraphError::InvalidInput(
+                "Manual staging requires a manual graph".into(),
+            ));
         }
-        self.set_edge_attrs(columns)?;
-        Ok(edges)
+        let allocated = self.pool.borrow().statistics();
+        let prepared = batch.prepare(
+            |id| self.has_node(id),
+            |id| self.has_edge(id),
+            |id| self.pool.borrow().get_edge_endpoints(id),
+            allocated.node_count,
+            allocated.edge_count,
+        )?;
+        self.execute_prepared_mutation(prepared)
     }
 
     /// Load an active export as one newly published imported state. This creates

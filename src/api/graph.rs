@@ -525,32 +525,6 @@ impl Graph {
         }
     }
 
-    /// Add nodes with properties, validating all rows before allocating IDs.
-    /// Rows correspond to returned IDs; properties are written column by column.
-    pub fn add_nodes_with_attrs(
-        &mut self,
-        rows: Vec<HashMap<AttrName, AttrValue>>,
-    ) -> GraphResult<Vec<NodeId>> {
-        if rows.is_empty() {
-            return Ok(Vec::new());
-        }
-        if self.automatic_publication {
-            return self.writer("groggy").add_nodes_with_attrs(rows);
-        }
-
-        self.validate_new_node_attrs(&rows)?;
-        let nodes = self.add_nodes(rows.len())?;
-        let mut columns: HashMap<AttrName, Vec<(NodeId, AttrValue)>> = HashMap::new();
-        for (node, attrs) in nodes.iter().copied().zip(rows) {
-            for (name, value) in attrs {
-                columns.entry(name).or_default().push((node, value));
-            }
-        }
-        // All IDs are newly allocated and unique; the reserved column was checked above.
-        self.set_node_attrs(columns)?;
-        Ok(nodes)
-    }
-
     /// Add an edge between two existing nodes
     ///
     /// ALGORITHM:

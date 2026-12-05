@@ -81,3 +81,39 @@ not expand or change their captured values. `Graph(manual=True)` retains deferre
 acceptance. Requested managed external IDs use the existing explicit identity APIs.
 Raw mutable storage and remaining uncertified/topology multi-stage execution are
 separate remaining native-boundary scope, not implied to be complete here.
+
+## Shared row creation preparation
+
+Node/edge creation rows now lower to the same native batch representation for
+ordinary manual graphs and checked writers. Manual row constructors prepare the
+complete operation before using the shared storage executor. Node row creation
+is grouped with the other ordinary-publication adapters in the native ordinary
+module; public method names and signatures stay the same.
+
+This preserves deferred construction: existing pending properties, new topology
+and initial attributes accumulate until explicit manual acceptance. Input row
+order determines returned IDs; parallel edges retain distinct IDs. Empty input
+preserves pending work. Invalid semantic properties, reserved fields, malformed
+values and inactive endpoints reject without consuming IDs or adding a prefix.
+Publishing graphs/writers still accept one version per successful bulk operation.
+
+```python
+manual = Graph(manual=True)
+a, b = manual.add_nodes([{"score": 1}, {"score": 2}])
+manual.set_node_attr(a, "score", 9)
+edges = manual.add_edges([(a, b, {"weight": 7}), (a, b, {"weight": 8})])
+assert edges == [0, 1]
+assert manual.current_state_id == 0
+assert manual.has_uncommitted_changes()
+manual.commit("accept rows together", "example")
+assert manual.get_node_attr(a, "score") == 9
+assert manual.get_edge_attr(edges[1], "weight") == 8
+assert not manual.has_uncommitted_changes()
+```
+
+Manual staging uses current working membership and allocation high-water marks;
+it does not impose the clean-state requirement of an explicit publishing writer.
+It does not assign a publication clock or create a version before manual
+acceptance. Earlier immutable views retain their original data. Retained archives
+preserve the resulting values and publication policy. This finite consolidation
+does not certify every legacy or custom mutation route.

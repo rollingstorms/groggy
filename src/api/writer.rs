@@ -191,20 +191,9 @@ impl<'a> GraphWriter<'a> {
         &mut self,
         rows: Vec<HashMap<AttrName, AttrValue>>,
     ) -> GraphResult<Vec<NodeId>> {
-        let mut batch = GraphBatch {
-            add_nodes: rows.len(),
-            ..Default::default()
-        };
-        for (position, attrs) in rows.into_iter().enumerate() {
-            for (name, value) in attrs {
-                batch
-                    .node_attrs
-                    .entry(name)
-                    .or_default()
-                    .push((BatchNodeRef::Added(position), value));
-            }
-        }
-        Ok(self.apply_batch(batch, "add_nodes_with_attrs")?.added_nodes)
+        Ok(self
+            .apply_batch(GraphBatch::from_node_rows(rows), "add_nodes_with_attrs")?
+            .added_nodes)
     }
     /// Create an edge and its properties in one version.
     pub fn add_edge(
@@ -220,21 +209,9 @@ impl<'a> GraphWriter<'a> {
         &mut self,
         rows: Vec<(NodeId, NodeId, HashMap<AttrName, AttrValue>)>,
     ) -> GraphResult<Vec<EdgeId>> {
-        let mut batch = GraphBatch::default();
-        for (position, (source, target, attrs)) in rows.into_iter().enumerate() {
-            batch.add_edges.push((
-                BatchNodeRef::Existing(source),
-                BatchNodeRef::Existing(target),
-            ));
-            for (name, value) in attrs {
-                batch
-                    .edge_attrs
-                    .entry(name)
-                    .or_default()
-                    .push((BatchEdgeRef::Added(position), value));
-            }
-        }
-        Ok(self.apply_batch(batch, "add_edges_with_attrs")?.added_edges)
+        Ok(self
+            .apply_batch(GraphBatch::from_edge_rows(rows), "add_edges_with_attrs")?
+            .added_edges)
     }
     /// Publish one scalar property assignment.
     pub fn set_node_attr(

@@ -103,6 +103,45 @@ fn edge_id(reference: BatchEdgeRef, first: EdgeId, count: usize) -> Result<EdgeI
 }
 
 impl GraphBatch {
+    /// Lower creation rows to batch-global references without allocating graph IDs.
+    pub(crate) fn from_node_rows(rows: Vec<HashMap<AttrName, AttrValue>>) -> Self {
+        let mut batch = Self {
+            add_nodes: rows.len(),
+            ..Default::default()
+        };
+        for (position, attrs) in rows.into_iter().enumerate() {
+            for (name, value) in attrs {
+                batch
+                    .node_attrs
+                    .entry(name)
+                    .or_default()
+                    .push((BatchNodeRef::Added(position), value));
+            }
+        }
+        batch
+    }
+
+    /// Lower edge rows while retaining their input order and parallel instances.
+    pub(crate) fn from_edge_rows(
+        rows: Vec<(NodeId, NodeId, HashMap<AttrName, AttrValue>)>,
+    ) -> Self {
+        let mut batch = Self::default();
+        for (position, (source, target, attrs)) in rows.into_iter().enumerate() {
+            batch.add_edges.push((
+                BatchNodeRef::Existing(source),
+                BatchNodeRef::Existing(target),
+            ));
+            for (name, value) in attrs {
+                batch
+                    .edge_attrs
+                    .entry(name)
+                    .or_default()
+                    .push((BatchEdgeRef::Added(position), value));
+            }
+        }
+        batch
+    }
+
     /// Whether any mutation is staged (time metadata alone is not a mutation).
     pub fn has_operations(&self) -> bool {
         self.add_nodes > 0
