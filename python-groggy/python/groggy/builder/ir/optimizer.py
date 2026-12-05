@@ -1,8 +1,9 @@
 """
 IR optimization passes for the builder DSL.
 
-Implements dead code elimination, constant folding, common subexpression
-elimination, and operation fusion to reduce IR size and improve execution efficiency.
+Provides dead code elimination, common subexpression elimination and operation
+fusion. The constant-folding pass name is retained, but evaluation stays in the
+native typed runtime until a shared native folding API exists.
 """
 
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
@@ -120,68 +121,15 @@ class IROptimizer:
         return False
 
     def constant_folding(self) -> bool:
+        """Retain the pass name without evaluating native arithmetic in Python.
+
+        Python operators differ from the native typed kernels for logical
+        values, integer overflow and mixed numeric inputs. Keep constants and
+        their operations in the ordered program until a native folding API can
+        preserve those domains and errors. Runtime scalar arithmetic shares the
+        same Rust kernels as node/edge arithmetic.
         """
-        Evaluate constant expressions at compile time.
-
-        Folds operations like:
-        - scalar + scalar -> scalar
-        - scalar * scalar -> scalar
-        - constant broadcasts
-
-        Returns:
-            True if any constants were folded
-        """
-        modified = False
-
-        for node in list(self.ir.nodes):
-            folded = self._try_fold_constant(node)
-            if folded is not None:
-                # Update node to be a constant
-                node.op_type = "constant"
-                node.inputs = []
-                node.metadata["value"] = folded
-                modified = True
-
-        return modified
-
-    def _try_fold_constant(self, node: AnyIRNode) -> Optional[Any]:
-        """Try to fold a node into a constant value."""
-        # Only fold pure arithmetic on core domain
-        if node.domain != IRDomain.CORE:
-            return None
-
-        if node.op_type not in {"add", "mul", "sub", "div"}:
-            return None
-
-        # Check if all inputs are constants
-        input_values = []
-        for input_var in node.inputs:
-            def_node = self.ir.get_defining_node(input_var)
-            if def_node and def_node.op_type == "constant":
-                input_values.append(def_node.metadata.get("value"))
-            else:
-                return None  # Not all inputs are constant
-
-        if len(input_values) < 2:
-            return None
-
-        # Perform the operation
-        try:
-            lhs, rhs = input_values[0], input_values[1]
-            if node.op_type == "add":
-                return lhs + rhs
-            elif node.op_type == "mul":
-                return lhs * rhs
-            elif node.op_type == "sub":
-                return lhs - rhs
-            elif node.op_type == "div":
-                if rhs == 0:
-                    return None  # Don't fold division by zero
-                return lhs / rhs
-        except Exception:
-            return None
-
-        return None
+        return False
 
     def common_subexpression_elimination(self) -> bool:
         """

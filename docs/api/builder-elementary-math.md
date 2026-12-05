@@ -86,3 +86,36 @@ builder.attach_as("ratio", values / 1e-300)
 graph.view().apply(builder.build(atomic=True), persist=True)
 assert graph.get_node_attr(0, "ratio") == 1.0
 ```
+
+## Scalar arithmetic and optimization
+
+Binary `core.add`, `sub`, `mul` and `div` now also accept two scalar operands,
+using the same Rust kernels as mapped arithmetic. A scalar result stays scalar;
+broadcast it explicitly when a node or edge column is needed. Ordinary steps,
+register plans and memory/durable builder execution share that boundary.
+
+```python
+builder = AlgorithmBuilder("scalar arithmetic")
+scalar = builder.core.add(builder.constant(9007199254740993), builder.constant(2))
+column = builder.core.broadcast_scalar(scalar, builder.init_nodes(0))
+builder.attach_as("scalar_answer", column)
+graph.view().apply(builder.build(optimize=False), persist=True)
+assert graph.get_node_attr(0, "scalar_answer") == 9007199254740995
+assert isinstance(graph.get_node_attr(0, "scalar_answer"), int)
+```
+
+Optimization settings no longer decide whether scalar arithmetic is executable.
+The `constant_fold` pass name remains accepted but leaves evaluation to Rust;
+Python operators cannot preserve all native type, overflow and error rules.
+This removes host arithmetic from this pass rather than adding another evaluator.
+A future folding implementation must share the native kernels.
+
+The existing mapped arithmetic policy is preserved: i64 add/sub/mul remain exact
+while representable and promote overflowing integer results to f64; division
+returns f64 and rejects zero divisors. Text plus text concatenates; booleans,
+nulls and incompatible logical values do not become Python numeric operands.
+These operators retain their existing floating-point policy; the finite-domain
+checks of sqrt/exp/log/extrema above are separate. Failed evaluation leaves the
+prior step output intact; atomic outer runs publish no earlier staged changes.
+Tests cover optimizer settings, IR/legacy builders, scalar result types, register
+plans, immutable prior views, durable recovery and unchanged journals on rejection.

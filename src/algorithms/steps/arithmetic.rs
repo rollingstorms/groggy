@@ -74,7 +74,7 @@ impl BinaryOperation {
     }
 }
 
-/// Element-wise binary arithmetic on node or edge maps.
+/// Binary arithmetic on scalars or element-wise on node/edge maps.
 pub struct BinaryArithmeticStep {
     id: &'static str,
     left: String,
@@ -183,20 +183,12 @@ impl ReadStep for BinaryArithmeticStep {
                     .set_edge_map(self.target.clone(), result);
                 Ok(())
             }
-            (Operand::Scalar(lhs), Operand::Scalar(rhs))
-                if matches!(
-                    self.op,
-                    BinaryOperation::Pow | BinaryOperation::Min | BinaryOperation::Max
-                ) =>
-            {
+            (Operand::Scalar(lhs), Operand::Scalar(rhs)) => {
                 let result = self.op.apply(lhs, rhs, &self.left, &self.right)?;
                 scope
                     .variables_mut()
                     .set_scalar(self.target.clone(), result);
                 Ok(())
-            }
-            (Operand::Scalar(_), Operand::Scalar(_)) => {
-                Err(anyhow!("{} requires at least one map operand", self.id))
             }
             (Operand::NodeMap(_), Operand::EdgeMap(_))
             | (Operand::EdgeMap(_), Operand::NodeMap(_)) => Err(anyhow!(
