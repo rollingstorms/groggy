@@ -10,7 +10,9 @@ repairs are committed; [component checklist and remaining work](path-output-scal
 Combined-source gates pass **1,783 Rust / 4,399 packaged Python / 314 examples**,
 strict Clippy, serial recovery and **500 source / 62 packaged-file** comparisons.
 [Local receipt](../benchmarks/scalar-arithmetic-local-qualification-2026-12-05.json).
-Platform qualification for this source is pending; the prior matrix is historical.
+[Final platform run 47523763474](https://github.com/rollingstorms/groggy/actions/runs/47523763474) passes all 21 required jobs / 19 wheels /
+500 production-source comparisons, at source-equivalent head ae5f983b.
+[Verified CI receipt](../benchmarks/scalar-arithmetic-ci-qualification-2026-12-05.json); publication skipped.
 Continue the existing publication/alternate-plan and property/schema/provenance
 priorities. No new traversal audit or stable checklist row. Inventory remains
 **218 checked / 50 open / 268 total**: 41 release rows and nine deferred.

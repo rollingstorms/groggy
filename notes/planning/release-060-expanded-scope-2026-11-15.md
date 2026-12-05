@@ -3,8 +3,8 @@
 **Path outputs and scalar compatibility — 2026-12-05:**
 [Completed implementation](path-output-scalar-closeout-2026-12-05.md) records
 source 72e28be5, **1,783 Rust / 4,399 Python / 314 examples**, strict Clippy,
-serial recovery and exact source/wheel comparisons. Platform qualification is
-pending for this source. The fixed inventory remains **218 checked / 50 open**.
+serial recovery and exact source/wheel comparisons. [Final platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47523763474) passes all 21 required jobs / 19 wheels;
+its verified receipt is in the closeout. The fixed inventory remains **218 checked / 50 open**.
 
 **Component/path option compatibility — 2026-12-04:**
 [Completed bounded slice](component-path-options-closeout-2026-12-04.md) shares

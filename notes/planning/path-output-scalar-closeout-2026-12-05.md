@@ -15,7 +15,7 @@ with 41 expanded-release rows and nine deferred rows.
 - [x] Remove Python arithmetic from constant folding; preserve the pass name.
 - [x] Builder-mode/type/error tests and executable API documentation.
 - [x] Combined-source qualification and bounded timing controls.
-- [ ] Final-source platform qualification.
+- [x] Final-source platform qualification.
 
 ## Path outputs
 
@@ -112,9 +112,18 @@ production-scale claim. The machine was otherwise unisolated. Unoptimized
 failures and invalid logical inputs are correctness fixes without a valid old
 execution baseline. No extra persistent cache is introduced.
 
-Final-source platform qualification is pending. The prior platform matrix
-qualifies source 33f87541, not these later changes.
+[Final-source platform run 47523763474](https://github.com/rollingstorms/groggy/actions/runs/47523763474) passes **21 required jobs /
+19 wheels**, the source rebuild and all **500 production-source comparisons**.
+Workflow head ae5f983b has identical production bytes to source 72e28be5.
+[Verified CI receipt](../benchmarks/scalar-arithmetic-ci-qualification-2026-12-05.json). Only Linux CPython 3.12 runs the
+maintained full Python/docs suites; other wheels run ownership/application gates.
+Publication is skipped. The prior matrix remains tied to source 33f87541.
 No tag, merge or package publication is part of this slice.
+
+The property-value guide also corrects stale claims that ordinary Python
+selections read live values and that complete retained archives remain unbuilt.
+Its three existing examples pass; production bytes and example count are unchanged.
+The owner path-output decision is recorded in the workbook and appendix.
 
 ## Remaining existing priorities
 

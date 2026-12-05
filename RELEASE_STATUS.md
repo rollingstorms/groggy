@@ -17,7 +17,9 @@ and native scalar arithmetic independent of Python optimization settings.
 Combined gates pass **1,783 Rust / 4,399 packaged Python / 314 examples**, strict
 Clippy, crash recovery and **500 source / 62 packaged-file** comparisons.
 [Local receipt](notes/benchmarks/scalar-arithmetic-local-qualification-2026-12-05.json).
-This source's platform qualification is pending. Expanded scope remains
+[Final platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47523763474) passes all 21 required jobs / 19 wheels /
+500 production-source comparisons. [Verified receipt](notes/benchmarks/scalar-arithmetic-ci-qualification-2026-12-05.json).
+Publication skipped. Expanded scope remains
 **218 checked / 50 open**; no tag or package publication.
 
 ## Current component/path option compatibility — 2026-12-04

@@ -10,7 +10,8 @@ Source `72e28be5` passes **1,783 Rust / 4,399 packaged Python / 314 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 Python path order and explicit cumulative weights now publish through one bulk
 column. Scalar steps/registers share native arithmetic; optimization no longer
-substitutes Python arithmetic. Platform qualification for this source is pending.
+substitutes Python arithmetic. [Final platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47523763474) passes all 21 required jobs / 19 wheels /
+500 source comparisons; its verified receipt is in the closeout.
 Broader reader, publication, property/schema/provenance and scale parents remain
 open; this finishes concrete components without adding stable rows.
 
