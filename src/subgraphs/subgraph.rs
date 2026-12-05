@@ -1397,13 +1397,9 @@ impl Subgraph {
         }
         let csr = self.get_or_build_csr_internal(true)?;
         let mut labels = vec![0; nodes.len()];
-        let count = crate::algorithms::community::components::bfs_components(
-            &csr,
-            &mut labels,
-            &mut crate::algorithms::Context::new(),
-            None,
-        )
-        .map_err(|error| GraphError::InvalidInput(error.to_string()))? as usize;
+        let count =
+            crate::algorithms::community::components::bfs_components(&csr, &mut labels, None, None)
+                .map_err(|error| GraphError::InvalidInput(error.to_string()))? as usize;
         let mut grouped_nodes = vec![Vec::new(); count];
         let mut grouped_edges = vec![Vec::new(); count];
         let positions: HashMap<_, _> = nodes

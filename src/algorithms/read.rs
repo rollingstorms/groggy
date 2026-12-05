@@ -378,8 +378,7 @@ impl AlgorithmRead {
             components::tarjan_components(csr, &mut labels, &mut context, cancel)
                 .map(|groups| groups.len())
         } else {
-            components::bfs_components(csr, &mut labels, &mut context, cancel)
-                .map(|count| count as usize)
+            components::bfs_components(csr, &mut labels, None, cancel).map(|count| count as usize)
         }
         .map_err(|error| GraphError::InvalidInput(error.to_string()))?;
         check()?;

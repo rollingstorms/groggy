@@ -614,9 +614,8 @@ impl TraversalEngine {
         options: TraversalOptions,
     ) -> GraphResult<ConnectedComponentsResult> {
         use super::filtering::{Live, Source};
-        use crate::algorithms::{community::components::bfs_components, Context};
+        use crate::algorithms::community::components::{bfs_components, NodeIndexer};
         use crate::state::topology::{build_csr_from_edges_with_scratch, Csr, CsrOptions};
-        use rustc_hash::FxHashMap;
 
         let start_time = std::time::Instant::now();
         if options.max_depth.is_some()
@@ -627,31 +626,27 @@ impl TraversalEngine {
                 "Complete connected components do not support max_depth, max_nodes or target_node; use BFS/DFS for bounded traversal".into(),
             ));
         }
-        let mut seen = HashSet::new();
-        for &node in &nodes {
-            if !space.contains_node(node) || !seen.insert(node) {
-                return Err(GraphError::InvalidInput(
-                    "Component nodes must be active and unique".into(),
-                ));
-            }
+        let mut nodes = nodes;
+        nodes.sort_unstable();
+        if nodes.iter().any(|&node| !space.contains_node(node))
+            || nodes.windows(2).any(|pair| pair[0] == pair[1])
+        {
+            return Err(GraphError::InvalidInput(
+                "Component nodes must be active and unique".into(),
+            ));
         }
         let source = Live::new(pool, space, None);
-        let mut nodes = if let Some(filter) = &options.node_filter {
+        let nodes = if let Some(filter) = &options.node_filter {
             super::filtering::nodes(&source, &nodes, filter)?
         } else {
             nodes
         };
-        nodes.sort_unstable();
         if nodes.len() >= u32::MAX as usize {
             return Err(GraphError::InvalidInput(
                 "Components require fewer than u32::MAX nodes".into(),
             ));
         }
-        let index: FxHashMap<_, _> = nodes
-            .iter()
-            .enumerate()
-            .map(|(row, &id)| (id, row))
-            .collect();
+        let index = NodeIndexer::new(&nodes);
         let candidates = space.edge_ids();
         let candidates = if let Some(filter) = &options.edge_filter {
             super::filtering::edges(&source, &candidates, filter)?
@@ -663,7 +658,7 @@ impl TraversalEngine {
         let mut edges = Vec::new();
         for edge in candidates {
             let (u, v) = source.endpoints(edge)?;
-            if index.contains_key(&u) && index.contains_key(&v) {
+            if index.get(u).is_some() && index.get(v).is_some() {
                 edges.push(edge);
             }
         }
@@ -673,7 +668,7 @@ impl TraversalEngine {
             &mut csr,
             nodes.len(),
             edges.iter().copied(),
-            |id| index.get(&id).copied(),
+            |id| index.get(id),
             |edge| pool.get_edge_endpoints(edge),
             CsrOptions {
                 add_reverse_edges: true,
@@ -683,7 +678,7 @@ impl TraversalEngine {
         let preprocessing_time = start_time.elapsed();
         let traversal_start = std::time::Instant::now();
         let mut labels = vec![0; nodes.len()];
-        let count = bfs_components(&csr, &mut labels, &mut Context::default(), None)
+        let count = bfs_components(&csr, &mut labels, None, None)
             .map_err(|error| GraphError::InvalidInput(error.to_string()))?
             as usize;
         let traversal_time = traversal_start.elapsed();
@@ -705,8 +700,13 @@ impl TraversalEngine {
             component.size += 1;
         }
         for edge in edges {
-            let (u, _) = source.endpoints(edge)?;
-            components[labels[index[&u]] as usize].edges.push(edge);
+            let (u, _) = pool.get_edge_endpoints(edge).ok_or_else(|| {
+                GraphError::InvalidInput("Missing validated component endpoints".into())
+            })?;
+            let row = index.get(u).ok_or_else(|| {
+                GraphError::InvalidInput("Missing validated component node".into())
+            })?;
+            components[labels[row] as usize].edges.push(edge);
         }
         components.sort_unstable_by_key(|c| (std::cmp::Reverse(c.size), c.root));
         let largest_component_size = components.first().map_or(0, |c| c.size);

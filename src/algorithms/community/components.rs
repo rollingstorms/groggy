@@ -102,7 +102,7 @@ struct ComponentComputation {
 /// High-performance node indexer: uses dense Vec when IDs are near-contiguous,
 /// falls back to FxHashMap for sparse ID spaces.
 /// This allows O(1) lookups for typical node ID distributions.
-enum NodeIndexer {
+pub(crate) enum NodeIndexer {
     Dense {
         min_id: NodeId,
         indices: Vec<u32>, // sentinel = u32::MAX for missing nodes
@@ -113,7 +113,7 @@ enum NodeIndexer {
 impl NodeIndexer {
     /// Constructs the optimal indexer based on node ID distribution.
     /// Uses dense array if the ID span is ≤ 1.5x node count.
-    fn new(nodes: &[NodeId]) -> Self {
+    pub(crate) fn new(nodes: &[NodeId]) -> Self {
         if nodes.is_empty() {
             return Self::Sparse(FxHashMap::default());
         }
@@ -147,7 +147,7 @@ impl NodeIndexer {
     /// Returns the dense index for a given node ID, or None if not present.
     /// Hot path: heavily inlined for minimal overhead.
     #[inline(always)]
-    fn get(&self, node: NodeId) -> Option<usize> {
+    pub(crate) fn get(&self, node: NodeId) -> Option<usize> {
         match self {
             Self::Dense { min_id, indices } => {
                 let offset = node.checked_sub(*min_id)? as usize;
@@ -178,24 +178,29 @@ impl NodeIndexer {
 /// - Tracks allocation time, component count, nodes/edges processed
 /// - Records per-component statistics for bottleneck analysis
 ///
-/// Returns the total number of components discovered.
+/// Returns the total number of components discovered. `None` skips per-component
+/// profiling for read-only adapters; algorithm execution retains its Context.
 pub(crate) fn bfs_components(
     csr: &Csr,
     labels: &mut [u32],
-    ctx: &mut Context,
+    mut ctx: Option<&mut Context>,
     cancel: Option<&AtomicBool>,
 ) -> Result<u32> {
     let n = csr.node_count();
 
     // Track allocation time
-    let start = Instant::now();
+    let start = ctx.as_ref().map(|_| Instant::now());
     let mut visited = vec![false; n];
-    ctx.record_call("cc.bfs.alloc_visited", start.elapsed());
+    if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), start) {
+        ctx.record_call("cc.bfs.alloc_visited", start.elapsed());
+    }
 
     // Reusable queue: Vec with index-based traversal (no pop_front overhead)
-    let start = Instant::now();
+    let start = ctx.as_ref().map(|_| Instant::now());
     let mut queue = Vec::with_capacity(n.min(1024));
-    ctx.record_call("cc.bfs.alloc_queue", start.elapsed());
+    if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), start) {
+        ctx.record_call("cc.bfs.alloc_queue", start.elapsed());
+    }
 
     let mut component = 0u32;
     let mut total_nodes_processed = 0usize;
@@ -207,7 +212,7 @@ pub(crate) fn bfs_components(
         }
 
         // Start new component
-        let comp_start = Instant::now();
+        let comp_start = ctx.as_ref().map(|_| Instant::now());
 
         visited[start_node] = true;
         labels[start_node] = component;
@@ -222,7 +227,9 @@ pub(crate) fn bfs_components(
         let mut component_edges = 0;
 
         while idx < queue.len() {
-            if ctx.is_cancelled() || cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            if ctx.as_ref().is_some_and(|ctx| ctx.is_cancelled())
+                || cancel.is_some_and(|flag| flag.load(Ordering::Relaxed))
+            {
                 return Err(anyhow!("connected components cancelled"));
             }
             let v = queue[idx];
@@ -243,7 +250,9 @@ pub(crate) fn bfs_components(
             }
         }
 
-        ctx.record_call("cc.bfs.component_traversal", comp_start.elapsed());
+        if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), comp_start) {
+            ctx.record_call("cc.bfs.component_traversal", start.elapsed());
+        }
         total_nodes_processed += component_nodes;
         total_edges_scanned += component_edges;
 
@@ -251,9 +260,11 @@ pub(crate) fn bfs_components(
     }
 
     // Record summary statistics (stored as nanoseconds for count tracking)
-    ctx.record_stat("cc.count.components", component as f64);
-    ctx.record_stat("cc.count.nodes_processed", total_nodes_processed as f64);
-    ctx.record_stat("cc.count.edges_scanned", total_edges_scanned as f64);
+    if let Some(ctx) = ctx {
+        ctx.record_stat("cc.count.components", component as f64);
+        ctx.record_stat("cc.count.nodes_processed", total_nodes_processed as f64);
+        ctx.record_stat("cc.count.edges_scanned", total_edges_scanned as f64);
+    }
 
     Ok(component)
 }
@@ -545,7 +556,7 @@ impl ConnectedComponents {
         let mut labels = vec![0u32; nodes.len()];
         ctx.record_call("cc.alloc_labels", start.elapsed());
 
-        let component_count = bfs_components(csr_arc.as_ref(), &mut labels, ctx, None)?;
+        let component_count = bfs_components(csr_arc.as_ref(), &mut labels, Some(ctx), None)?;
 
         // Build component node lists
         let start = Instant::now();
@@ -943,6 +954,32 @@ mod tests {
     use crate::ownership::OwnerCell;
     use std::collections::HashSet;
     use std::sync::Arc;
+
+    #[test]
+    fn optional_read_profiling_preserves_labels_algorithm_metrics_and_cancellation() {
+        let csr = Csr {
+            offsets: vec![0, 1, 2, 2, 2],
+            neighbors: vec![1, 0],
+        };
+        let mut profiled = vec![0; 4];
+        let mut context = Context::new();
+        assert_eq!(
+            bfs_components(&csr, &mut profiled, Some(&mut context), None).unwrap(),
+            3
+        );
+        assert_eq!(profiled, vec![0, 0, 1, 2]);
+        assert_eq!(context.stat_snapshot()["cc.count.nodes_processed"], 4.);
+        assert_eq!(context.stat_snapshot()["cc.count.edges_scanned"], 2.);
+        assert_eq!(
+            context.call_counters()["cc.bfs.component_traversal"].count(),
+            3
+        );
+        let mut quiet = vec![0; 4];
+        assert_eq!(bfs_components(&csr, &mut quiet, None, None).unwrap(), 3);
+        assert_eq!(quiet, profiled);
+        let cancelled = AtomicBool::new(true);
+        assert!(bfs_components(&csr, &mut quiet, None, Some(&cancelled)).is_err());
+    }
 
     #[test]
     fn test_undirected_components() -> Result<()> {
