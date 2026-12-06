@@ -24,6 +24,7 @@ mod flow;
 mod fused;
 mod init;
 mod loop_step;
+mod neighbor_ids;
 mod normalization;
 mod pathfinding;
 #[doc(hidden)]

@@ -230,20 +230,33 @@ class GraphOps:
         )
         return target
 
-    def neighbors(self, nodes: VarHandle) -> VarHandle:
-        """
-        Get neighbor lists for each node (future feature).
+    def neighbors(
+        self, nodes: VarHandle, *, direction: str = "out", unique: bool = False
+    ) -> VarHandle:
+        """Sorted neighbor-ID lists keyed by the input node map/column's IDs.
 
-        Returns:
-            VarHandle containing lists of neighbor IDs
-
-        Example:
-            >>> # Get neighbors for all nodes
-            >>> nodes = builder.init_nodes(0.0)
-            >>> neighbor_lists = builder.graph.neighbors(nodes)
+        Input values are ignored; this is not a mask. Only selected edges are
+        traversed. Directed graphs default to outgoing neighbors; undirected
+        graphs traverse both endpoints. Parallel edge occurrences are retained,
+        with self loops once per edge, unless ``unique=True`` is requested.
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("neighbors() not yet implemented")
+        if not isinstance(nodes, VarHandle) or nodes.builder is not self.builder:
+            raise ValueError("Neighbor source must be a handle owned by this builder")
+        if direction not in ("in", "incoming", "out", "outgoing", "undirected", "both"):
+            raise ValueError("direction must be in, out or undirected")
+        if not isinstance(unique, bool):
+            raise TypeError("unique must be boolean")
+        var = self.builder._new_var("neighbors")
+        self.builder.steps.append(
+            {
+                "type": "graph.neighbor_ids",
+                "source": nodes.name,
+                "output": var.name,
+                "direction": direction,
+                "unique": unique,
+            }
+        )
+        return var
 
     def subgraph(self, node_mask: VarHandle) -> VarHandle:
         """

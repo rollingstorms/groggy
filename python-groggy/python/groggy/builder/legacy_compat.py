@@ -387,6 +387,17 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "params": params,
             }
 
+        if step_type == "graph.neighbor_ids":
+            return {
+                "id": "graph.neighbor_ids",
+                "params": {
+                    "source": self._resolve_operand(step["source"], alias_map),
+                    "target": step["output"],
+                    "direction": step.get("direction", "out"),
+                    "unique": step.get("unique", False),
+                },
+            }
+
         if step_type == "normalize":
             params = {
                 "source": self._resolve_operand(step["input"], alias_map),

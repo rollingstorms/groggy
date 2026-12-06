@@ -40,7 +40,7 @@ also does not imply its underlying standalone/native graph feature is absent.
 | Facade | Current behavior | Remaining work in existing scope |
 | --- | --- | --- |
 | `AttrOps.groupby` | Raises `NotImplementedError`. | Define/translate grouped typed values and actual aggregations. |
-| `GraphOps.neighbors` | Raises `NotImplementedError`. | Connect its documented neighbor-ID-list result to canonical adjacency/scopes. |
+| `GraphOps.neighbors` | Completed 2026-12-06 through canonical selected CSR. | [Neighbor-ID closeout](builder-neighbor-ids-2026-12-06.md), with occurrence/unique and direction semantics. |
 | `GraphOps.subgraph` | Raises `NotImplementedError`. | Connect mask-selected immutable graph values to existing captured graph execution. |
 | `GraphOps.connected_components` | Raises `NotImplementedError`. | Connect the wrapper to the implemented component kernels, preserving direction/selection/result contracts. |
 | `GraphOps.shortest_paths` | Raises `NotImplementedError`. | Define/lower its documented source-mask/multi-source distance result and weight handles. |

@@ -297,6 +297,8 @@ class GraphIRNode(IRNode):
                 step["scalars"] = self.inputs[1]
             step["target"] = self.output
             step["direction"] = self.metadata.get("direction", "in")
+        elif self.op_type == "neighbor_ids":
+            step["source"] = self.inputs[0]
         elif self.op_type == "subgraph":
             step["mask"] = self.inputs[0]
 
