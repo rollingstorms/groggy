@@ -9,6 +9,16 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Stage identity and shared edge insertion — 2026-12-05
+
+[Completed bounded components](notes/planning/stage-identity-edge-insertion-2026-12-05.md)
+implement A14.1 generated stage IDs/optional labels, preserve nested/lowered
+identities, copy IR clone payloads, and share prepared/manual edge storage.
+Source c8b9b434 passes **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy,
+serial recovery and exact source/wheel checks. Platform qualification is pending.
+Timing controls retain measured plan-building overhead and mixed bulk costs;
+no general speed or production guarantee. **218 checked / 50 open**; unreleased.
+
 ## Shared ordinary creation batches — 2026-12-05
 
 [Completed finite consolidation](notes/planning/manual-creation-closeout-2026-12-05.md)

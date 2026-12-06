@@ -9,7 +9,8 @@ answered questions change status. Unanswered or qualified choices remain visible
 
 The owner accepted A14.1: generated stable stage IDs, optional readable names,
 and typed outputs. Callers need not name every intermediate. This settles the
-naming choice; implementation verification remains open. It does not select a
+naming choice. The bounded implementation is now recorded in
+[stage identity closeout](stage-identity-edge-insertion-2026-12-05.md). It does not select a
 new persistent cache policy or promise identical IDs across independently rebuilt
 plans. A14.2 still governs transient runs and explicit persistence.
 
@@ -67,7 +68,7 @@ core scope; moving the adapter does not automatically defer those primitives.
 | A12.1 | Okay. | **Confirmed:** preserve documented compatibility default; expose explicit weak/strong component modes. This does not accept unrelated provisional self-loop degree changes. |
 | A12.2 | Yes. | **Confirmed:** one deterministic optimum by default; equal-optimum enumeration is a separate bounded operation. |
 | A13.2 | Change “S64/X64” default; confirmed f64 floating point. | **Confirmed:** f64 floating-point defaults/support; this is not an integer-width change. Keep real error/convergence domains and residual/tolerance evidence. Existing numerics already largely use f64; property storage/FFI still require migration. |
-| A14.1 | Accepted suggested direction (2026-12-05). | **Confirmed:** generated stable stage IDs with optional readable names and typed outputs; implementation verification remains open. Cache persistence and cross-plan identity are not settled by this answer. |
+| A14.1 | Accepted suggested direction (2026-12-05). | **Confirmed:** generated stable stage IDs with optional readable names and typed outputs; bounded implementation is in `stage-identity-edge-insertion-2026-12-05.md`. Cache persistence and cross-plan identity are not settled by this answer. |
 | A14.2 | Correct. | **Confirmed:** pipeline runs are transient by default; persistence/provenance is explicit. |
 | A15.1 | Include compute time and wall time. | **Confirmed measurement addition:** report elapsed computation and end-to-end wall time; label process CPU separately when collected. Specific graph/vector/history/hardware fixtures and budgets remain unspecified. |
 | A16.1 | Explicitly. | **Recorded interpretation:** reject duplicate assignments by default; identical coalescing is an explicit option and conflicting assignments still fail. No implicit retry-key policy is chosen. |

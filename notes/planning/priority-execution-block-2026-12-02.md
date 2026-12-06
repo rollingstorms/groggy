@@ -1,11 +1,28 @@
 # Priority execution block — 2026-12-02
 
+## Latest working handoff — stage identity and edge insertion, 2026-12-05
+
+Source **c8b9b434** completes generated plan-local stage IDs, optional labels,
+nested/build/lowering preservation and independent IR clones. Prepared/manual
+bulk edge creation shares private storage insertion without repeated prepared
+endpoint filtering. [Completed components, limits and costs](stage-identity-edge-insertion-2026-12-05.md).
+Exact local gates pass **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy,
+serial recovery and all **500 source / 62 packaged-file** comparisons.
+[Local receipt](../benchmarks/stage-edge-local-qualification-2026-12-05.json).
+Matched controls retain 160 samples: unoptimized plan-building costs rise about
+6–17%; optimized plan and bulk insertion results are mixed. No runtime speed or
+production budget claim. Platform qualification is pending for this source;
+previous matrices remain attached to their historical sources.
+Inventory remains **218 checked / 50 open / 268 total**. A14.1 naming is
+implemented; persistent caching, wider frontend/publication and A15 work remain.
+
 ## Owner decision update — A14.1, 2026-12-05
 
 Generated stable stage IDs with optional readable names and typed outputs are
 confirmed. See the [owner record](workbook-answers-2026-10-22.md#owner-answer--pipeline-intermediate-naming-2026-12-05).
-Earlier entries calling the naming choice unanswered are historical. Runtime
-identity/label verification and cache policy remain open under existing pipeline
+Earlier entries calling the naming choice unanswered are historical. Generated
+identity/optional labels are implemented in the
+[bounded stage/edge slice](stage-identity-edge-insertion-2026-12-05.md); cache policy remains open under existing pipeline
 items; A15 workload/service targets remain unanswered. No master implementation
 row closes from this decision alone: **218 checked / 50 open / 268 total**.
 

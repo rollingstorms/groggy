@@ -1,5 +1,13 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+**Stage identity and edge insertion — 2026-12-05:**
+[Completed components](stage-identity-edge-insertion-2026-12-05.md) record
+c8b9b434, **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy, serial
+recovery and exact source/wheel checks. A14.1 generated IDs/optional labels are
+implemented. Retained timing controls report plan-building overhead and mixed
+bulk costs. Platform qualification is pending; inventory remains **218 checked /
+50 open** and expanded release scope remains unfinished.
+
 **Shared ordinary creation — 2026-12-05:**
 [Completed component](manual-creation-closeout-2026-12-05.md) records source
 1765e7f8, **1,785 Rust / 4,405 Python / 315 examples**, strict Clippy,

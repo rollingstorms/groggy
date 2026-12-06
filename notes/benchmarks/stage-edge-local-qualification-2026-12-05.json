@@ -1,0 +1,53 @@
+{
+  "runtime": "c8b9b43438c8e923239f5e2218cbdf621a4b7432",
+  "date": "2026-12-05",
+  "scope": "Plan-local pipeline stage allocation and identity across nested/rebuilt/optimized/atomic/sampler lowering, optional labels without runtime renaming, independent IR clones, and shared validated edge storage insertion without repeated prepared endpoint filtering. Broader pipeline/publication/caching contracts remain open.",
+  "production_source_file_count": 500,
+  "production_source_tree_sha256": "59973008eba4da574d29f7eb578bc20cd852e9ccf16f93b05fea672f95af4348",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1787,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 254,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4432,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 316,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for changed builder files and new stage-identity tests/plan-build benchmark helper"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "1b259d4858c3160cfb998e384f8fd7e9cf965726ae43c52a348c513eb43f68a7",
+    "qualification_receipt": "notes/benchmarks/stage-edge-wheel-qualification-2026-12-05.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier 47527530459 qualifies source 1765e7f8 only. Unreleased; no package publication.",
+  "performance_boundary": "Stage metadata adds plan-building storage/work; removing one repeated endpoint pass does not by itself establish a timing improvement. Separate matched plan/bulk-call controls retain samples. No universal speed, allocation, RSS or production-scale claim; no new persistent cache.",
+  "tooling_boundary": "No pre-commit executable or repository pre-commit configuration is present. Native formatting/strict Clippy and explicit-path whitespace checks are executed; unrelated concurrent notebook/docs edits are preserved.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match the pinned Git source. Both generated, Git-ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-stage-edge-native.log": "0d8961613633b1e71394eb051d788b44a01b9f002b6e3e08e11a98c3575969d1",
+    "/tmp/groggy-stage-edge-clippy.log": "b52670f32f539b63001cfb0de0763e33d6afdc9afc3fa74be35711271026e020",
+    "/tmp/groggy-stage-edge-serial.log": "feac78c0a6e83a68c01338a3261b194de094e8061407b112bf86042a7a065dfd",
+    "/tmp/groggy-stage-edge-develop.log": "59b76c7bc8403fa79beab039e8a19b262ea6c6e0cde4044198c455f3d1b73dc8",
+    "/tmp/groggy-stage-edge-wheel-build.log": "fbb5aa458a28643d68c019d45524a2e07792ffb17d9cb3b7909f2d2ed3a34ab5",
+    "/tmp/groggy-stage-edge-wheel-gates.log": "97b8dff46fd6a10f3215ef1168e470f0601103443fa3a049d0e0e3445eb0a68c"
+  }
+}
