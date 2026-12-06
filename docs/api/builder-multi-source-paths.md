@@ -50,3 +50,7 @@ earlier staged writes. Python translates handles; FFI contains no path algorithm
 The ordinary loop route remains available when register compilation does not
 encode the stage. Topology preparation/sorting and owned distances are real
 costs; no production-scale or latency claim follows from these correctness tests.
+
+These standalone stages reject inside message-pass blocks before recording a
+step. Compute their values outside the block; no per-node block implementation
+is claimed.

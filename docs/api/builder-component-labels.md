@@ -38,3 +38,7 @@ the ordinary loop route. No Python or FFI graph algorithm, graph clone, implicit
 cache, history entry or per-node language crossing is introduced. Selected CSR
 construction, neighbor sorting and owned labels remain real work; no production
 latency, allocation or scale guarantee is claimed.
+
+These standalone stages reject inside message-pass blocks before recording a
+step. Compute their values outside the block; no per-node block implementation
+is claimed.

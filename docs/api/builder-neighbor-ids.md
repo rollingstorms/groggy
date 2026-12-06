@@ -42,3 +42,7 @@ Cancellation or failed validation does not replace the prior output variable.
 The operation builds selected topology and owned lists in Rust; it is O(V + E)
 plus the existing CSR neighbor sorting and requested result size, not a constant
 cost per facade call. No per-row graph computation runs in Python or FFI.
+
+These standalone stages reject inside message-pass blocks before recording a
+step. Compute their values outside the block; no per-node block implementation
+is claimed.

@@ -1469,6 +1469,14 @@ class AlgorithmBuilder:
     # IR Support Methods (Phase 1: IR Foundation)
     # ====================================================================
 
+    def _require_standalone_operation(self, operation: str) -> None:
+        """Reject step-only facades before they escape an active execution block."""
+        if self._active_exec_context is not None:
+            raise RuntimeError(
+                f"{operation} is not supported inside message-pass blocks; "
+                "compute it outside the block"
+            )
+
     def _add_ir_node(self, node: IRNode):
         """
         Add an IR node to the graph (if using IR mode).

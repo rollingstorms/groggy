@@ -246,6 +246,7 @@ class GraphOps:
             raise ValueError("direction must be in, out or undirected")
         if not isinstance(unique, bool):
             raise TypeError("unique must be boolean")
+        self.builder._require_standalone_operation("neighbors()")
         var = self.builder._new_var("neighbors")
         self.builder.steps.append(
             {
@@ -286,6 +287,7 @@ class GraphOps:
         """
         if mode not in ("undirected", "weak", "strong"):
             raise ValueError("mode must be undirected, weak or strong")
+        self.builder._require_standalone_operation("connected_components()")
         var = self.builder._new_var("components")
         self.builder.steps.append(
             {"type": "graph.component_labels", "output": var.name, "mode": mode}
@@ -309,6 +311,7 @@ class GraphOps:
                 raise ValueError("Path inputs must be handles owned by this builder")
         if sources is None:
             raise ValueError("Source mask must be a handle owned by this builder")
+        self.builder._require_standalone_operation("shortest_paths()")
         var = self.builder._new_var("distances")
         step = {
             "type": "graph.mask_shortest_paths",

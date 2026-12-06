@@ -127,6 +127,7 @@ class VarHandle:
             return NotImplemented
         if other.builder is not self.builder:
             raise ValueError("Mask operands must be owned by the same builder")
+        self.builder._require_standalone_operation("Numeric mask union")
         return self.builder.core.max(self, other)
 
     # Matrix/graph operator

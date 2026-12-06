@@ -33,3 +33,13 @@ Full combined qualification belongs to the final source checkpoint of this slice
 Grouped values, graph facade methods, actual convergence, strategy execution,
 custom/alternate plans and compilation remain under their existing parent rows.
 No broader row is closed by this component and no speed claim is made.
+
+## Explicit block boundary
+
+The new standalone numeric/topology facades reject inside message-pass blocks
+before recording stages or consuming variable names. Four direct guard cases
+plus the existing durable-message/stage suite pass **56 tests** (nine established
+warnings in that focused group). This prevents step-only facades from silently
+escaping the active execution context. It does not certify their per-node block
+execution. The initial 7e3d8fb6 wheel separately passed 4,725 tests / 321 examples;
+final qualification must use the later guarded production source.

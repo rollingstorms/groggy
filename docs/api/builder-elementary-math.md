@@ -184,3 +184,6 @@ nonnumeric/nonfinite values and incompatible node/edge maps retain its native
 errors. Scalar handles retain scalar identity; broadcast explicitly for columns.
 Selected node/edge maps retain their actual entity IDs and scope. Execution,
 publication and recovery use the existing native kernels.
+
+Numeric mask union currently rejects inside message-pass blocks before recording
+a stage; compute it outside the block.
