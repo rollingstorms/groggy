@@ -5,7 +5,7 @@ import pytest
 from groggy import DurableGraph, Graph, Pipeline
 from groggy.builder import AlgorithmBuilder
 from groggy.builder.ir.graph import IRGraph
-from groggy.builder.ir.nodes import CoreIRNode
+from groggy.builder.ir.nodes import CoreIRNode, ExecutionBlockNode
 from groggy.builder.ir.optimizer import IROptimizer
 
 
@@ -334,3 +334,18 @@ def test_expanded_block_inspection_preserves_body_stage_ids_and_labels():
         assert node["id"] in by_id
         if "stage_label" in node["metadata"]:
             assert by_id[node["id"]]["stage_label"] == node["metadata"]["stage_label"]
+
+
+def test_raw_legacy_block_inspection_does_not_require_unsupplied_ids():
+    block = ExecutionBlockNode("block", "message_pass", "target")
+    block.metadata["body_nodes"] = [
+        {
+            "domain": "core",
+            "op_type": "constant",
+            "output": "value",
+            "metadata": {"value": 7},
+        }
+    ]
+    assert block.expand_to_steps() == [
+        {"type": "core.constant", "output": "value", "value": 7}
+    ]
