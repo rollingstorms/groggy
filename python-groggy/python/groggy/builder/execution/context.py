@@ -197,7 +197,7 @@ class MessagePassContext:
             node_id=self.builder.ir_graph.new_node_id("apply"),
             op_type="apply",
             inputs=[values.name],
-            output=self.builder._new_var("applied").name,
+            output=None,
         )
         self.capture_node(node)
         self._applied = True

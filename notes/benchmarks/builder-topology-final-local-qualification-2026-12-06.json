@@ -1,0 +1,54 @@
+{
+  "runtime": "cf674cde57967ac83cae3971f752faeb81be2a2b",
+  "date": "2026-12-06",
+  "scope": "Complete numeric mask union, canonical selected neighbor-ID lists and component labels, nearest-source mask BFS/Dijkstra with optional edge maps, explicit message-block apply result selection, immutable producer imports and explicit unsupported standalone-in-block guards. Four of nine previously inventoried facade boundaries are completed. Broader frontend/alternate-plan, grouping, convergence, strategy, caching and service scope remains open.",
+  "production_source_file_count": 502,
+  "production_source_tree_sha256": "9402c011b36c7286808286387872b67320449ff9126b236e7fcd3626bb463761",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1797,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 258,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4764,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 322,
+    "packaged_python_source_files_match": 62,
+    "changed_python_38_syntax": "passed for six changed production builder files and all seven new Python tests/benchmark helper"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "195963ec51210103d44de718b26f8d253201fdb394314ea28b004f1290ca0a02",
+    "qualification_receipt": "notes/benchmarks/builder-topology-final-wheel-qualification-2026-12-06.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier matrices qualify their own historical production sources only. Unreleased; no package publication.",
+  "performance_boundary": "Matched message-block public-call controls are recorded separately. They include synchronous body execution, one exact integer addition, transient attachment and profile conversion; setup excluded. No allocation/RSS, production scale, universal speed or latency-budget claim.",
+  "tooling_boundary": "No pre-commit executable or repository configuration is present. Native formatting/strict Clippy and explicit-path checks are executed; unrelated concurrent notebook/docs edits are preserved. Two established FFI warnings remain.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match pinned Git source. Both generated, ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive or match CI lock graphs.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-topology-final-native.log": "63e2db6c818475b880733a385761bd53c55d9ab888a969c26cd589b802890851",
+    "/tmp/groggy-topology-final-clippy.log": "98fcf32df0c88536cd65c0963fa861c207cedb5ff388f4d96cb324ee357e3cf8",
+    "/tmp/groggy-topology-final-serial.log": "ccee3d374ca63d9f60e0792f8847e3e2815b18fb972fd08b63cd4211d4b3a622",
+    "/tmp/groggy-topology-final-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-topology-final-wheel-build.log": "4bd24c3126c3974dcfd0ec5da7ca0da9499739fc45c32d06c69ba1bec721d21b",
+    "/tmp/groggy-topology-final-wheel-gates.log": "409607fb0ec6db2b2452ed866a06cc0560859260880f8faa9d7af2d1abf0e606",
+    "/tmp/groggy-explicit-apply-develop.log": "9daf146ababe93d5827edf7b33599801c1e11579f09b76df6b7278c50d277b46"
+  }
+}

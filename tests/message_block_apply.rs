@@ -41,7 +41,7 @@ fn apply_imports_typed_values_and_retains_explicit_result_before_later_computati
                 ExecutionMode::MessagePass,
                 "target".into(),
                 BlockOptions::default(),
-                json!({"nodes":[apply(output),{"id":"extra","domain":"core","op_type":"constant","inputs":[],"output":"extra","metadata":{"value":99}}]}),
+                json!({"nodes":[apply(output),{"id":"extra","domain":"core","op_type":"constant","inputs":[],"output":"import","metadata":{"value":99}}]}),
             );
             assert!(block.supports_atomic_properties());
             block

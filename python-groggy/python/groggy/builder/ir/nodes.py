@@ -85,7 +85,12 @@ class CoreIRNode(IRNode):
     """
 
     def __init__(
-        self, node_id: str, op_type: str, inputs: List[str], output: str, **metadata
+        self,
+        node_id: str,
+        op_type: str,
+        inputs: List[str],
+        output: Optional[str],
+        **metadata,
     ):
         super().__init__(
             id=node_id,

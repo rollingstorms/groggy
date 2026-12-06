@@ -322,6 +322,9 @@ impl ExecutionBlockStep {
             local_values.insert(self.target.clone(), val.clone());
         }
 
+        // Explicit result markers carry a value without requiring a variable-map
+        // slot. Named raw markers still publish their declared local outputs.
+        let mut applied = None;
         // Evaluate each body node in topological order
         for body_node in &body.nodes {
             if ctx.is_cancelled() {
@@ -338,34 +341,20 @@ impl ExecutionBlockStep {
                 scope,
             )?;
 
-            // Store result if this node has an output
+            if body_node.op_type == "apply" {
+                if body_node.output.is_none() {
+                    applied = Some(result);
+                    continue;
+                }
+                applied = Some(result.clone());
+            }
+            // Store result if this node has an output.
             if let Some(output) = &body_node.output {
                 local_values.insert(output.clone(), result);
             }
         }
-
-        // Find the final "apply" operation or return the last computed value
-        for body_node in body.nodes.iter().rev() {
-            if body_node.op_type == "apply" {
-                // A named marker retains its value at the explicit apply point.
-                // Legacy raw bodies without marker outputs still resolve inputs.
-                if let Some(value) = body_node
-                    .output
-                    .as_ref()
-                    .and_then(|name| local_values.get(name))
-                {
-                    return Ok(value.clone());
-                }
-                if let Some(input_var) = body_node.inputs.first() {
-                    return self.resolve_node_value(
-                        input_var,
-                        node_id,
-                        node_column,
-                        &local_values,
-                        scope,
-                    );
-                }
-            }
+        if let Some(value) = applied {
+            return Ok(value);
         }
 
         // Fallback: return last output value or current value

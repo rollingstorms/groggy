@@ -30,3 +30,15 @@ The native resolver owns value semantics; Python only records the explicit body.
 Standalone graph stages remain guarded inside message blocks. Flat expansion,
 streaming/custom execution and wider alternate-plan contracts remain open.
 Final combined source/wheel/platform evidence belongs to the slice closeout.
+
+## Result-retention follow-up
+
+The first cf674cde controls retain measured increases of roughly 5–20% in several
+bounded public-call cases, with a mixed 1,000-node opposite-order result. See
+[initial raw controls](../benchmarks/builder-message-performance-2026-12-06.json).
+The new builder markers now carry no output-variable slot: the native body holds
+its selected value directly and moves it to the result. Named raw markers retain
+their declared outputs. This avoids an internal per-node map entry and redundant
+result cloning. Unnamed raw markers also retain their selected value before a
+later expression overwrites the imported local name; the strengthened native case
+covers this. Repeated controls and final qualification use the follow-up source.

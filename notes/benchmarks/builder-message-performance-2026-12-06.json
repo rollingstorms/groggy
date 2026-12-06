@@ -1,0 +1,314 @@
+{
+  "date": "2026-12-06",
+  "old_runtime": "f1b1c132ed6a19de813e644f0eb664cbdab41b39",
+  "new_runtime": "cf674cde57967ac83cae3971f752faeb81be2a2b",
+  "helper": "benches/message_apply_controls.py",
+  "helper_sha256": "3bb6c8f8506a8f8ed0e890488f2abea2ed1264ba345eb19ab4215a1326d7a7c7",
+  "boundary": "Opposite-order artifact-isolated public message-block calls. Builds/tests stopped; otherwise unisolated local host. Synchronous selected ring, one integer addition, explicit transient save/profile conversion. Fixture and plan setup excluded. Two warmups and seven measured samples per size per run; each averages five calls. 84 measured samples / 420 measured calls. No allocation/RSS, confidence interval, production-scale or universal regression bound. Correctness and immutable history asserted outside each timed sample.",
+  "comparison": [
+    {
+      "order": "forward",
+      "nodes": 100,
+      "old_median_ns_per_call": 142258.4,
+      "new_median_ns_per_call": 170925.0,
+      "new_over_old": 1.2015107719473859
+    },
+    {
+      "order": "forward",
+      "nodes": 1000,
+      "old_median_ns_per_call": 1016466.6,
+      "new_median_ns_per_call": 1067991.6,
+      "new_over_old": 1.050690303055703
+    },
+    {
+      "order": "forward",
+      "nodes": 10000,
+      "old_median_ns_per_call": 11674250.0,
+      "new_median_ns_per_call": 12299766.8,
+      "new_over_old": 1.053580898130501
+    },
+    {
+      "order": "reverse",
+      "nodes": 100,
+      "old_median_ns_per_call": 127850.0,
+      "new_median_ns_per_call": 149750.0,
+      "new_over_old": 1.1712944857254595
+    },
+    {
+      "order": "reverse",
+      "nodes": 1000,
+      "old_median_ns_per_call": 1130991.6,
+      "new_median_ns_per_call": 1066566.8,
+      "new_over_old": 0.9430368890449761
+    },
+    {
+      "order": "reverse",
+      "nodes": 10000,
+      "old_median_ns_per_call": 10717300.0,
+      "new_median_ns_per_call": 12630233.2,
+      "new_over_old": 1.1784902167523537
+    }
+  ],
+  "runs": {
+    "before-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "c3de3015cdb79fdb10db6caf6e407750238bb0c9fa669f31e532f96a8f0466e2",
+      "package": "groggy/__init__.py",
+      "boundary": "Synchronous message block, one exact integer addition, explicit transient attachment, profile conversion; fixture and plan setup excluded. Two warmups and seven samples per size; each sample averages five calls. No allocation/RSS or production-budget claim.",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 100,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            648091.6,
+            151491.6
+          ],
+          "samples_ns_per_call": [
+            142258.4,
+            139141.8,
+            184475.0,
+            146891.6,
+            146125.0,
+            141391.8,
+            135108.4
+          ],
+          "median_ns_per_call": 142258.4
+        },
+        {
+          "nodes": 1000,
+          "edges": 1000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            1261683.4,
+            1067941.6
+          ],
+          "samples_ns_per_call": [
+            1108416.6,
+            1143650.0,
+            1084391.8,
+            1016466.6,
+            910133.4,
+            908675.0,
+            901750.0
+          ],
+          "median_ns_per_call": 1016466.6
+        },
+        {
+          "nodes": 10000,
+          "edges": 10000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            11089766.6,
+            10982233.4
+          ],
+          "samples_ns_per_call": [
+            9712450.0,
+            11674250.0,
+            9952633.4,
+            11717858.4,
+            12024900.0,
+            12931783.2,
+            10062758.2
+          ],
+          "median_ns_per_call": 11674250.0
+        }
+      ]
+    },
+    "after-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "195963ec51210103d44de718b26f8d253201fdb394314ea28b004f1290ca0a02",
+      "package": "groggy/__init__.py",
+      "boundary": "Synchronous message block, one exact integer addition, explicit transient attachment, profile conversion; fixture and plan setup excluded. Two warmups and seven samples per size; each sample averages five calls. No allocation/RSS or production-budget claim.",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 100,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            714025.0,
+            175683.4
+          ],
+          "samples_ns_per_call": [
+            170925.0,
+            168108.2,
+            163600.0,
+            514800.0,
+            175433.2,
+            167666.8,
+            185633.2
+          ],
+          "median_ns_per_call": 170925.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 1000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            1347325.0,
+            1068241.6
+          ],
+          "samples_ns_per_call": [
+            1103833.4,
+            1101825.0,
+            1095466.6,
+            1067991.6,
+            1064975.0,
+            1056241.8,
+            1057475.0
+          ],
+          "median_ns_per_call": 1067991.6
+        },
+        {
+          "nodes": 10000,
+          "edges": 10000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            13177483.2,
+            11198583.4
+          ],
+          "samples_ns_per_call": [
+            12877858.4,
+            11741783.4,
+            11856483.2,
+            13028191.6,
+            11310091.6,
+            13425666.6,
+            12299766.8
+          ],
+          "median_ns_per_call": 12299766.8
+        }
+      ]
+    },
+    "after-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "195963ec51210103d44de718b26f8d253201fdb394314ea28b004f1290ca0a02",
+      "package": "groggy/__init__.py",
+      "boundary": "Synchronous message block, one exact integer addition, explicit transient attachment, profile conversion; fixture and plan setup excluded. Two warmups and seven samples per size; each sample averages five calls. No allocation/RSS or production-budget claim.",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 100,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            547491.6,
+            153500.0
+          ],
+          "samples_ns_per_call": [
+            150950.0,
+            149391.6,
+            148325.0,
+            148025.0,
+            149750.0,
+            167533.4,
+            155525.0
+          ],
+          "median_ns_per_call": 149750.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 1000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            1110050.0,
+            1058941.6
+          ],
+          "samples_ns_per_call": [
+            1057125.0,
+            1163100.0,
+            1066566.8,
+            1064566.8,
+            1069583.4,
+            1055725.0,
+            1086633.4
+          ],
+          "median_ns_per_call": 1066566.8
+        },
+        {
+          "nodes": 10000,
+          "edges": 10000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            11560000.0,
+            12185008.2
+          ],
+          "samples_ns_per_call": [
+            12630233.2,
+            11048775.0,
+            13763800.0,
+            11346283.2,
+            13336541.6,
+            11714966.6,
+            12971783.4
+          ],
+          "median_ns_per_call": 12630233.2
+        }
+      ]
+    },
+    "before-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "c3de3015cdb79fdb10db6caf6e407750238bb0c9fa669f31e532f96a8f0466e2",
+      "package": "groggy/__init__.py",
+      "boundary": "Synchronous message block, one exact integer addition, explicit transient attachment, profile conversion; fixture and plan setup excluded. Two warmups and seven samples per size; each sample averages five calls. No allocation/RSS or production-budget claim.",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 100,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            553416.6,
+            134841.6
+          ],
+          "samples_ns_per_call": [
+            130591.8,
+            133616.6,
+            127700.0,
+            127850.0,
+            127966.6,
+            126483.4,
+            126825.0
+          ],
+          "median_ns_per_call": 127850.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 1000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            1129383.4,
+            1109050.0
+          ],
+          "samples_ns_per_call": [
+            2267475.0,
+            1059450.0,
+            1139200.0,
+            1130991.6,
+            1127633.2,
+            1107125.0,
+            1145191.6
+          ],
+          "median_ns_per_call": 1130991.6
+        },
+        {
+          "nodes": 10000,
+          "edges": 10000,
+          "calls_per_sample": 5,
+          "warmups_ns_per_call": [
+            10195100.0,
+            11175033.4
+          ],
+          "samples_ns_per_call": [
+            10687533.2,
+            12227625.0,
+            9912658.4,
+            9617683.4,
+            11811200.0,
+            10717300.0,
+            11139191.8
+          ],
+          "median_ns_per_call": 10717300.0
+        }
+      ]
+    }
+  }
+}
