@@ -129,5 +129,10 @@ CI runs fresh native gates. Retained timing controls apply to c8b9b434 before
 this raw-inspection guard; no new final-source timing claim is made.
 
 The first platform run **47595245342** was cancelled after this compatibility
-correction and is not qualification evidence. Final-source platform verification
-is pending separately. No package or release was published.
+correction and is not qualification evidence. [Final platform run 47595634335](https://github.com/rollingstorms/groggy/actions/runs/47595634335)
+passes all **21 required jobs / 19 wheels**, source rebuilding and all **500
+production-source** comparisons at workflow head 25fa1a89, source-equivalent to
+1287f12b. [Verified CI receipt](../benchmarks/stage-edge-final-ci-qualification-2026-12-05.json).
+Only Linux CPython 3.12 runs the full maintained Python/docs suite; other wheels
+run ownership/application checks. Publication is skipped. This matrix does not
+qualify the subsequent edge facade source. No package or release was published.

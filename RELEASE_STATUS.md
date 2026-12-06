@@ -9,13 +9,22 @@ The owner now targets all remaining hierarchical groups except group 8:
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
 
+## Public edge builder facade — 2026-12-05
+
+[Completed component](notes/planning/public-builder-edge-facade-2026-12-05.md)
+connects G.edges/init_edges and attr.save_edge to the existing native engine.
+Source f1b1c132 passes **4,543 Python / 317 examples**, exact source/wheel checks,
+and qualified unchanged native/FFI gate reuse. Its platform matrix is pending.
+The preceding stage/insertion source passes all 21 jobs / 19 wheels in run
+47595634335. **218 checked / 50 open**; expanded release scope remains unfinished.
+
 ## Stage identity and shared edge insertion — 2026-12-05
 
 [Completed bounded components](notes/planning/stage-identity-edge-insertion-2026-12-05.md)
 implement A14.1 generated stage IDs/optional labels, preserve nested/lowered
 identities, copy IR clone payloads, and share prepared/manual edge storage.
 Source 1287f12b passes **1,787 Rust / 4,433 Python / 316 examples**, strict Clippy,
-serial recovery and exact source/wheel checks. Platform qualification is pending.
+serial recovery and exact source/wheel checks. Platform run 47595634335 passes all 21 jobs / 19 wheels.
 Preceding c8b9b434 timing controls retain measured plan-building overhead and mixed bulk costs;
 no general speed or production guarantee. **218 checked / 50 open**; unreleased.
 

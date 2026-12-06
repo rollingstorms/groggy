@@ -1,5 +1,21 @@
 # Priority execution block — 2026-12-02
 
+## Latest working handoff — public edge builder facade, 2026-12-05
+
+Source **f1b1c132** connects public edge initialization/saving to existing native
+kernels, including typed selected values, ordinary/atomic and transient/persistent
+modes, ordered reads, rollback and nested durable loops.
+[Completed component and concrete remaining facade boundaries](public-builder-edge-facade-2026-12-05.md).
+Local exact-wheel gates pass **4,543 Python / 317 examples**, with all **500 source /
+62 packaged-file** comparisons. Native/FFI bytes are unchanged; native gate reuse
+and original **1,787-test / strict Clippy / serial recovery** evidence are explicit
+in the [receipt](../benchmarks/edge-facade-local-qualification-2026-12-05.json).
+This source needs its own platform matrix. The preceding 1287f12b checkpoint
+passes all 21 jobs / 19 wheels in run 47595634335, with its verified receipt in
+[that closeout](stage-identity-edge-insertion-2026-12-05.md).
+Inventory stays **218 checked / 50 open / 268 total**. No new master row or
+production performance claim; wider frontend/policy/service scope remains open.
+
 ## Latest working handoff — stage identity and edge insertion, 2026-12-05
 
 Source **1287f12b** completes generated plan-local stage IDs, optional labels,
@@ -11,8 +27,9 @@ serial recovery and all **500 source / 62 packaged-file** comparisons.
 [Local receipt](../benchmarks/stage-edge-final-local-qualification-2026-12-05.json).
 Preceding c8b9b434 controls retain 160 samples: unoptimized plan-building costs rise about
 6–17%; optimized plan and bulk insertion results are mixed. No runtime speed or
-production budget claim. Platform qualification is pending for this source;
-previous matrices remain attached to their historical sources.
+production budget claim. Platform run 47595634335 passes all 21 required jobs /
+19 wheels for this source; its verified receipt is in the closeout. Earlier
+matrices remain attached to their historical sources.
 Inventory remains **218 checked / 50 open / 268 total**. A14.1 naming is
 implemented; persistent caching, wider frontend/publication and A15 work remain.
 

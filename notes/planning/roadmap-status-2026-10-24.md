@@ -1,11 +1,19 @@
 # Groggy roadmap status — 2026-10-24
 
+**Public edge builder facade — 2026-12-05:**
+[Completed component](public-builder-edge-facade-2026-12-05.md) connects edge
+initialization/saving to existing native kernels at f1b1c132. Exact wheel:
+**4,543 Python / 317 examples**, unchanged native/FFI sources, pinned native
+qualification reuse and all source comparisons. Its platform matrix is pending;
+the preceding stage/insertion checkpoint passes all 21 jobs / 19 wheels in
+run 47595634335. **218 checked / 50 open**; no broader parent closeout.
+
 **Stage identity and edge insertion — 2026-12-05:**
 [Completed components](stage-identity-edge-insertion-2026-12-05.md) record
 1287f12b, **1,787 Rust / 4,433 Python / 316 examples**, strict Clippy, serial
 recovery and exact source/wheel checks. A14.1 generated IDs/optional labels are
 implemented. Preceding c8b9b434 timing controls report plan-building overhead and mixed
-bulk costs. Platform qualification is pending; inventory remains **218 checked /
+bulk costs. Platform run 47595634335 passes all 21 jobs / 19 wheels; inventory remains **218 checked /
 50 open** and expanded release scope remains unfinished.
 
 **Shared ordinary creation — 2026-12-05:**
