@@ -873,6 +873,8 @@ class AlgorithmBuilder:
             steps = self._merge_steps_topologically(ir_steps, alias_steps)
             steps.extend(side_effect_steps)
 
+        if self.use_ir and self.ir_graph is not None:
+            self._assign_stage_ids(steps, self.ir_graph)
         algo = BuiltAlgorithm(self.name, steps, atomic=atomic)
 
         if validate:
@@ -956,6 +958,8 @@ class AlgorithmBuilder:
             steps = self._merge_steps_topologically(ir_steps, alias_steps)
             steps.extend(side_effect_steps)
 
+        if self.use_ir and self.ir_graph is not None:
+            self._assign_stage_ids(steps, self.ir_graph)
         sampler = BuiltSampler(self.name, steps, atomic=atomic)
 
         if validate:
@@ -1201,6 +1205,39 @@ class AlgorithmBuilder:
             current = variable_renames[current]
         return current
 
+    @staticmethod
+    def _assign_stage_ids(steps, graph):
+        """Preserve plan metadata in all build modes, including nested bodies."""
+        # A structured loop keeps one identity per body stage, not per iteration.
+        # Reserve all explicit IDs before allocating any missing ones, including
+        # IDs inside loop bodies and captured message-block IR.
+        def stage_rows(rows):
+            for row in rows:
+                if row.get("type") == "alias":
+                    continue
+                yield row, "stage_id"
+                body = row.get("body")
+                if isinstance(body, list):
+                    yield from stage_rows(body)
+                elif isinstance(body, dict):
+                    for node in body.get("nodes", []):
+                        yield node, "id"
+
+        rows = list(stage_rows(steps))
+        explicit_ids = set()
+        for row, key in rows:
+            stage_id = row.get(key)
+            if stage_id is not None:
+                if not isinstance(stage_id, str) or not stage_id:
+                    raise ValueError("stage_id must be a nonempty string")
+                if stage_id in explicit_ids:
+                    raise ValueError(f"Duplicate stage ID: {stage_id}")
+                explicit_ids.add(stage_id)
+        graph._issued_node_ids.update(explicit_ids)
+        for row, key in rows:
+            if row.get(key) is None:
+                row[key] = graph.new_node_id()
+
     def _rebuild_ir_from_steps(self):
         """
         Reconstruct the IR graph from the current step list.
@@ -1220,25 +1257,14 @@ class AlgorithmBuilder:
         if self.ir_graph is not None:
             new_ir._node_counter = self.ir_graph._node_counter
             new_ir._issued_node_ids.update(self.ir_graph._issued_node_ids)
-        # Reserve imported IDs before allocating for steps that have none.
-        for step in self.steps:
-            stage_id = step.get("stage_id")
-            if stage_id is not None:
-                if not isinstance(stage_id, str) or not stage_id:
-                    raise ValueError("stage_id must be a nonempty string")
-                new_ir._issued_node_ids.add(stage_id)
+        self._assign_stage_ids(self.steps, new_ir)
 
         for step in self.steps:
             step_type = step.get("type", "")
             if step_type == "alias":
                 continue
 
-            stage_id = step.get("stage_id")
-            if stage_id is None:
-                stage_id = new_ir.new_node_id()
-                step["stage_id"] = stage_id
-            elif not isinstance(stage_id, str) or not stage_id:
-                raise ValueError("stage_id must be a nonempty string")
+            stage_id = step["stage_id"]
 
             if step_type == "iter.loop":
                 iterations = step.get("iterations", step.get("count", 1))

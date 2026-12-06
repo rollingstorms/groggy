@@ -240,3 +240,79 @@ def test_legacy_only_builder_and_undefined_value_have_explicit_label_errors():
     builder = AlgorithmBuilder("undefined")
     with pytest.raises(ValueError, match="producing"):
         builder.label_stage(builder.auto_var(), "undefined")
+
+
+def test_nested_step_first_stages_get_stable_unique_ids_and_reserve_imported_ids():
+    builder = AlgorithmBuilder("nested imported stages")
+    builder.steps = [
+        {"type": "constant", "output": "root", "value": 0},
+        {
+            "type": "iter.loop",
+            "iterations": 2,
+            "body": [
+                {"type": "load_attr", "attr_name": "score", "output": "value"},
+                {
+                    "type": "iter.loop",
+                    "iterations": 2,
+                    "body": [
+                        {
+                            "type": "constant",
+                            "output": "inner",
+                            "value": 2,
+                            "stage_id": "node_0",
+                        }
+                    ],
+                },
+            ],
+        },
+    ]
+    builder._rebuild_ir_from_steps()
+    root, loop = builder.steps
+    loaded, nested = loop["body"]
+    inner = nested["body"][0]
+    original = [row["stage_id"] for row in [root, loop, loaded, nested, inner]]
+    assert len(set(original)) == 5
+    assert inner["stage_id"] == "node_0"
+    builder._rebuild_ir_from_steps()
+    assert [row["stage_id"] for row in [root, loop, loaded, nested, inner]] == original
+    builder.steps.append({"type": "constant", "output": "last", "value": 9})
+    builder._rebuild_ir_from_steps()
+    assert builder.steps[-1]["stage_id"] not in original
+
+
+def test_duplicate_nested_identity_rejects_before_assigning_missing_ids():
+    builder = AlgorithmBuilder("duplicate nested")
+    builder.steps = [
+        {"type": "constant", "value": 0, "output": "root"},
+        {
+            "type": "iter.loop",
+            "stage_id": "reused",
+            "iterations": 2,
+            "body": [
+                {
+                    "type": "constant",
+                    "stage_id": "reused",
+                    "value": 1,
+                    "output": "inner",
+                }
+            ],
+        },
+    ]
+    original = builder.ir_graph
+    with pytest.raises(ValueError, match="Duplicate stage ID"):
+        builder._rebuild_ir_from_steps()
+    assert builder.ir_graph is original
+    assert "stage_id" not in builder.steps[0]
+
+
+@pytest.mark.parametrize("sampler", [False, True])
+def test_unoptimized_build_assigns_ids_to_step_first_stages_and_preserves_them(sampler):
+    builder = AlgorithmBuilder("unoptimized metadata")
+    value = builder.load_attr("score")
+    builder.attach_as("copy", value)
+    build = builder.build_sampler if sampler else builder.build
+    first = build(validate=False, optimize=False)
+    original = [row["stage_id"] for row in first.steps]
+    assert len(original) == len(set(original))
+    second = build(validate=False, optimize=False)
+    assert [row["stage_id"] for row in second.steps] == original
