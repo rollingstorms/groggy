@@ -42,7 +42,7 @@ also does not imply its underlying standalone/native graph feature is absent.
 | `AttrOps.groupby` | Raises `NotImplementedError`. | Define/translate grouped typed values and actual aggregations. |
 | `GraphOps.neighbors` | Completed 2026-12-06 through canonical selected CSR. | [Neighbor-ID closeout](builder-neighbor-ids-2026-12-06.md), with occurrence/unique and direction semantics. |
 | `GraphOps.subgraph` | Raises `NotImplementedError`. | Connect mask-selected immutable graph values to existing captured graph execution. |
-| `GraphOps.connected_components` | Raises `NotImplementedError`. | Connect the wrapper to the implemented component kernels, preserving direction/selection/result contracts. |
+| `GraphOps.connected_components` | Completed 2026-12-06 through canonical BFS/Tarjan kernels. | [Component-label closeout](builder-component-labels-2026-12-06.md), with local deterministic labels and explicit modes. |
 | `GraphOps.shortest_paths` | Raises `NotImplementedError`. | Define/lower its documented source-mask/multi-source distance result and weight handles. |
 | `VarHandle.__or__` | Completed 2026-12-06: numeric-mask maximum through the existing native kernel. | [Follow-up results](builder-mask-union-2026-12-06.md); broader parent scope remains open. |
 | `IterOps.until_converged` | Warns and returns a fixed-iteration loop; it does not check convergence. | Implement an actual checked native convergence criterion/control flow. |

@@ -13,6 +13,7 @@ mod attributes;
 mod captured_algorithms;
 pub(crate) mod checked_batch;
 mod community;
+mod component_labels;
 pub mod composition;
 mod core;
 pub mod direction;

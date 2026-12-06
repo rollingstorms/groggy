@@ -277,19 +277,20 @@ class GraphOps:
         # This is a placeholder for future implementation
         raise NotImplementedError("subgraph() not yet implemented")
 
-    def connected_components(self) -> VarHandle:
-        """
-        Find connected components (future feature).
+    def connected_components(self, *, mode: str = "undirected") -> VarHandle:
+        """Canonical component labels for every node in the selected graph.
 
-        Returns:
-            Component label for each node
-
-        Example:
-            >>> # Find components
-            >>> components = builder.graph.connected_components()
+        Default/weak modes ignore orientation; strong mode respects directed
+        reachability. Integer labels start at zero in smallest-member-ID order.
+        The operation computes values only; save them explicitly if desired.
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("connected_components() not yet implemented")
+        if mode not in ("undirected", "weak", "strong"):
+            raise ValueError("mode must be undirected, weak or strong")
+        var = self.builder._new_var("components")
+        self.builder.steps.append(
+            {"type": "graph.component_labels", "output": var.name, "mode": mode}
+        )
+        return var
 
     def shortest_paths(
         self, sources: VarHandle, weights: Optional[VarHandle] = None

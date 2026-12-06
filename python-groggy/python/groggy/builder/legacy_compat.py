@@ -387,6 +387,15 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "params": params,
             }
 
+        if step_type == "graph.component_labels":
+            return {
+                "id": "graph.component_labels",
+                "params": {
+                    "target": step["output"],
+                    "mode": step.get("mode", "undirected"),
+                },
+            }
+
         if step_type == "graph.neighbor_ids":
             return {
                 "id": "graph.neighbor_ids",
