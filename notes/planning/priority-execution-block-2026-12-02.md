@@ -1,5 +1,17 @@
 # Priority execution block — 2026-12-02
 
+## Builder topology and explicit results — 2026-12-06
+
+[Five completed components](builder-topology-closeout-2026-12-06.md) finish
+numeric mask union, neighbor-ID lists, component labels, multi-source mask paths
+and explicit message-result selection/imported stages. Four of the nine prior
+facade boundaries are complete; five remain. Final source **3baaa08e** passes
+**1,797 Rust / 4,764 packaged Python / 322 examples**, strict Clippy, serial
+recovery and **502 source / 62 packaged-file** checks. Matched controls retain
+initial marker overhead and the direct-retention follow-up separately. Platform
+qualification is pending for this source. Inventory remains **218 checked /
+50 open**; broader parents stay open and the package remains unreleased.
+
 ## Latest working handoff — public edge builder facade, 2026-12-05
 
 Source **f1b1c132** connects public edge initialization/saving to existing native

@@ -42,3 +42,12 @@ their declared outputs. This avoids an internal per-node map entry and redundant
 result cloning. Unnamed raw markers also retain their selected value before a
 later expression overwrites the imported local name; the strengthened native case
 covers this. Repeated controls and final qualification use the follow-up source.
+
+Final direct-retention source **3baaa08e** passes fresh **1,797 Rust / 4,764
+packaged Python / 322 examples**, strict Clippy, serial recovery and **502 source /
+62 packaged-file** comparisons. [Final local receipt](../benchmarks/builder-topology-retention-local-qualification-2026-12-06.json).
+[Repeated controls](../benchmarks/builder-message-final-performance-2026-12-06.json)
+retain new/old ratios **1.006–1.098x**. Most relative costs are smaller than the
+initial marker round, but measured overhead remains; separate rounds do not
+establish an isolated initial-versus-retention speedup or a production budget.
+Platform qualification is recorded in the [combined closeout](builder-topology-closeout-2026-12-06.md).

@@ -1,6 +1,6 @@
 # Groggy 0.6.0 release qualification
 
-Updated 2026-12-05. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-06. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 
@@ -8,6 +8,18 @@ The owner now targets all remaining hierarchical groups except group 8:
 **41 unchecked rows in scope; nine retrieval/integration rows deferred**.
 This includes provenance and multi-user/concurrency work. The expanded target
 remains unfinished. See [scope and next chunk](notes/planning/release-060-expanded-scope-2026-11-15.md).
+
+## Builder topology and explicit results — 2026-12-06
+
+[Five completed components](notes/planning/builder-topology-closeout-2026-12-06.md) finish
+numeric mask union, neighbor-ID lists, component labels, multi-source mask paths
+and explicit message-result selection/imported stages. Four of the nine prior
+facade boundaries are complete; five remain. Final source **3baaa08e** passes
+**1,797 Rust / 4,764 packaged Python / 322 examples**, strict Clippy, serial
+recovery and **502 source / 62 packaged-file** checks. Matched controls retain
+initial marker overhead and the direct-retention follow-up separately. Platform
+qualification is pending for this source. Inventory remains **218 checked /
+50 open**; broader parents stay open and the package remains unreleased.
 
 ## Public edge builder facade — 2026-12-05
 
