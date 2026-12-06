@@ -316,3 +316,21 @@ def test_unoptimized_build_assigns_ids_to_step_first_stages_and_preserves_them(s
     assert len(original) == len(set(original))
     second = build(validate=False, optimize=False)
     assert [row["stage_id"] for row in second.steps] == original
+
+
+def test_expanded_block_inspection_preserves_body_stage_ids_and_labels():
+    builder = AlgorithmBuilder("expanded metadata")
+    values = builder.init_nodes(1)
+    with builder.message_pass(target=values) as messages:
+        update = builder.core.mode(messages.pull(values), tie_break="lowest")
+        builder.label_stage(update, "majority")
+        messages.apply(update)
+    block = next(
+        node for node in builder.ir_graph.nodes if node.domain.value == "execution"
+    )
+    expanded = builder.ir_graph.to_steps(expand_blocks=True)
+    by_id = {row["stage_id"]: row for row in expanded}
+    for node in block.body_nodes:
+        assert node["id"] in by_id
+        if "stage_label" in node["metadata"]:
+            assert by_id[node["id"]]["stage_label"] == node["metadata"]["stage_label"]

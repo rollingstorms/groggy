@@ -715,6 +715,9 @@ class ExecutionBlockNode(IRNode):
                     step[f"input_{i}"] = inp
                 step.update(metadata)
 
+            step["stage_id"] = node_dict["id"]
+            if "stage_label" in metadata:
+                step["stage_label"] = metadata["stage_label"]
             steps.append(step)
 
         return steps
