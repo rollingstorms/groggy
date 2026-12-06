@@ -1,6 +1,6 @@
 //! Checked selected path primitives sharing one staged-weight topology/kernel.
 use super::{
-    core::{AtomicStepEffect, Step, StepMetadata, StepScope},
+    core::{AtomicStepEffect, Step, StepMetadata, StepRegistry, StepScope, StepValue},
     read_scope::{sealed, ReadStep, ReadStepScope},
 };
 use crate::{
@@ -42,6 +42,24 @@ struct PathTopology {
 }
 impl PathTopology {
     fn prepare(ctx: &Context, scope: &ReadStepScope<'_>, attr: Option<&AttrName>) -> Result<Self> {
+        Self::prepare_with_weights(ctx, scope, |edge| {
+            Ok(if let Some(attr) = attr {
+                match scope.edge_attribute(ctx, edge, attr)? {
+                    None => 1.0,
+                    Some(value) => attribute_number(&value)
+                        .ok_or_else(|| anyhow!("Path weights require finite non-negative numbers"))?
+                        .as_f64(),
+                }
+            } else {
+                1.0
+            })
+        })
+    }
+    fn prepare_with_weights(
+        ctx: &Context,
+        scope: &ReadStepScope<'_>,
+        weight: impl Fn(usize) -> Result<f64>,
+    ) -> Result<Self> {
         check(ctx)?;
         scope.validate_selected_read()?;
         let nodes = scope.ordered_nodes();
@@ -53,16 +71,7 @@ impl PathTopology {
             if !rows.contains_key(&source) || !rows.contains_key(&target) {
                 bail!("Path edge {edge} endpoint is outside selection");
             }
-            let weight = if let Some(attr) = attr {
-                match scope.edge_attribute(ctx, edge, attr)? {
-                    None => 1.0,
-                    Some(value) => attribute_number(&value)
-                        .ok_or_else(|| anyhow!("Path weights require finite non-negative numbers"))?
-                        .as_f64(),
-                }
-            } else {
-                1.0
-            };
+            let weight = weight(edge)?;
             if !weight.is_finite() || weight < 0.0 {
                 bail!("Path weights require finite non-negative numbers");
             }
@@ -110,13 +119,29 @@ impl PathTopology {
         excluded_nodes: &HashSet<NodeId>,
         excluded_edges: &HashSet<(NodeId, NodeId)>,
     ) -> Result<(HashMap<NodeId, f64>, HashMap<NodeId, NodeId>)> {
+        self.search_from(ctx, &[source], target, excluded_nodes, excluded_edges)
+    }
+    fn search_from(
+        &self,
+        ctx: &Context,
+        sources: &[NodeId],
+        target: Option<NodeId>,
+        excluded_nodes: &HashSet<NodeId>,
+        excluded_edges: &HashSet<(NodeId, NodeId)>,
+    ) -> Result<(HashMap<NodeId, f64>, HashMap<NodeId, NodeId>)> {
         check(ctx)?;
-        let mut distances = HashMap::from([(source, 0.0)]);
+        let mut distances = HashMap::with_capacity(sources.len());
         let mut previous = HashMap::new();
-        let mut heap = BinaryHeap::from([SearchState {
-            cost: 0.0,
-            node: source,
-        }]);
+        let mut heap = BinaryHeap::with_capacity(sources.len());
+        for &source in sources {
+            check(ctx)?;
+            self.require(source)?;
+            distances.insert(source, 0.0);
+            heap.push(SearchState {
+                cost: 0.0,
+                node: source,
+            });
+        }
         while let Some(SearchState { cost, node }) = heap.pop() {
             check(ctx)?;
             if cost > distances[&node] {
@@ -144,6 +169,34 @@ impl PathTopology {
             }
         }
         Ok((distances, previous))
+    }
+    fn bfs_from(&self, ctx: &Context, sources: &[NodeId]) -> Result<HashMap<NodeId, i64>> {
+        check(ctx)?;
+        let mut distances = HashMap::with_capacity(sources.len());
+        let mut queue = VecDeque::with_capacity(sources.len());
+        for &source in sources {
+            check(ctx)?;
+            self.require(source)?;
+            if distances.insert(source, 0i64).is_none() {
+                queue.push_back(source);
+            }
+        }
+        while let Some(node) = queue.pop_front() {
+            check(ctx)?;
+            let distance = distances[&node]
+                .checked_add(1)
+                .ok_or_else(|| anyhow!("BFS distance overflow"))?;
+            for arc in &self.rows[&node] {
+                check(ctx)?;
+                if let std::collections::hash_map::Entry::Vacant(entry) =
+                    distances.entry(arc.target)
+                {
+                    entry.insert(distance);
+                    queue.push_back(arc.target);
+                }
+            }
+        }
+        Ok(distances)
     }
     fn path(
         &self,
@@ -258,24 +311,8 @@ impl ReadStep for ShortestPathMapStep {
                 .map(|(node, distance)| (node, AlgorithmParamValue::Float(distance)))
                 .collect()
         } else {
-            let mut distances = HashMap::from([(source, 0i64)]);
-            let mut queue = VecDeque::from([source]);
-            while let Some(node) = queue.pop_front() {
-                check(ctx)?;
-                let distance = distances[&node]
-                    .checked_add(1)
-                    .ok_or_else(|| anyhow!("BFS distance overflow"))?;
-                for arc in &topology.rows[&node] {
-                    check(ctx)?;
-                    if let std::collections::hash_map::Entry::Vacant(entry) =
-                        distances.entry(arc.target)
-                    {
-                        entry.insert(distance);
-                        queue.push_back(arc.target);
-                    }
-                }
-            }
-            distances
+            topology
+                .bfs_from(ctx, &[source])?
                 .into_iter()
                 .map(|(node, value)| (node, AlgorithmParamValue::Int(value)))
                 .collect()
@@ -287,6 +324,143 @@ impl ReadStep for ShortestPathMapStep {
             .set_node_map(self.output.clone(), result);
         Ok(())
     }
+}
+
+/// Multi-source mask distances over the same selected path topology and kernels.
+struct MaskShortestPathsStep {
+    sources: String,
+    weights: Option<String>,
+    output: String,
+}
+impl Step for MaskShortestPathsStep {
+    fn id(&self) -> &'static str {
+        "graph.mask_shortest_paths"
+    }
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
+    fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+impl sealed::Sealed for MaskShortestPathsStep {}
+impl ReadStep for MaskShortestPathsStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
+        check(ctx)?;
+        let mut sources = Vec::new();
+        let mut select = |node, value: &AlgorithmParamValue| -> Result<()> {
+            check(ctx)?;
+            if !scope.has_node(node) {
+                bail!("Source mask node {node} is outside active selection");
+            }
+            let selected = match value {
+                AlgorithmParamValue::Int(0) => false,
+                AlgorithmParamValue::Int(1) => true,
+                AlgorithmParamValue::Float(value) if *value == 0.0 => false,
+                AlgorithmParamValue::Float(value) if *value == 1.0 => true,
+                _ => bail!("Source mask requires numeric 0/1 values"),
+            };
+            if selected {
+                sources.push(node);
+            }
+            Ok(())
+        };
+        match scope.variables().value(&self.sources) {
+            Some(StepValue::NodeMap(map)) => {
+                for (&node, value) in map {
+                    select(node, value)?;
+                }
+            }
+            Some(StepValue::NodeColumn(column)) => {
+                for (node, value) in column.iter() {
+                    select(node, value)?;
+                }
+            }
+            _ => bail!("Source mask must be a node map or column"),
+        }
+        sources.sort_unstable();
+        sources.dedup();
+        let result = if let Some(name) = &self.weights {
+            let weights = scope.variables().edge_map(name)?;
+            let number = |value: &AlgorithmParamValue| -> Result<f64> {
+                let number = match value {
+                    AlgorithmParamValue::Int(value) => *value as f64,
+                    AlgorithmParamValue::Float(value) => *value,
+                    _ => bail!("Path weights require finite non-negative numbers"),
+                };
+                if !number.is_finite() || number < 0.0 {
+                    bail!("Path weights require finite non-negative numbers");
+                }
+                Ok(number)
+            };
+            for (&edge, value) in weights {
+                check(ctx)?;
+                if !scope.has_edge(edge) {
+                    bail!("Weight edge {edge} is outside active selection");
+                }
+                number(value)?;
+            }
+            let topology = PathTopology::prepare_with_weights(ctx, scope, |edge| {
+                weights.get(&edge).map_or(Ok(1.0), number)
+            })?;
+            topology
+                .search_from(ctx, &sources, None, &HashSet::new(), &HashSet::new())?
+                .0
+                .into_iter()
+                .map(|(node, value)| (node, AlgorithmParamValue::Float(value)))
+                .collect()
+        } else {
+            PathTopology::prepare(ctx, scope, None)?
+                .bfs_from(ctx, &sources)?
+                .into_iter()
+                .map(|(node, value)| (node, AlgorithmParamValue::Int(value)))
+                .collect()
+        };
+        check(ctx)?;
+        scope.variables_mut().set_node_map(&self.output, result);
+        Ok(())
+    }
+}
+
+pub(super) fn register_mask_shortest_paths(registry: &StepRegistry) -> Result<()> {
+    registry.register(
+        "graph.mask_shortest_paths",
+        StepMetadata {
+            id: "graph.mask_shortest_paths".into(),
+            description: "Nearest-source selected BFS/Dijkstra distances from a numeric mask"
+                .into(),
+            cost_hint: CostHint::Linearithmic,
+        },
+        |spec| {
+            for (key, _) in spec.params.iter() {
+                if !matches!(key.as_str(), "sources" | "weights" | "target") {
+                    bail!("graph.mask_shortest_paths does not support parameter '{key}'");
+                }
+            }
+            let name = |key| -> Result<String> {
+                let value = spec.params.expect_text(key)?;
+                if value.trim().is_empty() {
+                    bail!("{key} must be a nonempty variable name");
+                }
+                Ok(value.to_owned())
+            };
+            Ok(Box::new(MaskShortestPathsStep {
+                sources: name("sources")?,
+                weights: if spec.params.contains_key("weights") {
+                    Some(name("weights")?)
+                } else {
+                    None
+                },
+                output: name("target")?,
+            }))
+        },
+    )
 }
 
 /// K distinct loopless node sequences, with minimum parallel-arc costs.

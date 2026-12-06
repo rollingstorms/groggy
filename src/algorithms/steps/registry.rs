@@ -229,6 +229,7 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
     super::typed_values::register(registry)?;
     super::neighbor_ids::register(registry)?;
     super::component_labels::register(registry)?;
+    super::pathfinding::register_mask_shortest_paths(registry)?;
     super::attributes::register_table_attachment(registry)?;
     super::topology::register(registry)?;
     registry.register(

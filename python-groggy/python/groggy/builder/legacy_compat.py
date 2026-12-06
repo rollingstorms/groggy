@@ -387,6 +387,15 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "params": params,
             }
 
+        if step_type == "graph.mask_shortest_paths":
+            params = {
+                "sources": self._resolve_operand(step["source"], alias_map),
+                "target": step["output"],
+            }
+            if "weights" in step:
+                params["weights"] = self._resolve_operand(step["weights"], alias_map)
+            return {"id": "graph.mask_shortest_paths", "params": params}
+
         if step_type == "graph.component_labels":
             return {
                 "id": "graph.component_labels",
@@ -737,7 +746,7 @@ class BuiltAlgorithm(AlgorithmHandle):
                 params["default"] = default
             return {"id": "core.load_node_attr", "params": params}
 
-        if step_type in ["load_edge_attr", "graph.load_edge_attr"]:
+        if step_type in ["load_edge_attr", "core.load_edge_attr", "graph.load_edge_attr"]:
             params: Dict[str, Any] = {
                 "attr": step["attr_name"],
                 "target": step["output"],

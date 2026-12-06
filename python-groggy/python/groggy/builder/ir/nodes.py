@@ -297,8 +297,10 @@ class GraphIRNode(IRNode):
                 step["scalars"] = self.inputs[1]
             step["target"] = self.output
             step["direction"] = self.metadata.get("direction", "in")
-        elif self.op_type == "neighbor_ids":
+        elif self.op_type in ("neighbor_ids", "mask_shortest_paths"):
             step["source"] = self.inputs[0]
+            if self.op_type == "mask_shortest_paths" and len(self.inputs) > 1:
+                step["weights"] = self.inputs[1]
         elif self.op_type == "subgraph":
             step["mask"] = self.inputs[0]
 

@@ -295,20 +295,27 @@ class GraphOps:
     def shortest_paths(
         self, sources: VarHandle, weights: Optional[VarHandle] = None
     ) -> VarHandle:
+        """Nearest-source distances from a numeric 0/1 node mask.
+
+        Returns reachable nodes only, including sources at zero. Without weights
+        distances are integer hops; an edge-weight map selects nonnegative f64
+        Dijkstra distances (missing weights default to one). Traversal follows
+        graph direction and selected edge instances. Save results explicitly.
         """
-        Compute shortest paths from sources (future feature).
-
-        Args:
-            sources: Binary mask of source nodes
-            weights: Optional edge weights
-
-        Returns:
-            Distance from nearest source for each node
-
-        Example:
-            >>> # Single-source shortest paths
-            >>> source_mask = (node_ids == 0)
-            >>> distances = builder.graph.shortest_paths(source_mask)
-        """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("shortest_paths() not yet implemented")
+        for value in (sources, weights):
+            if value is not None and (
+                not isinstance(value, VarHandle) or value.builder is not self.builder
+            ):
+                raise ValueError("Path inputs must be handles owned by this builder")
+        if sources is None:
+            raise ValueError("Source mask must be a handle owned by this builder")
+        var = self.builder._new_var("distances")
+        step = {
+            "type": "graph.mask_shortest_paths",
+            "source": sources.name,
+            "output": var.name,
+        }
+        if weights is not None:
+            step["weights"] = weights.name
+        self.builder.steps.append(step)
+        return var

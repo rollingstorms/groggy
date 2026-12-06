@@ -14,7 +14,7 @@ Finite completion under existing 30.1 / AR7.8 / AR7.11 / 34.2. Inventory remains
 - [x] Retain legacy/IR lowering, loop aliases, atomic rollback, durable recovery
   and empty-list/map behavior.
 
-Focused gates: **three native tests / 56 Python tests passed** after rebuilding
+Focused gates: **three native tests / 57 Python tests passed** after rebuilding
 the in-tree extension. The initial Python run used the wrong namespace
 (`builder.graph` is a method; the namespace is `builder.graph_ops`); tests and
 new executable documentation use the actual namespace. Native tests additionally
