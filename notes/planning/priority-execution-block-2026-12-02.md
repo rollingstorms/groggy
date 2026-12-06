@@ -8,8 +8,9 @@ and explicit message-result selection/imported stages. Four of the nine prior
 facade boundaries are complete; five remain. Final source **3baaa08e** passes
 **1,797 Rust / 4,764 packaged Python / 322 examples**, strict Clippy, serial
 recovery and **502 source / 62 packaged-file** checks. Matched controls retain
-initial marker overhead and the direct-retention follow-up separately. Platform
-qualification is pending for this source. Inventory remains **218 checked /
+initial marker overhead and the direct-retention follow-up separately. [Platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47660689753)
+passes all **21 required jobs / 19 wheels**, with extracted-source rebuilding and
+502 production-source comparisons; publication was skipped. Inventory remains **218 checked /
 50 open**; broader parents stay open and the package remains unreleased.
 
 ## Latest working handoff — public edge builder facade, 2026-12-05

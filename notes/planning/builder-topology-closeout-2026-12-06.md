@@ -26,7 +26,7 @@ frontend/publication/alternate-plan rows still contain unfinished work.
   warnings; **322 executable documentation examples**.
 - [x] Final native/Clippy/serial combined receipt: **1,797 passed**, ten doctests,
   53 established ignored cases; **502 production / 62 packaged-file** comparisons.
-- [ ] Final platform matrix and verified receipt; publication stays skipped.
+- [x] Final platform matrix: **21 required jobs / 19 wheels / 502 production sources**; verified receipt, publication skipped.
 
 ## Implementation and review context
 
@@ -106,3 +106,34 @@ bound or production budget is established. Each round retains 84 measured sample
 checks outside timing. Builds/tests were stopped; the host was otherwise
 unisolated. These timings include synchronous execution, transient attachment
 and Python profile conversion; fixture and plan setup are excluded.
+
+## Next frontend bridge: code context
+
+These remaining wrappers do not imply their standalone engine features are absent.
+Keep the next slice focused on one usable typed workflow, with the existing
+source/selection/publication contracts preserved:
+
+| Existing scope | Native capability already present | Concrete frontend work still needed |
+| --- | --- | --- |
+| Mask-selected subgraph | `typed_values.rs` supports immutable `graph.select_nodes` from explicit IDs; `GraphView.select_nodes` retains internal selected edges. `topology.rs` supports explicit staged capture. | Translate a checked mask against the correct pinned source and expose a graph-typed result that callers can consume/emit. Preserve ordinary snapshot behavior and the documented persistent-atomic domain of staged capture; a sampler array or temporary writable graph is not an equivalent output. |
+| Grouped values | `BaseTable.group_by_agg` and stable table grouping/aggregation already exist. | Connect a typed group handle to native grouping, with explicit result domain and key/type/null rules. This slice does not choose one-row-per-group table output versus broadcasting results back to node IDs. |
+| Generic convergence | Native loops, carried variables, checked numeric steps and algorithm-specific convergence kernels already exist. | Implement a real criterion/control path for the generic wrapper, with bounded termination and cancellation; its warned fixed-iteration fallback does not implement convergence. |
+
+Relevant sources: [typed graph stages](../../src/algorithms/steps/typed_values.rs),
+[staged capture](../../src/algorithms/steps/topology.rs),
+[read authority](../../src/algorithms/steps/read_scope.rs),
+[table grouping](../../src/storage/table/base.rs),
+[public graph facade](../../python-groggy/python/groggy/builder/traits/graph.py),
+[group facade](../../python-groggy/python/groggy/builder/traits/attr.py), and
+[loop facade](../../python-groggy/python/groggy/builder/traits/iter.py).
+Global strategy and the pass-through decorator retain their separately inventoried
+limits; existing message-block ordering and checked register compilation do not
+by themselves make those wrappers implemented. No new master row is added here.
+
+Final-source platform qualification passed all **21 required jobs / 19 wheels**
+in [run 47660689753](https://github.com/rollingstorms/groggy/actions/runs/47660689753),
+workflow head f089a1b8, production-equivalent to 3baaa08e. The
+[verified receipt](../benchmarks/builder-topology-ci-qualification-2026-12-06.json)
+checks all 502 production sources and the extracted-source rebuild. Linux Python
+3.12 ran the full maintained suite and examples; other wheels ran the defined
+ownership/application checks. Publication was skipped; no release or tag was created.
