@@ -333,6 +333,27 @@ class AlgorithmBuilder:
 
         return var
 
+    def init_edges(self, default: Any = 0.0) -> VarHandle:
+        """Initialize values for the selected edges through the native kernel."""
+        var = self._new_var("edges")
+        if self.use_ir and self.ir_graph is not None:
+            from .ir.nodes import CoreIRNode
+
+            self._add_ir_node(
+                CoreIRNode(
+                    node_id=self.ir_graph.new_node_id(),
+                    op_type="init_edges",
+                    inputs=[],
+                    output=var.name,
+                    default=default,
+                )
+            )
+        else:
+            self.steps.append(
+                {"type": "init_edges", "output": var.name, "default": default}
+            )
+        return var
+
     def load_attr(self, attr: str, default: Any = 0.0) -> VarHandle:
         """
         Load node attribute values into a variable.

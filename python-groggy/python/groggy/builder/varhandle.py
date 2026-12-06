@@ -5,7 +5,7 @@ This module provides VarHandle, GraphHandle, and SubgraphHandle classes
 that enable mathematical expressions in algorithm definitions.
 """
 
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 if TYPE_CHECKING:
     from groggy.builder.algorithm_builder import AlgorithmBuilder
@@ -255,7 +255,7 @@ class GraphHandle:
         """
         return self.builder.init_nodes(default=default, unique=unique)
 
-    def edges(self, default: float = 0.0) -> VarHandle:
+    def edges(self, default: Any = 0.0) -> VarHandle:
         """
         Initialize edge values: G.edges(1.0)
 
@@ -265,8 +265,7 @@ class GraphHandle:
         Returns:
             VarHandle with initialized edge values
         """
-        # This will be implemented when we add edge support
-        raise NotImplementedError("Edge initialization not yet implemented")
+        return self.builder.init_edges(default=default)
 
     def var(self, name: str, value: Union[VarHandle, float, int]) -> VarHandle:
         """

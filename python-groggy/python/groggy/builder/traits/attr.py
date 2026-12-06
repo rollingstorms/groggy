@@ -97,7 +97,7 @@ class AttrOps:
 
     def save_edge(self, name: str, values: VarHandle):
         """
-        Save values as edge attribute (future feature).
+        Save edge values through the native property attachment boundary.
 
         Args:
             name: Edge attribute name
@@ -107,8 +107,11 @@ class AttrOps:
             >>> # Save edge weights
             >>> builder.attr.save_edge("new_weight", weights)
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("save_edge() not yet implemented")
+        if not isinstance(values, VarHandle) or values.builder is not self.builder:
+            raise ValueError("values must be a handle owned by this builder")
+        self.builder.steps.append(
+            {"type": "attach_edge_attr", "input": values.name, "attr_name": name}
+        )
 
     def groupby(self, labels: VarHandle):
         """

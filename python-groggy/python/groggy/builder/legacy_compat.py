@@ -27,7 +27,7 @@ def _has_histogram_output(rows: List[Dict[str, Any]]) -> bool:
 def _has_property_attachment(rows: List[Dict[str, Any]]) -> bool:
     """Recognize property outputs nested in loops and per-selector bodies."""
     return any(
-        row.get("type") in {"attach_attr", "core.attach_attr", "attr.save", "attr.attach", "core.attach_node_attr", "core.attach_edge_attr"}
+        row.get("type") in {"attach_attr", "core.attach_attr", "attr.save", "attr.attach", "core.attach_node_attr", "core.attach_edge_attr", "attach_edge_attr", "attr.save_edge"}
         or (isinstance(row.get("body"), list) and _has_property_attachment(row["body"]))
         for row in rows
     )
@@ -343,6 +343,12 @@ class BuiltAlgorithm(AlgorithmHandle):
                 params["value"] = self._resolve_operand(default, alias_map)
             return {"id": "core.init_nodes", "params": params}
 
+        if step_type in ["init_edges", "core.init_edges"]:
+            return {
+                "id": "core.init_edges",
+                "params": {"target": step["output"], "value": step.get("default")},
+            }
+
         if step_type in ["init_nodes_with_index", "core.init_nodes_with_index"]:
             return {
                 "id": "core.init_nodes_with_index",
@@ -398,6 +404,16 @@ class BuiltAlgorithm(AlgorithmHandle):
             return {
                 "id": "core.attach_node_attr",
                 "params": {"source": resolved_input, "attr": step["attr_name"]},
+            }
+
+        if step_type in ["attach_edge_attr", "core.attach_edge_attr", "attr.save_edge"]:
+            source = step.get("source", step.get("input"))
+            return {
+                "id": "core.attach_edge_attr",
+                "params": {
+                    "source": self._resolve_with_alias(source, alias_map),
+                    "attr": step["attr_name"],
+                },
             }
 
         # Handle both prefixed and unprefixed versions for new DSL compatibility
