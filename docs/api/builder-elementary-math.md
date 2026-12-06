@@ -119,3 +119,45 @@ checks of sqrt/exp/log/extrema above are separate. Failed evaluation leaves the
 prior step output intact; atomic outer runs publish no earlier staged changes.
 Tests cover optimizer settings, IR/legacy builders, scalar result types, register
 plans, immutable prior views, durable recovery and unchanged journals on rejection.
+
+## Stage identity and optional labels
+
+IR builders allocate stage IDs independently of the stage's position. A surviving
+stage keeps its ID when the plan is rebuilt or lowered; removing another stage
+or appending a new one does not reuse its ID. IDs are local to the plan, not
+content hashes or identities shared by independently constructed plans.
+
+Readable labels are optional. `label_stage(value, name)` labels the producing
+IR stage and returns the same handle. Labels may repeat and do not rename a
+variable, property or named runtime output. Pure-operation reuse ignores labels;
+optimization can remove stages, while surviving stages retain their IDs. A
+compiled loop body uses the same stage identity on each iteration: this is not
+an invocation/event identifier.
+
+```python
+from groggy import Graph
+from groggy.builder import AlgorithmBuilder
+
+graph = Graph()
+graph.add_node()
+builder = AlgorithmBuilder("labelled values")
+values = builder.init_nodes(default=7)
+result = builder.label_stage(values + 3, "distances")
+stage_id = builder.ir_graph.get_defining_node(result.name).id
+builder.attach_as("answer", result)
+algorithm = builder.build()
+assert builder.ir_graph.get_node(stage_id).metadata["stage_label"] == "distances"
+graph.view().apply(algorithm, persist=True)
+assert graph.get_node_attr(0, "answer") == 10
+```
+
+`ir_graph.to_json()` reports stage IDs and metadata. Lowered IR rows carry
+`stage_id` and optional `stage_label` for inspection. Existing native kernels
+continue to own runtime value types and execution. Legacy-only builders
+(`use_ir=False`) do not expose IR labels. Opaque/custom frontend operations,
+expanded instruction-level provenance and persistent cache policy remain separate
+work; these IDs introduce no cache or automatic history records.
+
+Identity allocation retains a set of issued IDs for the plan's lifetime, using
+space proportional to allocated stages. Cloning the IR copies node payloads and
+allocator history, so editing a cloned node does not mutate the original plan.

@@ -190,6 +190,32 @@ class AlgorithmBuilder:
         """
         return self._new_var(prefix)
 
+    def label_stage(self, value: VarHandle, name: str) -> VarHandle:
+        """Label an IR value's producing stage without renaming its output.
+
+        Labels are optional, need not be unique, and do not affect execution or
+        cache identity. Stage IDs remain stable within this plan. Legacy-only
+        builders do not expose an IR stage to label.
+        """
+        if not isinstance(value, VarHandle) or value.builder is not self:
+            raise ValueError("value must be a handle owned by this builder")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("stage label must be a nonempty string")
+        if self.ir_graph is None:
+            raise ValueError("stage labels require an IR builder")
+        node = self.ir_graph.get_defining_node(value.name)
+        if node is None and self._active_exec_context is None:
+            # Some established facade methods still record legacy steps first.
+            self._rebuild_ir_from_steps()
+            node = self.ir_graph.get_defining_node(value.name)
+        if node is None:
+            raise ValueError("value has no producing IR stage")
+        node.metadata["stage_label"] = name
+        for step in self.steps:
+            if step.get("stage_id") == node.id:
+                step["stage_label"] = name
+        return value
+
     def var(self, name: str, value: VarHandle) -> VarHandle:
         """
         Create a named alias for a variable (for loop reassignment).
@@ -256,7 +282,7 @@ class AlgorithmBuilder:
             from .ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="constant",
                 inputs=[],
                 output=var.name,
@@ -290,7 +316,7 @@ class AlgorithmBuilder:
 
             op_type = "init_nodes_unique" if unique else "init_nodes"
             node = CoreIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type=op_type,
                 inputs=[],
                 output=var.name,
@@ -349,7 +375,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="graph_node_count",
                 inputs=[],
                 output=var.name,
@@ -376,7 +402,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="graph_edge_count",
                 inputs=[],
                 output=var.name,
@@ -407,7 +433,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="load_edge_attr",
                 inputs=[],
                 output=var.name,
@@ -447,7 +473,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="degree",
                 inputs=[nodes.name],
                 output=var.name,
@@ -1191,11 +1217,28 @@ class AlgorithmBuilder:
 
         graph_name = self.ir_graph.name if self.ir_graph is not None else self.name
         new_ir = IRGraph(graph_name)
+        if self.ir_graph is not None:
+            new_ir._node_counter = self.ir_graph._node_counter
+            new_ir._issued_node_ids.update(self.ir_graph._issued_node_ids)
+        # Reserve imported IDs before allocating for steps that have none.
+        for step in self.steps:
+            stage_id = step.get("stage_id")
+            if stage_id is not None:
+                if not isinstance(stage_id, str) or not stage_id:
+                    raise ValueError("stage_id must be a nonempty string")
+                new_ir._issued_node_ids.add(stage_id)
 
         for step in self.steps:
             step_type = step.get("type", "")
             if step_type == "alias":
                 continue
+
+            stage_id = step.get("stage_id")
+            if stage_id is None:
+                stage_id = new_ir.new_node_id()
+                step["stage_id"] = stage_id
+            elif not isinstance(stage_id, str) or not stage_id:
+                raise ValueError("stage_id must be a nonempty string")
 
             if step_type == "iter.loop":
                 iterations = step.get("iterations", step.get("count", 1))
@@ -1203,7 +1246,7 @@ class AlgorithmBuilder:
                 loop_vars = step.get("loop_vars")
                 batch_plan = step.get("batch_plan")
                 node = LoopIRNode(
-                    node_id=f"node_{len(new_ir.nodes)}",
+                    node_id=stage_id,
                     iterations=iterations,
                     body=body,
                     loop_vars=list(loop_vars) if loop_vars else None,
@@ -1213,7 +1256,7 @@ class AlgorithmBuilder:
                 continue
 
             if step_type == "core.execution_block":
-                node_id = f"node_{len(new_ir.nodes)}"
+                node_id = stage_id
                 target = step.get("target") or step.get("output")
                 mode = step.get("mode", "message_pass")
                 options = step.get("options", {})
@@ -1267,6 +1310,7 @@ class AlgorithmBuilder:
 
             metadata = {}
             skip_fields = {
+                "stage_id",
                 "type",
                 "output",
                 "input",
@@ -1292,7 +1336,7 @@ class AlgorithmBuilder:
                 metadata["fn"] = step.get("fn", "")
                 metadata["async_update"] = step.get("async_update", False)
 
-            node_id = f"node_{len(new_ir.nodes)}"
+            node_id = stage_id
             if domain_str == "graph":
                 node = GraphIRNode(
                     node_id=node_id,
@@ -1396,7 +1440,11 @@ class AlgorithmBuilder:
 
         # Only record legacy steps when not inside a structured execution block
         if context is None:
-            self.steps.append(node.to_step())
+            step = node.to_step()
+            step["stage_id"] = node.id
+            if "stage_label" in node.metadata:
+                step["stage_label"] = node.metadata["stage_label"]
+            self.steps.append(step)
 
         return node
 

@@ -57,7 +57,7 @@ class GraphOps:
             from groggy.builder.ir.nodes import GraphIRNode, IRDomain
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="degree",
                 inputs=[source_name] if source_name else [],
                 output=var.name,
@@ -116,7 +116,7 @@ class GraphOps:
                 inputs.append(weights.name)
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="neighbor_agg",
                 inputs=inputs,
                 output=var.name,
@@ -167,7 +167,7 @@ class GraphOps:
             from groggy.builder.ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="collect_neighbor_values",
                 inputs=[values.name],
                 output=var.name,

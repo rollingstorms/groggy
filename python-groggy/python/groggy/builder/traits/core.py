@@ -47,7 +47,7 @@ class CoreOps:
             from groggy.builder.ir.nodes import CoreIRNode, IRDomain
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type=op_type,
                 inputs=inputs,
                 output=var.name,
@@ -91,7 +91,7 @@ class CoreOps:
             from groggy.builder.ir.nodes import CoreIRNode, IRDomain
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="constant",
                 inputs=[],
                 output=var.name,
@@ -360,7 +360,7 @@ class CoreOps:
             from groggy.builder.ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="broadcast_scalar",
                 inputs=[scalar.name, reference.name],
                 output=var.name,
@@ -461,7 +461,7 @@ class CoreOps:
             from groggy.builder.ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="mode_list",
                 inputs=[lists.name],
                 output=var.name,

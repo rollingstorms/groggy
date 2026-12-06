@@ -73,8 +73,7 @@ class MessagePassContext:
         self._applied = False
 
         # Create the block node
-        block_id = f"block_{self.builder.ir_graph._node_counter}"
-        self.builder.ir_graph._node_counter += 1
+        block_id = self.builder.ir_graph.new_node_id("block")
 
         self.block_node = ExecutionBlockNode(
             node_id=block_id,

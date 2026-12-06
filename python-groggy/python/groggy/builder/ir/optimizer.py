@@ -197,7 +197,7 @@ class IROptimizer:
         metadata = tuple(
             (key, node.metadata[key])
             for key in sorted(node.metadata)
-            if key not in {"output", "name", "id", "line"}
+            if key not in {"output", "name", "id", "line", "stage_label"}
         )
         return repr((node.domain.value, node.op_type, tuple(node.inputs), metadata))
 
@@ -404,16 +404,16 @@ class IROptimizer:
 
         # Make broadcast variable name unique by including a counter
         # This is critical for loops where the same scalar may be broadcast multiple times
-        broadcast_var = f"{var_name}_bcast_{self.ir._node_counter}"
+        stage_id = self.ir.new_node_id("bcast")
+        broadcast_var = f"{var_name}_{stage_id}"
 
         broadcast_node = CoreIRNode(
-            node_id=f"bcast_{self.ir._node_counter}",
+            node_id=stage_id,
             op_type="broadcast_scalar",
             inputs=[var_name, reference_var],
             output=broadcast_var,
             metadata={"broadcast_from": var_name},
         )
-        self.ir._node_counter += 1
 
         # Insert broadcast node right before the node that will use it
         insert_pos = self.ir.nodes.index(insert_before_node)

@@ -82,7 +82,7 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
             if isinstance(target, str):
                 vars_defined.add(target)
         for key, value in step.items():
-            if key == "type" or key == "output":
+            if key in {"type", "output", "stage_id", "stage_label"}:
                 continue
             if step_type == "alias" and key == "target":
                 continue
@@ -141,7 +141,10 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
             if isinstance(value, list):
                 return [remap_values(item) for item in value]
             if isinstance(value, dict):
-                return {k: remap_values(v) for k, v in value.items()}
+                return {
+                    k: v if k in {"stage_id", "stage_label"} else remap_values(v)
+                    for k, v in value.items()
+                }
             return value
 
         for step in body_copy:
@@ -149,7 +152,7 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
                 continue
             step_type = step.get("type")
             for key, value in list(step.items()):
-                if key == "type" or key == "output":
+                if key in {"type", "output", "stage_id", "stage_label"}:
                     continue
                 if step_type == "alias" and key == "target":
                     continue

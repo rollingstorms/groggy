@@ -45,6 +45,16 @@ class IRGraph:
             list
         )  # var_name -> using nodes
         self._node_counter = 0
+        self._issued_node_ids: Set[str] = set()
+
+    def new_node_id(self, prefix: str = "node") -> str:
+        """Allocate a plan-local stage ID that is never automatically reused."""
+        while True:
+            node_id = f"{prefix}_{self._node_counter}"
+            self._node_counter += 1
+            if node_id not in self._issued_node_ids and node_id not in self.node_map:
+                self._issued_node_ids.add(node_id)
+                return node_id
 
     def add_node(self, node: AnyIRNode) -> None:
         """
@@ -53,6 +63,9 @@ class IRGraph:
         Args:
             node: IR node to add
         """
+        if node.id in self.node_map:
+            raise ValueError(f"Duplicate stage ID: {node.id}")
+        self._issued_node_ids.add(node.id)
         self.nodes.append(node)
         self.node_map[node.id] = node
 
@@ -255,7 +268,11 @@ class IRGraph:
                 steps.extend(node.expand_to_steps())
             else:
                 # Regular step conversion
-                steps.append(node.to_step())
+                step = node.to_step()
+                step["stage_id"] = node.id
+                if "stage_label" in node.metadata:
+                    step["stage_label"] = node.metadata["stage_label"]
+                steps.append(step)
 
         return steps
 
@@ -299,9 +316,13 @@ class IRGraph:
         Returns:
             New IRGraph with the same structure
         """
+        from copy import deepcopy
+
         new_graph = IRGraph(self.name)
+        new_graph._node_counter = self._node_counter
+        new_graph._issued_node_ids = self._issued_node_ids.copy()
         for node in self.nodes:
-            new_graph.add_node(node)
+            new_graph.add_node(deepcopy(node))
         return new_graph
 
     def rebuild_var_tracking(self) -> None:
