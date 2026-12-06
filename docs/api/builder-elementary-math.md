@@ -161,3 +161,26 @@ work; these IDs introduce no cache or automatic history records.
 Identity allocation retains a set of issued IDs for the plan's lifetime, using
 space proportional to allocated stages. Cloning the IR copies node payloads and
 allocator history, so editing a cloned node does not mutate the original plan.
+
+## Numeric mask union
+
+`left | right` delegates to the registered native element-wise maximum, completing
+union for numeric 0/1 masks produced by comparisons. `&` remains multiplication,
+and `~` compares with zero. Use parentheses around comparisons:
+
+```python
+builder = AlgorithmBuilder("mask union")
+ids = builder.init_nodes(unique=True)
+mask = (ids == 0) | (ids == 2)
+builder.attach_as("selected", mask)
+graph.view().apply(builder.build(atomic=True), persist=True)
+assert graph.get_node_attr(0, "selected") == 1
+```
+
+Both operands must be handles owned by the same builder. This is numeric mask
+algebra: it does not implement integer bitwise OR or convert arbitrary values to
+booleans. Non-binary numeric operands retain maximum's documented behavior;
+nonnumeric/nonfinite values and incompatible node/edge maps retain its native
+errors. Scalar handles retain scalar identity; broadcast explicitly for columns.
+Selected node/edge maps retain their actual entity IDs and scope. Execution,
+publication and recovery use the existing native kernels.

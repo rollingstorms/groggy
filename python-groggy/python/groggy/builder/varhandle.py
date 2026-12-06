@@ -117,11 +117,17 @@ class VarHandle:
         return self.builder.core.mul(self, other)
 
     def __or__(self, other: "VarHandle") -> "VarHandle":
-        """Logical OR: mask1 | mask2 (element-wise max)"""
-        # Will be implemented when we add max to CoreOps in Phase 2
-        raise NotImplementedError(
-            "Logical OR not yet implemented (requires max operator)"
-        )
+        """Union of numeric 0/1 masks through native element-wise maximum.
+
+        This follows ``&``'s numeric-mask convention, not integer bitwise OR.
+        Both handles must belong to this plan; native maximum validates value
+        kinds and matching map domains when the plan executes.
+        """
+        if not isinstance(other, VarHandle):
+            return NotImplemented
+        if other.builder is not self.builder:
+            raise ValueError("Mask operands must be owned by the same builder")
+        return self.builder.core.max(self, other)
 
     # Matrix/graph operator
     def __matmul__(self, other: "VarHandle") -> "VarHandle":

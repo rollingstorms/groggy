@@ -44,7 +44,7 @@ also does not imply its underlying standalone/native graph feature is absent.
 | `GraphOps.subgraph` | Raises `NotImplementedError`. | Connect mask-selected immutable graph values to existing captured graph execution. |
 | `GraphOps.connected_components` | Raises `NotImplementedError`. | Connect the wrapper to the implemented component kernels, preserving direction/selection/result contracts. |
 | `GraphOps.shortest_paths` | Raises `NotImplementedError`. | Define/lower its documented source-mask/multi-source distance result and weight handles. |
-| `VarHandle.__or__` | Raises `NotImplementedError`; its message predates native element-wise max. | Verify intended mask domains and lower to shared logical/value kernels. |
+| `VarHandle.__or__` | Completed 2026-12-06: numeric-mask maximum through the existing native kernel. | [Follow-up results](builder-mask-union-2026-12-06.md); broader parent scope remains open. |
 | `IterOps.until_converged` | Warns and returns a fixed-iteration loop; it does not check convergence. | Implement an actual checked native convergence criterion/control flow. |
 | `IterOps.strategy` | Validates `sync`/`async`, then records no behavior. | Connect strategy selection to actual execution semantics or define explicit unsupported behavior. |
 | `compiled` decorator | Documented pass-through; no JIT compilation. | Retain its explicit current limitation until a real compilation contract is implemented. |
