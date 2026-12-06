@@ -14,9 +14,9 @@ remains unfinished. See [scope and next chunk](notes/planning/release-060-expand
 [Completed bounded components](notes/planning/stage-identity-edge-insertion-2026-12-05.md)
 implement A14.1 generated stage IDs/optional labels, preserve nested/lowered
 identities, copy IR clone payloads, and share prepared/manual edge storage.
-Source c8b9b434 passes **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy,
+Source 1287f12b passes **1,787 Rust / 4,433 Python / 316 examples**, strict Clippy,
 serial recovery and exact source/wheel checks. Platform qualification is pending.
-Timing controls retain measured plan-building overhead and mixed bulk costs;
+Preceding c8b9b434 timing controls retain measured plan-building overhead and mixed bulk costs;
 no general speed or production guarantee. **218 checked / 50 open**; unreleased.
 
 ## Shared ordinary creation batches — 2026-12-05

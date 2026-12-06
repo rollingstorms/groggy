@@ -2,9 +2,9 @@
 
 **Stage identity and edge insertion — 2026-12-05:**
 [Completed components](stage-identity-edge-insertion-2026-12-05.md) record
-c8b9b434, **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy, serial
+1287f12b, **1,787 Rust / 4,433 Python / 316 examples**, strict Clippy, serial
 recovery and exact source/wheel checks. A14.1 generated IDs/optional labels are
-implemented. Retained timing controls report plan-building overhead and mixed
+implemented. Preceding c8b9b434 timing controls report plan-building overhead and mixed
 bulk costs. Platform qualification is pending; inventory remains **218 checked /
 50 open** and expanded release scope remains unfinished.
 

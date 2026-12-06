@@ -2,14 +2,14 @@
 
 ## Latest working handoff — stage identity and edge insertion, 2026-12-05
 
-Source **c8b9b434** completes generated plan-local stage IDs, optional labels,
+Source **1287f12b** completes generated plan-local stage IDs, optional labels,
 nested/build/lowering preservation and independent IR clones. Prepared/manual
 bulk edge creation shares private storage insertion without repeated prepared
-endpoint filtering. [Completed components, limits and costs](stage-identity-edge-insertion-2026-12-05.md).
-Exact local gates pass **1,787 Rust / 4,432 Python / 316 examples**, strict Clippy,
+endpoint filtering. The final raw-inspection compatibility guard retains legacy dictionaries without IDs. [Completed components, limits and costs](stage-identity-edge-insertion-2026-12-05.md).
+Exact local gates pass **1,787 Rust / 4,433 Python / 316 examples**, strict Clippy,
 serial recovery and all **500 source / 62 packaged-file** comparisons.
-[Local receipt](../benchmarks/stage-edge-local-qualification-2026-12-05.json).
-Matched controls retain 160 samples: unoptimized plan-building costs rise about
+[Local receipt](../benchmarks/stage-edge-final-local-qualification-2026-12-05.json).
+Preceding c8b9b434 controls retain 160 samples: unoptimized plan-building costs rise about
 6–17%; optimized plan and bulk insertion results are mixed. No runtime speed or
 production budget claim. Platform qualification is pending for this source;
 previous matrices remain attached to their historical sources.
