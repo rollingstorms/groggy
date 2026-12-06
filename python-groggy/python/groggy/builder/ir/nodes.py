@@ -678,6 +678,10 @@ class ExecutionBlockNode(IRNode):
                 if "op" in metadata:
                     step["op"] = metadata["op"]
 
+            elif op_type == "apply":
+                if inputs:
+                    step["input"] = inputs[0]
+
             elif op_type == "where":
                 # Conditional: condition, if_true, if_false
                 if len(inputs) >= 1:

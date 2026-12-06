@@ -7,8 +7,8 @@ and execute them with special semantics (in-place updates, ordering, etc.).
 
 from typing import Any, Dict, Optional, Set
 
-from groggy.builder.ir.nodes import (AnyIRNode, ExecutionBlockNode, IRDomain,
-                                     IRNode)
+from groggy.builder.ir.nodes import (AnyIRNode, CoreIRNode, ExecutionBlockNode,
+                                     IRDomain, IRNode)
 from groggy.builder.varhandle import VarHandle
 
 
@@ -154,10 +154,10 @@ class MessagePassContext:
 
     def apply(self, values: VarHandle) -> None:
         """
-        Apply computed values back to the target variable.
+        Select the value written to the target at the end of each node's body.
 
-        This marks the write-back point and can be called multiple times
-        in a block for progressive refinement.
+        The last explicit apply selects the result. Later expressions do not
+        replace that selection, and preexisting values remain imported inputs.
 
         Args:
             values: Computed values to write to target
@@ -179,7 +179,8 @@ class MessagePassContext:
                 f"If you have a scalar value, wrap it with builder.constant() first."
             )
 
-        self._applied = True
+        if values.builder is not self.builder:
+            raise ValueError("apply() value must be owned by this builder")
 
         # Capture operations performed since context entered
         # Get all nodes added to IR since we entered the context
@@ -190,14 +191,16 @@ class MessagePassContext:
                 self._captured_nodes.append(node)
                 self.block_node.add_body_node(node)
 
-        # Also capture the computation chain leading to this value
-        value_name = values.name if hasattr(values, "name") else str(values)
-        final_node = self.builder.ir_graph.get_defining_node(value_name)
-
-        if final_node and final_node not in self._captured_nodes:
-            self._validate_operation(final_node)
-            self._captured_nodes.append(final_node)
-            self.block_node.add_body_node(final_node)
+        # Preexisting producers are imports, not block-owned computations.
+        # Native execution resolves their selected row values without recapture.
+        node = CoreIRNode(
+            node_id=self.builder.ir_graph.new_node_id("apply"),
+            op_type="apply",
+            inputs=[values.name],
+            output=self.builder._new_var("applied").name,
+        )
+        self.capture_node(node)
+        self._applied = True
 
     def capture_node(self, node: AnyIRNode) -> None:
         """

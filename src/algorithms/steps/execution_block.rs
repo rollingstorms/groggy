@@ -246,6 +246,7 @@ impl ExecutionBlockStep {
             let arity = match body_node.op_type.as_str() {
                 "where" => Some(3),
                 "compare" => Some(2),
+                "apply" => Some(1),
                 _ => None,
             };
             if let Some(arity) = arity {
@@ -346,12 +347,23 @@ impl ExecutionBlockStep {
         // Find the final "apply" operation or return the last computed value
         for body_node in body.nodes.iter().rev() {
             if body_node.op_type == "apply" {
-                // The apply node's input is the final value
+                // A named marker retains its value at the explicit apply point.
+                // Legacy raw bodies without marker outputs still resolve inputs.
+                if let Some(value) = body_node
+                    .output
+                    .as_ref()
+                    .and_then(|name| local_values.get(name))
+                {
+                    return Ok(value.clone());
+                }
                 if let Some(input_var) = body_node.inputs.first() {
-                    return local_values
-                        .get(input_var)
-                        .cloned()
-                        .ok_or_else(|| anyhow!("Apply input '{}' not found", input_var));
+                    return self.resolve_node_value(
+                        input_var,
+                        node_id,
+                        node_column,
+                        &local_values,
+                        scope,
+                    );
                 }
             }
         }
@@ -515,12 +527,11 @@ impl ExecutionBlockStep {
             // Control operations
             "apply" => {
                 // Apply just passes through its input
-                body_node
+                let input = body_node
                     .inputs
                     .first()
-                    .and_then(|i| local_values.get(i))
-                    .cloned()
-                    .ok_or_else(|| anyhow!("apply requires input"))
+                    .ok_or_else(|| anyhow!("apply requires input"))?;
+                self.resolve_node_value(input, node_id, node_column, local_values, scope)
             }
 
             // Unsupported operations - return error to trigger fallback

@@ -38,7 +38,7 @@ No broader row is closed by this component and no speed claim is made.
 
 The new standalone numeric/topology facades reject inside message-pass blocks
 before recording stages or consuming variable names. Four direct guard cases
-plus the existing durable-message/stage suite pass **56 tests** (nine established
+plus the existing durable-message/stage suite pass **56 tests** (13 validation
 warnings in that focused group). This prevents step-only facades from silently
 escaping the active execution context. It does not certify their per-node block
 execution. The initial 7e3d8fb6 wheel separately passed 4,725 tests / 321 examples;

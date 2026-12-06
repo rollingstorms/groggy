@@ -27,9 +27,10 @@ def test_standalone_facades_reject_before_recording_inside_message_blocks(operat
         assert builder.steps == before_steps
         assert builder.ir_graph.to_json() == before_ir
         assert builder._var_counter == before_counter
-        messages.apply(values + 0)
+        messages.apply(values)
     builder.attr.save("answer", values)
     graph = Graph()
     graph.add_nodes(2)
-    graph.view().apply(builder.build(atomic=True), persist=True)
+    with pytest.warns(UserWarning, match="redefines variable"):
+        graph.view().apply(builder.build(atomic=True), persist=True)
     assert [graph.get_node_attr(i, "answer") for i in range(2)] == [1, 1]
