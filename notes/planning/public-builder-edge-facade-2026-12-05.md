@@ -70,6 +70,30 @@ ignored cases, strict Clippy, root formatting and separate serial recovery.
 All 438 Rust sources and included mutation documentation are byte-identical to
 those completed local gates. Final CI runs fresh native gates. The preceding
 [stage/edge matrix](stage-identity-edge-insertion-2026-12-05.md#final-compatibility-qualification)
-qualifies 1287f12b only; this follow-up requires its own platform qualification.
+qualifies 1287f12b only; [final-source run 47598265646](https://github.com/rollingstorms/groggy/actions/runs/47598265646)
+passes all **21 required jobs / 19 wheels**, source rebuilding and **500 production
+source comparisons**, at workflow head 20607df8, source-equivalent to f1b1c132.
+[Verified CI receipt](../benchmarks/edge-facade-ci-qualification-2026-12-05.json).
+Fresh CI native gates pass. Only Linux CPython 3.12 runs the full maintained
+Python/docs suite; other wheels run ownership/application checks. Publication
+is skipped.
 No performance claim is made for these facade methods. Earlier timing controls
 retain their own pinned source/artifact boundaries. No package is published.
+
+## Code context for review
+
+- [GraphHandle and value handles](../../python-groggy/python/groggy/builder/varhandle.py)
+  delegate edge initialization to the builder.
+- [AlgorithmBuilder](../../python-groggy/python/groggy/builder/algorithm_builder.py)
+  allocates an ordinary typed IR/legacy stage and returns its variable handle.
+- [Attribute facade](../../python-groggy/python/groggy/builder/traits/attr.py)
+  records edge attachment; [shared encoding](../../python-groggy/python/groggy/builder/legacy_compat.py)
+  produces registered native specifications for algorithms, loops and samplers.
+- [Native initialization](../../src/algorithms/steps/init.rs) creates the edge
+  values; [native attachments](../../src/algorithms/steps/attributes.rs) own kind,
+  target and publication behavior through the existing execution scope.
+- Remaining explicit facade boundaries are in
+  [GraphOps](../../python-groggy/python/groggy/builder/traits/graph.py),
+  [IterOps](../../python-groggy/python/groggy/builder/traits/iter.py),
+  [VarHandle](../../python-groggy/python/groggy/builder/varhandle.py), and
+  [decorators](../../python-groggy/python/groggy/builder/decorators.py).

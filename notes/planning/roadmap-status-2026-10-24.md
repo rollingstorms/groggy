@@ -4,7 +4,7 @@
 [Completed component](public-builder-edge-facade-2026-12-05.md) connects edge
 initialization/saving to existing native kernels at f1b1c132. Exact wheel:
 **4,543 Python / 317 examples**, unchanged native/FFI sources, pinned native
-qualification reuse and all source comparisons. Its platform matrix is pending;
+qualification reuse and all source comparisons. Its final-source platform run 47598265646 passes all 21 required jobs / 19 wheels;
 the preceding stage/insertion checkpoint passes all 21 jobs / 19 wheels in
 run 47595634335. **218 checked / 50 open**; no broader parent closeout.
 

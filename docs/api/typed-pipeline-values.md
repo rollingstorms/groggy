@@ -87,8 +87,9 @@ representation; floating lists are never coerced into IDs. Unsupported controls
 
 `alias` now copies any existing StepValue by its actual type, including snapshots,
 graph views, shared tables and temporal indexes. It does not recapture the owner.
-Explicit target/result names retain existing replacement semantics. This does
-not decide the workbook's optional generated-stage-name or cache policies.
+Explicit target/result names retain existing replacement semantics. The owner has since confirmed generated stage IDs and optional readable labels;
+see [stage identity](builder-elementary-math.md#stage-identity-and-optional-labels).
+Persistent caching remains a separate policy.
 
 ## Immutable aliases in the public builder
 

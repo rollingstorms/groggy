@@ -136,3 +136,8 @@ production-source** comparisons at workflow head 25fa1a89, source-equivalent to
 Only Linux CPython 3.12 runs the full maintained Python/docs suite; other wheels
 run ownership/application checks. Publication is skipped. This matrix does not
 qualify the subsequent edge facade source. No package or release was published.
+
+Additional focused verification on the later f1b1c132 source executes a labelled
+majority-vote message block in ordinary and atomic modes. Both retain the native
+result `[2, 2, 2]`; the label is inspection metadata, not an execution parameter.
+This is a focused manual check, not an additional full-suite count.

@@ -14,7 +14,7 @@ remains unfinished. See [scope and next chunk](notes/planning/release-060-expand
 [Completed component](notes/planning/public-builder-edge-facade-2026-12-05.md)
 connects G.edges/init_edges and attr.save_edge to the existing native engine.
 Source f1b1c132 passes **4,543 Python / 317 examples**, exact source/wheel checks,
-and qualified unchanged native/FFI gate reuse. Its platform matrix is pending.
+and qualified unchanged native/FFI gate reuse. Its [final-source platform run](https://github.com/rollingstorms/groggy/actions/runs/47598265646) passes all 21 required jobs / 19 wheels.
 The preceding stage/insertion source passes all 21 jobs / 19 wheels in run
 47595634335. **218 checked / 50 open**; expanded release scope remains unfinished.
 

@@ -10,7 +10,10 @@ Local exact-wheel gates pass **4,543 Python / 317 examples**, with all **500 sou
 62 packaged-file** comparisons. Native/FFI bytes are unchanged; native gate reuse
 and original **1,787-test / strict Clippy / serial recovery** evidence are explicit
 in the [receipt](../benchmarks/edge-facade-local-qualification-2026-12-05.json).
-This source needs its own platform matrix. The preceding 1287f12b checkpoint
+[Final-source platform run 47598265646](https://github.com/rollingstorms/groggy/actions/runs/47598265646)
+passes all 21 required jobs / 19 wheels / source rebuilding and all 500 source
+comparisons; [verified receipt](../benchmarks/edge-facade-ci-qualification-2026-12-05.json).
+Workflow head 20607df8 has the same production bytes as f1b1c132; publication is skipped. The preceding 1287f12b checkpoint
 passes all 21 jobs / 19 wheels in run 47595634335, with its verified receipt in
 [that closeout](stage-identity-edge-insertion-2026-12-05.md).
 Inventory stays **218 checked / 50 open / 268 total**. No new master row or
