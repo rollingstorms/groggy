@@ -580,27 +580,7 @@ impl Graph {
                 invalid.join(", ")
             )));
         }
-        if edges.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        // Use optimized bulk pool operation
-        let edge_ids = self.pool.borrow_mut().add_edges(edges);
-
-        // Use optimized bulk space activation
-        self.space.activate_edges(edge_ids.clone());
-
-        // Prepare data for change tracking
-        let change_data: Vec<_> = edge_ids
-            .iter()
-            .zip(edges.iter())
-            .map(|(&edge_id, &(source, target))| (edge_id, source, target))
-            .collect();
-
-        // Single bulk change tracking update
-        self.change_tracker.record_edges_addition(&change_data);
-
-        Ok(edge_ids)
+        Ok(self.store_validated_edges(edges))
     }
 
     /// Copy another graph's active base entities through one prepared operation.
@@ -1695,7 +1675,7 @@ impl Graph {
         } else {
             Vec::new()
         };
-        let added_edges = self.add_edges(&prepared.add_edges)?;
+        let added_edges = self.store_validated_edges(&prepared.add_edges);
         for change in prepared.edge_endpoint_changes {
             self.pool.borrow_mut().restore_edge_revision(
                 change.edge_id,

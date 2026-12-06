@@ -117,3 +117,12 @@ It does not assign a publication clock or create a version before manual
 acceptance. Earlier immutable views retain their original data. Retained archives
 preserve the resulting values and publication policy. This finite consolidation
 does not certify every legacy or custom mutation route.
+
+Prepared mixed batches and validated ordinary manual edge batches share one
+private storage insertion helper. Public manual edge creation still validates
+all endpoints before allocation; prepared creation uses its completed batch
+preflight, including references to nodes created in that same batch. Storage
+insertion does not dispatch another public mutation or repeat endpoint filtering.
+Parallel edges, self edges, input order, IDs and change tracking are unchanged.
+This removes a repeated validation pass; it is not a general mutation-latency or
+allocation guarantee.

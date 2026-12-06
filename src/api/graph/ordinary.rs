@@ -3,6 +3,34 @@
 use super::*;
 
 impl Graph {
+    /// Store an already validated edge batch without repeating endpoint checks.
+    /// Callers must validate all endpoints (including any prepared new nodes)
+    /// before mutation and must have ordinary publication dispatch disabled.
+    pub(super) fn store_validated_edges(&mut self, edges: &[(NodeId, NodeId)]) -> Vec<EdgeId> {
+        debug_assert!(!self.automatic_publication);
+        if edges.is_empty() {
+            return Vec::new();
+        }
+
+        // Use optimized bulk pool operation
+        let edge_ids = self.pool.borrow_mut().add_edges(edges);
+
+        // Use optimized bulk space activation
+        self.space.activate_edges(edge_ids.clone());
+
+        // Prepare data for change tracking
+        let change_data: Vec<_> = edge_ids
+            .iter()
+            .zip(edges.iter())
+            .map(|(&edge_id, &(source, target))| (edge_id, source, target))
+            .collect();
+
+        // Single bulk change tracking update
+        self.change_tracker.record_edges_addition(&change_data);
+
+        edge_ids
+    }
+
     /// Explicit alias for the ordinary checked publishing constructor.
     pub fn new_publishing() -> Self {
         Self::new()
