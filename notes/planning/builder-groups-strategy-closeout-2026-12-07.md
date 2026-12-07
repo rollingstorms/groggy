@@ -11,7 +11,7 @@
   Explicit block modes override; old unselected behavior stays ordered. Both
   native modes evaluate serially. This is not a global scheduler.
 - [x] Source-pinned full native and exact packaged Python/documentation gates.
-- [ ] Platform matrix for this production source; earlier runs cover other bytes.
+- [x] Grouped/strategy source 9973bcfc platform matrix; the later combined source requires its own run.
 
 Implementation commits: **39313b6a** (grouped values), **9973bcfc** (strategy).
 [Grouped contract](builder-grouped-values-2026-12-07.md),
@@ -86,3 +86,15 @@ Rust/FFI bytes match the qualified 1,807-test gates; reuse is explicit in its
 The grouped timing baseline above still qualifies source 9973bcfc, not a new
 performance measurement for these follow-ups. Final platform qualification is
 pending. Facade and master counts remain unchanged.
+
+### Grouped/strategy platform qualification completed
+
+[Run 47894916711](https://github.com/rollingstorms/groggy/actions/runs/47894916711)
+passes all **21 required jobs / 19 wheels / 505 production-source comparisons**.
+[Verified CI receipt](../benchmarks/builder-groups-strategy-ci-qualification-2026-12-07.json).
+Workflow head f85577ee has production bytes identical to source 9973bcfc. Native
+gates and source rebuilding passed; publish was skipped. The full maintained
+Python/docs suite runs on Linux CPython 3.12; other wheels run scoped ownership
+and application checks. This result does not qualify the later combined source.
+Intermediate timed-setter run 47896904367 was cancelled after being superseded
+by final combined-source qualification, avoiding further intermediate builds.

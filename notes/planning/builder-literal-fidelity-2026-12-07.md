@@ -66,3 +66,29 @@ completed source 9973bcfc native gates: 1,807 tests (ten doctests included),
 separate serial recovery. That reuse is explicitly verified, not described as a
 fresh native run. Final platform CI must qualify its own combined source.
 No tag, release publication or main merge. Broader rows remain open.
+
+## Measured automatic-loop controls
+
+[Pinned-wheel controls](../benchmarks/builder-literal-fidelity-controls-2026-12-07.json)
+compare dbae6733 and final 4111291d in both orders, with helper/wheel/source hashes,
+168 measured samples / 336 timed calls and 96 warmup calls. Each call initializes
+values, runs four native iterations, attaches transient outputs and converts the
+Python profile. Setup and exact value/type/head assertions are outside the timer.
+Local builds/tests were stopped; the host was otherwise unisolated.
+
+| Nodes | Mode | Old forward/reverse ms | Final forward/reverse ms | Correct final value/type? |
+| --- | --- | --- | --- | --- |
+| 1,000 | f64 | 0.499 / 0.488 | 0.509 / 0.593 | Yes |
+| 10,000 | f64 | 4.932 / 5.800 | 4.895 / 4.806 | Yes |
+| 100,000 | f64 | 80.837 / 85.859 | 89.240 / 87.032 | Yes |
+| 1,000 | i64 | 0.584 / 0.486 | 0.454 / 0.515 | Yes |
+| 10,000 | i64 | 5.790 / 5.392 | 5.232 / 5.283 | Yes |
+| 100,000 | i64 | 81.664 / 82.635 | 76.403 / 80.004 | Yes |
+
+Both sources serialize identical register plans for the f64 controls; observed
+final/old ratios span **0.829–1.216x**, so these noisy local controls establish no
+universal regression bound. Every old i64 case produces the wrong floating value
+`9007199254740992.0`; every final case produces exact integer `9007199254740997`.
+Old i64 timing is explicitly not an equivalent-computation baseline and supports
+no speedup claim. No allocations/RSS, production workload or latency budget is
+measured. Existing broad throughput rows remain open.

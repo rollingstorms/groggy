@@ -1,0 +1,833 @@
+{
+  "date": "2026-12-07",
+  "sources": {
+    "old": {
+      "runtime": "dbae673387c0565d22171a36d7f5500a9dbdd08a",
+      "production_source_tree_sha256": "d6954ee0de6c4115e2857fccb32730b27823746e1f696172b383c76306a74647",
+      "wheel_sha256": "915974b09d40ec056974fe62d76bf388200c0adff4e4860e1f45e71274e8ef60"
+    },
+    "final": {
+      "runtime": "4111291d952e37c5e7f2062e9e7f75a02a67abe3",
+      "production_source_tree_sha256": "a736de201059bd072c3c883f20b04234a0e277510cb7acd38bd785db44e8be1a",
+      "wheel_sha256": "a3dae08e83cb313e3cb539fc765971d34cec97b6fbb0fd01e663f63a66d575a8"
+    }
+  },
+  "helper": "benches/builder_literal_controls.py",
+  "helper_sha256": "78e1b93691650af846b03e3cf64f87b6c9515ff29b15ca4777a7bcc1e784cbdf",
+  "runs": {
+    "old-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "915974b09d40ec056974fe62d76bf388200c0adff4e4860e1f45e71274e8ef60",
+      "package": "groggy/__init__.py",
+      "order": "forward",
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            1383083.5,
+            534667.0
+          ],
+          "samples_ns_per_call": [
+            503333.5,
+            490041.5,
+            490646.0,
+            506229.0,
+            483729.5,
+            498896.0,
+            595458.5
+          ],
+          "median_ns_per_call": 498896.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            622333.5,
+            599541.5
+          ],
+          "samples_ns_per_call": [
+            564770.5,
+            567520.5,
+            593875.0,
+            596312.5,
+            583750.0,
+            576958.0,
+            584875.0
+          ],
+          "median_ns_per_call": 583750.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            6663458.5,
+            6317416.5
+          ],
+          "samples_ns_per_call": [
+            5829625.0,
+            5935708.5,
+            5525062.5,
+            4848396.0,
+            4847833.5,
+            4837145.5,
+            4931896.0
+          ],
+          "median_ns_per_call": 4931896.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            5996708.0,
+            5828917.0
+          ],
+          "samples_ns_per_call": [
+            7603687.5,
+            5783250.0,
+            5756875.0,
+            5751167.0,
+            5790021.0,
+            5895042.0,
+            5937125.0
+          ],
+          "median_ns_per_call": 5790021.0
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            81712979.5,
+            91729083.0
+          ],
+          "samples_ns_per_call": [
+            91566271.0,
+            80836625.0,
+            69821979.5,
+            91063854.0,
+            79713354.0,
+            83452271.0,
+            79748333.0
+          ],
+          "median_ns_per_call": 80836625.0
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            89560062.5,
+            69627458.5
+          ],
+          "samples_ns_per_call": [
+            88552125.0,
+            80601896.0,
+            92987458.5,
+            80640104.0,
+            89080896.0,
+            81664208.5,
+            79799250.0
+          ],
+          "median_ns_per_call": 81664208.5
+        }
+      ],
+      "boundary": "Automatic native loop compilation retained. Four iterations; initialization, transient attachment and Python profile conversion included. Fixture/plan setup and correctness/head assertions excluded. Two warmups/seven samples per case, two calls/sample. The old i64 route is explicitly incorrect and is not a valid performance baseline for equivalent computation. No allocations/RSS, production budgets or universal regression bound. Local builds/tests stopped; unisolated host."
+    },
+    "old-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "915974b09d40ec056974fe62d76bf388200c0adff4e4860e1f45e71274e8ef60",
+      "package": "groggy/__init__.py",
+      "order": "reverse",
+      "cases": [
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            75889062.5,
+            95292000.0
+          ],
+          "samples_ns_per_call": [
+            73962333.5,
+            93226208.5,
+            81959208.5,
+            87810708.5,
+            82635062.5,
+            85533416.5,
+            81550500.0
+          ],
+          "median_ns_per_call": 82635062.5
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            89216917.0,
+            83470708.0
+          ],
+          "samples_ns_per_call": [
+            93422604.0,
+            81157125.0,
+            86920125.0,
+            82478666.5,
+            79635937.5,
+            85859166.5,
+            96704479.0
+          ],
+          "median_ns_per_call": 85859166.5
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            25732854.5,
+            5893500.0
+          ],
+          "samples_ns_per_call": [
+            5859687.5,
+            5880604.0,
+            5838916.5,
+            5391875.0,
+            4773000.0,
+            4797583.0,
+            4795312.5
+          ],
+          "median_ns_per_call": 5391875.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            5154375.0,
+            5804333.5
+          ],
+          "samples_ns_per_call": [
+            5785625.0,
+            5802166.5,
+            5770979.0,
+            5863500.0,
+            5870083.5,
+            5800375.0,
+            5013041.5
+          ],
+          "median_ns_per_call": 5800375.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": false,
+          "observed": {
+            "repr": "9007199254740992.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            1372958.5,
+            486416.5
+          ],
+          "samples_ns_per_call": [
+            487229.0,
+            486145.5,
+            482770.5,
+            487833.0,
+            478895.5,
+            485541.5,
+            481792.0
+          ],
+          "median_ns_per_call": 485541.5
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            491062.5,
+            480750.0
+          ],
+          "samples_ns_per_call": [
+            478395.5,
+            495583.0,
+            487687.5,
+            473916.5,
+            476979.5,
+            501458.5,
+            507979.0
+          ],
+          "median_ns_per_call": 487687.5
+        }
+      ],
+      "boundary": "Automatic native loop compilation retained. Four iterations; initialization, transient attachment and Python profile conversion included. Fixture/plan setup and correctness/head assertions excluded. Two warmups/seven samples per case, two calls/sample. The old i64 route is explicitly incorrect and is not a valid performance baseline for equivalent computation. No allocations/RSS, production budgets or universal regression bound. Local builds/tests stopped; unisolated host."
+    },
+    "final-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "a3dae08e83cb313e3cb539fc765971d34cec97b6fbb0fd01e663f63a66d575a8",
+      "package": "groggy/__init__.py",
+      "order": "forward",
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            1525125.0,
+            548854.5
+          ],
+          "samples_ns_per_call": [
+            508791.5,
+            513812.5,
+            503791.5,
+            509812.5,
+            502417.0,
+            496896.0,
+            511187.5
+          ],
+          "median_ns_per_call": 508791.5
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            471146.0,
+            468604.0
+          ],
+          "samples_ns_per_call": [
+            454208.5,
+            461250.0,
+            468041.5,
+            448854.5,
+            455354.0,
+            453958.0,
+            436937.5
+          ],
+          "median_ns_per_call": 454208.5
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            6592396.0,
+            7188875.0
+          ],
+          "samples_ns_per_call": [
+            6319583.5,
+            5902583.0,
+            4895146.0,
+            4825437.5,
+            4780958.5,
+            4809604.0,
+            5818979.0
+          ],
+          "median_ns_per_call": 4895146.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            5331187.5,
+            5411541.5
+          ],
+          "samples_ns_per_call": [
+            5257166.5,
+            5232458.5,
+            5208645.5,
+            5392167.0,
+            5252521.0,
+            4366479.0,
+            4333562.5
+          ],
+          "median_ns_per_call": 5232458.5
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            73534479.0,
+            89653542.0
+          ],
+          "samples_ns_per_call": [
+            83037895.5,
+            96478229.0,
+            95478375.0,
+            89240271.0,
+            67863458.5,
+            84427854.5,
+            92419750.0
+          ],
+          "median_ns_per_call": 89240271.0
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            63650625.0,
+            82408833.5
+          ],
+          "samples_ns_per_call": [
+            69133708.5,
+            77881645.5,
+            65450791.5,
+            83120958.5,
+            76403312.5,
+            79091229.0,
+            65673000.0
+          ],
+          "median_ns_per_call": 76403312.5
+        }
+      ],
+      "boundary": "Automatic native loop compilation retained. Four iterations; initialization, transient attachment and Python profile conversion included. Fixture/plan setup and correctness/head assertions excluded. Two warmups/seven samples per case, two calls/sample. The old i64 route is explicitly incorrect and is not a valid performance baseline for equivalent computation. No allocations/RSS, production budgets or universal regression bound. Local builds/tests stopped; unisolated host."
+    },
+    "final-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "a3dae08e83cb313e3cb539fc765971d34cec97b6fbb0fd01e663f63a66d575a8",
+      "package": "groggy/__init__.py",
+      "order": "reverse",
+      "cases": [
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            87465667.0,
+            84841354.0
+          ],
+          "samples_ns_per_call": [
+            86441187.5,
+            63466062.5,
+            81003645.5,
+            77958812.5,
+            76244521.0,
+            80003646.0,
+            81754875.0
+          ],
+          "median_ns_per_call": 80003646.0
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            89373729.5,
+            73439375.0
+          ],
+          "samples_ns_per_call": [
+            87032479.5,
+            84480166.5,
+            92881208.0,
+            60147437.5,
+            87576354.0,
+            89759771.0,
+            58859729.5
+          ],
+          "median_ns_per_call": 87032479.5
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            25558791.5,
+            4430729.5
+          ],
+          "samples_ns_per_call": [
+            4339854.0,
+            4348896.0,
+            4457229.5,
+            5282896.0,
+            5424396.0,
+            5372437.5,
+            5322291.5
+          ],
+          "median_ns_per_call": 5282896.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            4875396.0,
+            4821125.0
+          ],
+          "samples_ns_per_call": [
+            4810333.5,
+            4805896.0,
+            4791562.5,
+            4783458.5,
+            4798937.5,
+            4816791.5,
+            5265083.5
+          ],
+          "median_ns_per_call": 4805896.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "i64",
+          "iterations": 4,
+          "compiled": false,
+          "plan_sha256": null,
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "expected": {
+            "repr": "9007199254740997",
+            "type": "int"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            1529354.0,
+            509979.0
+          ],
+          "samples_ns_per_call": [
+            522145.5,
+            500791.5,
+            499833.0,
+            522625.0,
+            546833.5,
+            505042.0,
+            515500.0
+          ],
+          "median_ns_per_call": 515500.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "f64",
+          "iterations": 4,
+          "compiled": true,
+          "plan_sha256": "4faf337fa91b6e35099147c7a629234a2394c450049c3d931643327e3861f8e9",
+          "correct_value_and_type": true,
+          "observed": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "expected": {
+            "repr": "12.0",
+            "type": "float"
+          },
+          "calls_per_sample": 2,
+          "warmups_ns_per_call": [
+            614937.5,
+            589750.0
+          ],
+          "samples_ns_per_call": [
+            593020.5,
+            602000.0,
+            559291.5,
+            586208.5,
+            612083.0,
+            582146.0,
+            611229.5
+          ],
+          "median_ns_per_call": 593020.5
+        }
+      ],
+      "boundary": "Automatic native loop compilation retained. Four iterations; initialization, transient attachment and Python profile conversion included. Fixture/plan setup and correctness/head assertions excluded. Two warmups/seven samples per case, two calls/sample. The old i64 route is explicitly incorrect and is not a valid performance baseline for equivalent computation. No allocations/RSS, production budgets or universal regression bound. Local builds/tests stopped; unisolated host."
+    }
+  },
+  "measured_samples": 168,
+  "timed_calls": 336,
+  "warmup_calls": 96,
+  "f64_plan_hashes_match": true,
+  "f64_final_over_old_ratio_range": [
+    0.8285491886300455,
+    1.2159846212995002
+  ],
+  "boundary": "Automatic native loop compilation retained. Four iterations; initialization, transient attachment and Python profile conversion included. Fixture/plan setup and correctness/head assertions excluded. Two warmups/seven samples per case, two calls/sample. The old i64 route is explicitly incorrect and is not a valid performance baseline for equivalent computation. No allocations/RSS, production budgets or universal regression bound. Local builds/tests stopped; unisolated host.",
+  "interpretation": "Same serialized f64 register plans in both sources. Ratios are descriptive on an unisolated host, not a regression guarantee. Every old i64 case yields the wrong value/type, so its timings are explicitly not an equivalent-computation baseline. Final i64 cases are correct ordinary native execution; no speedup over the incorrect route is claimed."
+}
