@@ -157,7 +157,7 @@ def test_compiled_binding_errors_reject_the_atomic_prefix(tmp_path, durable, fai
             ]
         else:
             body += [
-                {"type": "init_scalar", "value": 0, "output": "zero"},
+                {"type": "init_scalar", "value": 0.0, "output": "zero"},
                 {"type": "core.div", "a": "held", "b": "zero", "output": "answer"},
             ]
     plan = compile_loop_to_batch_plan(body)
@@ -207,7 +207,7 @@ def test_compiled_edge_calculations_use_shared_native_kernels(
     ]
     if operation == "multiply":
         body += [
-            {"type": "init_scalar", "value": 3, "output": "factor"},
+            {"type": "init_scalar", "value": 3.0, "output": "factor"},
             {"type": "core.mul", "a": "held", "b": "factor", "output": "result"},
         ]
         expected = [6.0, 24.0]
@@ -228,7 +228,7 @@ def test_compiled_edge_calculations_use_shared_native_kernels(
         expected = [10, 10]
     else:
         body += [
-            {"type": "init_scalar", "value": 5, "output": "threshold"},
+            {"type": "init_scalar", "value": 5.0, "output": "threshold"},
             {
                 "type": "core.compare",
                 "left": "held",

@@ -82,7 +82,7 @@ def test_batch_plan_compiles_map_nodes_arith():
     body = [
         {
             "type": "map_nodes",
-            "fn": "values * 2",
+            "fn": "values * 2.0",
             "inputs": {"values": "values"},
             "output": "out",
         }

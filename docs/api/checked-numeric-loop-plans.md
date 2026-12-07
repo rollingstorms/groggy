@@ -295,3 +295,38 @@ with TemporaryDirectory() as folder:
     assert result.node_attr(0, "scaled") is None
     store.close()
 ```
+
+## Literal and default fidelity in automatic compilation
+
+Some register fields (`LoadScalar`, node initialization and missing-attribute
+fallbacks) encode f64 values. The automatic Python loop compiler uses those
+fields only for finite Python floats. Integer, boolean, null and text values
+keep the ordinary native body instead of being coerced with `float(...)`.
+This applies to constants in declarative map expressions too. Even a small
+integer must retain its integer type; an integer outside f64's exact range must
+retain its value.
+
+```python
+from groggy import Graph
+from groggy.builder import AlgorithmBuilder
+
+graph = Graph()
+graph.add_nodes(2)
+builder = AlgorithmBuilder("exact loop literal", use_ir=False)
+answer = builder.var("answer", builder.init_nodes(0))
+with builder.iterate(2):
+    answer = builder.var("answer", builder.init_nodes(9007199254740993))
+builder.attr.save("answer", answer)
+graph.apply(builder.build(atomic=True))
+assert graph.get_node_attr(0, "answer") == 9007199254740993
+assert isinstance(graph.get_node_attr(0, "answer"), int)
+```
+
+Integer values imported through typed `LoadValue` bindings remain supported by
+native register kernels; this is not a restriction on integer graph properties
+or integer computation. Finite f64 literal paths remain compilable. Compilation
+is optional: `compile_loop_to_batch_plan` returns `None` when it cannot preserve
+the program, and the builder executes the ordinary native body. Some programs
+may therefore run slower than the prior lossy compiled route. No speed guarantee
+is established by this correction. The ordinary arithmetic type/promotion rules
+remain authoritative; this change does not redefine overflow behavior.

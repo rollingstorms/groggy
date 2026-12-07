@@ -6,6 +6,7 @@ to Rust in a single FFI call, eliminating per-operation FFI overhead.
 """
 
 import json
+import math
 import os
 import struct
 from dataclasses import dataclass, field
@@ -13,6 +14,18 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from .graph import IRGraph
 from .nodes import ControlIRNode, CoreIRNode, GraphIRNode, IRNode
+
+def _f64_literal(value: Any) -> float:
+    """Float-only register fields must not change literal/default value domains.
+
+    Integer/bool/null/text literals stay on ordinary native execution until the
+    register format can represent them faithfully. Even exactly representable
+    small integers must retain their integer type.
+    """
+    if not isinstance(value, float) or not math.isfinite(value):
+        raise ValueError("Register literal/default requires a finite f64 value")
+    return float(value)
+
 
 SUPPORTED_BATCH_OPS: Set[str] = {
     # Legacy builder arithmetic spellings share the same lowering.
@@ -839,7 +852,7 @@ class IRToBatchCompiler:
         return {
             "type": "load_scalar",
             "dst": self.allocator.get_slot(dst),
-            "value": float(value),
+            "value": _f64_literal(value),
         }
 
     def _lower_unary_op(self, step: Dict[str, Any], op_name: str) -> Dict[str, Any]:
@@ -960,7 +973,7 @@ class IRToBatchCompiler:
         return {
             "type": "init_nodes",
             "dst": self.allocator.get_slot(dst),
-            "value": float(value),
+            "value": _f64_literal(value),
         }
 
     def _lower_load_attr(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -971,7 +984,7 @@ class IRToBatchCompiler:
             "type": "load_node_attr",
             "dst": self.allocator.get_slot(dst),
             "attr_name": attr_name,
-            "default": float(default),
+            "default": _f64_literal(default),
         }
 
     def _lower_load_edge_attr(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -982,7 +995,7 @@ class IRToBatchCompiler:
             "type": "load_edge_attr",
             "dst": self.allocator.get_slot(dst),
             "attr_name": attr_name,
-            "default": float(default),
+            "default": _f64_literal(default),
         }
 
     def _lower_node_degree(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -1078,7 +1091,7 @@ class IRToBatchCompiler:
             if node_type == "const":
                 slot = self._alloc_temp()
                 instructions.append(
-                    {"type": "init_nodes", "dst": slot, "value": float(node["value"])}
+                    {"type": "init_nodes", "dst": slot, "value": _f64_literal(node["value"])}
                 )
                 return slot
             if node_type == "var":
