@@ -64,7 +64,6 @@ SUPPORTED_BATCH_OPS: Set[str] = {
     "graph.neighbor_agg",
     # Loads/stores
     "init_nodes_with_index",
-    "attach_attr",
     "alias",
 }
 
@@ -777,8 +776,6 @@ class IRToBatchCompiler:
         # Handle loads/stores
         elif step_type == "init_nodes_with_index":
             return self._lower_load(step)
-        elif step_type == "attach_attr":
-            return self._lower_store(step)
         elif step_type == "init_nodes":
             return self._lower_init_nodes(step)
         elif step_type == "load_attr":
@@ -1150,17 +1147,6 @@ class IRToBatchCompiler:
             "tie_break": step.get("tie_break", "lowest"),
         }
 
-    def _lower_store(self, step: Dict[str, Any]) -> Dict[str, Any]:
-        """Lower node property store."""
-        src = step.get("source") or step.get("inputs", [None])[0]
-        var_name = step.get("name", src)
-
-        return {
-            "type": "store_node_prop",
-            "src": self.allocator.get_slot(src),
-            "var_name": var_name,
-        }
-
     def _lower_alias(self, step: Dict[str, Any]) -> List[Dict[str, Any]]:
         """Capture and export an immutable binding at this point in the body."""
         source = step.get("source")
@@ -1213,6 +1199,13 @@ def _collect_batch_diagnostics(
                     "reason": "async_update_not_batchable",
                 }
             )
+            continue
+        if step_type == "attach_attr":
+            # Register StoreNodeProp exports an intermediate binding, not a
+            # graph attribute. Keep publication and explicit clocks on the
+            # canonical ordinary attachment path.
+            diagnostics.append({"step_index": idx, "step_type": step_type,
+                                "reason": "property_attachment_not_batchable"})
             continue
         if step_type not in SUPPORTED_BATCH_OPS:
             diagnostics.append(

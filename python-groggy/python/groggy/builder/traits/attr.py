@@ -4,7 +4,7 @@ Attribute loading, saving, and table-like operations.
 This module provides AttrOps for working with node and edge attributes.
 """
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 if TYPE_CHECKING:
     from groggy.builder.algorithm_builder import AlgorithmBuilder
@@ -78,30 +78,51 @@ class AttrOps:
         )
         return var
 
-    def save(self, name: str, values: VarHandle):
+    @staticmethod
+    def _attachment(
+        name: str, values: VarHandle, effective_at: Optional[int], kind: str
+    ):
+        if effective_at is not None and (
+            isinstance(effective_at, bool)
+            or not isinstance(effective_at, int)
+            or not -(2**63) <= effective_at <= 2**63 - 1
+        ):
+            raise ValueError("effective_at must be a signed 64-bit integer timestamp")
+        row = {"type": kind, "input": values.name, "attr_name": name}
+        if effective_at is not None:
+            row["effective_at"] = effective_at
+        return row
+
+    def save(self, name: str, values: VarHandle, *, effective_at: Optional[int] = None):
         """
         Save values as node attribute.
 
         Args:
             name: Attribute name to save to
             values: VarHandle to save
+            effective_at: Explicit microsecond timestamp; None uses the engine clock
 
         Example:
             >>> # Compute and save PageRank
             >>> ranks = compute_pagerank(...)
             >>> builder.attr.save("pagerank", ranks)
         """
+        if not isinstance(values, VarHandle) or values.builder is not self.builder:
+            raise ValueError("values must be a handle owned by this builder")
         self.builder.steps.append(
-            {"type": "attach_attr", "input": values.name, "attr_name": name}
+            self._attachment(name, values, effective_at, "attach_attr")
         )
 
-    def save_edge(self, name: str, values: VarHandle):
+    def save_edge(
+        self, name: str, values: VarHandle, *, effective_at: Optional[int] = None
+    ):
         """
         Save edge values through the native property attachment boundary.
 
         Args:
             name: Edge attribute name
             values: VarHandle to save
+            effective_at: Explicit microsecond timestamp; None uses the engine clock
 
         Example:
             >>> # Save edge weights
@@ -110,7 +131,7 @@ class AttrOps:
         if not isinstance(values, VarHandle) or values.builder is not self.builder:
             raise ValueError("values must be a handle owned by this builder")
         self.builder.steps.append(
-            {"type": "attach_edge_attr", "input": values.name, "attr_name": name}
+            self._attachment(name, values, effective_at, "attach_edge_attr")
         )
 
     def groupby(self, labels: VarHandle) -> "GroupByHandle":

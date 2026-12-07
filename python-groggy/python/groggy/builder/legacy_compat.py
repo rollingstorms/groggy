@@ -441,7 +441,8 @@ class BuiltAlgorithm(AlgorithmHandle):
             resolved_input = self._resolve_with_alias(source, alias_map)
             return {
                 "id": "core.attach_node_attr",
-                "params": {"source": resolved_input, "attr": step["attr_name"]},
+                "params": {"source": resolved_input, "attr": step["attr_name"],
+                           **({"effective_at": step["effective_at"]} if "effective_at" in step else {})},
             }
 
         if step_type in ["attach_edge_attr", "core.attach_edge_attr", "attr.save_edge"]:
@@ -451,6 +452,7 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "params": {
                     "source": self._resolve_with_alias(source, alias_map),
                     "attr": step["attr_name"],
+                    **({"effective_at": step["effective_at"]} if "effective_at" in step else {}),
                 },
             }
 

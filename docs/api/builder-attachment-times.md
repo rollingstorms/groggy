@@ -95,3 +95,37 @@ Passing a node map to `save_edge` rejects through native type checking; atomic
 runs discard earlier staged writes. Foreign builder handles reject before a save
 step is recorded. General grouping, convergence and other unported facade routes
 retain their documented current boundaries.
+
+## Public bulk setters
+
+The attribute facade forwards the same optional clock on node and edge updates:
+`builder.attr.save(name, values, effective_at=...)` and
+`builder.attr.save_edge(name, values, effective_at=...)`. The timestamp applies
+to all rows in that stage. Omit it or pass `None` to use the engine clock.
+Boolean, non-integer and out-of-i64-range timestamps reject before recording.
+
+```python
+from groggy import Graph, GraphBatch
+from groggy.builder import AlgorithmBuilder
+
+graph = Graph()
+initial = GraphBatch(effective_at=0)
+initial.add_node()
+graph.writer().apply_batch(initial)
+builder = AlgorithmBuilder("timed bulk update")
+with builder.iterate(2):
+    builder.attr.save("score", builder.init_nodes(9), effective_at=40)
+graph.apply(builder.build(atomic=True), persist=True)
+assert graph.read_view_at(39).node_attr(0, "score") is None
+assert graph.read_view_at(40).node_attr(0, "score") == 9
+```
+
+Explicitly timed facade setters retain the same persistent-atomic requirement as
+the direct native API. An unsupported execution mode rejects before publication.
+Ordinary loop lowering keeps attribute attachments on the canonical native
+attachment path. The current register `StoreNodeProp` instruction stores a named
+intermediate binding, not a graph attribute; automatic compilation therefore
+refuses bodies containing attribute attachment instead of silently substituting
+that instruction. The ordinary body preserves actual writes, exact imported
+values, timestamps and the existing one-acceptance boundary. Compiled aliases
+and other supported register operations remain available.
