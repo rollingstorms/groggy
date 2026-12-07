@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ['docs/api/builder-grouped-values.md',
+DOCS = ['docs/api/builder-update-strategy.md',
+ 'docs/api/builder-grouped-values.md',
  'docs/immutable-read-views.md',
  'docs/api/python-owner-lifetimes.md',
  'docs/api/terminal-topology-pipelines.md',

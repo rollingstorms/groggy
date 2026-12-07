@@ -76,22 +76,18 @@ class IterOps:
         self.builder._require_standalone_operation("until_converged()")
         return _ConvergenceContext(self.builder, watched.name, float(tol), max_iter)
 
-    def strategy(self, mode: str = "sync"):
-        """
-        Set update strategy (future feature).
+    def strategy(self, mode: str = "sync") -> None:
+        """Set the default visibility mode for later message-pass blocks.
 
-        Args:
-            mode: 'sync' (batch updates) or 'async' (immediate updates)
-
-        Note: Currently only 'sync' is implemented for most operations.
-              Use graph.neighbor_mode_update() for async LPA-style updates.
+        ``sync`` reads the block input (Jacobi); ``async`` reads earlier updates
+        in the ordered sweep (Gauss-Seidel). Both modes run serially. An explicit
+        block ``ordered`` option overrides this default. Existing blocks and
+        ordinary column operations are unchanged. Defaults belong to this builder.
         """
-        # This is metadata that could affect how future operations execute
-        # For now, it's a no-op placeholder
-        if mode not in ["sync", "async"]:
-            raise ValueError(f"Invalid strategy mode: {mode}")
-        # Future: store this in builder state to affect subsequent operations
-        pass
+        if not isinstance(mode, str) or mode not in ("sync", "async"):
+            raise ValueError(f"Invalid strategy mode: {mode!r}")
+        self.builder._require_standalone_operation("strategy()")
+        self.builder._message_pass_ordered = mode == "async"
 
 
 class _ConvergenceContext:

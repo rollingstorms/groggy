@@ -93,6 +93,8 @@ class AlgorithmBuilder:
 
         # Execution context tracking
         self._active_exec_context = None
+        # Preserve the historical ordered default until a strategy is selected.
+        self._message_pass_ordered = True
 
         # Register trait namespaces
         self.core = CoreOps(self)
@@ -122,7 +124,7 @@ class AlgorithmBuilder:
         self,
         target: VarHandle,
         include_self: bool = True,
-        ordered: bool = True,
+        ordered: Optional[bool] = None,
         name: Optional[str] = None,
         **options,
     ) -> MessagePassContext:
@@ -136,8 +138,10 @@ class AlgorithmBuilder:
         Args:
             target: Variable being updated in this block
             include_self: Whether to include self-loops in neighbor aggregation
-            ordered: True for Gauss-Seidel updates; False for synchronous Jacobi
-                updates from the block input (currently evaluated serially)
+            ordered: True for ordered updates; False for synchronous updates
+                from the block input. None uses iter.strategy's current default;
+                without a strategy selection, the historical ordered default holds.
+                Both modes currently evaluate serially.
             name: Optional name for this block (for debugging/profiling)
             **options: Additional options (tie_break, direction, etc.)
 
@@ -151,6 +155,8 @@ class AlgorithmBuilder:
             ...     update = builder.core.mode(msgs, tie_break="lowest")
             ...     mp.apply(update)
         """
+        if ordered is None:
+            ordered = self._message_pass_ordered
         return MessagePassContext(
             self,
             target=target,
