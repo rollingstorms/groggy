@@ -1,0 +1,57 @@
+{
+  "runtime": "4111291d952e37c5e7f2062e9e7f75a02a67abe3",
+  "date": "2026-12-07",
+  "scope": "Native grouped values and effective per-builder message visibility; public bulk node/edge setters expose explicit effective_at through existing persistent-atomic native attachment kernels. Automatic loop compilation refuses graph-attachment effects instead of replacing them with intermediate register stores. Automatic lowering also declines float-only literal/default fields when ordinary native domains would change: exact integer, boolean, null, text and nonfinite cases retain ordinary native execution. Imported typed register values and finite f64 literals remain supported. Frontend loop validation distinguishes ordinary named exports, explicit compiled stores and initialized zero-count carries, including nesting. Compilation decorator and broader alternate/custom/streaming/cache/service scope remain open.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "a736de201059bd072c3c883f20b04234a0e277510cb7acd38bd785db44e8be1a",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1807,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 260,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 5078,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 329,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "16 changed Python source/test/gate/benchmark files pass Python 3.8 grammar"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "a3dae08e83cb313e3cb539fc765971d34cec97b6fbb0fd01e663f63a66d575a8",
+    "qualification_receipt": "notes/benchmarks/builder-literal-exports-wheel-qualification-2026-12-07.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Historical matrices qualify their own production bytes only. Unreleased; no package publication.",
+  "performance_boundary": "No elapsed-time, allocation/RSS or universal performance improvement is claimed. Grouping shares columnar table kernels; partitions are recomputed per aggregate. Strategy selects existing native message semantics; no new executor or thread pool.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match pinned source. Generated ignored Cargo.lock files are recorded as local inputs, not claimed in Git or equal to CI lock graphs.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-group-final-native.log": "1db0bd1e032a27448d4a6ca4ff9cd10bdd75f8e292431d936b57560ea603443d",
+    "/tmp/groggy-group-final-clippy.log": "788bd54e848c7e7b6a93e1636a1fcd0445d5127c5ab25b0be9fa7b860b36379a",
+    "/tmp/groggy-group-final-serial.log": "1e1259c7eee33df6c945f839d14120f3d02da769cdc4d12122d5cb0e9e4733fc",
+    "/tmp/groggy-group-final-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-literal-exports-wheel-build.log": "0d4c6cc4d6f35c0fbc11b5bff15a67da4fb5c6c46d8b91de28aab08807419c38",
+    "/tmp/groggy-literal-exports-wheel-gates.log": "acc4794204ae61b3ae970b4107c6768e24b745bb9b0aefe07e1e61b98a82c405"
+  },
+  "native_gate_reuse": {
+    "from_runtime": "9973bcfcf7e741fe8ef0d97322dd77deb5f6a8d5",
+    "rust_source_files_compared": 442,
+    "reason": "This follow-up changes only Python lowering/facades and tests/docs. All Rust/FFI source bytes and tracked build manifests match the completed 1,807-test strict-Clippy/serial-recovery gates; fresh packaged checks cover the changed Python bytes. Final platform workflow must run fresh native gates."
+  }
+}

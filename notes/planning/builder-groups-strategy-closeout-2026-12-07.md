@@ -74,3 +74,15 @@ These are same-source baselines; the old facade had no working operation to
 compare. There is no speedup, allocation/RSS, production latency or universal
 scaling claim. Partitions are recomputed per aggregate. A15 production budgets
 and broad numerical throughput requirements remain in their existing rows.
+
+## Combined follow-up source
+
+The subsequent [timed setter/effect guard](builder-timed-setters-2026-12-07.md) and
+[literal/default plus loop-export fixes](builder-literal-fidelity-2026-12-07.md)
+produce final combined source **4111291d**. Its exact wheel passes **5,078 Python /
+329 examples** with all 505 production sources and 63 packaged-file comparisons.
+Rust/FFI bytes match the qualified 1,807-test gates; reuse is explicit in its
+[local receipt](../benchmarks/builder-literal-exports-local-qualification-2026-12-07.json).
+The grouped timing baseline above still qualifies source 9973bcfc, not a new
+performance measurement for these follow-ups. Final platform qualification is
+pending. Facade and master counts remain unchanged.

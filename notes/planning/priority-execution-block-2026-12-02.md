@@ -1,29 +1,20 @@
 # Priority execution block — 2026-12-02
 
-## Timed bulk setters and faithful loop effects — 2026-12-07
+## Builder priority slice — 2026-12-07
 
-[Completed follow-up](builder-timed-setters-2026-12-07.md) exposes explicit
-clocks on node/edge bulk builder setters and keeps graph attachments on canonical
-native execution; register binding stores are not substituted for publication.
-Final source **dbae6733** passes **4,998 packaged Python / 328 examples**, all
-**505 source / 63 packaged-file** comparisons and Python 3.8 grammar. Its Rust/FFI
-bytes exactly match the completed **1,807-test / strict Clippy / serial recovery**
-gates, recorded explicitly as native gate reuse. Platform qualification for this
-follow-up is pending. Facades remain **8/9 complete**, master **218 checked /
-50 open**; no rows added. Unreleased.
+Completed [grouped values and effective strategy](builder-groups-strategy-closeout-2026-12-07.md),
+[timed bulk setters and faithful graph effects](builder-timed-setters-2026-12-07.md),
+and [literal precision / ordinary loop export fixes](builder-literal-fidelity-2026-12-07.md).
+The concrete large-integer loss is repaired; no new master rows are added.
 
+Final source **4111291d** passes **5,078 packaged Python / 329 examples**, all
+**505 source / 63 packaged-file** comparisons and Python 3.8 grammar. Rust/FFI
+bytes match the completed **1,807-test / strict Clippy / serial recovery** gates;
+reuse is source/log verified. Final platform qualification is pending. Grouped
+public-call timing baselines retain exact wheel/helper identities and limits.
 
-## Grouped values and effective strategy — 2026-12-07
-
-[Two completed components](builder-groups-strategy-closeout-2026-12-07.md) bring the fixed frontend inventory to
-**8 of 9 complete**. Group transforms share native typed table reductions and
-produce composable node values; strategy selects subsequent native message
-visibility with explicit overrides. Final production source **9973bcfc** passes
-**1,807 native / 4,947 packaged Python / 327 examples**, strict Clippy, serial
-recovery and all **505 source / 63 packaged-file** comparisons. This source's
-platform matrix is pending. Compilation and wider parent scope remain open;
-**218 checked / 50 open** master rows, no added rows. Unreleased.
-
+Fixed facades: **8/9 completed**; master: **218 checked / 50 open**. Compilation
+contract input and broader parent scope remain open. Unreleased.
 
 ## Builder graph values and convergence — 2026-12-07
 

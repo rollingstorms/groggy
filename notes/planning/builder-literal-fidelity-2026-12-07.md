@@ -48,3 +48,21 @@ compiled bodies expose only explicit named stores, and zero-count loops expose
 only initialized carries. Temporary registers remain private. Native execution
 is unchanged. Focused combined compatibility checks pass **254 cases**; the final
 accepted-source exact-wheel gate is still required.
+
+## Final local qualification
+
+Final accepted source **4111291d** passes **5,078 packaged maintained Python cases /
+329 executable documentation examples**, one skip and 52 visible existing
+validation diagnostics. All 505 production sources and 63 packaged Python/stub
+files match pinned bytes; sixteen changed Python files accept Python 3.8 grammar.
+[Local receipt](../benchmarks/builder-literal-exports-local-qualification-2026-12-07.json),
+[wheel receipt](../benchmarks/builder-literal-exports-wheel-qualification-2026-12-07.json).
+
+Earlier focused source ef27a124 exposed the four full-suite compatibility failures
+that motivated the export/fixture follow-up; its failed gate is not qualification
+for the final source. All final Rust/FFI bytes and tracked build inputs match the
+completed source 9973bcfc native gates: 1,807 tests (ten doctests included),
+53 established ignored cases, strict all-target Clippy, root formatting and
+separate serial recovery. That reuse is explicitly verified, not described as a
+fresh native run. Final platform CI must qualify its own combined source.
+No tag, release publication or main merge. Broader rows remain open.
