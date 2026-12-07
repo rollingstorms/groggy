@@ -1,0 +1,53 @@
+{
+  "runtime": "65a93dbf7234d5955ea85020da458d4bc941aa84",
+  "date": "2026-12-07",
+  "scope": "Immutable mask-selected native builder graph values with ordinary/explicit staged capture and graph-valued emission; shared numeric mask validation; actual bounded ordinary-loop convergence with exact integer/mixed/floating tolerance checks, identity/domain validation and draft failure guards. Six of nine inventoried facade boundaries completed; grouping, global strategy, compilation and broader alternate/custom/streaming/cache/service parents remain open.",
+  "production_source_file_count": 504,
+  "production_source_tree_sha256": "38d1285cb426d500a5c1230876b922fd2a53bf6ecdc55692e91aa428fce11dca",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1803,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 259,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 4880,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 23,
+    "documentation_examples": 325,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed for eight changed production builder files, both new Python suites and the new benchmark helper (11 files)"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "b941d34dacf3615822464ca476e703889a22adb1ad9cd598b3f3782369e9e506",
+    "qualification_receipt": "notes/benchmarks/builder-mask-convergence-wheel-qualification-2026-12-07.json"
+  },
+  "platform_boundary": "This combined source requires its own platform matrix. Earlier matrices qualify their own historical production sources only. Unreleased; no package publication.",
+  "performance_boundary": "Matched ordinary-loop public-call controls are recorded separately. They distinguish fixed-loop parity, four actual convergence iterations and twenty fixed iterations, with transient attachment/profile conversion and setup excluded. No allocation/RSS, production scale or universal latency guarantee.",
+  "tooling_boundary": "No pre-commit executable or repository configuration is present. Native formatting/strict Clippy and explicit-path checks are executed; unrelated concurrent notebook/docs edits are preserved. Two established FFI warnings remain.",
+  "cargo_input_archive_boundary": "Tracked manifests/pyproject files match pinned Git source. Both generated, ignored Cargo.lock files are recorded as local build inputs, not claimed to exist in the Git archive or match CI lock graphs.",
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-mask-convergence-native.log": "4bbcebf51e060a29acc8624493975aa11c3c0aa5a3b8c27340f53ddc76f16dd4",
+    "/tmp/groggy-mask-convergence-clippy.log": "7066ac0138011f4d36e8988373f3abeaa770d400dcf0a75287531ab69cf8a840",
+    "/tmp/groggy-mask-convergence-serial.log": "8a5b37d9e8f96d22bc97324463c2b9b0eb1a283062ad1243cbec137e22d54264",
+    "/tmp/groggy-mask-convergence-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-mask-convergence-wheel-build.log": "4c3080d36785b4c5ce7df0757ef72ba5ae3ecce966762972d2693c00cfad8070",
+    "/tmp/groggy-mask-convergence-wheel-gates.log": "b1e89b33ebc628a5b88abdd568ddb85ced1535d0e8f32388253f95a140617ad3"
+  }
+}

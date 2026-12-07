@@ -41,11 +41,11 @@ also does not imply its underlying standalone/native graph feature is absent.
 | --- | --- | --- |
 | `AttrOps.groupby` | Raises `NotImplementedError`. | Define/translate grouped typed values and actual aggregations. |
 | `GraphOps.neighbors` | Completed 2026-12-06 through canonical selected CSR. | [Neighbor-ID closeout](builder-neighbor-ids-2026-12-06.md), with occurrence/unique and direction semantics. |
-| `GraphOps.subgraph` | Raises `NotImplementedError`. | Connect mask-selected immutable graph values to existing captured graph execution. |
+| `GraphOps.subgraph` | Completed 2026-12-07: mask-selected immutable graph values with explicit emission and capture policy. | [Mask graph closeout](builder-mask-graphs-2026-12-07.md); staged sources remain explicit and persistent-atomic. |
 | `GraphOps.connected_components` | Completed 2026-12-06 through canonical BFS/Tarjan kernels. | [Component-label closeout](builder-component-labels-2026-12-06.md), with local deterministic labels and explicit modes. |
 | `GraphOps.shortest_paths` | Completed 2026-12-06 through shared selected BFS/Dijkstra. | [Multi-source closeout](builder-multi-source-paths-2026-12-06.md), with numeric masks, optional edge maps and reachable-only distances. |
 | `VarHandle.__or__` | Completed 2026-12-06: numeric-mask maximum through the existing native kernel. | [Follow-up results](builder-mask-union-2026-12-06.md); broader parent scope remains open. |
-| `IterOps.until_converged` | Warns and returns a fixed-iteration loop; it does not check convergence. | Implement an actual checked native convergence criterion/control flow. |
+| `IterOps.until_converged` | Completed 2026-12-07 for ordinary native bodies: checked absolute stopping criterion and hard limit. | [Convergence closeout](builder-convergence-2026-12-07.md); explicit register-plan convergence remains guarded. |
 | `IterOps.strategy` | Validates `sync`/`async`, then records no behavior. | Connect strategy selection to actual execution semantics or define explicit unsupported behavior. |
 | `compiled` decorator | Documented pass-through; no JIT compilation. | Retain its explicit current limitation until a real compilation contract is implemented. |
 
