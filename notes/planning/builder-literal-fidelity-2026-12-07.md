@@ -1,7 +1,7 @@
 # Preserve literal/default domains during loop compilation
 
 Existing 30.1/AR7.8/29.3 compatibility component; no master row added. This is
-independent of the unanswered compilation-decorator contract.
+independent of the deferred machine-code JIT decorator.
 
 ## Reproduced failure and correction
 
@@ -108,4 +108,4 @@ grouped/strategy implementation.
 All implementation, tests, receipts and responsibility-review notes are committed.
 No tag, release publication or main merge. Fixed facade inventory **8/9 completed**;
 master remains **218 checked / 50 open / 268 total**, with no added rows. The
-remaining decorator question is recorded in `builder-compiled-contract-2026-12-07.md`.
+owner decision to defer the decorator until machine-code JIT is recorded in `builder-compiled-contract-2026-12-07.md`.

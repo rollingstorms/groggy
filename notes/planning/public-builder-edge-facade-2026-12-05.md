@@ -47,7 +47,7 @@ also does not imply its underlying standalone/native graph feature is absent.
 | `VarHandle.__or__` | Completed 2026-12-06: numeric-mask maximum through the existing native kernel. | [Follow-up results](builder-mask-union-2026-12-06.md); broader parent scope remains open. |
 | `IterOps.until_converged` | Completed 2026-12-07 for ordinary native bodies: checked absolute stopping criterion and hard limit. | [Convergence closeout](builder-convergence-2026-12-07.md); explicit register-plan convergence remains guarded. |
 | `IterOps.strategy` | Completed 2026-12-07: per-builder synchronous/ordered default for subsequent message contexts. | [Strategy selection](builder-update-strategy-2026-12-07.md); explicit block options override, both modes serial. |
-| `compiled` decorator | Documented pass-through; no JIT compilation. | Retain its explicit current limitation until a real compilation contract is implemented. |
+| `compiled` decorator | Owner-deferred until machine-code JIT; currently pass-through. | Native-register-first implementation declined; see `builder-compiled-contract-2026-12-07.md`. |
 
 The deprecated `CoreOps.neighbor_agg`, `collect_neighbor_values` and
 `neighbor_mode_update` methods delegate to working graph operations; their

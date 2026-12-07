@@ -1,10 +1,14 @@
-# Compilation facade: pending contract and implementation boundaries
+# Compilation facade: deferred until machine-code JIT
 
 This records the remaining existing 30.1 frontend component, not a new checklist
-row. `compiled` currently returns its function unchanged. The owner was asked
-whether to implement explicit native register compilation first, with unsupported
-programs rejected, or retain the decorator for future machine-code JIT. No answer
-has arrived during this slice; no decorator behavior is changed.
+row. **Owner decision, 2026-12-07: keep `@compiled` deferred until machine-code
+JIT.** The proposed native-register-first decorator contract was not selected.
+`compiled` currently returns its function unchanged; no decorator behavior changes.
+Existing native register execution and supported loop compilation remain available.
+
+This settles the owner question, not the implementation. The nine-entry facade
+inventory remains **8 completed / 1 deferred**. Broader row 30.1 stays open;
+this decision does not defer its other requirements or change master row counts.
 
 ## Concrete preparation findings
 
@@ -31,14 +35,14 @@ has arrived during this slice; no decorator behavior is changed.
   truthful boundaries. Unsupported effects cannot be dropped or silently
   reinterpreted as ordinary successful compilation.
 
-## Proposed acceptance boundary, subject to the owner's answer
+## Future implementation boundary
 
-Prefer an explicit native register-compilation contract first. Reuse checked
-execution and canonical outer publication. Define supported computation regions,
-named exports and effect boundaries before changing the decorator. Test recorded
-plans and actual memory/durable results, exact integers/defaults, return values,
-property/time/history effects, unsupported rejection and failure rollback. Do not
-claim machine-code generation, JIT speedup or caching from native register plans.
+Machine-code JIT remains future work. Before changing the decorator, define
+supported computation regions, named exports and effect boundaries. Test actual
+memory/durable results, exact integers/defaults, return values, property/time/history
+effects, unsupported rejection and failure rollback. Existing native register
+plans alone do not satisfy this decision or justify machine-code generation,
+JIT speedup or caching claims.
 
 Broader alternate/custom/streaming execution and persistent cache/run policy stay
 in their existing parent rows. This preparation closes none of those requirements.

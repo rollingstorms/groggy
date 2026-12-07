@@ -15,8 +15,10 @@ passes all **21 required jobs / 19 wheels / 505 source comparisons**, including
 fresh native gates and source rebuilding; publication skipped. Grouped and
 literal-control baselines retain exact artifact identities and measured limits.
 
-Fixed facades: **8/9 completed**; master: **218 checked / 50 open**. Compilation
-contract input and broader parent scope remain open. Unreleased.
+Fixed facades: **8 completed / 1 deferred**; master: **218 checked / 50 open**.
+The owner deferred `@compiled` until machine-code JIT; see
+[the decision](notes/planning/builder-compiled-contract-2026-12-07.md). Broader parent
+scope remains open. Unreleased.
 
 ## Builder graph values and convergence — 2026-12-07
 

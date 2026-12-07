@@ -37,10 +37,9 @@ No tag, release publication or main merge is performed.
 
 ## Fixed inventory and next work
 
-The existing nine-entry frontend inventory is now **8 completed / 1 remaining**;
-`compiled` still passes through without JIT. Its proposed first step is explicit
-compilation into the existing native register vocabulary, rejecting unsupported
-programs; that contract has been asked of the owner before implementation.
+The existing nine-entry frontend inventory is now **8 completed / 1 deferred**;
+`compiled` still passes through without JIT. The owner chose to defer it until
+machine-code JIT, declining the proposed native-register-first implementation.
 Broader row **30.1** also retains alternate/custom/streaming effects, explicit
 register-plan convergence, persistent cache policy and optional explicit run
 recording. It stays open. This slice adds no master rows.
@@ -123,9 +122,9 @@ certification of every library method.
   checkpoint or run history is introduced implicitly. Broader caching/execution,
   production performance and service requirements keep their existing rows.
 
-Final platform verification for the complete source is recorded below. The unanswered decorator
-contract remains the only question raised by this bounded facade slice; it is
-recorded in `builder-compiled-contract-2026-12-07.md`.
+Final platform verification for the complete source is recorded below. The owner
+settled the decorator question by deferring it until machine-code JIT; see
+`builder-compiled-contract-2026-12-07.md`.
 
 ## Final combined platform qualification
 
@@ -138,5 +137,5 @@ recorded in `builder-compiled-contract-2026-12-07.md`.
 Workflow head 5c2d4501 has identical production bytes. Full maintained Python/docs
 coverage is on Linux CPython 3.12; other wheels have scoped ownership/application
 checks. Later benchmark/review prose commits do not change the qualified runtime.
-The fixed inventory remains 8/9 facades, 218 checked / 50 open master rows.
-Compilation contract input and broader parent scope remain open. Unreleased.
+The fixed inventory remains 8 completed / 1 deferred facade, 218 checked / 50 open
+master rows. The JIT deferral is settled; broader parent scope remains open. Unreleased.
