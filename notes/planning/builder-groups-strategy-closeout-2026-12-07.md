@@ -98,3 +98,31 @@ Python/docs suite runs on Linux CPython 3.12; other wheels run scoped ownership
 and application checks. This result does not qualify the later combined source.
 Intermediate timed-setter run 47896904367 was cancelled after being superseded
 by final combined-source qualification, avoiding further intermediate builds.
+
+## Implementation boundary review
+
+The runtime change spans ten implementation files: one 160-line native grouping
+step, a small shared table transform, and the existing builder recording/lowering
+modules. This is a local responsibility review, not an independent audit or full
+certification of every library method.
+
+- Label capture uses the existing immutable alias mechanism. The native grouping
+  step validates actual node domains against read authority, then delegates key
+  equality and reductions to BaseTable. Results use the established node-map
+  consumer contract. No writable graph clone or separate grouping engine.
+- Strategy is local recording state copied into each message execution block.
+  Existing ordered/synchronous kernels own execution; there is no runtime global
+  mode, scheduler or new concurrency guarantee.
+- Effective-time setters marshal controls to canonical native staging. Explicit
+  timestamps retain persistent-atomic requirements; no second publication path.
+- Automatic lowering declines unrepresentable value domains and graph effects.
+  Ordinary loop definition tracking reflects real outputs and initialized carries;
+  explicit register stores retain their existing binding semantics. All native
+  instruction formats remain unchanged.
+- Group partitions are recomputed per aggregate. No index, persistent cache,
+  checkpoint or run history is introduced implicitly. Broader caching/execution,
+  production performance and service requirements keep their existing rows.
+
+The final platform run must qualify the complete source. The unanswered decorator
+contract remains the only question raised by this bounded facade slice; it is
+recorded in `builder-compiled-contract-2026-12-07.md`.
