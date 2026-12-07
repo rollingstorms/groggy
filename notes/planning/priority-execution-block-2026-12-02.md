@@ -11,7 +11,9 @@ strict Clippy, serial recovery and all **504 source / 63 packaged-file** checks.
 Validated iteration pins remove a redundant scan while preserving checks. Paired
 controls show fixed-four-iteration final/old ratios of 0.960–1.013x; no consistent
 convergence timing gain from the pin follow-up is established. Actual checks have
-explicit measured cost. Final platform qualification is pending for this source. The fixed
+explicit measured cost. [Final platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47814514949)
+passes all **21 required jobs / 19 wheels / 504 production-source comparisons**,
+including source rebuilding; publication was skipped. The fixed
 master inventory remains **218 checked / 50 open**; wider parent scope is explicit
 in the closeout. Package remains unreleased.
 

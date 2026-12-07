@@ -23,7 +23,8 @@
   pinned source; eleven changed Python/test/helper files parse as Python 3.8.
 - [x] Capability publication verifies **50 families / 105 exports / 268 rows**.
 - [x] Opposite-order pinned-wheel timing controls and bounded interpretation.
-- [ ] Final platform matrix and verified CI receipt; publication remains skipped.
+- [x] Final platform matrix: **21 required jobs / 19 wheels / 504 production
+  sources**, verified receipt; publication skipped.
 
 Final production source: **60a546b1**. Native/FFI gates cover the final Rust
 bytes; Python recording guards were added before final-wheel packaging. The
@@ -54,16 +55,18 @@ a complete typed grouped workflow next; do not restart a general topology audit.
 
 ## Performance and platform handoff
 
-Timing controls and platform results are recorded below when verified. Local
+Timing controls and verified platform results are recorded below. Local
 correctness gates alone establish neither production latency/memory budgets nor
 a universal regression bound. A15 workload targets remain open.
 
 
 Initial source 65a93dbf separately passed 1,803 native / 4,880 Python / 325
-examples; its original local/wheel receipts are retained. Its platform run is
-[47812554016](https://github.com/rollingstorms/groggy/actions/runs/47812554016).
-This is historical evidence for that source, not the final pin follow-up.
-Final-source platform qualification is dispatched after this record is pushed.
+examples; its original local/wheel receipts are retained. Its platform run
+[47812554016](https://github.com/rollingstorms/groggy/actions/runs/47812554016)
+passed all 21 required jobs / 19 wheels / 504 production-source comparisons;
+[verified receipt](../benchmarks/builder-mask-convergence-ci-qualification-2026-12-07.json),
+publication skipped. This is historical evidence for that source, not the final pin follow-up.
+Final-source platform qualification passed separately as recorded below.
 
 
 ### Matched final timing controls
@@ -98,7 +101,13 @@ controls remain separately retained; no universal regression bound is claimed.
 
 Final-source platform run:
 [47814514949](https://github.com/rollingstorms/groggy/actions/runs/47814514949),
-workflow head 890106f4, production-equivalent to 60a546b1. Verification is pending.
+workflow head 890106f4, production-equivalent to 60a546b1. All **21 required jobs /
+19 wheels / 504 production-source comparisons** pass, including the extracted
+source rebuild. The [verified final CI receipt](../benchmarks/builder-pin-final-ci-qualification-2026-12-07.json)
+retains wheel hashes, source/config comparisons and checked logs. Linux Python
+3.12 ran the full maintained suite/examples; other wheels ran their defined
+ownership/application checks, and the source rebuild ran its smoke gate.
+Publication was skipped; no release, tag or main merge was created.
 
 
 ### Supplemental message-sweep integration
