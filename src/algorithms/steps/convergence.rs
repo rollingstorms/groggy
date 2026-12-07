@@ -8,6 +8,10 @@ use crate::storage::numeric::{
 use anyhow::{anyhow, bail, Result};
 use std::{collections::HashSet, sync::Arc};
 
+/// Only this module constructs validated watched pins; an iteration-end pin
+/// can be reused as the next input without rescanning its immutable values.
+pub(super) struct WatchedValue(Arc<StepValue>);
+
 pub(super) struct Convergence {
     watched: String,
     tolerance: f64,
@@ -21,22 +25,22 @@ impl Convergence {
         }
         Ok(Self { watched, tolerance })
     }
-    pub(super) fn capture(&self, ctx: &Context, vars: &StepVariables) -> Result<Arc<StepValue>> {
+    pub(super) fn capture(&self, ctx: &Context, vars: &StepVariables) -> Result<WatchedValue> {
         let value = vars
             .shared_value(&self.watched)
             .ok_or_else(|| anyhow!("Convergence variable '{}' not found", self.watched))?;
         validate(ctx, &value)?;
-        Ok(value)
+        Ok(WatchedValue(value))
     }
-    pub(super) fn reached(
+    pub(super) fn advance(
         &self,
         ctx: &Context,
-        before: &StepValue,
+        before: &WatchedValue,
         vars: &StepVariables,
-    ) -> Result<bool> {
+    ) -> Result<(bool, WatchedValue)> {
         let after = self.capture(ctx, vars)?;
         let mut result = true;
-        match (before, after.as_ref()) {
+        match (before.0.as_ref(), after.0.as_ref()) {
             (StepValue::Scalar(a), StepValue::Scalar(b)) => result = close(a, b, self.tolerance)?,
             (StepValue::EdgeMap(a), StepValue::EdgeMap(b)) => {
                 if a.len() != b.len() {
@@ -91,7 +95,14 @@ impl Convergence {
             _ => bail!("Convergence value kind changed"),
         }
         check(ctx)?;
-        Ok(result)
+        Ok((result, after))
+    }
+
+    #[cfg(test)]
+    fn reached(&self, ctx: &Context, before: &StepValue, vars: &StepVariables) -> Result<bool> {
+        validate(ctx, before)?;
+        self.advance(ctx, &WatchedValue(Arc::new(before.clone())), vars)
+            .map(|(done, _)| done)
     }
 }
 fn check(ctx: &Context) -> Result<()> {
@@ -252,5 +263,36 @@ mod domain_tests {
         vars.set_value("x", empty.clone());
         let ctx = Context::with_cancel_token(Arc::new(AtomicBool::new(true)));
         assert!(criterion.reached(&ctx, &empty, &vars).is_err());
+    }
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn validated_iteration_pins_remain_unchanged_across_in_place_bindings() {
+        let criterion = Convergence::new("watch".into(), 0.0).unwrap();
+        let mut vars = StepVariables::default();
+        vars.set_value("watch", StepValue::NodeMap(HashMap::from([(7, V::Int(1))])));
+        let first = criterion.capture(&Context::new(), &vars).unwrap();
+        vars.node_map_mut("watch").unwrap().insert(7, V::Int(0));
+        let (done, second) = criterion.advance(&Context::new(), &first, &vars).unwrap();
+        assert!(!done);
+        let StepValue::NodeMap(first_values) = first.0.as_ref() else {
+            panic!("node map");
+        };
+        assert_eq!(first_values[&7], V::Int(1));
+        vars.node_map_mut("watch").unwrap().insert(7, V::Int(3));
+        let (done, third) = criterion.advance(&Context::new(), &second, &vars).unwrap();
+        assert!(!done);
+        let StepValue::NodeMap(second_values) = second.0.as_ref() else {
+            panic!("node map");
+        };
+        assert_eq!(second_values[&7], V::Int(0));
+        assert!(criterion.advance(&Context::new(), &third, &vars).unwrap().0);
+        vars.node_map_mut("watch").unwrap().insert(7, V::Bool(true));
+        assert!(criterion.advance(&Context::new(), &third, &vars).is_err());
     }
 }

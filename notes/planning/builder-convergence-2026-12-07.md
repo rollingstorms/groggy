@@ -49,3 +49,23 @@ pass-through compilation decorator remain. Wider alternate-plan/custom/streaming
 and cache/run-recording contracts retain existing parent scope. Master counts
 remain 218 checked / 50 open; no new row or premature parent checkmark. Full
 combined qualification and source-pinned performance evidence follow separately.
+
+## Measured follow-up: reuse validated iteration pins
+
+Initial [opposite-order controls](../benchmarks/builder-convergence-initial-performance-2026-12-07.json)
+compare pinned 3baaa08e and 65a93dbf wheels. Fixed-four-iteration new/old medians
+span 0.998–1.072x; four convergence iterations cost 1.58–2.12x four fixed native
+iterations, but take 0.61–0.69x twenty fixed iterations on the stated fixtures.
+No allocation/RSS or universal bound is established. Raw samples and both orders
+are retained. The check itself has real cost; fewer iterations are not a universal
+speed guarantee.
+
+The subsequent private `WatchedValue` type carries a validated immutable pin from
+one comparison to the next iteration. Only the criterion constructs those pins;
+initial values validate once, each new iteration result still validates, and
+comparison/cancellation/domain checks remain intact. This removes the redundant
+next-iteration scan of unchanged validated inputs without changing public API,
+register-plan limits, publication or retained history. A new native copy-on-write
+regression mutates watched map bindings and verifies earlier pins stay unchanged;
+invalid subsequent values still reject. Final combined gates and controls are
+recorded separately rather than reusing initial-source performance evidence.

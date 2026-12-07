@@ -1,0 +1,614 @@
+{
+  "date": "2026-12-07",
+  "old_runtime": "3baaa08eccb905fe0ae020c21d425fcb023ecdb8",
+  "new_runtime": "65a93dbf7234d5955ea85020da458d4bc941aa84",
+  "helper": "benches/builder_convergence_controls.py",
+  "helper_sha256": "d2cbed916439626d639d2785dfd944a850d9c496cd613f58fa58ad432bc93327",
+  "boundary": "Initial ordinary-loop convergence implementation. Opposite-order isolated pinned wheels, ordinary bodies with optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample; 168 measured samples / 504 calls total. Fixtures/plan setup excluded; initialization, loop, transient attachments and Python profile conversion included. Correctness/head assertions outside timing. Local builds/tests stopped, otherwise unisolated host. No allocation/RSS, confidence interval, production budget or universal regression bound. Follow-up reuses validated immutable watched pins; this receipt does not qualify that later source.",
+  "comparison": [
+    {
+      "order": "forward",
+      "nodes": 100,
+      "old_fixed4_ns": 170708.33333333334,
+      "new_fixed4_ns": 183055.66666666666,
+      "converged4_ns": 288403.0,
+      "fixed20_ns": 421263.6666666667,
+      "fixed4_new_over_old": 1.0723299975591896,
+      "converged4_over_fixed4": 1.5754934291390417,
+      "converged4_over_fixed20": 0.6846139907627131
+    },
+    {
+      "order": "forward",
+      "nodes": 1000,
+      "old_fixed4_ns": 1075472.3333333333,
+      "new_fixed4_ns": 1118666.6666666667,
+      "converged4_ns": 2242430.6666666665,
+      "fixed20_ns": 3513513.6666666665,
+      "fixed4_new_over_old": 1.0401631283247021,
+      "converged4_over_fixed4": 2.004556615017878,
+      "converged4_over_fixed20": 0.6382302388463742
+    },
+    {
+      "order": "forward",
+      "nodes": 10000,
+      "old_fixed4_ns": 10236319.333333334,
+      "new_fixed4_ns": 10598014.0,
+      "converged4_ns": 22405347.0,
+      "fixed20_ns": 36679611.0,
+      "fixed4_new_over_old": 1.0353344454084048,
+      "converged4_over_fixed4": 2.114108077230319,
+      "converged4_over_fixed20": 0.610839275258399
+    },
+    {
+      "order": "reverse",
+      "nodes": 100,
+      "old_fixed4_ns": 175875.0,
+      "new_fixed4_ns": 175472.0,
+      "converged4_ns": 279902.6666666667,
+      "fixed20_ns": 408555.3333333333,
+      "fixed4_new_over_old": 0.9977085998578535,
+      "converged4_over_fixed4": 1.5951414850612444,
+      "converged4_over_fixed20": 0.6851034458000794
+    },
+    {
+      "order": "reverse",
+      "nodes": 1000,
+      "old_fixed4_ns": 1105347.3333333333,
+      "new_fixed4_ns": 1109902.6666666667,
+      "converged4_ns": 2235528.0,
+      "fixed20_ns": 3436680.6666666665,
+      "fixed4_new_over_old": 1.0041211781997939,
+      "converged4_over_fixed4": 2.014165806731401,
+      "converged4_over_fixed20": 0.6504904635694015
+    },
+    {
+      "order": "reverse",
+      "nodes": 10000,
+      "old_fixed4_ns": 10625888.666666666,
+      "new_fixed4_ns": 10611986.333333334,
+      "converged4_ns": 22495666.666666668,
+      "fixed20_ns": 36364263.666666664,
+      "fixed4_new_over_old": 0.9986916545270286,
+      "converged4_over_fixed4": 2.119835623610396,
+      "converged4_over_fixed20": 0.6186201616200286
+    }
+  ],
+  "runs": {
+    "old-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "a707307ea95f84b2479e8fe1f2f72c14db73ebc875c6f6c7ae8c8848d85b8497",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            791569.3333333334,
+            170680.66666666666
+          ],
+          "samples_ns_per_call": [
+            176583.33333333334,
+            174722.0,
+            172861.0,
+            167347.33333333334,
+            170708.33333333334,
+            162333.33333333334,
+            160430.33333333334
+          ],
+          "median_ns_per_call": 170708.33333333334
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            1148138.6666666667,
+            1100333.3333333333
+          ],
+          "samples_ns_per_call": [
+            1193194.6666666667,
+            1118541.6666666667,
+            1104847.0,
+            1061541.6666666667,
+            1070680.6666666667,
+            1075472.3333333333,
+            1014652.6666666666
+          ],
+          "median_ns_per_call": 1075472.3333333333
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            10754125.0,
+            10279097.333333334
+          ],
+          "samples_ns_per_call": [
+            10223389.0,
+            10367833.333333334,
+            10236319.333333334,
+            10122055.666666666,
+            10207194.333333334,
+            10527180.333333334,
+            10259889.0
+          ],
+          "median_ns_per_call": 10236319.333333334
+        }
+      ],
+      "boundary": "Ordinary native body; optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim."
+    },
+    "new-forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "b941d34dacf3615822464ca476e703889a22adb1ad9cd598b3f3782369e9e506",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            827097.3333333334,
+            186680.33333333334
+          ],
+          "samples_ns_per_call": [
+            206111.33333333334,
+            175888.66666666666,
+            183055.66666666666,
+            180222.0,
+            183791.66666666666,
+            188139.0,
+            178889.0
+          ],
+          "median_ns_per_call": 183055.66666666666
+        },
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            370389.0,
+            300180.3333333333
+          ],
+          "samples_ns_per_call": [
+            290972.0,
+            286583.3333333333,
+            282166.6666666667,
+            289555.6666666667,
+            288403.0,
+            291486.3333333333,
+            287514.0
+          ],
+          "median_ns_per_call": 288403.0
+        },
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            380263.6666666667,
+            382041.6666666667
+          ],
+          "samples_ns_per_call": [
+            419263.6666666667,
+            424986.0,
+            403250.0,
+            386833.3333333333,
+            431333.3333333333,
+            469833.3333333333,
+            421263.6666666667
+          ],
+          "median_ns_per_call": 421263.6666666667
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            1112722.3333333333,
+            1102819.3333333333
+          ],
+          "samples_ns_per_call": [
+            1212833.3333333333,
+            1063222.0,
+            1158902.6666666667,
+            1102152.6666666667,
+            1118666.6666666667,
+            1115194.3333333333,
+            1132597.3333333333
+          ],
+          "median_ns_per_call": 1118666.6666666667
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            2258458.3333333335,
+            2310180.3333333335
+          ],
+          "samples_ns_per_call": [
+            2295430.6666666665,
+            2275208.3333333335,
+            2241375.0,
+            2195000.0,
+            2185847.3333333335,
+            2242430.6666666665,
+            2245958.3333333335
+          ],
+          "median_ns_per_call": 2242430.6666666665
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            3441028.0,
+            3470375.0
+          ],
+          "samples_ns_per_call": [
+            3527069.3333333335,
+            3513513.6666666665,
+            3419014.0,
+            3387819.6666666665,
+            3431708.3333333335,
+            3532291.6666666665,
+            4073333.3333333335
+          ],
+          "median_ns_per_call": 3513513.6666666665
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            15019750.0,
+            10690250.0
+          ],
+          "samples_ns_per_call": [
+            10680236.0,
+            10336764.0,
+            10598014.0,
+            10622583.333333334,
+            10502750.0,
+            10561736.0,
+            10633791.666666666
+          ],
+          "median_ns_per_call": 10598014.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            22435805.666666668,
+            22450055.666666668
+          ],
+          "samples_ns_per_call": [
+            22386750.0,
+            22405347.0,
+            22580764.0,
+            22511944.333333332,
+            22143305.666666668,
+            22255014.0,
+            22591916.666666668
+          ],
+          "median_ns_per_call": 22405347.0
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            36849222.0,
+            37539250.0
+          ],
+          "samples_ns_per_call": [
+            36940861.0,
+            36038791.666666664,
+            35708333.333333336,
+            36679611.0,
+            38481138.666666664,
+            36956069.666666664,
+            36592180.666666664
+          ],
+          "median_ns_per_call": 36679611.0
+        }
+      ],
+      "boundary": "Ordinary native body; optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim."
+    },
+    "new-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "b941d34dacf3615822464ca476e703889a22adb1ad9cd598b3f3782369e9e506",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            821416.6666666666,
+            185000.0
+          ],
+          "samples_ns_per_call": [
+            179861.0,
+            175472.0,
+            173888.66666666666,
+            177097.0,
+            173652.66666666666,
+            176611.33333333334,
+            167180.66666666666
+          ],
+          "median_ns_per_call": 175472.0
+        },
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            328444.3333333333,
+            283333.3333333333
+          ],
+          "samples_ns_per_call": [
+            268375.0,
+            279902.6666666667,
+            293958.3333333333,
+            291555.3333333333,
+            298791.6666666667,
+            276389.0,
+            277902.6666666667
+          ],
+          "median_ns_per_call": 279902.6666666667
+        },
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            405944.3333333333,
+            416250.0
+          ],
+          "samples_ns_per_call": [
+            410528.0,
+            405486.3333333333,
+            410166.6666666667,
+            393277.6666666667,
+            408555.3333333333,
+            421264.0,
+            395097.3333333333
+          ],
+          "median_ns_per_call": 408555.3333333333
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            1177944.3333333333,
+            1090208.3333333333
+          ],
+          "samples_ns_per_call": [
+            1171458.3333333333,
+            1146514.0,
+            1104166.6666666667,
+            1097402.6666666667,
+            1096291.6666666667,
+            1134138.6666666667,
+            1109902.6666666667
+          ],
+          "median_ns_per_call": 1109902.6666666667
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            2276750.0,
+            2263458.3333333335
+          ],
+          "samples_ns_per_call": [
+            2211833.3333333335,
+            2254847.3333333335,
+            2238180.6666666665,
+            2272014.0,
+            2235528.0,
+            2225027.6666666665,
+            2206889.0
+          ],
+          "median_ns_per_call": 2235528.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            3428791.6666666665,
+            3447750.0
+          ],
+          "samples_ns_per_call": [
+            3494027.6666666665,
+            3442347.3333333335,
+            3436680.6666666665,
+            3396722.3333333335,
+            3466764.0,
+            3432402.6666666665,
+            3434930.6666666665
+          ],
+          "median_ns_per_call": 3436680.6666666665
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            11129403.0,
+            10745708.333333334
+          ],
+          "samples_ns_per_call": [
+            10950416.666666666,
+            10560347.333333334,
+            10526152.666666666,
+            10681444.333333334,
+            10611986.333333334,
+            10613625.0,
+            10411694.333333334
+          ],
+          "median_ns_per_call": 10611986.333333334
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "converged4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            22721083.333333332,
+            22452430.666666668
+          ],
+          "samples_ns_per_call": [
+            22303986.0,
+            22797833.333333332,
+            22313028.0,
+            22495666.666666668,
+            22581208.333333332,
+            22559736.0,
+            22437500.0
+          ],
+          "median_ns_per_call": 22495666.666666668
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed20",
+          "iterations": 20,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            36232861.333333336,
+            35956875.0
+          ],
+          "samples_ns_per_call": [
+            36006833.333333336,
+            36364263.666666664,
+            36187402.666666664,
+            36549333.333333336,
+            35548222.333333336,
+            36956152.666666664,
+            36521861.0
+          ],
+          "median_ns_per_call": 36364263.666666664
+        }
+      ],
+      "boundary": "Ordinary native body; optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim."
+    },
+    "old-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "a707307ea95f84b2479e8fe1f2f72c14db73ebc875c6f6c7ae8c8848d85b8497",
+      "package": "groggy/__init__.py",
+      "cases": [
+        {
+          "nodes": 100,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            823389.0,
+            189180.66666666666
+          ],
+          "samples_ns_per_call": [
+            181055.66666666666,
+            175875.0,
+            176736.0,
+            176430.33333333334,
+            173916.66666666666,
+            166555.66666666666,
+            167680.66666666666
+          ],
+          "median_ns_per_call": 175875.0
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            1130264.0,
+            1123444.6666666667
+          ],
+          "samples_ns_per_call": [
+            1178666.6666666667,
+            1090930.3333333333,
+            1048347.3333333334,
+            1105347.3333333333,
+            1109527.6666666667,
+            1118333.3333333333,
+            1087347.3333333333
+          ],
+          "median_ns_per_call": 1105347.3333333333
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "mode": "fixed4",
+          "iterations": 4,
+          "calls_per_sample": 3,
+          "warmups_ns_per_call": [
+            10862208.333333334,
+            11253388.666666666
+          ],
+          "samples_ns_per_call": [
+            10764222.0,
+            10586194.666666666,
+            10745666.666666666,
+            10640861.0,
+            10507722.333333334,
+            10625888.666666666,
+            10465444.666666666
+          ],
+          "median_ns_per_call": 10625888.666666666
+        }
+      ],
+      "boundary": "Ordinary native body; optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim."
+    }
+  }
+}

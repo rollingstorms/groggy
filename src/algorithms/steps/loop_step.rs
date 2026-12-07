@@ -232,6 +232,11 @@ impl Step for LoopStep {
         }
 
         initialize_bindings(scope.variables_mut(), self.loop_vars.as_deref())?;
+        let mut watched = self
+            .convergence
+            .as_ref()
+            .map(|criterion| criterion.capture(ctx, scope.variables()))
+            .transpose()?;
 
         // Update statistics
         let _exec_count = self.stats.execution_count.fetch_add(1, Ordering::Relaxed) + 1;
@@ -250,11 +255,6 @@ impl Step for LoopStep {
             if ctx.is_cancelled() {
                 return Err(anyhow!("Loop cancelled before iteration {}", iteration + 1));
             }
-            let before = self
-                .convergence
-                .as_ref()
-                .map(|criterion| criterion.capture(ctx, scope.variables()))
-                .transpose()?;
             // All descendants share the outer run's staging context.
             for (step_idx, step) in body_steps.iter().enumerate() {
                 if ctx.is_cancelled() {
@@ -274,9 +274,11 @@ impl Step for LoopStep {
                         )
                     })?;
             }
-            if let (Some(criterion), Some(before)) = (&self.convergence, before) {
+            if let (Some(criterion), Some(before)) = (&self.convergence, watched.as_mut()) {
+                let (done, after) = criterion.advance(ctx, before, scope.variables())?;
+                *before = after;
                 self.stats.total_iterations.fetch_add(1, Ordering::Relaxed);
-                if criterion.reached(ctx, &before, scope.variables())? {
+                if done {
                     break;
                 }
             }
@@ -331,6 +333,10 @@ impl ReadStep for PreparedLoop<'_> {
             }));
         }
         initialize_bindings(scope.variables_mut(), self.bindings)?;
+        let mut watched = self
+            .convergence
+            .map(|criterion| criterion.capture(ctx, scope.variables()))
+            .transpose()?;
         self.stats.execution_count.fetch_add(1, Ordering::Relaxed);
         if self.convergence.is_none() {
             self.stats
@@ -342,10 +348,6 @@ impl ReadStep for PreparedLoop<'_> {
                 if ctx.is_cancelled() {
                     return Err(anyhow!("Loop cancelled before iteration {}", iteration + 1));
                 }
-                let before = self
-                    .convergence
-                    .map(|criterion| criterion.capture(ctx, variables))
-                    .transpose()?;
                 for (index, step) in self.body.iter().enumerate() {
                     executor.apply_prepared(ctx, variables, step).map_err(|e| {
                         anyhow!(
@@ -359,9 +361,11 @@ impl ReadStep for PreparedLoop<'_> {
                         )
                     })?;
                 }
-                if let (Some(criterion), Some(before)) = (self.convergence, before) {
+                if let (Some(criterion), Some(before)) = (self.convergence, watched.as_mut()) {
+                    let (done, after) = criterion.advance(ctx, before, variables)?;
+                    *before = after;
                     self.stats.total_iterations.fetch_add(1, Ordering::Relaxed);
-                    if criterion.reached(ctx, &before, variables)? {
+                    if done {
                         break;
                     }
                 }
