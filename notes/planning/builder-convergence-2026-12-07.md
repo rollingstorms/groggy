@@ -1,0 +1,49 @@
+# Bounded native builder convergence — 2026-12-07
+
+## Completed ordinary-loop component under 30.1
+
+- [x] Replace `until_converged`'s warned fixed-loop fallback with a real native
+  before/after absolute maximum-change criterion. Iterate at least once, stop on
+  tolerance or the explicit maximum, return final values without claiming success
+  when the limit alone stops execution.
+- [x] Support finite numeric scalars, node maps/ordered columns and edge maps;
+  compare actual identity, reject changed domains/kinds, duplicates and invalid
+  values. Empty maps converge after one body execution.
+- [x] Preserve exact i64 differences; use shared exact numeric comparison and
+  exact-product accumulation at mixed/floating tolerance boundaries. No graph
+  clone or Python row computation; snapshots share existing immutable bindings.
+- [x] Reuse the ordinary native loop executor, child preparation and shared atomic
+  staging for memory/durable execution. Cancellation and validation remain in
+  native code; atomic failures discard writes. Fixed-loop counters retain their
+  existing aggregate update; convergence counts actual completed iterations.
+- [x] Preserve criterion fields through loop aliasing, nested recording, IR
+  rebuilding/inspection and public lowering. Reject foreign controls and message
+  blocks before recording. Remove the unused private permissive deserializer;
+  registered loops have one strict construction boundary.
+- [x] Three native criterion tests and 63 Python integration/control cases pass
+  after a rebuilt extension. Coverage includes limits, sparse/parallel edges,
+  scalar/map/column identities, exact integers, invalid initial/results, nested
+  invocations, transient outputs, one atomic acceptance and durable recovery.
+
+[API and executable example](../../docs/api/builder-convergence.md).
+Criterion code: `src/algorithms/steps/convergence.rs`; existing executor:
+`loop_step.rs`. Tests: module criterion/domain tests and
+`tests/test_builder_convergence.py`.
+
+## Explicit boundaries
+
+The public context uses the ordinary native body and removes its optional
+**automatically generated** register optimization. Explicit raw supplied batch
+plans plus criteria reject rather than ignoring a criterion or substituting a
+body. Register-plan convergence is not implemented. The tolerance is absolute,
+not relative, and only the chosen value controls stopping. A hard limit does not
+prove convergence; convergence does not prove that other side effects stabilized.
+The unused prior deserializer had no callers and lived in a private module;
+public registered fixed-loop APIs remain intact.
+
+This completes the sixth of the nine inventoried facade gaps in its documented
+ordinary-loop domain. Grouped values, effective global strategy and the
+pass-through compilation decorator remain. Wider alternate-plan/custom/streaming
+and cache/run-recording contracts retain existing parent scope. Master counts
+remain 218 checked / 50 open; no new row or premature parent checkmark. Full
+combined qualification and source-pinned performance evidence follow separately.

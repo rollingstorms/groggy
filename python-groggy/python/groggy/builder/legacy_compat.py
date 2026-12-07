@@ -668,6 +668,9 @@ class BuiltAlgorithm(AlgorithmHandle):
             }
             if loop_vars:
                 params["loop_vars"] = loop_vars
+            for control in ("watched", "tolerance"):
+                if control in step:
+                    params[control] = step[control]
 
             # Forward batch_plan if compiled (Tier 1 batch execution)
             import os

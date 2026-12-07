@@ -1,6 +1,4 @@
 //! Checked selected path primitives sharing one staged-weight topology/kernel.
-#[cfg(test)]
-use super::core::StepValue;
 use super::{
     core::{AtomicStepEffect, Step, StepMetadata, StepRegistry, StepScope},
     read_scope::{sealed, ReadStep, ReadStepScope},

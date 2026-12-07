@@ -33,6 +33,7 @@ struct LoopExecutionStats {
 pub struct LoopStep {
     /// Number of iterations
     iterations: usize,
+    convergence: Option<super::convergence::Convergence>,
 
     /// Serialized body to avoid eager deserialization / circular registry deps
     body_json: Value,
@@ -54,6 +55,7 @@ impl LoopStep {
     pub fn new(iterations: usize, body_json: Value, registry: &'static StepRegistry) -> Self {
         Self {
             iterations,
+            convergence: None,
             body_json,
             body_cache: OnceCell::new(),
             lowered_cache: OnceCell::new(),
@@ -72,6 +74,7 @@ impl LoopStep {
     ) -> Self {
         Self {
             iterations,
+            convergence: None,
             body_json,
             body_cache: OnceCell::new(),
             lowered_cache: OnceCell::new(),
@@ -79,6 +82,21 @@ impl LoopStep {
             registry,
             stats: LoopExecutionStats::default(),
         }
+    }
+
+    /// Add an explicit absolute maximum-change criterion to ordinary native loops.
+    /// Supplied register plans keep their separate faithful-program boundary.
+    pub(super) fn with_convergence(mut self, watched: String, tolerance: f64) -> Result<Self> {
+        if self.iterations == 0 {
+            return Err(anyhow!("Convergence loops require at least one iteration"));
+        }
+        if self.body_json.get("batch_plan").is_some() {
+            return Err(anyhow!(
+                "Convergence criteria do not support supplied batch plans"
+            ));
+        }
+        self.convergence = Some(super::convergence::Convergence::new(watched, tolerance)?);
+        Ok(self)
     }
 
     /// A supplied malformed plan is never replaced silently by another program.
@@ -187,6 +205,7 @@ impl Step for LoopStep {
             body,
             bindings: self.loop_vars.as_deref(),
             stats: &self.stats,
+            convergence: self.convergence.as_ref(),
         })))
     }
 
@@ -216,9 +235,12 @@ impl Step for LoopStep {
 
         // Update statistics
         let _exec_count = self.stats.execution_count.fetch_add(1, Ordering::Relaxed) + 1;
-        self.stats
-            .total_iterations
-            .fetch_add(self.iterations as u64, Ordering::Relaxed);
+
+        if self.convergence.is_none() {
+            self.stats
+                .total_iterations
+                .fetch_add(self.iterations as u64, Ordering::Relaxed);
+        }
 
         // Each nested frame refreshes reads after staged writes while sharing
         // variables and the owning batch. Certified root topology uses this same path.
@@ -228,6 +250,11 @@ impl Step for LoopStep {
             if ctx.is_cancelled() {
                 return Err(anyhow!("Loop cancelled before iteration {}", iteration + 1));
             }
+            let before = self
+                .convergence
+                .as_ref()
+                .map(|criterion| criterion.capture(ctx, scope.variables()))
+                .transpose()?;
             // All descendants share the outer run's staging context.
             for (step_idx, step) in body_steps.iter().enumerate() {
                 if ctx.is_cancelled() {
@@ -246,6 +273,12 @@ impl Step for LoopStep {
                             e
                         )
                     })?;
+            }
+            if let (Some(criterion), Some(before)) = (&self.convergence, before) {
+                self.stats.total_iterations.fetch_add(1, Ordering::Relaxed);
+                if criterion.reached(ctx, &before, scope.variables())? {
+                    break;
+                }
             }
         }
 
@@ -280,6 +313,7 @@ struct PreparedLoop<'a> {
     body: Vec<CheckedReadStep<'a>>,
     bindings: Option<&'a [(String, String)]>,
     stats: &'a LoopExecutionStats,
+    convergence: Option<&'a super::convergence::Convergence>,
 }
 impl sealed::Sealed for PreparedLoop<'_> {}
 impl ReadStep for PreparedLoop<'_> {
@@ -298,14 +332,20 @@ impl ReadStep for PreparedLoop<'_> {
         }
         initialize_bindings(scope.variables_mut(), self.bindings)?;
         self.stats.execution_count.fetch_add(1, Ordering::Relaxed);
-        self.stats
-            .total_iterations
-            .fetch_add(self.iterations as u64, Ordering::Relaxed);
+        if self.convergence.is_none() {
+            self.stats
+                .total_iterations
+                .fetch_add(self.iterations as u64, Ordering::Relaxed);
+        }
         scope.with_executor(|mut executor, variables| {
             for iteration in 0..self.iterations {
                 if ctx.is_cancelled() {
                     return Err(anyhow!("Loop cancelled before iteration {}", iteration + 1));
                 }
+                let before = self
+                    .convergence
+                    .map(|criterion| criterion.capture(ctx, variables))
+                    .transpose()?;
                 for (index, step) in self.body.iter().enumerate() {
                     executor.apply_prepared(ctx, variables, step).map_err(|e| {
                         anyhow!(
@@ -318,6 +358,12 @@ impl ReadStep for PreparedLoop<'_> {
                             e
                         )
                     })?;
+                }
+                if let (Some(criterion), Some(before)) = (self.convergence, before) {
+                    self.stats.total_iterations.fetch_add(1, Ordering::Relaxed);
+                    if criterion.reached(ctx, &before, variables)? {
+                        break;
+                    }
                 }
             }
             Ok(())
@@ -338,68 +384,6 @@ fn initialize_bindings(
         }
     }
     Ok(())
-}
-
-/// Deserialize a loop step from a JSON spec.
-///
-/// Expected format:
-/// ```json
-/// {
-///   "type": "iter.loop",
-///   "iterations": 100,
-///   "body": [
-///     { "type": "core.add", ... },
-///     { "type": "core.mul", ... },
-///     ...
-///   ],
-///   "loop_vars": ["ranks", "contrib"]  // optional
-/// }
-/// ```
-#[allow(dead_code)]
-pub fn deserialize_loop_step(
-    spec: &Value,
-    registry: &'static StepRegistry,
-) -> Result<Box<dyn Step>> {
-    // Extract iterations
-    let iterations = usize::try_from(
-        spec["iterations"]
-            .as_u64()
-            .ok_or_else(|| anyhow!("iter.loop requires non-negative 'iterations' field"))?,
-    )
-    .map_err(|_| anyhow!("iter.loop iterations must fit usize"))?;
-
-    // Capture raw body JSON for lazy instantiation
-    let body_json = spec
-        .get("body")
-        .cloned()
-        .unwrap_or_else(|| Value::Array(vec![]));
-
-    // Optional: extract loop vars (format: [["initial", "logical"], ...])
-    let loop_vars = spec.get("loop_vars").and_then(|v| v.as_array()).map(|arr| {
-        arr.iter()
-            .filter_map(|v| {
-                // Each element can be either a string (old format) or [initial, logical] pair
-                if let Some(pair) = v.as_array() {
-                    if pair.len() == 2 {
-                        if let (Some(initial), Some(logical)) = (pair[0].as_str(), pair[1].as_str())
-                        {
-                            return Some((initial.to_string(), logical.to_string()));
-                        }
-                    }
-                }
-                None
-            })
-            .collect::<Vec<_>>()
-    });
-
-    // Create the loop step
-    let loop_step = if let Some(vars) = loop_vars {
-        LoopStep::with_loop_vars(iterations, body_json, vars, registry)
-    } else {
-        LoopStep::new(iterations, body_json, registry)
-    };
-
-    Ok(Box::new(loop_step))
 }
 
 #[cfg(test)]

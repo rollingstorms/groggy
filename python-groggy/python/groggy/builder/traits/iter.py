@@ -44,27 +44,33 @@ class IterOps:
     def until_converged(
         self, watched: "VarHandle", tol: float = 1e-6, max_iter: int = 1000
     ):
+        """Bounded native loop with absolute maximum-change convergence.
+
+        Watch a finite numeric scalar, node map/column or edge map. Rebind the
+        watched value with ``builder.var`` inside the body. Compare before/after
+        each iteration; return the final values at convergence or max_iter.
         """
-        Loop until convergence (future feature).
+        import math
 
-        Args:
-            watched: Variable to watch for convergence
-            tol: Convergence tolerance
-            max_iter: Maximum iterations
+        from groggy.builder.varhandle import VarHandle
 
-        Example:
-            >>> with builder.iter.until_converged(ranks, tol=1e-6):
-            ...     ranks = update_ranks(ranks)
-        """
-        # Placeholder for future IR-based convergence detection
-        # For now, fall back to fixed iteration
-        import warnings
-
-        warnings.warn(
-            "until_converged() not yet implemented, falling back to fixed iteration",
-            FutureWarning,
-        )
-        return self.builder.iterate(max_iter)
+        if not isinstance(watched, VarHandle) or watched.builder is not self.builder:
+            raise ValueError("watched must be a handle owned by this builder")
+        if (
+            isinstance(tol, bool)
+            or not isinstance(tol, (int, float))
+            or not math.isfinite(tol)
+            or tol < 0
+        ):
+            raise ValueError("tol must be finite and nonnegative")
+        if (
+            isinstance(max_iter, bool)
+            or not isinstance(max_iter, int)
+            or not 1 <= max_iter <= 2**63 - 1
+        ):
+            raise ValueError("max_iter must be a positive signed 64-bit integer")
+        self.builder._require_standalone_operation("until_converged()")
+        return _ConvergenceContext(self.builder, watched.name, float(tol), max_iter)
 
     def strategy(self, mode: str = "sync"):
         """
@@ -82,3 +88,38 @@ class IterOps:
             raise ValueError(f"Invalid strategy mode: {mode}")
         # Future: store this in builder state to affect subsequent operations
         pass
+
+
+class _ConvergenceContext:
+    """Record native loop controls without evaluating graph values in Python."""
+
+    def __init__(self, builder, watched, tolerance, iterations):
+        from groggy.builder.legacy_compat import LoopContext
+
+        self.loop = LoopContext(builder, iterations)
+        self.watched = watched
+        self.tolerance = tolerance
+
+    def __enter__(self):
+        self.loop.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if exc_type is not None:
+            return False
+        self.loop.__exit__(exc_type, exc_value, traceback)
+        row = self.loop.builder.steps[-1]
+        watched = self.watched
+        for initial, logical in row.get("loop_vars", []):
+            if initial == watched:
+                watched = logical
+                break
+        row["watched"] = watched
+        row["tolerance"] = self.tolerance
+        # The current optional register program has no criterion control. Keep
+        # the ordinary native body rather than submit a different fixed loop.
+        row.pop("batch_plan", None)
+        row.pop("_batch_optimized", None)
+        if self.loop.builder.use_ir:
+            self.loop.builder._rebuild_ir_from_steps()
+        return False

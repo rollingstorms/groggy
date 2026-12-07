@@ -316,7 +316,7 @@ class GraphHandle:
         self, watched: VarHandle, tol: float = 1e-6, max_iter: int = 1000
     ):
         """
-        Loop until convergence (future feature).
+        Loop until the watched finite numeric values converge or reach max_iter.
 
         Args:
             watched: Variable to watch for convergence

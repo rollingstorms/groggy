@@ -462,6 +462,8 @@ class LoopIRNode(IRNode):
         body: List[Dict[str, Any]],
         loop_vars: Optional[List[str]] = None,
         batch_plan: Optional[Dict[str, Any]] = None,
+        watched: Optional[str] = None,
+        tolerance: Optional[float] = None,
     ):
         metadata = {
             "iterations": iterations,
@@ -470,6 +472,10 @@ class LoopIRNode(IRNode):
         }
         if batch_plan is not None:
             metadata["batch_plan"] = deepcopy(batch_plan)
+
+        if watched is not None:
+            metadata["watched"] = watched
+            metadata["tolerance"] = tolerance
 
         super().__init__(
             id=node_id,
@@ -507,6 +513,9 @@ class LoopIRNode(IRNode):
         }
         if self.batch_plan is not None:
             result["batch_plan"] = deepcopy(self.batch_plan)
+        if "watched" in self.metadata:
+            result["watched"] = self.metadata["watched"]
+            result["tolerance"] = self.metadata["tolerance"]
         return result
 
     def to_step(self) -> Dict[str, Any]:
@@ -519,6 +528,9 @@ class LoopIRNode(IRNode):
             step["loop_vars"] = deepcopy(self.loop_vars)
         if self.batch_plan is not None:
             step["batch_plan"] = deepcopy(self.batch_plan)
+        if "watched" in self.metadata:
+            step["watched"] = self.metadata["watched"]
+            step["tolerance"] = self.metadata["tolerance"]
         return step
 
     def is_batch_compatible(self) -> bool:

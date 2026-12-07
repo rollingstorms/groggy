@@ -2246,6 +2246,22 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 super::loop_step::LoopStep::new(iterations, body_json, global_step_registry())
             };
 
+            let loop_step = match (spec.params.get("watched"), spec.params.get("tolerance")) {
+                (None, None) => loop_step,
+                (Some(AlgorithmParamValue::Text(watched)), Some(tolerance)) => {
+                    let tolerance = match tolerance {
+                        AlgorithmParamValue::Float(v) => *v,
+                        AlgorithmParamValue::Int(v) => *v as f64,
+                        _ => return Err(anyhow!("Convergence tolerance must be numeric")),
+                    };
+                    loop_step.with_convergence(watched.clone(), tolerance)?
+                }
+                _ => {
+                    return Err(anyhow!(
+                        "Convergence requires watched and tolerance together"
+                    ))
+                }
+            };
             Ok(Box::new(loop_step))
         },
     )?;

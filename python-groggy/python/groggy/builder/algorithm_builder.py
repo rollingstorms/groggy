@@ -1303,6 +1303,8 @@ class AlgorithmBuilder:
                     body=body,
                     loop_vars=list(loop_vars) if loop_vars else None,
                     batch_plan=copy.deepcopy(batch_plan) if batch_plan is not None else None,
+                    watched=step.get("watched"),
+                    tolerance=step.get("tolerance"),
                 )
                 new_ir.add_node(node)
                 continue
