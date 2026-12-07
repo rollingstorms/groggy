@@ -56,15 +56,16 @@ def test_default_builder_alias_preserves_statement_order_with_optimization(
 
 
 @pytest.mark.parametrize("durable", [False, True])
-def test_aliases_are_real_bindings_available_to_compiled_loop_imports(
-    tmp_path, durable
+@pytest.mark.parametrize("factor", [4, 4.0])
+def test_aliases_are_real_bindings_available_to_ordinary_and_compiled_loop_imports(
+    tmp_path, durable, factor
 ):
     graph = Graph()
     graph.add_node()
     builder = AlgorithmBuilder("import alias")
     saved = builder.var("saved", builder.init_nodes(3))
     with builder.iterate(2):
-        answer = builder.var("answer", builder.core.mul(saved, 4))
+        answer = builder.var("answer", builder.core.mul(saved, factor))
     builder.attach_as("answer", answer)
     algorithm = builder.build(atomic=True)
     if durable:

@@ -330,3 +330,9 @@ the program, and the builder executes the ordinary native body. Some programs
 may therefore run slower than the prior lossy compiled route. No speed guarantee
 is established by this correction. The ordinary arithmetic type/promotion rules
 remain authoritative; this change does not redefine overflow behavior.
+
+Ordinary loops retain the named values actually written by an executed body;
+compiled loops expose only explicit register stores. A zero-iteration loop
+exposes initialized loop-carried bindings, but does not execute body stores.
+Frontend validation observes those distinctions, including nested loops. Falling
+back to ordinary execution must not make a valid returned alias appear undefined.

@@ -140,3 +140,28 @@ def test_late_failure_after_exact_loop_literals_discards_prior_atomic_writes(use
     assert graph.current_state_id == head
     assert graph.get_node_attr(0, "prefix") is None
     assert graph.get_node_attr(0, "answer") is None
+
+
+@pytest.mark.parametrize("iterations", [0, 1, 2])
+@pytest.mark.parametrize("nested", [False, True])
+def test_ordinary_loop_exports_require_an_executed_body(iterations, nested):
+    from groggy.errors import ValidationError
+
+    graph = Graph()
+    graph.add_node()
+    builder = AlgorithmBuilder("ordinary exports", use_ir=False)
+    source = builder.var("outside", builder.init_nodes(BIG))
+    with builder.iterate(iterations):
+        if nested:
+            with builder.iterate(1):
+                output = builder.var("first_defined_here", source)
+        else:
+            output = builder.var("first_defined_here", source + builder.constant(0))
+    builder.attr.save("answer", output)
+    if iterations == 0:
+        with pytest.raises(ValidationError, match="undefined variable"):
+            builder.build(atomic=True)
+    else:
+        graph.apply(builder.build(atomic=True))
+        assert graph.get_node_attr(0, "answer") == BIG
+        assert isinstance(graph.get_node_attr(0, "answer"), int)

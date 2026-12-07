@@ -408,7 +408,7 @@ def test_python_fused_plan_spellings_and_overflow_rollback(tmp_path, kind):
 
 
 @pytest.mark.parametrize(
-    "expression,expected", [("value * 2", 15.0), ("2", 3.0), ("value", 5.0)]
+    "expression,expected", [("value * 2.0", 15.0), ("2.0", 3.0), ("value", 5.0)]
 )
 def test_compiled_map_expression_binds_its_named_register_for_following_steps(
     tmp_path, expression, expected

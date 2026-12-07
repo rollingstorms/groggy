@@ -15,6 +15,35 @@ from groggy import _groggy
 from groggy.algorithms.base import AlgorithmHandle
 
 
+def _loop_definitions(step: Dict[str, Any]) -> set:
+    """Named loop bindings; zero-count loops expose only initialized carries."""
+    # Explicit loop-carried bindings initialize even for a zero-count loop.
+    definitions = set()
+    for binding in step.get("loop_vars") or []:
+        name = binding[1] if isinstance(binding, list) else binding
+        if isinstance(name, str):
+            definitions.add(name)
+    iterations = step.get("iterations", 1)
+    if not isinstance(iterations, int) or iterations <= 0:
+        return definitions
+    plan = step.get("batch_plan")
+    if isinstance(plan, dict):
+        return definitions | {
+            row["var_name"] for row in plan.get("instructions", [])
+            if row.get("type") in {"store_value", "store_node_prop", "store_edge_prop"}
+            and isinstance(row.get("var_name"), str)
+        }
+    for row in step.get("body", []):
+        if row.get("type") == "iter.loop":
+            definitions.update(_loop_definitions(row))
+        else:
+            if isinstance(row.get("output"), str):
+                definitions.add(row["output"])
+            if row.get("type") == "alias" and isinstance(row.get("target"), str):
+                definitions.add(row["target"])
+    return definitions
+
+
 def _has_histogram_output(rows: List[Dict[str, Any]]) -> bool:
     """Whether an ordered program contains observable owned histogram output."""
     return any(
@@ -1015,30 +1044,9 @@ class BuiltAlgorithm(AlgorithmHandle):
             if step_type == "map_nodes" and step.get("async_update", False):
                 in_place_steps.add("map_nodes")
             if step_type == "iter.loop":
-                # A compiled body exports only explicit named stores, not every
-                # temporary register or source-body output. Zero iterations do
-                # not execute those stores. Rust validates the actual plan.
-                iterations = step.get("iterations", 1)
-                plan = step.get("batch_plan")
-                if (
-                    isinstance(iterations, int)
-                    and iterations > 0
-                    and isinstance(plan, dict)
-                ):
-                    for instruction in plan.get("instructions", []):
-                        if instruction.get("type") in {
-                            "store_value", "store_node_prop", "store_edge_prop"
-                        }:
-                            name = instruction.get("var_name")
-                            if isinstance(name, str):
-                                defined_vars.add(name)
-                loop_vars = step.get("loop_vars") or []
-                for loop_var in loop_vars:
-                    # loop_var can be a string or a [initial, logical] pair
-                    if isinstance(loop_var, list):
-                        defined_vars.add(loop_var[1])  # Add the logical name
-                    else:
-                        defined_vars.add(loop_var)
+                # Ordinary bodies retain their actual named bindings. Compiled
+                # bodies export only explicit stores; zero iterations export none.
+                defined_vars.update(_loop_definitions(step))
 
             if "output" in step:
                 output_var = step["output"]

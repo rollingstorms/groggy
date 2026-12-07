@@ -19,9 +19,9 @@ canonical publication. No Rust/FFI change, new executor or silent mixed program.
 
 Typed imported register values still preserve integer domains and execute through
 the existing checked native kernels. Finite f64 literal/default paths still
-compile. Three older scalar fixtures and one arithmetic-map fixture now spell
-those intentionally f64 register literals as floats; they continue testing the
-same compiled native operations. New tests separately prove integer fallback,
+compile. Existing compiled scalar/map fixtures now spell intentionally f64 register
+literals as floats; they continue testing the same compiled native operations.
+Alias-import fixtures exercise both compiled f64 and ordinary integer routes. New tests separately prove integer fallback,
 actual published types, durable recovery and late-error rollback.
 
 ## Qualification and limits
@@ -36,3 +36,15 @@ correct ordinary path. No elapsed-time or universal performance claim is made.
 There is no blanket integer ban and no change to explicit native instruction
 formats. Wider compiler/effect vocabulary and machine-code JIT remain open in
 existing parent scope.
+
+## Ordinary-loop export validation follow-up
+
+The full suite caught the frontend validator assuming that post-loop named values
+always came from register exports. Once faithful integer fallback retained an
+ordinary body, this incorrectly rejected a valid alias created inside that body.
+Validation now shares one loop-definition helper: ordinary successful positive
+loops expose their actual named outputs/aliases (including nested loops),
+compiled bodies expose only explicit named stores, and zero-count loops expose
+only initialized carries. Temporary registers remain private. Native execution
+is unchanged. Focused combined compatibility checks pass **254 cases**; the final
+accepted-source exact-wheel gate is still required.
