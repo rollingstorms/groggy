@@ -20,8 +20,10 @@
   rebuilding/inspection and public lowering. Reject foreign controls and message
   blocks before recording. Remove the unused private permissive deserializer;
   registered loops have one strict construction boundary.
-- [x] Three native criterion tests and 63 Python integration/control cases pass
-  after a rebuilt extension. Coverage includes limits, sparse/parallel edges,
+- [x] Three native criterion tests and 77 Python integration/control/reference cases pass
+  after a rebuilt extension. Twelve exact Fraction references independently verify
+  integer/mixed/floating tolerance boundaries; draft-context errors discard their
+  recorded body/bindings, and oversized tolerance integers reject. Coverage includes limits, sparse/parallel edges,
   scalar/map/column identities, exact integers, invalid initial/results, nested
   invocations, transient outputs, one atomic acceptance and durable recovery.
 

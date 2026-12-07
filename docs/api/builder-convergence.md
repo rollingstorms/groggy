@@ -66,5 +66,6 @@ because the register program has no convergence control. Explicit raw supplied
 `batch_plan` plus convergence criteria rejects; it is never silently run as a
 fixed loop or replaced by another supplied program. Nested body and IR rebuilds
 preserve `watched` and `tolerance`. Per-node message blocks reject this standalone
-control. Global strategy selection and the pass-through compilation decorator
+control. If recording the context body raises, its draft stages and logical
+bindings are discarded before the exception propagates. Global strategy selection and the pass-through compilation decorator
 retain their separate limitations.

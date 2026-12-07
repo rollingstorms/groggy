@@ -277,3 +277,78 @@ def test_foreign_watch_and_message_block_reject_before_recording():
             builder.iter.until_converged(values)
         assert builder.steps == before
         messages.apply(values)
+
+
+@pytest.mark.parametrize(
+    "before,after,tolerance",
+    [
+        (9007199254740993, 9007199254740992.0, 0.5),
+        (9007199254740993, 9007199254740992.0, 1.0),
+        (1.0, -float.fromhex("0x0.0000000000001p-1022"), 1.0),
+        (1.0, float.fromhex("0x0.0000000000001p-1022"), 1.0),
+        (2**63 - 1, -(2**63), float(2**64)),
+        (2**63 - 1, -(2**63), float.fromhex("0x1.fffffffffffffp+63")),
+        (
+            float.fromhex("0x1.fffffffffffffp+1023"),
+            -float.fromhex("0x1.fffffffffffffp+1023"),
+            float.fromhex("0x1.fffffffffffffp+1023"),
+        ),
+        (
+            float.fromhex("0x1.fffffffffffffp+1023"),
+            0,
+            float.fromhex("0x1.fffffffffffffp+1023"),
+        ),
+        (-9007199254740993, -9007199254740992.0, 0.5),
+        (2**-500, 0, 2**-500),
+        (0.0, -0.0, 0.0),
+        (2**63 - 1, float(2**63), 0.5),
+    ],
+)
+def test_stopping_boundaries_match_independent_exact_fraction_reference(
+    before, after, tolerance
+):
+    from fractions import Fraction
+
+    expected = (
+        1 if abs(Fraction(before) - Fraction(after)) <= Fraction(tolerance) else 2
+    )
+    graph = Graph()
+    graph.add_node()
+    builder = AlgorithmBuilder("exact criterion reference")
+    watched = builder.var("watched", builder.core.constant(before))
+    count = builder.var("count", builder.init_nodes(0))
+    with builder.iter.until_converged(watched, tol=tolerance, max_iter=2):
+        watched = builder.var("watched", builder.core.constant(after))
+        count = builder.var("count", count + 1)
+    builder.attr.save("count", count)
+    graph.apply(builder.build(atomic=True))
+    assert graph.get_node_attr(0, "count") == expected
+
+
+def test_oversized_integer_tolerance_rejects_as_a_control_error():
+    builder = AlgorithmBuilder("unrepresentable tolerance")
+    watched = builder.init_nodes(1)
+    before = list(builder.steps)
+    with pytest.raises(ValueError, match="finite"):
+        builder.iter.until_converged(watched, tol=10**1000)
+    assert builder.steps == before
+
+
+def test_failed_recording_context_discards_its_body_and_restores_bindings():
+    graph = Graph()
+    graph.add_node()
+    builder = AlgorithmBuilder("recording failure")
+    watched = builder.var("watch", builder.init_nodes(1))
+    before = list(builder.steps)
+    bindings = set(builder.variables)
+    with pytest.raises(ValueError, match="abort recording"):
+        with builder.iter.until_converged(watched):
+            builder.attr.save("escaped", builder.init_nodes(7))
+            builder.var("unpublished", builder.init_nodes(8))
+            raise ValueError("abort recording")
+    assert builder.steps == before
+    assert set(builder.variables) == bindings
+    builder.attr.save("kept", watched)
+    graph.apply(builder.build(atomic=True))
+    assert graph.get_node_attr(0, "escaped") is None
+    assert graph.get_node_attr(0, "kept") == 1

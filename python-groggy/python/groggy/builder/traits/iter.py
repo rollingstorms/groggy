@@ -56,10 +56,14 @@ class IterOps:
 
         if not isinstance(watched, VarHandle) or watched.builder is not self.builder:
             raise ValueError("watched must be a handle owned by this builder")
+        try:
+            finite_tolerance = math.isfinite(tol)
+        except (TypeError, OverflowError):
+            finite_tolerance = False
         if (
             isinstance(tol, bool)
             or not isinstance(tol, (int, float))
-            or not math.isfinite(tol)
+            or not finite_tolerance
             or tol < 0
         ):
             raise ValueError("tol must be finite and nonnegative")
@@ -106,6 +110,11 @@ class _ConvergenceContext:
 
     def __exit__(self, exc_type, exc_value, traceback):
         if exc_type is not None:
+            builder = self.loop.builder
+            builder.steps = builder.steps[: self.loop.start_step]
+            builder.variables = self.loop.loop_vars
+            if builder.use_ir:
+                builder._rebuild_ir_from_steps()
             return False
         self.loop.__exit__(exc_type, exc_value, traceback)
         row = self.loop.builder.steps[-1]
