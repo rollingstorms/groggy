@@ -92,3 +92,20 @@ universal regression bound. Every old i64 case produces the wrong floating value
 Old i64 timing is explicitly not an equivalent-computation baseline and supports
 no speedup claim. No allocations/RSS, production workload or latency budget is
 measured. Existing broad throughput rows remain open.
+
+## Final platform qualification completed
+
+[Run 47899391401](https://github.com/rollingstorms/groggy/actions/runs/47899391401)
+passes all **21 required jobs / 19 wheels / 505 production-source comparisons**.
+[Verified CI receipt](../benchmarks/builder-literal-exports-ci-qualification-2026-12-07.json).
+Workflow head **5c2d4501** has the same production bytes as final source
+**4111291d**. Fresh native gates and source rebuilding passed; publish was skipped.
+The full maintained Python/docs suite runs on Linux CPython 3.12; other wheels
+run scoped ownership/application checks, including the final macOS Intel Python
+3.8 wheel. This result qualifies the combined source, not just the earlier
+grouped/strategy implementation.
+
+All implementation, tests, receipts and responsibility-review notes are committed.
+No tag, release publication or main merge. Fixed facade inventory **8/9 completed**;
+master remains **218 checked / 50 open / 268 total**, with no added rows. The
+remaining decorator question is recorded in `builder-compiled-contract-2026-12-07.md`.

@@ -123,6 +123,20 @@ certification of every library method.
   checkpoint or run history is introduced implicitly. Broader caching/execution,
   production performance and service requirements keep their existing rows.
 
-The final platform run must qualify the complete source. The unanswered decorator
+Final platform verification for the complete source is recorded below. The unanswered decorator
 contract remains the only question raised by this bounded facade slice; it is
 recorded in `builder-compiled-contract-2026-12-07.md`.
+
+## Final combined platform qualification
+
+- [x] Final combined source **4111291d**: all **21 required jobs / 19 wheels /
+  505 production-source comparisons** pass in
+  [run 47899391401](https://github.com/rollingstorms/groggy/actions/runs/47899391401).
+  Fresh native gates and source rebuilding passed; publication skipped.
+  [Verified receipt](../benchmarks/builder-literal-exports-ci-qualification-2026-12-07.json).
+
+Workflow head 5c2d4501 has identical production bytes. Full maintained Python/docs
+coverage is on Linux CPython 3.12; other wheels have scoped ownership/application
+checks. Later benchmark/review prose commits do not change the qualified runtime.
+The fixed inventory remains 8/9 facades, 218 checked / 50 open master rows.
+Compilation contract input and broader parent scope remain open. Unreleased.

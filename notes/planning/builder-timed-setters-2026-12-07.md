@@ -45,3 +45,10 @@ All Rust/FFI files and tracked build inputs match source 9973bcfc, so the comple
 reused with explicit source/log hashes, not described as freshly rerun for this
 Python-only follow-up. Platform CI must run fresh native gates on its own source.
 No release publication, tag or main merge. Broader parent rows remain open.
+
+The final combined source **4111291d**, including subsequent literal/export fixes,
+passes all 21 required jobs / 19 wheels / 505 production-source checks in
+[run 47899391401](https://github.com/rollingstorms/groggy/actions/runs/47899391401),
+including fresh native gates and source rebuilding.
+[Verified receipt](../benchmarks/builder-literal-exports-ci-qualification-2026-12-07.json).
+Publication skipped; the cancelled intermediate run is not used as qualification.

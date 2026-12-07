@@ -10,8 +10,10 @@ The concrete large-integer loss is repaired; no new master rows are added.
 Final source **4111291d** passes **5,078 packaged Python / 329 examples**, all
 **505 source / 63 packaged-file** comparisons and Python 3.8 grammar. Rust/FFI
 bytes match the completed **1,807-test / strict Clippy / serial recovery** gates;
-reuse is source/log verified. Final platform qualification is pending. Grouped
-public-call timing baselines retain exact wheel/helper identities and limits.
+reuse is source/log verified. [Final platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47899391401)
+passes all **21 required jobs / 19 wheels / 505 source comparisons**, including
+fresh native gates and source rebuilding; publication skipped. Grouped and
+literal-control baselines retain exact artifact identities and measured limits.
 
 Fixed facades: **8/9 completed**; master: **218 checked / 50 open**. Compilation
 contract input and broader parent scope remain open. Unreleased.
