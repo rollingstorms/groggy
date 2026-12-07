@@ -22,7 +22,7 @@
 - [x] All **504 production source / 63 packaged Python/stub files** match the
   pinned source; eleven changed Python/test/helper files parse as Python 3.8.
 - [x] Capability publication verifies **50 families / 105 exports / 268 rows**.
-- [ ] Opposite-order pinned-wheel timing controls and bounded interpretation.
+- [x] Opposite-order pinned-wheel timing controls and bounded interpretation.
 - [ ] Final platform matrix and verified CI receipt; publication remains skipped.
 
 Final production source: **60a546b1**. Native/FFI gates cover the final Rust
@@ -64,3 +64,38 @@ examples; its original local/wheel receipts are retained. Its platform run is
 [47812554016](https://github.com/rollingstorms/groggy/actions/runs/47812554016).
 This is historical evidence for that source, not the final pin follow-up.
 Final-source platform qualification is dispatched after this record is pushed.
+
+
+### Matched final timing controls
+
+[Final paired controls](../benchmarks/builder-convergence-final-performance-2026-12-07.json)
+retain old 3baaa08e, initial 65a93dbf and final 60a546b1 wheel identities, helper
+hashes and all raw samples. Both orders use the same native ordinary body, with
+optional fixed register compilation removed explicitly:
+
+| Nodes | Order | Fixed 4 ms | Converged 4 ms | Fixed 20 ms |
+| --- | --- | --- | --- | --- |
+| 100 | forward | 0.171 | 0.288 | 0.401 |
+| 1,000 | forward | 1.116 | 2.232 | 3.430 |
+| 10,000 | forward | 10.756 | 22.694 | 36.650 |
+| 100 | reverse | 0.170 | 0.276 | 0.399 |
+| 1,000 | reverse | 1.066 | 2.259 | 3.448 |
+| 10,000 | reverse | 10.766 | 22.774 | 36.923 |
+
+- Final/old **fixed-four-iteration** ratios span **0.960–1.013x** on these fixtures.
+- Final/initial **convergence** ratios span **0.956–1.022x**: removing the duplicate
+  scan establishes no consistent elapsed-time gain in these controls.
+- Actual convergence costs **1.62–2.12x** four fixed iterations. Stopping at four
+  takes **0.617–0.719x** twenty fixed iterations on this halving workload; fewer
+  iterations do not establish a universal acceleration.
+
+There are 294 measured samples / 882 timed calls, plus two warmups per case.
+The timer includes initialization, loop, transient attachments and Python profile
+conversion; fixture/plan setup and correctness/head assertions are outside it.
+Local builds/tests were stopped; the host was otherwise unisolated. Allocation,
+RSS, production workloads and confidence intervals are not measured. Initial
+controls remain separately retained; no universal regression bound is claimed.
+
+Final-source platform run:
+[47814514949](https://github.com/rollingstorms/groggy/actions/runs/47814514949),
+workflow head 890106f4, production-equivalent to 60a546b1. Verification is pending.
