@@ -371,3 +371,21 @@ def test_terminal_observable_loop_retains_criterion_through_actual_ir_optimizati
     handle = builder.build(atomic=False, optimize=optimize)
     graph.apply(handle, persist=True)
     assert graph.get_node_attr(0, "value") == 0.5
+
+
+@pytest.mark.parametrize("ordered", [False, True])
+def test_convergence_observes_real_message_block_in_place_updates(ordered):
+    graph = Graph()
+    graph.add_nodes(3)
+    builder = AlgorithmBuilder("converging message sweeps")
+    watched = builder.var("values", builder.init_nodes(8.0))
+    count = builder.var("count", builder.init_nodes(0))
+    with builder.iter.until_converged(watched, tol=0.5, max_iter=20):
+        with builder.message_pass(watched, ordered=ordered) as messages:
+            messages.apply(watched * 0.5)
+        count = builder.var("count", count + 1)
+    builder.attr.save("value", watched)
+    builder.attr.save("count", count)
+    graph.apply(builder.build(atomic=True))
+    assert [graph.get_node_attr(i, "value") for i in range(3)] == [0.5] * 3
+    assert [graph.get_node_attr(i, "count") for i in range(3)] == [4] * 3

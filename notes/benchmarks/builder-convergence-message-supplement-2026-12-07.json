@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-07",
+  "runtime": "60a546b1638de748d4da9a206e8151862cf6fc9d",
+  "production_source_tree_sha256": "31e90d76cd138ce71c83c22ff22c0f2d664b3d8372947982b964fbbdf9319ecc",
+  "command": "PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python -m pytest tests/test_builder_convergence.py -k real_message -q",
+  "passed": 2,
+  "deselected": 79,
+  "purpose": "Real synchronous/ordered native message sweeps mutate the watched binding in place; bounded convergence stops at four halvings and returns exact final values. Tests use the fresh in-tree maturin develop build of source 60a546b1.",
+  "python_38_grammar": "passed",
+  "test_file_sha256": "6f9a0213d84c183a4f62fab593146b9b3dd06bf1922db2f6bf846e17a52a491b",
+  "log_sha256": "9682dd22c7d91214c32a2b6254086ac3d5eaf4853292490058c3d7b3bbf8d930",
+  "boundary": "Supplemental cases added after final-wheel qualification and workflow head 890106f4. They are not counted in the 4,882 packaged tests or claimed as part of that CI run. Production bytes are unchanged."
+}

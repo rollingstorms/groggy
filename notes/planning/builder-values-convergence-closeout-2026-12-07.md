@@ -99,3 +99,14 @@ controls remain separately retained; no universal regression bound is claimed.
 Final-source platform run:
 [47814514949](https://github.com/rollingstorms/groggy/actions/runs/47814514949),
 workflow head 890106f4, production-equivalent to 60a546b1. Verification is pending.
+
+
+### Supplemental message-sweep integration
+
+Two additional [in-tree source-equivalent cases](../benchmarks/builder-convergence-message-supplement-2026-12-07.json)
+verify actual synchronous and ordered message blocks update the watched binding
+and stop after four halvings. These were added after final-wheel qualification
+and workflow head 890106f4: the 4,882 packaged tests and that platform run are not
+credited with these later cases. Production bytes remain identical to 60a546b1;
+the convergence file now contains 81 cases (79 in the qualified artifact suite,
+two supplemental). No additional runtime feature or checklist row is claimed.
