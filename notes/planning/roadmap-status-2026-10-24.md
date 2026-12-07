@@ -1,5 +1,17 @@
 # Groggy roadmap status — 2026-10-24
 
+## Grouped values and effective strategy — 2026-12-07
+
+[Two completed components](builder-groups-strategy-closeout-2026-12-07.md) bring the fixed frontend inventory to
+**8 of 9 complete**. Group transforms share native typed table reductions and
+produce composable node values; strategy selects subsequent native message
+visibility with explicit overrides. Final production source **9973bcfc** passes
+**1,807 native / 4,947 packaged Python / 327 examples**, strict Clippy, serial
+recovery and all **505 source / 63 packaged-file** comparisons. This source's
+platform matrix is pending. Compilation and wider parent scope remain open;
+**218 checked / 50 open** master rows, no added rows. Unreleased.
+
+
 ## Builder graph values and convergence — 2026-12-07
 
 [Two completed frontend components](builder-values-convergence-closeout-2026-12-07.md)
