@@ -3958,6 +3958,26 @@ impl BaseTable {
         }
     }
 
+    /// Broadcast a checked table aggregation back to each group's original rows.
+    /// Shares typed key equality and numeric/null rules with `group_by_agg`.
+    pub(crate) fn group_transform(
+        &self,
+        group_cols: &[&str],
+        column: &str,
+        operation: &str,
+    ) -> GraphResult<Vec<AttrValue>> {
+        self.apply_aggregation(&[], column, operation)?;
+        let groups = self.stable_groups(group_cols)?;
+        let mut output = vec![AttrValue::Null; self.nrows];
+        for (_, rows) in groups {
+            let aggregate = self.apply_aggregation(&rows, column, operation)?;
+            for row in rows {
+                output[row] = aggregate.clone();
+            }
+        }
+        Ok(output)
+    }
+
     /// Group by columns and apply aggregations
     pub fn group_by_agg(
         &self,

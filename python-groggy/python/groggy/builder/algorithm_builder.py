@@ -33,7 +33,7 @@ def _requires_statement_order(steps: List[Dict[str, Any]]) -> bool:
     # Captures pin values at their statement, and typed graph outputs are
     # observable without numeric consumers. Keep them in the submitted program
     # until the optimizer represents capture effects and graph-valued liveness.
-    if any(step.get("type") in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit"} for step in steps):
+    if any(step.get("type") in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit", "attr.group_transform"} for step in steps):
         return True
     saw_effect = False
     for step in steps:

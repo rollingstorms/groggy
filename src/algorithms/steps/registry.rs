@@ -227,6 +227,7 @@ fn clip_bound(params: &AlgorithmParams, primary: &str, alias: &str, default: f64
 /// Register the core steps that ship with the engine.
 pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
     super::typed_values::register(registry)?;
+    super::grouped_values::register(registry)?;
     super::neighbor_ids::register(registry)?;
     super::component_labels::register(registry)?;
     super::pathfinding::register_mask_shortest_paths(registry)?;

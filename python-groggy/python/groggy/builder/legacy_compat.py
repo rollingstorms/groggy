@@ -941,6 +941,13 @@ class BuiltAlgorithm(AlgorithmHandle):
                 },
             }
 
+        if step_type == "attr.group_transform":
+            return {"id": step_type, "params": {
+                "labels": self._resolve_operand(step["labels"], alias_map),
+                "values": self._resolve_operand(step["values"], alias_map),
+                "output": step["output"], "operation": step["operation"],
+            }}
+
         if step_type in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit"}:
             params = {key: value for key, value in step.items()
                       if key not in {"type", "stage_id", "stage_label"}}

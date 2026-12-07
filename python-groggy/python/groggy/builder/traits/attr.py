@@ -113,21 +113,66 @@ class AttrOps:
             {"type": "attach_edge_attr", "input": values.name, "attr_name": name}
         )
 
-    def groupby(self, labels: VarHandle):
+    def groupby(self, labels: VarHandle) -> "GroupByHandle":
+        """Pin scalar node labels for per-node group aggregates.
+
+        Aggregates broadcast back to the value handle's node IDs. For a compact
+        one-row-per-group table, use the table grouping API instead.
         """
-        Group nodes by labels (future feature).
+        self.builder._require_standalone_operation("groupby()")
+        if not isinstance(labels, VarHandle) or labels.builder is not self.builder:
+            raise ValueError("labels must be a handle owned by this builder")
+        pin = self.builder._new_var("group_labels")
+        self.builder.steps.append(
+            {"type": "alias", "source": labels.name, "target": pin.name}
+        )
+        return GroupByHandle(self.builder, pin.name)
 
-        Args:
-            labels: Grouping labels
 
-        Returns:
-            GroupBy handle for aggregation operations
+class GroupByHandle:
+    """Immutable label binding; reductions return node-aligned VarHandles.
 
-        Example:
-            >>> # Group by community, compute avg degree per community
-            >>> communities = builder.attr.load("community")
-            >>> degrees = builder.graph.degree()
-            >>> avg_deg = builder.attr.groupby(communities).mean(degrees)
-        """
-        # This is a placeholder for future table-like operations
-        raise NotImplementedError("groupby() not yet implemented")
+    Labels and values must have exactly matching unique node IDs in the working
+    selection. Keys are typed scalar/null values. Numeric reductions skip null
+    and nonnumeric cells, matching table aggregates; count includes all rows.
+    """
+
+    def __init__(self, builder: "AlgorithmBuilder", labels: str):
+        self._builder = builder
+        self._labels = labels
+
+    def _aggregate(self, operation: str, values: VarHandle) -> VarHandle:
+        self._builder._require_standalone_operation("group aggregation")
+        if not isinstance(values, VarHandle) or values.builder is not self._builder:
+            raise ValueError("values must be a handle owned by this builder")
+        result = self._builder._new_var("group_" + operation)
+        self._builder.steps.append(
+            {
+                "type": "attr.group_transform",
+                "labels": self._labels,
+                "values": values.name,
+                "output": result.name,
+                "operation": operation,
+            }
+        )
+        return result
+
+    def sum(self, values: VarHandle) -> VarHandle:
+        """Broadcast each group's checked numeric sum (null if no numbers)."""
+        return self._aggregate("sum", values)
+
+    def mean(self, values: VarHandle) -> VarHandle:
+        """Broadcast each group's f64 numeric mean (null if no numbers)."""
+        return self._aggregate("mean", values)
+
+    def min(self, values: VarHandle) -> VarHandle:
+        """Broadcast each group's numeric minimum, preserving integer precision."""
+        return self._aggregate("min", values)
+
+    def max(self, values: VarHandle) -> VarHandle:
+        """Broadcast each group's numeric maximum, preserving integer precision."""
+        return self._aggregate("max", values)
+
+    def count(self, values: VarHandle) -> VarHandle:
+        """Broadcast each group's row count, including null/nonnumeric cells."""
+        return self._aggregate("count", values)

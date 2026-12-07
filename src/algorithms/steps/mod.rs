@@ -24,6 +24,7 @@ mod expression;
 mod filtering;
 mod flow;
 mod fused;
+mod grouped_values;
 mod init;
 mod loop_step;
 mod neighbor_ids;

@@ -44,7 +44,7 @@ from groggy.builder.algorithm_builder import (
 )
 from groggy.builder.decorators import algorithm, compiled, traced
 from groggy.builder.graph_value import GraphValueHandle
-from groggy.builder.traits.attr import AttrOps
+from groggy.builder.traits.attr import AttrOps, GroupByHandle
 from groggy.builder.traits.core import CoreOps
 from groggy.builder.traits.graph import GraphOps
 from groggy.builder.traits.iter import IterOps
@@ -63,6 +63,7 @@ __all__ = [
     "CoreOps",
     "GraphOps",
     "AttrOps",
+    "GroupByHandle",
     "IterOps",
     "BuiltAlgorithm",
     "BuiltSampler",
