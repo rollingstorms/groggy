@@ -1,0 +1,411 @@
+{
+  "date": "2026-12-07",
+  "runtime": "9973bcfcf7e741fe8ef0d97322dd77deb5f6a8d5",
+  "production_source_tree_sha256": "b634fce242ed41c3d6027ec026c28ed43fe1b4e8d462ebd87a612790759e4a0a",
+  "helper": "benches/builder_group_transform_controls.py",
+  "helper_sha256": "5da2ab9d4488aaf54ddab6b8b3b02c6b9a797ceb2a7dfb3ce4390ba3678e003b",
+  "wheel_sha256": "2f316e6e85bf948a9f9173080dd461931d8b3d0f9193dee67777f535db579313",
+  "runs": {
+    "forward": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "2f316e6e85bf948a9f9173080dd461931d8b3d0f9193dee67777f535db579313",
+      "package": "groggy/__init__.py",
+      "order": "forward",
+      "cases": [
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            3700583,
+            2294500
+          ],
+          "samples_ns_per_call": [
+            2155584,
+            2263583,
+            2207292,
+            2562958,
+            2573542,
+            2698042,
+            2606583
+          ],
+          "median_ns_per_call": 2562958
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            3186500,
+            3262875
+          ],
+          "samples_ns_per_call": [
+            2759458,
+            2735375,
+            3024917,
+            2877208,
+            2842500,
+            2753750,
+            2924667
+          ],
+          "median_ns_per_call": 2842500
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 1000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            3571833,
+            3122583
+          ],
+          "samples_ns_per_call": [
+            3142166,
+            3096000,
+            3092625,
+            3413500,
+            3219417,
+            3076084,
+            3370625
+          ],
+          "median_ns_per_call": 3142166
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            24759458,
+            27884666
+          ],
+          "samples_ns_per_call": [
+            28062333,
+            23262667,
+            23254083,
+            27724583,
+            23056625,
+            22395584,
+            22480625
+          ],
+          "median_ns_per_call": 23254083
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            29344375,
+            23262833
+          ],
+          "samples_ns_per_call": [
+            28889833,
+            22254750,
+            22842750,
+            23463541,
+            25622250,
+            27869417,
+            23024333
+          ],
+          "median_ns_per_call": 23463541
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 10000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            34852917,
+            38646875
+          ],
+          "samples_ns_per_call": [
+            32016542,
+            39212875,
+            32456792,
+            35533667,
+            36075750,
+            35320625,
+            36317208
+          ],
+          "median_ns_per_call": 35533667
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            380654500,
+            353671167
+          ],
+          "samples_ns_per_call": [
+            361975834,
+            363103166,
+            353056916,
+            342407209,
+            339860875,
+            344643000,
+            374957625
+          ],
+          "median_ns_per_call": 353056916
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            419985250,
+            379520750
+          ],
+          "samples_ns_per_call": [
+            373954083,
+            366523250,
+            545890333,
+            445688709,
+            397077375,
+            381666917,
+            365281417
+          ],
+          "median_ns_per_call": 381666917
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 100000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            539590083,
+            499943542
+          ],
+          "samples_ns_per_call": [
+            478720750,
+            488802166,
+            486047167,
+            481254125,
+            508345791,
+            482797625,
+            484264250
+          ],
+          "median_ns_per_call": 484264250
+        }
+      ],
+      "boundary": "Five native group transforms per public call, transient attachments and Python profile conversion included. Fixture, plan and independent arithmetic references/assertions excluded. Two warmups and seven measured samples per case; one call/sample. Partitions recomputed for each aggregate. No prior working facade baseline, relative speedup, allocation/RSS, production latency budget or universal scaling claim. Unisolated local host; builds/tests stopped before measurement."
+    },
+    "reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "2f316e6e85bf948a9f9173080dd461931d8b3d0f9193dee67777f535db579313",
+      "package": "groggy/__init__.py",
+      "order": "reverse",
+      "cases": [
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 100000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            492357875,
+            508202875
+          ],
+          "samples_ns_per_call": [
+            499080916,
+            496386250,
+            490806083,
+            495591792,
+            497448750,
+            509899875,
+            505758000
+          ],
+          "median_ns_per_call": 497448750
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            419704458,
+            351392875
+          ],
+          "samples_ns_per_call": [
+            380626167,
+            377682583,
+            363086542,
+            362506667,
+            373590208,
+            356253084,
+            356756791
+          ],
+          "median_ns_per_call": 363086542
+        },
+        {
+          "nodes": 100000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            419770334,
+            374491750
+          ],
+          "samples_ns_per_call": [
+            354376875,
+            359758958,
+            336249958,
+            326214375,
+            338970042,
+            365350916,
+            351150834
+          ],
+          "median_ns_per_call": 351150834
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 10000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            106163375,
+            31703625
+          ],
+          "samples_ns_per_call": [
+            35111250,
+            38558916,
+            35256625,
+            32908625,
+            36838125,
+            31383000,
+            37685125
+          ],
+          "median_ns_per_call": 35256625
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            24793500,
+            24014917
+          ],
+          "samples_ns_per_call": [
+            27367333,
+            22564834,
+            24309041,
+            27894750,
+            22687917,
+            22973875,
+            28315958
+          ],
+          "median_ns_per_call": 24309041
+        },
+        {
+          "nodes": 10000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            24399292,
+            23376000
+          ],
+          "samples_ns_per_call": [
+            26928042,
+            21866458,
+            22761792,
+            26780292,
+            27941416,
+            24255417,
+            22233125
+          ],
+          "median_ns_per_call": 24255417
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 1000,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            7890875,
+            3811084
+          ],
+          "samples_ns_per_call": [
+            3739083,
+            3841750,
+            3762166,
+            3730166,
+            3707708,
+            3712750,
+            3733917
+          ],
+          "median_ns_per_call": 3733917
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 100,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            2819000,
+            2413375
+          ],
+          "samples_ns_per_call": [
+            2329584,
+            2284333,
+            2302583,
+            2321166,
+            2296500,
+            2281000,
+            2308667
+          ],
+          "median_ns_per_call": 2302583
+        },
+        {
+          "nodes": 1000,
+          "edges": 0,
+          "groups": 1,
+          "aggregates": 5,
+          "calls_per_sample": 1,
+          "warmups_ns_per_call": [
+            2389666,
+            2147417
+          ],
+          "samples_ns_per_call": [
+            2152458,
+            2131416,
+            2145291,
+            2429750,
+            2806625,
+            2630916,
+            2768167
+          ],
+          "median_ns_per_call": 2429750
+        }
+      ],
+      "boundary": "Five native group transforms per public call, transient attachments and Python profile conversion included. Fixture, plan and independent arithmetic references/assertions excluded. Two warmups and seven measured samples per case; one call/sample. Partitions recomputed for each aggregate. No prior working facade baseline, relative speedup, allocation/RSS, production latency budget or universal scaling claim. Unisolated local host; builds/tests stopped before measurement."
+    }
+  },
+  "measured_samples": 126,
+  "timed_calls": 126,
+  "warmup_calls": 36,
+  "boundary": "Five native group transforms per public call, transient attachments and Python profile conversion included. Fixture, plan and independent arithmetic references/assertions excluded. Two warmups and seven measured samples per case; one call/sample. Partitions recomputed for each aggregate. No prior working facade baseline, relative speedup, allocation/RSS, production latency budget or universal scaling claim. Unisolated local host; builds/tests stopped before measurement.",
+  "host": "Local macOS arm64; sequential forward and reverse orders after local gates stopped; unisolated host. Both are same-source baselines, not before/after optimization controls."
+}

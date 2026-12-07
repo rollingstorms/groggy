@@ -49,6 +49,28 @@ Master inventory remains **218 checked / 50 open / 268 total**: 41 release rows
 and nine deferred. Component completion is recorded here and in the facade
 inventory, without implying that all overlapping parent requirements are done.
 
-A grouped public-call timing baseline is being measured separately; no speedup,
-allocation/RSS, production latency or universal scaling guarantee is established
-by these correctness gates. Partitions are recomputed per aggregate.
+## Grouped public-call baseline
+
+[Raw paired-order baseline](../benchmarks/builder-group-transform-baseline-2026-12-07.json)
+retains the exact 9973bcfc wheel and helper hashes, 126 measured samples/calls and
+36 warmup calls. Each timed call performs all five aggregates, explicit transient
+attachments and Python profile conversion. Fixture/plan construction, independent
+arithmetic references and output/head assertions are outside the timer. Builds
+and tests were stopped; the local host was otherwise unisolated.
+
+| Nodes | Groups | Forward median ms | Reverse median ms |
+| --- | --- | --- | --- |
+| 1,000 | 1 | 2.563 | 2.430 |
+| 1,000 | 100 | 2.842 | 2.303 |
+| 1,000 | 1,000 | 3.142 | 3.734 |
+| 10,000 | 1 | 23.254 | 24.255 |
+| 10,000 | 100 | 23.464 | 24.309 |
+| 10,000 | 10,000 | 35.534 | 35.257 |
+| 100,000 | 1 | 353.057 | 351.151 |
+| 100,000 | 100 | 381.667 | 363.087 |
+| 100,000 | 100,000 | 484.264 | 497.449 |
+
+These are same-source baselines; the old facade had no working operation to
+compare. There is no speedup, allocation/RSS, production latency or universal
+scaling claim. Partitions are recomputed per aggregate. A15 production budgets
+and broad numerical throughput requirements remain in their existing rows.
