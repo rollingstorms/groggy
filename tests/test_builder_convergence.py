@@ -352,3 +352,22 @@ def test_failed_recording_context_discards_its_body_and_restores_bindings():
     graph.apply(builder.build(atomic=True))
     assert graph.get_node_attr(0, "escaped") is None
     assert graph.get_node_attr(0, "kept") == 1
+
+
+@pytest.mark.parametrize("optimize", [False, True])
+def test_terminal_observable_loop_retains_criterion_through_actual_ir_optimization(
+    optimize,
+):
+    from groggy.builder.algorithm_builder import _requires_statement_order
+
+    graph = Graph()
+    graph.add_node()
+    builder = AlgorithmBuilder("terminal convergence")
+    watched = builder.init_nodes(8.0)
+    with builder.iter.until_converged(watched, tol=0.5, max_iter=20):
+        watched = builder.var("watch", watched * 0.5)
+        builder.attr.save("value", watched)
+    assert not _requires_statement_order(builder.steps)
+    handle = builder.build(atomic=False, optimize=optimize)
+    graph.apply(handle, persist=True)
+    assert graph.get_node_attr(0, "value") == 0.5

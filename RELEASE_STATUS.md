@@ -6,14 +6,15 @@
 add immutable mask-selected graph values and actual bounded ordinary-loop
 convergence, with explicit capture policy, exact identity/numeric boundaries and
 failure-safe recording. The facade inventory is now **6 of 9 complete**. Final
-source **65a93dbf** passes **1,803 Rust / 4,880 packaged Python / 325 examples**,
+source **60a546b1** passes **1,804 Rust / 4,882 packaged Python / 325 examples**,
 strict Clippy, serial recovery and all **504 source / 63 packaged-file** checks.
-Platform qualification and timing controls are pending for this source. The fixed
+Validated iteration pins remove a redundant scan while preserving checks. Final
+platform qualification and paired timing controls are pending for this source. The fixed
 master inventory remains **218 checked / 50 open**; wider parent scope is explicit
 in the closeout. Package remains unreleased.
 
 
-Updated 2026-12-06. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
+Updated 2026-12-07. **Expanded 0.6.0 scope in progress; earlier candidate qualified. Unreleased.**
 
 ## Expanded release target — 2026-11-15
 

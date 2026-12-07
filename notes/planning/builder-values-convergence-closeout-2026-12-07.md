@@ -10,10 +10,14 @@
   nested memory/durable execution and hard limits. Commit 9d1ec90f.
 - [x] Independent exact Fraction references and draft recording/error guards,
   including invalid enormous tolerances. Commit 65a93dbf.
-- [x] Full native suite: **1,803 passed / 0 failed / 53 established ignored**,
+- [x] Reuse validated immutable watched pins between iterations, preserving
+  copy-on-write isolation and all checks. Commit 60a546b1.
+- [x] Terminal observable-loop optimization regressions retain criteria through
+  the actual numeric IR optimization route; final convergence suite has 79 cases.
+- [x] Full native suite: **1,804 passed / 0 failed / 53 established ignored**,
   259 suite results including ten passing doctests; strict all-target Clippy,
   root formatting and separate serial checkpoint-process recovery pass.
-- [x] Exact final-wheel maintained suite: **4,880 passed / 1 skipped / 23
+- [x] Exact final-wheel maintained suite: **4,882 passed / 1 skipped / 23
   established warnings**, plus **325 executable documentation examples**.
 - [x] All **504 production source / 63 packaged Python/stub files** match the
   pinned source; eleven changed Python/test/helper files parse as Python 3.8.
@@ -21,10 +25,10 @@
 - [ ] Opposite-order pinned-wheel timing controls and bounded interpretation.
 - [ ] Final platform matrix and verified CI receipt; publication remains skipped.
 
-Final production source: **65a93dbf**. Native/FFI gates cover the final Rust
+Final production source: **60a546b1**. Native/FFI gates cover the final Rust
 bytes; Python recording guards were added before final-wheel packaging. The
-[local receipt](../benchmarks/builder-mask-convergence-local-qualification-2026-12-07.json)
-and [wheel receipt](../benchmarks/builder-mask-convergence-wheel-qualification-2026-12-07.json)
+[local receipt](../benchmarks/builder-pin-final-local-qualification-2026-12-07.json)
+and [wheel receipt](../benchmarks/builder-pin-final-wheel-qualification-2026-12-07.json)
 retain exact sources, input/log/artifact hashes and tested boundaries. Historical
 matrices qualify their own sources. No tag, main merge or release publication.
 
@@ -53,3 +57,10 @@ a complete typed grouped workflow next; do not restart a general topology audit.
 Timing controls and platform results are recorded below when verified. Local
 correctness gates alone establish neither production latency/memory budgets nor
 a universal regression bound. A15 workload targets remain open.
+
+
+Initial source 65a93dbf separately passed 1,803 native / 4,880 Python / 325
+examples; its original local/wheel receipts are retained. Its platform run is
+[47812554016](https://github.com/rollingstorms/groggy/actions/runs/47812554016).
+This is historical evidence for that source, not the final pin follow-up.
+Final-source platform qualification is dispatched after this record is pushed.
