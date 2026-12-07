@@ -1,5 +1,18 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Timed bulk setters and faithful loop effects — 2026-12-07
+
+[Completed follow-up](builder-timed-setters-2026-12-07.md) exposes explicit
+clocks on node/edge bulk builder setters and keeps graph attachments on canonical
+native execution; register binding stores are not substituted for publication.
+Final source **dbae6733** passes **4,998 packaged Python / 328 examples**, all
+**505 source / 63 packaged-file** comparisons and Python 3.8 grammar. Its Rust/FFI
+bytes exactly match the completed **1,807-test / strict Clippy / serial recovery**
+gates, recorded explicitly as native gate reuse. Platform qualification for this
+follow-up is pending. Facades remain **8/9 complete**, master **218 checked /
+50 open**; no rows added. Unreleased.
+
+
 ## Grouped values and effective strategy — 2026-12-07
 
 [Two completed components](builder-groups-strategy-closeout-2026-12-07.md) bring the fixed frontend inventory to

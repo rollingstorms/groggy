@@ -30,3 +30,18 @@ clock/last-write rules, ordinary loop stores with exact wide integers, durable
 history reconstruction, and late failure rollback. Full final-source packaged
 gates and qualification will be recorded separately. The compilation-decorator
 contract question is independent and remains unanswered at this point.
+
+## Source-specific qualification
+
+Source **dbae6733** passes **4,998 packaged maintained Python cases /
+328 executable documentation examples**, one skip and 52 visible existing
+validation diagnostics. All 505 production files and 63 packaged Python/stub
+files match pinned bytes; eleven changed Python files accept Python 3.8 grammar.
+[Local receipt](../benchmarks/builder-timed-setters-local-qualification-2026-12-07.json),
+[wheel receipt](../benchmarks/builder-timed-setters-wheel-qualification-2026-12-07.json).
+
+All Rust/FFI files and tracked build inputs match source 9973bcfc, so the completed
+1,807-test, strict all-target Clippy, root-format and serial checkpoint gates are
+reused with explicit source/log hashes, not described as freshly rerun for this
+Python-only follow-up. Platform CI must run fresh native gates on its own source.
+No release publication, tag or main merge. Broader parent rows remain open.
