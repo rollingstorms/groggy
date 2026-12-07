@@ -1,6 +1,8 @@
 //! Checked selected path primitives sharing one staged-weight topology/kernel.
+#[cfg(test)]
+use super::core::StepValue;
 use super::{
-    core::{AtomicStepEffect, Step, StepMetadata, StepRegistry, StepScope, StepValue},
+    core::{AtomicStepEffect, Step, StepMetadata, StepRegistry, StepScope},
     read_scope::{sealed, ReadStep, ReadStepScope},
 };
 use crate::{
@@ -353,39 +355,10 @@ impl sealed::Sealed for MaskShortestPathsStep {}
 impl ReadStep for MaskShortestPathsStep {
     fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         check(ctx)?;
-        let mut sources = Vec::new();
-        let mut select = |node, value: &AlgorithmParamValue| -> Result<()> {
-            check(ctx)?;
-            if !scope.has_node(node) {
-                bail!("Source mask node {node} is outside active selection");
-            }
-            let selected = match value {
-                AlgorithmParamValue::Int(0) => false,
-                AlgorithmParamValue::Int(1) => true,
-                AlgorithmParamValue::Float(value) if *value == 0.0 => false,
-                AlgorithmParamValue::Float(value) if *value == 1.0 => true,
-                _ => bail!("Source mask requires numeric 0/1 values"),
-            };
-            if selected {
-                sources.push(node);
-            }
-            Ok(())
-        };
-        match scope.variables().value(&self.sources) {
-            Some(StepValue::NodeMap(map)) => {
-                for (&node, value) in map {
-                    select(node, value)?;
-                }
-            }
-            Some(StepValue::NodeColumn(column)) => {
-                for (node, value) in column.iter() {
-                    select(node, value)?;
-                }
-            }
-            _ => bail!("Source mask must be a node map or column"),
-        }
-        sources.sort_unstable();
-        sources.dedup();
+        let sources =
+            super::read_scope::node_mask_ids(ctx, scope.variables(), &self.sources, |node| {
+                scope.has_node(node)
+            })?;
         let result = if let Some(name) = &self.weights {
             let weights = scope.variables().edge_map(name)?;
             let number = |value: &AlgorithmParamValue| -> Result<f64> {

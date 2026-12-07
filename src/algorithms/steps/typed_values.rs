@@ -13,6 +13,8 @@ use anyhow::{anyhow, bail, Result};
 use std::sync::Arc;
 
 enum Operation {
+    Capture,
+    SelectMask(String),
     FromSnapshot,
     SelectNodes(Vec<usize>),
     SelectEdges(Vec<usize>),
@@ -192,6 +194,8 @@ fn columns(spec: &StepSpec) -> Result<Vec<String>> {
 
 pub(super) fn register(registry: &StepRegistry) -> Result<()> {
     for &id in &[
+        "graph.capture",
+        "graph.select_mask",
         "graph.from_snapshot",
         "graph.select_nodes",
         "graph.select_edges",
@@ -215,16 +219,22 @@ pub(super) fn register(registry: &StepRegistry) -> Result<()> {
                 let target = if emit { "name" } else { "output" };
                 let extra = match id {
                     "graph.select_nodes" | "graph.select_edges" => Some("ids"),
+                    "graph.select_mask" => Some("mask"),
                     "table.select_rows" => Some("rows"),
                     "table.select_columns" => Some("columns"),
                     _ => None,
                 };
                 for (key, _) in spec.params.iter() {
-                    if key != "source" && key != target && Some(key.as_str()) != extra {
+                    if (key != "source" || id == "graph.capture")
+                        && key != target
+                        && Some(key.as_str()) != extra
+                    {
                         bail!("{id} does not support parameter '{key}'");
                     }
                 }
                 let operation = match id {
+                    "graph.capture" => Operation::Capture,
+                    "graph.select_mask" => Operation::SelectMask(text(spec, "mask")?),
                     "graph.from_snapshot" => Operation::FromSnapshot,
                     "graph.select_nodes" => Operation::SelectNodes(ids(spec, "ids")?),
                     "graph.select_edges" => Operation::SelectEdges(ids(spec, "ids")?),
@@ -239,7 +249,11 @@ pub(super) fn register(registry: &StepRegistry) -> Result<()> {
                 };
                 Ok(Box::new(TypedReadStep {
                     id,
-                    source: text(spec, "source")?,
+                    source: if id == "graph.capture" {
+                        String::new()
+                    } else {
+                        text(spec, "source")?
+                    },
                     output: text(spec, target)?,
                     operation,
                 }))
@@ -255,6 +269,15 @@ impl ReadStep for TypedReadStep {
         check_cancelled(ctx)?;
         let vars = scope.variables();
         let value = match &self.operation {
+            Operation::Capture => StepValue::GraphView(scope.pin_selection()?),
+            Operation::SelectMask(mask) => {
+                let view = vars.graph_view(&self.source)?;
+                let ids = super::read_scope::node_mask_ids(ctx, vars, mask, |node| {
+                    view.nodes().contains(&node)
+                })?;
+                StepValue::GraphView(view.select_nodes(&ids)?)
+            }
+
             Operation::FromSnapshot => StepValue::GraphView(GraphView::all(
                 vars.snapshot(&self.source)?.read_state().clone(),
             )),

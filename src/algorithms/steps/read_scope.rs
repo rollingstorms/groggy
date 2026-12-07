@@ -667,6 +667,16 @@ impl<'a> ReadStepScope<'a> {
             Source::Detached { current, .. } => current.edge_attr(id, name),
         }
     }
+    /// Freeze the invocation selection, excluding unpublished writes. A fixed
+    /// child already carries its explicit pin; this never expands to the owner.
+    pub(crate) fn pin_selection(&self) -> Result<GraphView> {
+        self.validate_selected_read()?;
+        Ok(match &self.source {
+            Source::Memory(s) => s.pin_view()?,
+            Source::Detached { current, .. } => (*current).clone(),
+        })
+    }
+
     pub(crate) fn capture(&self, ctx: &mut Context) -> Result<GraphView> {
         let batch = ctx
             .property_batch
@@ -963,6 +973,57 @@ fn prepare_endpoints(
         bail!("endpoint revision cancelled");
     }
     Ok(prepared)
+}
+
+/// Numeric 0/1 masks are keyed by actual IDs. Validate even excluded keys before
+/// selecting; absence excludes a node, and sorted IDs make both consumers stable.
+pub(super) fn node_mask_ids(
+    ctx: &Context,
+    variables: &StepVariables,
+    source: &str,
+    contains: impl Fn(usize) -> bool,
+) -> Result<Vec<usize>> {
+    use super::core::StepValue;
+    use crate::algorithms::AlgorithmParamValue as V;
+    let mut nodes = Vec::new();
+    let mut select = |node, value: &V| -> Result<()> {
+        if ctx.is_cancelled() {
+            bail!("Source mask cancelled");
+        }
+        if !contains(node) {
+            bail!("Source mask node {node} is outside active selection");
+        }
+        let selected = match value {
+            V::Int(0) => false,
+            V::Int(1) => true,
+            V::Float(value) if *value == 0.0 => false,
+            V::Float(value) if *value == 1.0 => true,
+            _ => bail!("Source mask requires numeric 0/1 values"),
+        };
+        if selected {
+            nodes.push(node);
+        }
+        Ok(())
+    };
+    match variables.value(source) {
+        Some(StepValue::NodeMap(map)) => {
+            for (&node, value) in map {
+                select(node, value)?;
+            }
+        }
+        Some(StepValue::NodeColumn(column)) => {
+            let mut seen = HashSet::with_capacity(column.nodes().len());
+            for (node, value) in column.iter() {
+                if !seen.insert(node) {
+                    bail!("Source mask column contains duplicate node {node}");
+                }
+                select(node, value)?;
+            }
+        }
+        _ => bail!("Source mask must be a node map or column"),
+    }
+    nodes.sort_unstable();
+    Ok(nodes)
 }
 
 #[cfg(test)]

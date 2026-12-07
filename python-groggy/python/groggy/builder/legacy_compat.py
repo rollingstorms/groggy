@@ -24,6 +24,15 @@ def _has_histogram_output(rows: List[Dict[str, Any]]) -> bool:
     )
 
 
+def _has_graph_output(rows: List[Dict[str, Any]]) -> bool:
+    """Graph emissions are observable outputs, including inside native loops."""
+    return any(
+        row.get("type") == "graph.emit"
+        or (isinstance(row.get("body"), list) and _has_graph_output(row["body"]))
+        for row in rows
+    )
+
+
 def _has_property_attachment(rows: List[Dict[str, Any]]) -> bool:
     """Recognize property outputs nested in loops and per-selector bodies."""
     return any(
@@ -929,6 +938,14 @@ class BuiltAlgorithm(AlgorithmHandle):
                 },
             }
 
+        if step_type in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit"}:
+            params = {key: value for key, value in step.items()
+                      if key not in {"type", "stage_id", "stage_label"}}
+            for key in ("source", "mask"):
+                if key in params:
+                    params[key] = self._resolve_operand(params[key], alias_map)
+            return {"id": step_type, "params": params}
+
         raise ValueError(f"Unsupported builder step type: {step_type}")
 
     def _validate(self) -> Tuple[List[str], List[str]]:
@@ -1057,7 +1074,7 @@ class BuiltAlgorithm(AlgorithmHandle):
 
         # Check if anything is attached
         has_attach = _has_property_attachment(self._steps)
-        if not has_attach and not _has_histogram_output(self._steps):
+        if not has_attach and not _has_histogram_output(self._steps) and not _has_graph_output(self._steps):
             warnings.append("Pipeline doesn't attach any output attributes")
 
         return errors, warnings

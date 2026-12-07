@@ -43,6 +43,7 @@ from groggy.builder.algorithm_builder import (
     builder,
 )
 from groggy.builder.decorators import algorithm, compiled, traced
+from groggy.builder.graph_value import GraphValueHandle
 from groggy.builder.traits.attr import AttrOps
 from groggy.builder.traits.core import CoreOps
 from groggy.builder.traits.graph import GraphOps
@@ -57,6 +58,7 @@ __all__ = [
     "SubgraphHandle",
     "SubgraphArrayHandle",
     "GraphHandle",
+    "GraphValueHandle",
     "LoopContext",
     "CoreOps",
     "GraphOps",

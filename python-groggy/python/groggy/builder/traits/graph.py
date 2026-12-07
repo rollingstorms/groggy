@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from groggy.builder.algorithm_builder import AlgorithmBuilder
+    from groggy.builder.graph_value import GraphValueHandle
 
 from groggy.builder.varhandle import VarHandle
 
@@ -259,24 +260,41 @@ class GraphOps:
         )
         return var
 
-    def subgraph(self, node_mask: VarHandle) -> VarHandle:
+    def capture(self, *, staged: bool = False) -> "GraphValueHandle":
+        """Pin the invocation selection as an immutable native graph value.
+
+        Default captures exclude unpublished changes. ``staged=True`` explicitly
+        includes pending changes and requires persistent atomic execution.
         """
-        Create induced subgraph from node mask (future feature).
+        from groggy.builder.graph_value import GraphValueHandle
 
-        Args:
-            node_mask: Binary mask (1.0 = include, 0.0 = exclude)
+        if not isinstance(staged, bool):
+            raise TypeError("staged must be boolean")
+        self.builder._require_standalone_operation("capture()")
+        var = self.builder._new_var("graph_capture")
+        self.builder.steps.append({"type": "graph.capture_staged" if staged else "graph.capture", "output": var.name})
+        return GraphValueHandle(var.name, self.builder)
 
-        Returns:
-            Handle to induced subgraph
+    def subgraph(self, node_mask: VarHandle, *, source: Optional["GraphValueHandle"] = None) -> "GraphValueHandle":
+        """Induce an immutable graph from a numeric 0/1 node mask.
 
-        Example:
-            >>> # Create subgraph of high-degree nodes
-            >>> degrees = builder.graph.degree()
-            >>> high_deg = degrees > 10.0
-            >>> sub = builder.graph.subgraph(high_deg)
+        Only selected source edges with both endpoints included survive. Missing
+        mask keys exclude nodes; all supplied keys must belong to the source,
+        even when their value is zero. The default source is an ordinary capture;
+        pass ``capture(staged=True)`` explicitly for pending values/topology.
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("subgraph() not yet implemented")
+        from groggy.builder.graph_value import GraphValueHandle
+
+        if not isinstance(node_mask, VarHandle) or node_mask.builder is not self.builder:
+            raise ValueError("node_mask must be a handle owned by this builder")
+        if source is not None and (not isinstance(source, GraphValueHandle) or source.builder is not self.builder):
+            raise ValueError("source must be a graph value owned by this builder")
+        self.builder._require_standalone_operation("subgraph()")
+        if source is None:
+            source = self.capture()
+        var = self.builder._new_var("subgraph")
+        self.builder.steps.append({"type": "graph.select_mask", "source": source.name, "mask": node_mask.name, "output": var.name})
+        return GraphValueHandle(var.name, self.builder)
 
     def connected_components(self, *, mode: str = "undirected") -> VarHandle:
         """Canonical component labels for every node in the selected graph.
