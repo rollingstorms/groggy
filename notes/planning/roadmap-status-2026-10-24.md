@@ -2,24 +2,28 @@
 
 ## Checked visualization priority slice — 2026-12-08
 
-[Completed component](checked-visualization-readers-2026-12-08.md) at **63f89e26**
+[Completed component](checked-visualization-readers-2026-12-08.md) at **4ad56edd**
 unifies native subgraph visualization with the shared immutable snapshot/layout
 adapter. Invalid captures reject rendering and server startup. Python node/edge
 accessors retain original IDs/properties and exact node-only/edge-endpoint scope;
 their temporary graph builders are retired. Layouts borrow immutable payloads,
 clones share identity, and circular start angles are honored.
 
-Final gates pass **1,832 native / 5,151 packaged Python / 333 executable examples**,
+Direct native table adapters also reject invalid IDs and dangling endpoints before
+output, preserving their table presentation and advisory policy. Structural checks
+borrow cells and reuse identity sets without property-payload copies.
+
+Final gates pass **1,836 native / 5,151 packaged Python / 333 executable examples**,
 strict Clippy, formatting and serial crash recovery, with **505 production sources /
 63 packaged files** matched. Matched native controls show allocation-free cloning
 and lower frozen-capture allocation volume; live capture has higher allocation-call
 counts and slightly higher timings/peak, retained explicitly in the receipt.
 No general performance guarantee follows.
 
-Fresh [platform run 48093764816](https://github.com/rollingstorms/groggy/actions/runs/48093764816)
-is queued/running for this source. Prior exporter run 47959305376 passed all 21 jobs /
-19 wheels / 505 source comparisons, including real optional-package calls; it does
-not qualify this new runtime. Remaining layout/transport/domain work stays under
+Fresh [platform run 48099762416](https://github.com/rollingstorms/groggy/actions/runs/48099762416)
+is queued/running for this source. Preceding visualization source 63f89e26 passed
+all 21 jobs / 19 wheels / 505 source comparisons in run 48093764816; that receipt
+does not qualify the native table follow-up. Remaining layout/transport/domain work stays under
 existing rows. Master remains **218 checked / 50 open**. Unreleased.
 
 ## Checked export priority slice — 2026-12-07

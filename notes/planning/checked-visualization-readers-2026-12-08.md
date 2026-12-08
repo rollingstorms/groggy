@@ -16,7 +16,7 @@ No new master row or implied completion of the broader reader/visualization pare
 - [x] Preserve node-only and edge-endpoint-only accessor scopes; release the GIL for owned projection.
 - [x] Finish final-source native, artifact/Python/docs and lint qualification.
 - [x] Record matched requested-allocation/timing controls.
-- [ ] Finish fresh platform qualification.
+- [x] Finish fresh platform qualification.
 
 ## Implementation
 
@@ -114,7 +114,10 @@ these controls.
 ## Platform status
 
 Fresh [manual qualification 48093764816](https://github.com/rollingstorms/groggy/actions/runs/48093764816)
-is queued/running for **63f89e26**. Publication is not requested. The prior exporter
+passes all **21 required jobs / 19 wheels / 505 source comparisons** for **63f89e26**.
+The [verified receipt](../benchmarks/visualization-readers-ci-qualification-2026-12-08.json)
+checks native gates, source rebuilding and skipped publication. It does not qualify
+the subsequent native table follow-up. The prior exporter
 source separately passed all 21 jobs / 19 wheels / 505 source comparisons in run
 47959305376; that receipt does not qualify this changed runtime.
 
@@ -139,10 +142,34 @@ invalid structural cell types and dangling bundle endpoints could render as vali
 - [x] Preserve advisory policy, native table windows, labels and valid loops/parallel edges.
 - [x] Reuse the node identity set; do not clone property payloads for validation.
 - [x] Add four external regressions, including invalid structural cells and direct rendering.
-- [ ] Record final-source full native/artifact/Python/docs/lint gates.
-- [ ] Record structural validation costs independently of vector payload width.
+- [x] Record final-source full native/artifact/Python/docs/lint gates.
+- [x] Record structural validation costs independently of vector payload width.
 - [ ] Finish platform qualification of the follow-up source.
 
 `GraphTable::validate()` retains its policy/report API. The rendering contract is
 `DataSource::validate(&table)`, called by output/server entry points. No additional
-master row or broader parent closeout. Final source and receipts follow the gates.
+master row or broader parent closeout.
+
+Follow-up source **4ad56edd** passes **1,836 native / 5,151 unpacked-wheel Python /
+333 executable documentation examples**, strict all-target Clippy, formatting and
+separate serial crash recovery. All **505 production sources / 63 packaged files**
+match pinned source/artifact bytes. There are no further Python source changes;
+the maintained regression/gate retain Python 3.8 grammar. Existing skips/warnings
+remain unchanged. [Local receipt](../benchmarks/native-table-visualization-local-qualification-2026-12-08.json),
+[wheel receipt](../benchmarks/native-table-visualization-wheel-qualification-2026-12-08.json).
+
+[Structural controls](../benchmarks/native-table-visualization-controls-2026-12-08.json)
+record two repeats, 120 measured calls and 48 warmups across 1k/10k-node tables,
+three source kinds and 0/256-wide node vector properties. For each fixed row count
+and kind, requested allocation calls/volume/peak match exactly across vector widths.
+At 10k rows, node/edge checks each request 294,980 bytes and bundle checks 589,960.
+Observed median spans are about 0.45–0.72 ms nodes, 0.47–0.63 ms edges and 1.17–2.02 ms
+bundles. The check scans structural IDs and allocates identity sets; it does not
+clone property payloads. Fixture/sample serialization is excluded; counter effects,
+allocator overhead/RSS, render/server/Python costs and production latency budgets
+are not certified. All known builds/tests finished before measurement; the host
+was otherwise unisolated. No historical speedup or constant-time claim.
+
+Fresh [manual qualification 48099762416](https://github.com/rollingstorms/groggy/actions/runs/48099762416)
+is queued/running for **4ad56edd**. Publication is not requested. The preceding
+63f89e26 platform receipt qualifies that earlier component only.

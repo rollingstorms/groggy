@@ -1,0 +1,54 @@
+{
+  "runtime": "4ad56edd8c22a44476e93b970e8f8bc07ee0a2bf",
+  "date": "2026-12-08",
+  "scope": "Direct native NodesTable/EdgesTable/GraphTable DataSource adapters validate strict structural IDs, identity uniqueness, column lengths and graph-bundle endpoint membership before output/server effects, preserving their table windows, presentation and advisory policy. Shared borrowed typed readers reuse node identity sets and do not clone property payloads. Includes the earlier checked visualization/source identity consolidation.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "d98761558cd72891814b8f4a341de4c841db0cdfa3eed55cdc1d40dea7f791e0",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1836,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 264,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 5151,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 333,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "No further Python source changes; maintained visualization regression/gate retain Python 3.8 grammar"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "d56535c19bcbf282b8fe4feb1d577b48c4f0cb4e2cde6fe861519e0742245fa6",
+    "qualification_receipt": "notes/benchmarks/native-table-visualization-wheel-qualification-2026-12-08.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests match source; ignored local dependency locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-table-viz-native.log": "7a2f25f0c50ada5d052abcbed641a23ebf3140d76621e2f02d199d4c7251bce9",
+    "/tmp/groggy-table-viz-serial.log": "378c68f5a9e21d7e6b390c263bd82397cd9151c35c94ff550edde0d100f28394",
+    "/tmp/groggy-table-viz-clippy.log": "59b80f44ec84b9b97d5182cbc330a914ba8375159174ffc7ec88ce06e1a8abc7",
+    "/tmp/groggy-table-viz-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-table-viz-develop.log": "d8945a257fe590895138d0cbb808096077178049cebd8c445f0c3da53f938816",
+    "/tmp/groggy-table-viz-wheel-build.log": "4b9cf8a5309b197e422042bc41e7990c9743208cb02397822064d0bc2781a3dd",
+    "/tmp/groggy-table-viz-wheel-gates.log": "5d677197002a11b10b5a5068c59d9b6a3f3024ed2fb633b8bd378a15934a0369"
+  },
+  "platform_boundary": "Requires fresh platform qualification; previous source matrices do not qualify changed runtime bytes. Unreleased.",
+  "performance_boundary": "Native structural-only validation controls compare empty and 256-wide vector payloads at fixed row counts, recording requested allocations and instrumented timing. Earlier source-63 capture/clone controls remain historical and separately scoped. No Python/render/server/RSS/production budget guarantee.",
+  "remaining_boundary": "Direct infallible DataSource consumers must validate before interpreting empty rows. Custom sources default to successful validation. Existing canonical layout fallbacks and the realtime GraphMeta direction-field omission remain explicit."
+}
