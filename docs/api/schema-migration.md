@@ -43,8 +43,10 @@ Rejected policy installations or batches preserve the journal and graph state.
 Retained immutable reads keep their original values. The current installed policy
 is global to the durable store: switching to an incompatible historical branch
 rejects until the caller explicitly installs a compatible policy. Historical
-reads remain possible. Branch-specific policy history, automatic migration
-planning and arbitrary storage-format upgrades remain separate open work.
+reads remain possible. For 0.6.0, this single installed policy is the accepted
+contract. Branch-specific schema policies are explicitly deferred beyond 0.6.0
+(roadmap 08.3 / workbook A07.1). Automatic migration planning and arbitrary
+storage-format upgrades remain separate open work.
 
 The regression workflow also covers a rejected mixed conversion, incompatible
 branch checkout, full backup and reopening both source and backup.

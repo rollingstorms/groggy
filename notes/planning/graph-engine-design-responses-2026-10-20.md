@@ -1348,3 +1348,13 @@ values. This records the implemented explicit-maintenance contract, not a new
 automatic interning policy. Whole typed deltas remain the representation; no byte
 diff or cross-column deduplication is inferred. Evidence and final closure belong
 to `value-change-semantics-exit-2026-12-08.md`.
+
+## A07.1 schema ownership and deferral — 2026-12-08
+
+The owner confirmed one installed graph-wide schema policy governing all working
+branches for 0.6.0 and explicitly requested retaining the deferred work in the
+roadmap. Branch-specific schema policies remain future work beyond 0.6.0.
+Explicit compatible policy/data/policy stages and readable historical states
+remain the contract; an incompatible working branch switch requires explicitly
+installing a compatible policy. This resolves the ownership question without
+closing the remaining 08.3 enforcement review or adding a checklist row.

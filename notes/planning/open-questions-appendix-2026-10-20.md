@@ -387,7 +387,7 @@ Roadmap: 8, 10, 14. Timing: BEFORE ONTOLOGY MIGRATION.
 
 Suggested: retain a global write policy initially; add branch schema identity only with a concrete need.
 
-Decision (2026-10-22): Tentative owner answer: “You could, I guess.” Global versus branch schema policy remains unresolved.
+Decision (2026-12-08): Confirmed owner answer: keep one installed graph-wide policy for 0.6.0. Branch-specific schema policies are explicitly deferred beyond 0.6.0 and retained as future work. Explicit compatible migration stages remain the write path; historical states remain readable. An incompatible working branch switch requires explicitly installing a compatible policy. This supersedes the tentative 2026-10-22 answer; remaining 08.3 implementation checks are not marked complete by this decision.
 
 ### A07.2 - When a migration cannot validate a whole graph, should it remain unpublished until complete, or use explicitly named intermediate compatible revisions?
 

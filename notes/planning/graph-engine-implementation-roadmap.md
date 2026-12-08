@@ -23,6 +23,14 @@ The current inventory is **219 checked / 49 open**, including **40 release-scope
 rows and nine deferred**. The full intended scope remains. Planning alone does
 not close a row. Earlier checkpoints below are historical.
 
+**Schema decision and deferral (2026-12-08, A07.1 / 08.3):** Keep one installed
+graph-wide schema policy governing all working branches for 0.6.0. Use explicit
+compatible migration stages and keep historical states readable. **Branch-specific
+schema policies are deferred beyond 0.6.0**, retained as future work rather than
+a release blocker. Switching to an incompatible branch still requires explicitly
+installing a compatible policy. Remaining 08.3 enforcement checks stay open; this
+decision alone does not complete the row.
+
 ## Earlier checkpoint — 2026-11-18 (historical)
 
 The [capability matrix](../../docs/api/capability-matrix.md) publishes 50 feature
