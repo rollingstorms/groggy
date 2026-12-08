@@ -445,3 +445,7 @@ harness = false
 [[bench]]
 name = "export_readers"
 harness = false
+
+[[bench]]
+name = "legacy_viz_readers"
+harness = false

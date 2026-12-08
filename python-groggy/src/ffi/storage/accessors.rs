@@ -1132,30 +1132,26 @@ impl PyNodesAccessor {
 
     /// Get viz accessor for visualization operations
     #[getter]
-    fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        // Create a subgraph from the constrained nodes for visualization
-        let mut viz_graph = groggy::api::graph::Graph::new_manual();
-
-        // Get the constrained node IDs or all nodes if no constraint
-        let node_ids = if let Some(ref constrained) = self.constrained_nodes {
-            constrained.clone()
-        } else {
-            self.graph.borrow().node_ids()
-        };
-
-        // Add nodes to the viz graph (basic implementation for now)
-        for _node_id in &node_ids {
-            let _new_node_id = viz_graph.add_node().map_err(graph_error_to_py_err)?;
-            // TODO: Copy attributes from original nodes
-        }
-
-        let graph_data_source = groggy::viz::streaming::GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "NodesAccessor".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+    fn viz(&self, py: Python<'_>) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(graph_error_to_py_err)?;
+        let selected = &self.constrained_nodes;
+        let source = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_nodes(ids)?,
+                    None => view,
+                };
+                groggy::viz::streaming::GraphDataSource::from_node_view(&view)
+            })
+            .map_err(graph_error_to_py_err)?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(source, "NodesAccessor".into()),
+        )
     }
 
     /// Append a new node to the graph with attributes (graph-aware table.append)
@@ -2533,55 +2529,26 @@ impl PyEdgesAccessor {
 
     /// Get viz accessor for visualization operations
     #[getter]
-    fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        // Create a viz graph from the constrained edges
-        let mut viz_graph = groggy::api::graph::Graph::new_manual();
-
-        // Get the constrained edge IDs or all edges if no constraint
-        let edge_ids = if let Some(ref constrained) = self.constrained_edges {
-            constrained.clone()
-        } else {
-            self.graph.borrow().edge_ids()
-        };
-
-        // Add nodes and edges to viz graph based on the edges in this accessor
-        {
-            let graph_ref = self.graph.borrow();
-            let mut node_map = std::collections::HashMap::new();
-
-            // Add nodes based on the edges' endpoints
-            for &edge_id in &edge_ids {
-                if let Ok((source, target)) = graph_ref.edge_endpoints(edge_id) {
-                    // Add source node if not already added
-                    if let std::collections::hash_map::Entry::Vacant(entry) = node_map.entry(source)
-                    {
-                        entry.insert(viz_graph.add_node().map_err(graph_error_to_py_err)?);
-                    }
-
-                    // Add target node if not already added
-                    if let std::collections::hash_map::Entry::Vacant(entry) = node_map.entry(target)
-                    {
-                        entry.insert(viz_graph.add_node().map_err(graph_error_to_py_err)?);
-                    }
-
-                    // Add the edge
-                    if let Some(&new_source) = node_map.get(&source) {
-                        if let Some(&new_target) = node_map.get(&target) {
-                            let _new_edge_id = viz_graph.add_edge(new_source, new_target);
-                            // TODO: Copy edge attributes
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = groggy::viz::streaming::GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "EdgesAccessor".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+    fn viz(&self, py: Python<'_>) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(graph_error_to_py_err)?;
+        let selected = &self.constrained_edges;
+        let source = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_edges(ids)?,
+                    None => view.select_edges(&view.edge_ids())?,
+                };
+                groggy::viz::streaming::GraphDataSource::from_view(&view)
+            })
+            .map_err(graph_error_to_py_err)?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(source, "EdgesAccessor".into()),
+        )
     }
 }
 

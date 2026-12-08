@@ -816,6 +816,7 @@ impl DataSourceRealtimeAccessor {
 
 impl RealtimeVizAccessor for DataSourceRealtimeAccessor {
     fn initial_snapshot(&self) -> GraphResult<EngineSnapshot> {
+        self.data_source.validate()?;
         if self.verbose >= 3 {
             // Debug message
         }
@@ -840,6 +841,7 @@ impl RealtimeVizAccessor for DataSourceRealtimeAccessor {
     }
 
     fn apply_control(&self, control: ControlMsg) -> GraphResult<()> {
+        self.data_source.validate()?;
         if self.verbose >= 3 {
             // Debug message
         }

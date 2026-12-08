@@ -32,6 +32,7 @@ struct GraphSnapshot {
     nodes: Vec<GraphNode>,
     edges: Vec<GraphEdge>,
     attribute_types: HashMap<String, String>,
+    capture_error: Option<GraphError>,
 }
 
 impl GraphDataSource {
@@ -99,103 +100,124 @@ impl GraphDataSource {
     /// Capture exactly selected frozen rows and edge instances. No writable graph
     /// or unrelated parent rows are retained; typed values use from_entities policy.
     pub fn from_view(view: &crate::GraphView) -> GraphResult<Self> {
-        let mut snapshot = view.to_snapshot();
-        let nodes = snapshot
-            .active_nodes
+        Self::from_view_rows(view, true)
+    }
+
+    /// Capture only selected node rows, preserving IDs/properties/direction without
+    /// inducing edges. This is the graph node-accessor visualization contract.
+    pub fn from_node_view(view: &crate::GraphView) -> GraphResult<Self> {
+        Self::from_view_rows(view, false)
+    }
+
+    fn from_view_rows(view: &crate::GraphView, include_edges: bool) -> GraphResult<Self> {
+        let snapshot = view.read_state().snapshot();
+        let nodes = view
+            .node_ids()
             .into_iter()
             .map(|id| GraphNode {
                 id: id.to_string(),
                 label: None,
                 position: None,
-                attributes: snapshot.node_attributes.remove(&id).unwrap_or_default(),
+                attributes: snapshot
+                    .node_attributes
+                    .get(&id)
+                    .cloned()
+                    .unwrap_or_default(),
             })
             .collect();
-        let mut edges: Vec<_> = snapshot.edges.into_iter().collect();
-        edges.sort_unstable_by_key(|&(id, _)| id);
-        let edges = edges
-            .into_iter()
-            .map(|(id, (source, target))| GraphEdge {
-                id: id.to_string(),
-                source: source.to_string(),
-                target: target.to_string(),
-                label: None,
-                weight: None,
-                attributes: snapshot.edge_attributes.remove(&id).unwrap_or_default(),
-            })
-            .collect();
+        let edges = if include_edges {
+            view.edge_ids()
+                .into_iter()
+                .map(|id| {
+                    let (source, target) = view.edge_endpoints(id)?;
+                    Ok(GraphEdge {
+                        id: id.to_string(),
+                        source: source.to_string(),
+                        target: target.to_string(),
+                        label: None,
+                        weight: None,
+                        attributes: snapshot
+                            .edge_attributes
+                            .get(&id)
+                            .cloned()
+                            .unwrap_or_default(),
+                    })
+                })
+                .collect::<GraphResult<Vec<_>>>()?
+        } else {
+            Vec::new()
+        };
         Self::from_entities(nodes, edges, view.is_directed())
     }
 
-    /// Create a new adapter using the "name" attribute as the preferred label.
+    /// Capture checked current rows, reporting corrupt or inactive references.
+    pub fn try_new(graph: &Graph) -> GraphResult<Self> {
+        Self::try_new_with_label(graph, "name")
+    }
+
+    /// Capture current rows with an explicit preferred node label property.
+    pub fn try_new_with_label(graph: &Graph, node_label_attr: &str) -> GraphResult<Self> {
+        let nodes = graph
+            .node_ids()
+            .into_iter()
+            .map(|id| {
+                let attributes = graph.get_node_attrs(id)?;
+                let label = attributes
+                    .get(node_label_attr)
+                    .and_then(attr_to_string)
+                    .unwrap_or_else(|| format!("Node {id}"));
+                Ok(GraphNode {
+                    id: id.to_string(),
+                    label: Some(label),
+                    position: None,
+                    attributes,
+                })
+            })
+            .collect::<GraphResult<Vec<_>>>()?;
+        let edges = graph
+            .edge_ids()
+            .into_iter()
+            .map(|id| {
+                let (source, target) = graph.edge_endpoints(id)?;
+                Ok(GraphEdge {
+                    id: id.to_string(),
+                    source: source.to_string(),
+                    target: target.to_string(),
+                    label: None,
+                    weight: None,
+                    attributes: graph.get_edge_attrs(id)?,
+                })
+            })
+            .collect::<GraphResult<Vec<_>>>()?;
+        Self::from_entities(nodes, edges, graph.is_directed())
+    }
+
+    /// Compatibility constructor. Capture failures are retained and rejected by
+    /// validate(), VizModule rendering and realtime/server entry points.
     pub fn new(graph: &Graph) -> Self {
         Self::new_with_label(graph, "name")
     }
 
-    /// Create a new adapter using an explicit attribute name for node labels.
+    /// Compatibility constructor with the same checked capture as try_new_with_label.
     pub fn new_with_label(graph: &Graph, node_label_attr: &str) -> Self {
-        let mut attribute_types = HashMap::new();
+        Self::try_new_with_label(graph, node_label_attr).unwrap_or_else(Self::from_error)
+    }
 
-        // DON'T sort - preserve the graph's original ordering so indices match
-        let node_ids_vec = graph.node_ids();
+    pub(crate) fn from_error(error: GraphError) -> Self {
+        Self {
+            snapshot: Arc::new(GraphSnapshot {
+                id: NEXT_SNAPSHOT_ID.fetch_add(1, Ordering::Relaxed),
+                nodes: Vec::new(),
+                edges: Vec::new(),
+                is_directed: false,
+                attribute_types: HashMap::new(),
+                capture_error: Some(error),
+            }),
+        }
+    }
 
-        let nodes = node_ids_vec
-            .into_iter()
-            .map(|node_id| {
-                let mut attributes = HashMap::new();
-                if let Ok(node_attrs) = graph.get_node_attrs(node_id) {
-                    for (key, value) in node_attrs {
-                        record_attribute_type(&mut attribute_types, "node", &key, &value);
-                        attributes.insert(key, value);
-                    }
-                }
-
-                let label = attributes
-                    .get(node_label_attr)
-                    .and_then(attr_to_string)
-                    .unwrap_or_else(|| format!("Node {}", node_id));
-
-                let position = extract_position(&attributes);
-
-                GraphNode {
-                    id: node_id.to_string(),
-                    label: Some(label),
-                    attributes,
-                    position,
-                }
-            })
-            .collect::<Vec<_>>();
-
-        // DON'T sort - preserve the graph's original ordering so indices match
-        let edge_ids_vec = graph.edge_ids();
-
-        let edges = edge_ids_vec
-            .into_iter()
-            .filter_map(|edge_id| match graph.edge_endpoints(edge_id) {
-                Ok((source, target)) => {
-                    let mut attributes = HashMap::new();
-                    if let Ok(edge_attrs) = graph.get_edge_attrs(edge_id) {
-                        for (key, value) in edge_attrs {
-                            record_attribute_type(&mut attribute_types, "edge", &key, &value);
-                            attributes.insert(key, value);
-                        }
-                    }
-
-                    let weight = extract_weight(&attributes);
-
-                    Some(GraphEdge {
-                        id: edge_id.to_string(),
-                        source: source.to_string(),
-                        target: target.to_string(),
-                        label: None,
-                        weight,
-                        attributes,
-                    })
-                }
-                Err(_) => None,
-            })
-            .collect::<Vec<_>>();
-
-        Self::capture(nodes, edges, graph.is_directed(), attribute_types)
+    pub(crate) fn nodes(&self) -> &[GraphNode] {
+        &self.snapshot.nodes
     }
 
     fn capture(
@@ -211,6 +233,7 @@ impl GraphDataSource {
                 edges,
                 is_directed,
                 attribute_types,
+                capture_error: None,
             }),
         }
     }
@@ -225,6 +248,10 @@ impl GraphDataSource {
 }
 
 impl DataSource for GraphDataSource {
+    fn validate(&self) -> GraphResult<()> {
+        self.snapshot.capture_error.clone().map_or(Ok(()), Err)
+    }
+
     fn total_rows(&self) -> usize {
         self.snapshot.nodes.len()
     }
@@ -354,8 +381,8 @@ impl DataSource for GraphDataSource {
     }
 
     fn compute_layout(&self, algorithm: LayoutAlgorithm) -> Vec<NodePosition> {
-        let nodes = self.graph_nodes();
-        let edges = self.graph_edges();
+        let nodes = self.snapshot.nodes.as_slice();
+        let edges = self.snapshot.edges.as_slice();
 
         match algorithm {
             LayoutAlgorithm::ForceDirected {
@@ -369,26 +396,36 @@ impl DataSource for GraphDataSource {
                     .with_iterations(iterations);
 
                 layout
-                    .compute_layout(&nodes, &edges)
+                    .compute_layout(nodes, edges)
                     .map(|positions| {
                         positions
                             .into_iter()
                             .map(|(node_id, position)| NodePosition { node_id, position })
                             .collect()
                     })
-                    .unwrap_or_else(|_| fallback_positions(&nodes))
+                    .unwrap_or_else(|_| fallback_positions(nodes))
             }
-            LayoutAlgorithm::Circular { radius, .. } => {
+            LayoutAlgorithm::Circular {
+                radius,
+                start_angle,
+            } => {
                 let layout = CircularLayout { radius };
+                let (sin, cos) = start_angle.sin_cos();
                 layout
-                    .compute_layout(&nodes, &edges)
+                    .compute_layout(nodes, edges)
                     .map(|positions| {
                         positions
                             .into_iter()
-                            .map(|(node_id, position)| NodePosition { node_id, position })
+                            .map(|(node_id, position)| NodePosition {
+                                node_id,
+                                position: Position {
+                                    x: position.x * cos - position.y * sin,
+                                    y: position.x * sin + position.y * cos,
+                                },
+                            })
                             .collect()
                     })
-                    .unwrap_or_else(|_| fallback_positions(&nodes))
+                    .unwrap_or_else(|_| fallback_positions(nodes))
             }
             LayoutAlgorithm::Honeycomb {
                 cell_size,
@@ -403,21 +440,21 @@ impl DataSource for GraphDataSource {
                 };
 
                 layout
-                    .compute_layout(&nodes, &edges)
+                    .compute_layout(nodes, edges)
                     .map(|positions| {
                         positions
                             .into_iter()
                             .map(|(node_id, position)| NodePosition { node_id, position })
                             .collect()
                     })
-                    .unwrap_or_else(|_| fallback_positions(&nodes))
+                    .unwrap_or_else(|_| fallback_positions(nodes))
             }
-            LayoutAlgorithm::Grid { columns, cell_size } => grid_layout(&nodes, columns, cell_size),
+            LayoutAlgorithm::Grid { columns, cell_size } => grid_layout(nodes, columns, cell_size),
             LayoutAlgorithm::Hierarchical {
                 direction,
                 layer_spacing,
                 node_spacing,
-            } => hierarchical_layout(&nodes, direction, layer_spacing, node_spacing),
+            } => hierarchical_layout(nodes, direction, layer_spacing, node_spacing),
         }
     }
 }
@@ -608,5 +645,42 @@ mod snapshot_sharing_tests {
         assert_eq!(Arc::strong_count(&clone.snapshot), 1);
         assert_eq!(clone.get_source_id(), key);
         assert_eq!(clone.total_rows(), 0);
+    }
+}
+
+#[cfg(test)]
+mod checked_capture_tests {
+    use super::*;
+
+    #[test]
+    fn corrupt_current_rows_reject_without_returning_partial_visualization() {
+        for node in [false, true] {
+            let mut graph = Graph::new_manual();
+            graph.add_nodes(2).unwrap();
+            graph.add_edge(0, 1).unwrap();
+            if node {
+                graph
+                    .space_mut()
+                    .set_node_attr_index(0, "broken".into(), usize::MAX);
+            } else {
+                graph
+                    .space_mut()
+                    .set_edge_attr_index(0, "broken".into(), usize::MAX);
+            }
+            assert!(GraphDataSource::try_new(&graph).is_err());
+            assert!(GraphDataSource::try_new_with_label(&graph, "label").is_err());
+            let legacy = GraphDataSource::new(&graph);
+            assert!(legacy.validate().is_err());
+            assert!(legacy.clone().validate().is_err());
+            assert!(legacy.get_graph_nodes().is_empty());
+            assert!(legacy.get_graph_edges().is_empty());
+            assert!(graph
+                .viz()
+                .render(
+                    crate::viz::VizBackend::Local,
+                    crate::viz::RenderOptions::default()
+                )
+                .is_err());
+        }
     }
 }

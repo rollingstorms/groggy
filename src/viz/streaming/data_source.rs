@@ -10,6 +10,12 @@ use std::collections::HashMap;
 
 /// Unified interface that ALL data structures implement via delegation
 pub trait DataSource: Send + Sync + std::fmt::Debug {
+    /// Validate captured input before rendering or starting a server. Legacy
+    /// infallible adapters retain capture errors here instead of rendering partial data.
+    fn validate(&self) -> crate::GraphResult<()> {
+        Ok(())
+    }
+
     /// Total number of rows in the data source
     fn total_rows(&self) -> usize;
 

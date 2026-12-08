@@ -1,223 +1,184 @@
-//! Visualization bridge for subgraphs
-//! Extracts subgraph data into thread-safe structures for visualization
-
+//! Compatibility visualization adapter over the shared checked graph snapshot.
 use crate::core::{StreamingDataSchema, StreamingDataWindow};
 use crate::display::render::{ColumnSchema, DataType};
 use crate::subgraphs::Subgraph;
-use crate::types::{AttrValue, EdgeId, NodeId};
+use crate::traits::SubgraphOperations;
+use crate::types::AttrValue;
 use crate::viz::streaming::data_source::{
-    DataSource, GraphEdge, GraphMetadata, GraphNode, LayoutAlgorithm, NodePosition, Position,
+    DataSource, GraphEdge, GraphMetadata, GraphNode, LayoutAlgorithm, NodePosition,
 };
+use crate::viz::streaming::GraphDataSource;
+use crate::{GraphError, GraphResult};
 
-use std::collections::HashMap;
-
-/// Thread-safe wrapper that implements DataSource for Subgraph data
-/// Extracts all data at creation time to avoid Arc<OwnerCell> threading issues
+/// Thread-safe immutable snapshot. Clones share the canonical visualization payload.
+/// Legacy table columns remain id/label/type/attributes; graph/layout operations
+/// delegate to GraphDataSource rather than maintaining a second layout engine.
 #[derive(Debug, Clone)]
 pub struct SubgraphDataSource {
-    // Pre-extracted graph data (thread-safe)
-    nodes: Vec<ExtractedNode>,
-    edges: Vec<ExtractedEdge>,
-    metadata: GraphMetadata,
-    source_id: String,
-}
-
-#[derive(Debug, Clone)]
-struct ExtractedNode {
-    id: NodeId,
-    label: Option<String>,
-    attributes: HashMap<String, AttrValue>,
-}
-
-#[derive(Debug, Clone)]
-struct ExtractedEdge {
-    id: EdgeId,
-    source: NodeId,
-    target: NodeId,
-    label: Option<String>,
-    weight: Option<f64>,
-    attributes: HashMap<String, AttrValue>,
+    inner: GraphDataSource,
 }
 
 impl SubgraphDataSource {
-    /// Create from any SubgraphOperations implementor by extracting all data immediately
-    pub fn from_subgraph_operations<T: crate::traits::SubgraphOperations>(subgraph: &T) -> Self {
-        let frozen = subgraph.frozen_view().map(|view| view.to_snapshot());
-        let graph_ref = subgraph.graph_ref();
-        let graph = frozen.is_none().then(|| graph_ref.borrow());
-
-        // Extract nodes
-        let mut nodes = Vec::new();
-        for &node_id in subgraph.node_set() {
-            let attributes = if let Some(snapshot) = &frozen {
-                snapshot
-                    .node_attributes
-                    .get(&node_id)
-                    .cloned()
-                    .unwrap_or_default()
-            } else {
-                graph
+    /// Capture all selected rows from one frozen source or one current owner guard.
+    /// Stale members and endpoints outside the selection reject before publication.
+    pub fn try_from_subgraph_operations<T: SubgraphOperations + ?Sized>(
+        subgraph: &T,
+    ) -> GraphResult<Self> {
+        let frozen = subgraph.frozen_view();
+        let owner = subgraph.graph_ref();
+        let graph = frozen.is_none().then(|| owner.borrow());
+        let mut node_ids: Vec<_> = subgraph.node_set().iter().copied().collect();
+        let mut edge_ids: Vec<_> = subgraph.edge_set().iter().copied().collect();
+        node_ids.sort_unstable();
+        edge_ids.sort_unstable();
+        let mut nodes = Vec::with_capacity(node_ids.len());
+        for id in node_ids {
+            let attributes = match frozen {
+                Some(view) => {
+                    if !view.nodes().contains(&id) {
+                        return Err(GraphError::node_not_found(id, "visualization capture"));
+                    }
+                    view.read_state()
+                        .snapshot()
+                        .node_attributes
+                        .get(&id)
+                        .cloned()
+                        .unwrap_or_default()
+                }
+                None => graph
                     .as_ref()
-                    .and_then(|graph| graph.get_node_attrs(node_id).ok())
-                    .unwrap_or_default()
+                    .ok_or_else(|| {
+                        GraphError::InvalidInput("Missing visualization graph source".into())
+                    })?
+                    .get_node_attrs(id)?,
             };
             let label = attributes
                 .get("label")
-                .and_then(|v| match v {
-                    AttrValue::Text(s) => Some(s.clone()),
-                    _ => None,
-                })
-                .or_else(|| Some(format!("Node {}", node_id)));
-
-            nodes.push(ExtractedNode {
-                id: node_id,
-                label,
+                .and_then(|value| value.get_text())
+                .unwrap_or_else(|| format!("Node {id}"));
+            nodes.push(GraphNode {
+                id: id.to_string(),
+                label: Some(label),
+                position: None,
                 attributes,
             });
         }
-
-        // Extract edges
-        let mut edges = Vec::new();
-        for &edge_id in subgraph.edge_set() {
-            if let Some((source, target)) = if let Some(snapshot) = &frozen {
-                snapshot.edges.get(&edge_id).copied()
-            } else {
-                graph
-                    .as_ref()
-                    .and_then(|graph| graph.edge_endpoints(edge_id).ok())
-            } {
-                let attributes = if let Some(snapshot) = &frozen {
-                    snapshot
-                        .edge_attributes
-                        .get(&edge_id)
-                        .cloned()
-                        .unwrap_or_default()
-                } else {
-                    graph
-                        .as_ref()
-                        .and_then(|graph| graph.get_edge_attrs(edge_id).ok())
-                        .unwrap_or_default()
-                };
-                let label = attributes.get("label").and_then(|v| match v {
-                    AttrValue::Text(s) => Some(s.clone()),
-                    _ => None,
-                });
-                let weight = attributes.get("weight").and_then(|v| match v {
-                    AttrValue::Float(f) => Some(*f as f64),
-                    AttrValue::Float64(f) => Some(*f),
-                    AttrValue::Int(i) => Some(*i as f64),
-                    _ => None,
-                });
-
-                edges.push(ExtractedEdge {
-                    id: edge_id,
-                    source,
-                    target,
-                    label,
-                    weight,
-                    attributes,
-                });
-            }
+        let mut edges = Vec::with_capacity(edge_ids.len());
+        for id in edge_ids {
+            let (source, target, attributes) = match frozen {
+                Some(view) => {
+                    let (source, target) = view.edge_endpoints(id)?;
+                    (
+                        source,
+                        target,
+                        view.read_state()
+                            .snapshot()
+                            .edge_attributes
+                            .get(&id)
+                            .cloned()
+                            .unwrap_or_default(),
+                    )
+                }
+                None => {
+                    let graph = graph.as_ref().ok_or_else(|| {
+                        GraphError::InvalidInput("Missing visualization graph source".into())
+                    })?;
+                    let (source, target) = graph.edge_endpoints(id)?;
+                    (source, target, graph.get_edge_attrs(id)?)
+                }
+            };
+            let label = attributes.get("label").and_then(|value| value.get_text());
+            edges.push(GraphEdge {
+                id: id.to_string(),
+                source: source.to_string(),
+                target: target.to_string(),
+                label,
+                weight: None,
+                attributes,
+            });
         }
-
-        let metadata = GraphMetadata {
-            node_count: nodes.len(),
-            edge_count: edges.len(),
-            is_directed: subgraph.frozen_view().map_or_else(
-                || graph.as_ref().is_some_and(|graph| graph.is_directed()),
-                |view| view.is_directed(),
-            ),
-            has_weights: edges.iter().any(|e| e.weight.is_some()),
-            attribute_types: HashMap::new(),
+        let directed = match frozen {
+            Some(view) => view.is_directed(),
+            None => graph.as_ref().is_some_and(|graph| graph.is_directed()),
         };
-
-        let node_count = nodes.len();
-        Self {
-            nodes,
-            edges,
-            metadata,
-            source_id: format!("subgraph_{}", node_count),
-        }
+        GraphDataSource::from_entities(nodes, edges, directed).map(|inner| Self { inner })
     }
 
-    /// Create from specific Subgraph type (convenience method)
+    /// Compatibility constructor. A failed capture remains inspectable through
+    /// validate() and is rejected by rendering and server entry points.
+    pub fn from_subgraph_operations<T: SubgraphOperations + ?Sized>(subgraph: &T) -> Self {
+        Self::try_from_subgraph_operations(subgraph).unwrap_or_else(|error| Self {
+            inner: GraphDataSource::from_error(error),
+        })
+    }
+
+    /// Checked convenience constructor.
+    pub fn try_from_subgraph(subgraph: &Subgraph) -> GraphResult<Self> {
+        Self::try_from_subgraph_operations(subgraph)
+    }
+
+    /// Compatibility convenience constructor.
     pub fn from_subgraph(subgraph: &Subgraph) -> Self {
         Self::from_subgraph_operations(subgraph)
     }
 }
 
-// Implement DataSource trait (thread-safe)
 impl DataSource for SubgraphDataSource {
+    fn validate(&self) -> GraphResult<()> {
+        self.inner.validate()
+    }
     fn total_rows(&self) -> usize {
-        self.nodes.len()
+        self.inner.total_rows()
     }
-
     fn total_cols(&self) -> usize {
-        4 // id, label, type, attributes
+        4
     }
-
     fn get_window(&self, start: usize, count: usize) -> StreamingDataWindow {
-        let end = std::cmp::min(start + count, self.nodes.len());
-        let mut rows = Vec::new();
-
-        for i in start..end {
-            if let Some(node) = self.nodes.get(i) {
-                let row = vec![
-                    AttrValue::Int(node.id as i64),
+        let begin = start.min(self.inner.nodes().len());
+        let end = start.saturating_add(count).min(self.inner.nodes().len());
+        let rows = self.inner.nodes()[begin..end]
+            .iter()
+            .map(|node| {
+                vec![
+                    node.id
+                        .parse::<usize>()
+                        .map(|id| AttrValue::Int(id as i64))
+                        .unwrap_or_else(|_| AttrValue::Text(node.id.clone())),
                     node.label
-                        .as_ref()
-                        .map(|s| AttrValue::Text(s.clone()))
+                        .clone()
+                        .map(AttrValue::Text)
                         .unwrap_or(AttrValue::Null),
-                    AttrValue::Text("node".to_string()),
+                    AttrValue::Text("node".into()),
                     AttrValue::Text(format!("{} attributes", node.attributes.len())),
-                ];
-                rows.push(row);
-            }
-        }
-
+                ]
+            })
+            .collect();
         StreamingDataWindow::new(
-            vec![
-                "id".to_string(),
-                "label".to_string(),
-                "type".to_string(),
-                "attributes".to_string(),
-            ],
+            self.get_column_names(),
             rows,
             self.get_schema(),
-            self.nodes.len(),
+            self.total_rows(),
             start,
         )
     }
-
     fn get_schema(&self) -> StreamingDataSchema {
         StreamingDataSchema {
-            columns: vec![
-                ColumnSchema {
-                    name: "id".to_string(),
-                    data_type: DataType::Integer,
-                },
-                ColumnSchema {
-                    name: "label".to_string(),
-                    data_type: DataType::String,
-                },
-                ColumnSchema {
-                    name: "type".to_string(),
-                    data_type: DataType::String,
-                },
-                ColumnSchema {
-                    name: "attributes".to_string(),
-                    data_type: DataType::String,
-                },
-            ],
-            primary_key: Some("id".to_string()),
-            source_type: "subgraph".to_string(),
+            columns: self
+                .get_column_names()
+                .into_iter()
+                .zip(self.get_column_types())
+                .map(|(name, data_type)| ColumnSchema { name, data_type })
+                .collect(),
+            primary_key: Some("id".into()),
+            source_type: "subgraph".into(),
         }
     }
-
     fn supports_streaming(&self) -> bool {
         true
     }
-
+    fn supports_graph_view(&self) -> bool {
+        true
+    }
     fn get_column_types(&self) -> Vec<DataType> {
         vec![
             DataType::Integer,
@@ -226,184 +187,28 @@ impl DataSource for SubgraphDataSource {
             DataType::String,
         ]
     }
-
     fn get_column_names(&self) -> Vec<String> {
-        vec![
-            "id".to_string(),
-            "label".to_string(),
-            "type".to_string(),
-            "attributes".to_string(),
-        ]
+        ["id", "label", "type", "attributes"]
+            .into_iter()
+            .map(String::from)
+            .collect()
     }
-
     fn get_source_id(&self) -> String {
-        self.source_id.clone()
+        self.inner.get_source_id()
     }
-
     fn get_version(&self) -> u64 {
-        // Use hash of node/edge counts as version
-        (self.nodes.len() as u64) * 1000 + (self.edges.len() as u64)
+        self.inner.get_version()
     }
-
-    // GRAPH-SPECIFIC METHODS (the key bridge!)
     fn get_graph_nodes(&self) -> Vec<GraphNode> {
-        self.nodes
-            .iter()
-            .map(|node| GraphNode {
-                id: node.id.to_string(),
-                label: node.label.clone(),
-                attributes: node.attributes.clone(),
-                position: None, // Will be set by layout algorithm
-            })
-            .collect()
+        self.inner.get_graph_nodes()
     }
-
     fn get_graph_edges(&self) -> Vec<GraphEdge> {
-        self.edges
-            .iter()
-            .map(|edge| GraphEdge {
-                id: edge.id.to_string(),
-                source: edge.source.to_string(),
-                target: edge.target.to_string(),
-                label: edge.label.clone(),
-                weight: edge.weight,
-                attributes: edge.attributes.clone(),
-            })
-            .collect()
+        self.inner.get_graph_edges()
     }
-
     fn get_graph_metadata(&self) -> GraphMetadata {
-        self.metadata.clone()
+        self.inner.get_graph_metadata()
     }
-
     fn compute_layout(&self, algorithm: LayoutAlgorithm) -> Vec<NodePosition> {
-        if self.nodes.is_empty() {
-            return Vec::new();
-        }
-
-        match algorithm {
-            LayoutAlgorithm::Circular {
-                radius,
-                start_angle,
-            } => {
-                let r = radius.unwrap_or(200.0);
-                let start = start_angle;
-                let angle_step = 2.0 * std::f64::consts::PI / self.nodes.len() as f64;
-
-                self.nodes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, node)| {
-                        let angle = start + (i as f64 * angle_step);
-                        NodePosition {
-                            node_id: node.id.to_string(),
-                            position: Position {
-                                x: 300.0 + r * angle.cos(),
-                                y: 300.0 + r * angle.sin(),
-                            },
-                        }
-                    })
-                    .collect()
-            }
-            LayoutAlgorithm::Grid { columns, cell_size } => self
-                .nodes
-                .iter()
-                .enumerate()
-                .map(|(i, node)| {
-                    let row = i / columns;
-                    let col = i % columns;
-                    NodePosition {
-                        node_id: node.id.to_string(),
-                        position: Position {
-                            x: 50.0 + (col as f64 * cell_size),
-                            y: 50.0 + (row as f64 * cell_size),
-                        },
-                    }
-                })
-                .collect(),
-            LayoutAlgorithm::ForceDirected {
-                charge: _,
-                distance: _,
-                iterations: _,
-            } => {
-                // Basic force-directed layout - simplified version
-                let positions: Vec<Position> = self
-                    .nodes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, _)| {
-                        let angle =
-                            (i as f64 / self.nodes.len() as f64) * 2.0 * std::f64::consts::PI;
-                        Position {
-                            x: 300.0 + 100.0 * angle.cos(),
-                            y: 300.0 + 100.0 * angle.sin(),
-                        }
-                    })
-                    .collect();
-
-                self.nodes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, node)| NodePosition {
-                        node_id: node.id.to_string(),
-                        position: positions[i],
-                    })
-                    .collect()
-            }
-            LayoutAlgorithm::Hierarchical {
-                direction: _,
-                layer_spacing: _,
-                node_spacing: _,
-            } => {
-                // Default: circular layout
-                let radius = 200.0;
-                let angle_step = 2.0 * std::f64::consts::PI / self.nodes.len() as f64;
-
-                self.nodes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, node)| {
-                        let angle = i as f64 * angle_step;
-                        NodePosition {
-                            node_id: node.id.to_string(),
-                            position: Position {
-                                x: 300.0 + radius * angle.cos(),
-                                y: 300.0 + radius * angle.sin(),
-                            },
-                        }
-                    })
-                    .collect()
-            }
-            LayoutAlgorithm::Honeycomb {
-                cell_size,
-                energy_optimization: _,
-                iterations: _,
-            } => {
-                // Honeycomb/hexagonal grid layout
-                let sqrt3 = 3.0_f64.sqrt();
-                let hex_width = cell_size * sqrt3;
-                let hex_height = cell_size * 1.5;
-
-                self.nodes
-                    .iter()
-                    .enumerate()
-                    .map(|(i, node)| {
-                        let row = (i as f64 / 10.0).floor() as usize; // 10 nodes per row
-                        let col = i % 10;
-
-                        let x_offset = if row % 2 == 1 { hex_width / 2.0 } else { 0.0 };
-                        let x = 50.0 + (col as f64 * hex_width) + x_offset;
-                        let y = 50.0 + (row as f64 * hex_height);
-
-                        NodePosition {
-                            node_id: node.id.to_string(),
-                            position: Position { x, y },
-                        }
-                    })
-                    .collect()
-            }
-        }
+        self.inner.compute_layout(algorithm)
     }
 }
-
-impl SubgraphDataSource {}

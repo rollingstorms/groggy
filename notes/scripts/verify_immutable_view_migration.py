@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ['docs/api/checked-graph-export.md',
+DOCS = ['docs/api/checked-visualization-readers.md',
+        'docs/api/checked-graph-export.md',
  'docs/api/temporal-reader-coordinates.md',
  'docs/api/builder-update-strategy.md',
  'docs/api/builder-grouped-values.md',

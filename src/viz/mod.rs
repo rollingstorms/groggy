@@ -236,6 +236,7 @@ impl VizModule {
     /// })?;
     /// ```ignore
     pub fn render(&self, backend: VizBackend, options: RenderOptions) -> GraphResult<RenderResult> {
+        self.data_source.validate()?;
         let verbose = options.verbose.unwrap_or(0);
 
         if verbose >= 3 {
@@ -616,6 +617,7 @@ impl VizModule {
 
     /// Launch interactive browser-based visualization using streaming infrastructure
     pub fn interactive(&self, options: Option<InteractiveOptions>) -> GraphResult<InteractiveViz> {
+        self.data_source.validate()?;
         let opts = options.unwrap_or_default();
 
         // Create streaming configuration from visualization options
@@ -645,6 +647,7 @@ impl VizModule {
 
     /// Generate static visualization export (PNG, SVG, PDF, HTML)
     pub fn static_viz(&self, options: StaticOptions) -> GraphResult<StaticViz> {
+        self.data_source.validate()?;
         match options.format {
             ExportFormat::HTML => self.generate_static_html(&options),
             ExportFormat::SVG => self.generate_simple_svg(&options),
