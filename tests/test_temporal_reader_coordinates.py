@@ -1,5 +1,7 @@
 """Retained index coordinates and explicit graph state reads share lineage rules."""
+
 import pytest
+
 from groggy import Graph
 
 
@@ -27,8 +29,10 @@ def test_explicit_graph_neighbor_state_uses_the_requested_branch():
     assert sorted(graph.neighbors_at_commit([0], side)[0]) == [1, 2]
     assert sorted(graph.neighbors_at_commit([0], main)[0]) == [1]
     assert sorted(graph.neighbors_in_window(0, base, side)) == [1, 2]
-    values = [value.value if value is not None else None
-              for _, value in graph.node_attr_history(0, "value", base, side)]
+    values = [
+        value.value if value is not None else None
+        for _, value in graph.node_attr_history(0, "value", base, side)
+    ]
     assert "side" in values and "main" not in values
     assert graph.current_state_id == main
 
@@ -52,8 +56,9 @@ STATE_READS = [
 def test_captured_index_rejects_states_outside_its_lineage(read, coordinate):
     graph, index, base, main, side, edge = branched_history()
     graph.set_node_attr(0, "value", "later")
-    state = {"sibling": side, "missing": 999999,
-             "later": graph.current_state_id}[coordinate]
+    state = {"sibling": side, "missing": 999999, "later": graph.current_state_id}[
+        coordinate
+    ]
     with pytest.raises(ValueError, match="lineage"):
         read(index, state)
     assert index.node_attr_at_commit(0, "value", main).value == "main"
@@ -67,19 +72,28 @@ RANGE_READS = [
 
 
 @pytest.mark.parametrize("read", RANGE_READS)
-@pytest.mark.parametrize("coordinate", ["sibling_start", "sibling_end", "missing", "reversed"])
+@pytest.mark.parametrize(
+    "coordinate", ["sibling_start", "sibling_end", "missing", "reversed"]
+)
 def test_captured_index_rejects_invalid_inclusive_ranges(read, coordinate):
     graph, index, base, main, side, edge = branched_history()
-    start, end = {"sibling_start": (side, side), "sibling_end": (base, side),
-                  "missing": (base, 999999), "reversed": (main, base)}[coordinate]
+    start, end = {
+        "sibling_start": (side, side),
+        "sibling_end": (base, side),
+        "missing": (base, 999999),
+        "reversed": (main, base),
+    }[coordinate]
     with pytest.raises(ValueError):
         read(index, start, end)
 
 
-@pytest.mark.parametrize("read", [
-    lambda g, start, end: g.neighbors_in_window(0, start, end),
-    lambda g, start, end: g.node_attr_history(0, "value", start, end),
-])
+@pytest.mark.parametrize(
+    "read",
+    [
+        lambda g, start, end: g.neighbors_in_window(0, start, end),
+        lambda g, start, end: g.node_attr_history(0, "value", start, end),
+    ],
+)
 def test_graph_ranges_reject_cross_branch_endpoints_and_reversed_bounds(read):
     graph, index, base, main, side, edge = branched_history()
     for start, end in [(main, side), (side, main), (base, 999999)]:
@@ -111,6 +125,7 @@ def test_recorded_timestamp_window_rejects_reversed_bounds():
 
 def test_captured_index_retains_valid_reads_after_owner_drop():
     from concurrent.futures import ThreadPoolExecutor
+
     graph, index, base, main, side, edge = branched_history()
     del graph
     with ThreadPoolExecutor(max_workers=1) as executor:

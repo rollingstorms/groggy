@@ -262,6 +262,12 @@ fn validate_csr_input(csr: &Csr, nodes: &[NodeId], source: usize) -> crate::Grap
             "CSR nodes must match row count and source must be in range".into(),
         ));
     }
+    // Captured inputs normally supply ascending IDs. Verify that ordering once
+    // rather than allocate an identity set on every raw read. Arbitrary row
+    // mappings remain supported by the fallback below.
+    if nodes.windows(2).all(|pair| pair[0] < pair[1]) {
+        return Ok(());
+    }
     let mut seen = rustc_hash::FxHashSet::default();
     if nodes.iter().any(|&node| !seen.insert(node)) {
         return Err(crate::GraphError::InvalidInput(

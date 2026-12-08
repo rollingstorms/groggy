@@ -1,0 +1,502 @@
+{
+  "date": "2026-12-07",
+  "baseline_runtime": "adf69a94",
+  "candidate_runtime": "8ed52fa7",
+  "helper": "benches/legacy_path_helpers.rs",
+  "helper_sha256": "9df4cfd182f5a43af85ee8461ea190b022387e0be0d5a89122a65fa9e2e6c497",
+  "binary_sha256": {
+    "old": "270749cc0a5ce7b2bf371f962c2e297fb02da4fdba472046cd7e35eacfc83afd",
+    "final": "b3c41722ed74a0b353cb16661568983aef8c2dd96fe166c0240280c39be23863"
+  },
+  "boundary": "Matched raw BFS and captured prepared BFS/Dijkstra; two warmups and nine samples per case per order. Setup/assertions/output drops outside timing. All known local builds/tests stopped. Host otherwise unisolated. No allocations/RSS, production-budget or universal speedup claim. Temporal-coordinate follow-up is not part of these binaries.",
+  "orders": [
+    [
+      {
+        "version": "old",
+        "result": {
+          "boundary": "Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
+          "cases": [
+            {
+              "edges": 999,
+              "nodes": 1000,
+              "prepared_bfs_seconds": [
+                9.917e-06,
+                9.625e-06,
+                2.1833e-05,
+                2.5416e-05,
+                2.1792e-05,
+                2.1666e-05,
+                2.175e-05,
+                2.2e-05,
+                2.1833e-05
+              ],
+              "prepared_dijkstra_seconds": [
+                0.000181917,
+                0.000273792,
+                0.000385875,
+                0.0004015,
+                0.000388417,
+                0.000397958,
+                0.000405625,
+                0.00039025,
+                0.000389708
+              ],
+              "raw_bfs_seconds": [
+                8.542e-06,
+                8.625e-06,
+                1.8541e-05,
+                1.8625e-05,
+                1.8791e-05,
+                1.8625e-05,
+                1.8417e-05,
+                1.8792e-05,
+                1.8416e-05
+              ]
+            },
+            {
+              "edges": 9999,
+              "nodes": 10000,
+              "prepared_bfs_seconds": [
+                0.000108208,
+                0.00010625,
+                0.000130167,
+                0.000130833,
+                0.000117542,
+                0.000120208,
+                0.000118541,
+                0.000109292,
+                0.000108958
+              ],
+              "prepared_dijkstra_seconds": [
+                0.001994959,
+                0.002296,
+                0.002613208,
+                0.002409542,
+                0.002253166,
+                0.002318875,
+                0.00217875,
+                0.002089875,
+                0.002203625
+              ],
+              "raw_bfs_seconds": [
+                8.8708e-05,
+                8.925e-05,
+                0.000107333,
+                0.000107333,
+                9.7458e-05,
+                9.6958e-05,
+                9.7083e-05,
+                8.9875e-05,
+                8.9333e-05
+              ]
+            },
+            {
+              "edges": 99999,
+              "nodes": 100000,
+              "prepared_bfs_seconds": [
+                0.001008417,
+                0.000948833,
+                0.000852625,
+                0.000837417,
+                0.000875459,
+                0.000864584,
+                0.000858208,
+                0.000837042,
+                0.000935709
+              ],
+              "prepared_dijkstra_seconds": [
+                0.036976708,
+                0.025310833,
+                0.018749042,
+                0.022654,
+                0.040997208,
+                0.019433459,
+                0.01848225,
+                0.039590875,
+                0.039234875
+              ],
+              "raw_bfs_seconds": [
+                0.000800375,
+                0.000842667,
+                0.000753333,
+                0.0007545,
+                0.000797666,
+                0.00079475,
+                0.000757083,
+                0.000756208,
+                0.000823792
+              ]
+            }
+          ],
+          "fixture": "directed chain; warm prepared input; two warmups, nine samples per call",
+          "timed": "raw BFS with reusable buffers, prepared BFS and prepared unit-weight Dijkstra"
+        }
+      },
+      {
+        "version": "final",
+        "result": {
+          "boundary": "Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
+          "cases": [
+            {
+              "edges": 999,
+              "nodes": 1000,
+              "prepared_bfs_seconds": [
+                1.1542e-05,
+                8.083e-06,
+                7.917e-06,
+                7.958e-06,
+                2.1e-05,
+                1.7458e-05,
+                1.7166e-05,
+                2.0292e-05,
+                1.7792e-05
+              ],
+              "prepared_dijkstra_seconds": [
+                0.000171542,
+                0.000176375,
+                0.000168,
+                0.000182833,
+                0.000377084,
+                0.000385667,
+                0.000382541,
+                0.000390042,
+                0.000368125
+              ],
+              "raw_bfs_seconds": [
+                1.7208e-05,
+                1.7792e-05,
+                1.9083e-05,
+                1.75e-05,
+                3.6333e-05,
+                4.2333e-05,
+                3.8416e-05,
+                3.8208e-05,
+                4.1416e-05
+              ]
+            },
+            {
+              "edges": 9999,
+              "nodes": 10000,
+              "prepared_bfs_seconds": [
+                0.000119917,
+                0.000107584,
+                0.000107666,
+                0.0001075,
+                9.7334e-05,
+                9.7125e-05,
+                9.7375e-05,
+                9.7166e-05,
+                9e-05
+              ],
+              "prepared_dijkstra_seconds": [
+                0.002328417,
+                0.002263167,
+                0.00224675,
+                0.002236375,
+                0.002030375,
+                0.002067417,
+                0.002091833,
+                0.001992333,
+                0.001881334
+              ],
+              "raw_bfs_seconds": [
+                0.000228292,
+                0.000204709,
+                0.000204083,
+                0.000204209,
+                0.000184291,
+                0.000184542,
+                0.000186291,
+                0.000184208,
+                0.000168583
+              ]
+            },
+            {
+              "edges": 99999,
+              "nodes": 100000,
+              "prepared_bfs_seconds": [
+                0.000713125,
+                0.000712625,
+                0.000713834,
+                0.000714,
+                0.000836917,
+                0.000836875,
+                0.000719875,
+                0.000713916,
+                0.000875
+              ],
+              "prepared_dijkstra_seconds": [
+                0.018081834,
+                0.018099917,
+                0.018095625,
+                0.019165458,
+                0.037522917,
+                0.019706416,
+                0.018593541,
+                0.031894666,
+                0.030338292
+              ],
+              "raw_bfs_seconds": [
+                0.00135725,
+                0.001356,
+                0.001357666,
+                0.001374916,
+                0.001520334,
+                0.001629375,
+                0.001361125,
+                0.001357958,
+                0.001509708
+              ]
+            }
+          ],
+          "fixture": "directed chain; warm prepared input; two warmups, nine samples per call",
+          "timed": "raw BFS with reusable buffers, prepared BFS and prepared unit-weight Dijkstra"
+        }
+      }
+    ],
+    [
+      {
+        "version": "final",
+        "result": {
+          "boundary": "Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
+          "cases": [
+            {
+              "edges": 999,
+              "nodes": 1000,
+              "prepared_bfs_seconds": [
+                9.459e-06,
+                7e-06,
+                7.084e-06,
+                8.208e-06,
+                7e-06,
+                6.917e-06,
+                6.917e-06,
+                6.917e-06,
+                7e-06
+              ],
+              "prepared_dijkstra_seconds": [
+                0.000153459,
+                0.000158959,
+                0.000150375,
+                0.000156333,
+                0.000152291,
+                0.000153625,
+                0.000160583,
+                0.000144833,
+                0.000152042
+              ],
+              "raw_bfs_seconds": [
+                1.5709e-05,
+                1.5625e-05,
+                1.6792e-05,
+                1.5708e-05,
+                1.5625e-05,
+                1.5791e-05,
+                1.5583e-05,
+                1.5584e-05,
+                1.6958e-05
+              ]
+            },
+            {
+              "edges": 9999,
+              "nodes": 10000,
+              "prepared_bfs_seconds": [
+                8.8917e-05,
+                8.7167e-05,
+                8.7583e-05,
+                8.4167e-05,
+                8.4667e-05,
+                8.4042e-05,
+                8.5667e-05,
+                8.425e-05,
+                8.5416e-05
+              ],
+              "prepared_dijkstra_seconds": [
+                0.001968209,
+                0.002003,
+                0.00199475,
+                0.001941709,
+                0.002032208,
+                0.001897542,
+                0.002001208,
+                0.001956916,
+                0.001984417
+              ],
+              "raw_bfs_seconds": [
+                0.000164209,
+                0.000167667,
+                0.000161583,
+                0.000162083,
+                0.000153625,
+                0.000165458,
+                0.000162166,
+                0.000161959,
+                0.000167709
+              ]
+            },
+            {
+              "edges": 99999,
+              "nodes": 100000,
+              "prepared_bfs_seconds": [
+                0.000717667,
+                0.000826083,
+                0.000714041,
+                0.000718791,
+                0.000804958,
+                0.000808208,
+                0.000840042,
+                0.000713917,
+                0.000713584
+              ],
+              "prepared_dijkstra_seconds": [
+                0.03034475,
+                0.032313875,
+                0.018355083,
+                0.018082417,
+                0.040312709,
+                0.038045458,
+                0.025515834,
+                0.018102667,
+                0.025374333
+              ],
+              "raw_bfs_seconds": [
+                0.001355458,
+                0.001507083,
+                0.001357959,
+                0.001355917,
+                0.001394875,
+                0.001495792,
+                0.001496333,
+                0.0013575,
+                0.001354542
+              ]
+            }
+          ],
+          "fixture": "directed chain; warm prepared input; two warmups, nine samples per call",
+          "timed": "raw BFS with reusable buffers, prepared BFS and prepared unit-weight Dijkstra"
+        }
+      },
+      {
+        "version": "old",
+        "result": {
+          "boundary": "Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
+          "cases": [
+            {
+              "edges": 999,
+              "nodes": 1000,
+              "prepared_bfs_seconds": [
+                1.0458e-05,
+                8.75e-06,
+                8.75e-06,
+                8.834e-06,
+                8.917e-06,
+                8.833e-06,
+                8.75e-06,
+                8.833e-06,
+                8.833e-06
+              ],
+              "prepared_dijkstra_seconds": [
+                0.00015775,
+                0.000155625,
+                0.00015075,
+                0.000158083,
+                0.000155958,
+                0.000157625,
+                0.000153583,
+                0.000154583,
+                0.000149375
+              ],
+              "raw_bfs_seconds": [
+                7.5e-06,
+                7.541e-06,
+                7.5e-06,
+                7.459e-06,
+                7.583e-06,
+                7.541e-06,
+                7.541e-06,
+                7.541e-06,
+                7.5e-06
+              ]
+            },
+            {
+              "edges": 9999,
+              "nodes": 10000,
+              "prepared_bfs_seconds": [
+                8.925e-05,
+                8.7625e-05,
+                9.0916e-05,
+                8.8e-05,
+                8.975e-05,
+                8.8292e-05,
+                8.8333e-05,
+                8.7917e-05,
+                8.7667e-05
+              ],
+              "prepared_dijkstra_seconds": [
+                0.001611333,
+                0.001602125,
+                0.00156525,
+                0.001578333,
+                0.001579959,
+                0.001572417,
+                0.001588791,
+                0.001579791,
+                0.001585167
+              ],
+              "raw_bfs_seconds": [
+                7.4834e-05,
+                7.4459e-05,
+                7.4625e-05,
+                7.4791e-05,
+                7.475e-05,
+                7.4708e-05,
+                7.4458e-05,
+                7.4666e-05,
+                7.4917e-05
+              ]
+            },
+            {
+              "edges": 99999,
+              "nodes": 100000,
+              "prepared_bfs_seconds": [
+                0.000849708,
+                0.000846416,
+                0.0009745,
+                0.00122175,
+                0.000985459,
+                0.000837583,
+                0.000837167,
+                0.000929625,
+                0.000985125
+              ],
+              "prepared_dijkstra_seconds": [
+                0.018682375,
+                0.019077166,
+                0.037087125,
+                0.041337917,
+                0.0248565,
+                0.017934083,
+                0.02328375,
+                0.037947209,
+                0.039641458
+              ],
+              "raw_bfs_seconds": [
+                0.000754792,
+                0.000759167,
+                0.00082,
+                0.000823708,
+                0.000835042,
+                0.000755458,
+                0.000754458,
+                0.000803708,
+                0.000839
+              ]
+            }
+          ],
+          "fixture": "directed chain; warm prepared input; two warmups, nine samples per call",
+          "timed": "raw BFS with reusable buffers, prepared BFS and prepared unit-weight Dijkstra"
+        }
+      }
+    ]
+  ]
+}

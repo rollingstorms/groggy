@@ -67,3 +67,19 @@ tests / 329 executable examples**, with one skip and 52 existing validation
 warnings. These checks precede the separate temporal-coordinate follow-up;
 combined final-source qualification and performance controls are recorded separately.
 No platform qualification or release publication is claimed here.
+
+
+## Measured validation follow-up
+
+The initial matched controls compare pre-repair `adf69a94` with checked readers
+at `8ed52fa7`. Raw BFS medians rise 1.69–2.17x on 1k/10k/100k directed chains;
+prepared BFS ratios span 0.773–0.967x and prepared Dijkstra 0.757–1.256x.
+These unisolated timings establish validation cost, not a broad speed claim.
+Every sample and binary/helper identity is retained in
+`../benchmarks/raw-csr-reader-controls-2026-12-07.json`.
+
+The follow-up validates strictly ascending row IDs with a linear window scan,
+avoiding the temporary uniqueness set for canonical captured mappings. Arbitrary
+unsorted unique mappings retain the checked set fallback. Complete raw-buffer and
+Dijkstra weight validation remain. Repeat controls and combined-source gates
+will qualify the follow-up separately.

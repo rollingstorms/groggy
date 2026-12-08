@@ -40,7 +40,8 @@ caller-owned buffers and check the row index before using it directly.
 ## Cost
 
 Raw helpers validate the whole topology and unique node mapping on every call.
-This costs O(nodes + incidences) and a temporary O(nodes) identity set; Dijkstra
+This costs O(nodes + incidences); ascending IDs validate uniqueness without an
+identity allocation, while other row mappings use a temporary O(nodes) set. Dijkstra
 also checks each supplied adjacency weight. Captured native execution keeps its
 existing validated input boundary and does not repeat these raw-buffer checks.
 Explicitly retained prepared inputs are the appropriate route for repeated
