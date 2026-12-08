@@ -14,8 +14,8 @@ No new master row or implied completion of the broader reader/visualization pare
 - [x] Honor circular start angle in the shared adapter.
 - [x] Replace Python accessor temporary graph creation and ID/property loss.
 - [x] Preserve node-only and edge-endpoint-only accessor scopes; release the GIL for owned projection.
-- [ ] Finish final-source native, artifact/Python/docs and lint qualification.
-- [ ] Record matched requested-allocation/timing controls.
+- [x] Finish final-source native, artifact/Python/docs and lint qualification.
+- [x] Record matched requested-allocation/timing controls.
 - [ ] Finish fresh platform qualification.
 
 ## Implementation
@@ -71,7 +71,52 @@ GraphMeta does not expose direction; native GraphMetadata direction is checked
 separately. These existing transport limits remain under **19.2 / 28.15**.
 
 See the [public contract](../../docs/api/checked-visualization-readers.md).
-Final source and qualification receipts will be recorded after gates finish.
+Source **63f89e26** passes **1,832 native tests / 5,151 unpacked-wheel Python tests /
+333 executable documentation blocks**, strict all-target Clippy, root formatting and
+separate serial SIGKILL recovery. All **505 production sources / 63 packaged Python
+and stub files** match pinned source/artifact bytes. Python 3.8 grammar accepts the
+new regression and changed maintained gate. Existing 53 ignored native cases, one
+Python skip, 52 established validation warnings and two untouched FFI warnings remain.
+[Local receipt](../benchmarks/visualization-readers-local-qualification-2026-12-08.json),
+[wheel receipt](../benchmarks/visualization-readers-wheel-qualification-2026-12-08.json).
+The earlier full gates predate the final borrowed-layout change and are not used as
+its qualification. The first wheel build attempt lacked an interpreter selection;
+only the subsequent explicit in-tree interpreter build is qualified.
+
+## Matched native controls
+
+[All samples and executable/helper identities](../benchmarks/visualization-readers-controls-2026-12-08.json)
+compare baseline **b2590c1b** with **63f89e26** using identical instrumentation,
+benchmark target and copied local dependency lock. The archived baseline adds only
+that helper/target; core release artifacts are explicitly cleaned before switching
+sources. Two orders cover 1k/10k-node chains, 0/64-wide vectors and live/frozen
+selection captures plus 100-operation clone/drop loops. There are **320 measured
+observations / 128 warmup observations**, comprising 160 measured captures and
+16,000 measured clone/drop operations. All known builds/tests finished first; the
+host was otherwise unisolated.
+
+At 10k nodes / width 64, frozen requested allocation volume falls **25,757,562 →
+12,552,920 bytes**, and peak additional requested bytes **21,269,250 → 11,912,960**.
+All new clone/drop observations allocate **zero requested bytes/calls**. Baseline
+100-clone loops request 1,030,879,200 bytes and take about 230–239 ms; new loops
+request zero and take about 1.0–1.1 microseconds for the entire loop. This is an
+amortized instrumented control, not a single-call latency guarantee.
+
+Live capture has a trade-off: volume falls **16,090,706 → 13,952,920 bytes**, but
+peak rises **11,545,746 → 11,912,960** and allocation calls **60,027 → 140,007**.
+Paired medians are **10.44/11.09 ms baseline versus 10.84/12.00 ms new**. Frozen
+medians are **15.38/13.77 ms baseline versus 11.70/13.40 ms new**. Canonical string
+identity, metadata and validation differ from the old adapter; do not claim equal
+capabilities or universal acceleration. Requested bytes exclude allocator overhead
+and RSS. Python/browser/server/layout execution and production budgets are outside
+these controls.
+
+## Platform status
+
+Fresh [manual qualification 48093764816](https://github.com/rollingstorms/groggy/actions/runs/48093764816)
+is queued/running for **63f89e26**. Publication is not requested. The prior exporter
+source separately passed all 21 jobs / 19 wheels / 505 source comparisons in run
+47959305376; that receipt does not qualify this changed runtime.
 
 ## Remaining scope
 

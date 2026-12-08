@@ -1,0 +1,54 @@
+{
+  "runtime": "63f89e26163fab2cd766aaeb286409f764294840",
+  "date": "2026-12-08",
+  "scope": "Checked graph/subgraph visualization capture retains errors across legacy infallible signatures and rejects output/server side effects. Legacy subgraph layouts and immutable payloads delegate to the shared native adapter, layouts borrow rows, circular start angles are honored and windows are overflow-safe. Python node/edge accessor visualization preserves original identity, typed properties and exact node-only/edge-endpoint-only scope without creating temporary graphs; owned preparation releases the GIL.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "6dee027e0adacbc57926aa1cc730c57d13d4fb456a21b817821689cc98b4e4ff",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1832,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 264,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 5151,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 333,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "New regression and changed maintained gate accept Python 3.8 grammar"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "34011cb262fb910a021440e90b28f279fc53074096d01e8a96f77680bdac32f5",
+    "qualification_receipt": "notes/benchmarks/visualization-readers-wheel-qualification-2026-12-08.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "30d270dcac233478c350146d2b500d3da9e605f94bcc7c030c36b1868c3c9730",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests match source; ignored local dependency locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-viz-qualified-native.log": "5fcd5880449422ed69ea2eecba1279aa2882907dec4ad074aa513635e1e9bbf4",
+    "/tmp/groggy-viz-qualified-serial.log": "8f447f6faf6d73c9488052fa4eec81fa88b42397d556fcfe651aeb205080c4d1",
+    "/tmp/groggy-viz-qualified-clippy.log": "7d7dada4a6fdfccfd1ca42e23850ab69c98a58798763244379d124d7482b07af",
+    "/tmp/groggy-viz-qualified-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-viz-qualified-develop.log": "992c827f43345a8dc5e44b47b8f260e7704e89540bd0e177210b6a1a70a06bb7",
+    "/tmp/groggy-viz-qualified-wheel-build.log": "5e9e28b1a9fa5be011ad5fc4adfc00839131d646aaa098c71752f326204cff7c",
+    "/tmp/groggy-viz-qualified-wheel-gates.log": "22fcf2b84b7b2ed5b7e860812b7a6f7a7a9defe8b398f1dc550dbf70541c3082"
+  },
+  "platform_boundary": "Requires fresh platform qualification; previous source matrices do not qualify changed runtime bytes. Unreleased.",
+  "performance_boundary": "Native matched capture/clone/drop controls measure requested Rust allocations and instrumented wall time. No Python/server/layout execution, allocator overhead/RSS or production budget guarantee.",
+  "remaining_boundary": "Direct infallible DataSource consumers must validate before interpreting empty rows. Custom sources default to successful validation. Existing canonical layout fallbacks and the realtime GraphMeta direction-field omission remain explicit."
+}
