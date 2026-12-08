@@ -2098,7 +2098,7 @@ impl Graph {
     /// - Attribute value timelines
     /// - Neighbors at specific commits or within time windows
     ///
-    /// This is a one-time build operation that processes all commits.
+    /// This explicit build processes the current head's retained first-parent lineage.
     /// The resulting index can then be used for many temporal queries.
     pub fn build_temporal_index(&self) -> Result<crate::temporal::TemporalIndex, GraphError> {
         self.build_temporal_index_at(self.current_state_id())
@@ -2128,7 +2128,7 @@ impl Graph {
         index.matches(&self.history, state)
     }
 
-    /// Get neighbors of nodes as they existed at a specific commit.
+    /// Get neighbors at an explicit retained state, including sibling branches.
     ///
     /// This uses a temporal index for efficient lookups. If you need to make many
     /// temporal queries, build the index once with `build_temporal_index()` and
@@ -2138,18 +2138,20 @@ impl Graph {
         node_ids: &[NodeId],
         commit_id: StateId,
     ) -> Result<HashMap<NodeId, Vec<NodeId>>, GraphError> {
-        let index = self.build_temporal_index()?;
+        let index = self.build_temporal_index_at(commit_id)?;
         Ok(index.neighbors_bulk_at_commit(node_ids, commit_id))
     }
 
-    /// Get neighbors that existed at any point within a commit range.
+    /// Get neighbors on the end state's lineage over an inclusive retained range.
+    /// Reversed, missing or cross-branch range endpoints reject.
     pub fn neighbors_in_window(
         &self,
         node_id: NodeId,
         start_commit: StateId,
         end_commit: StateId,
     ) -> Result<Vec<NodeId>, GraphError> {
-        let index = self.build_temporal_index()?;
+        let index = self.build_temporal_index_at(end_commit)?;
+        index.validate_range(start_commit, end_commit)?;
         Ok(index.neighbors_in_window(node_id, start_commit, end_commit))
     }
 
@@ -2163,7 +2165,8 @@ impl Graph {
         from_commit: StateId,
         to_commit: StateId,
     ) -> Result<Vec<(StateId, Option<AttrValue>)>, GraphError> {
-        let index = self.build_temporal_index()?;
+        let index = self.build_temporal_index_at(to_commit)?;
+        index.validate_range(from_commit, to_commit)?;
         Ok(index.node_attr_history(node_id, attr, from_commit, to_commit))
     }
 

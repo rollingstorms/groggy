@@ -10487,7 +10487,8 @@ class TemporalDelta:
 
 class TemporalIndex:
     """
-    Python wrapper for TemporalIndex
+    Immutable index on one retained first-parent lineage.
+    State/range queries reject missing or out-of-lineage coordinates; zero is empty root.
     """
     def __eq__(self, other: Any) -> bool:
         """
@@ -10519,46 +10520,46 @@ class TemporalIndex:
         """
         ...
 
-    def commits_in_time_range(self, *args, **kwargs) -> Any:
+    def commits_in_time_range(self, start_ts: int, end_ts: int) -> List[int]:
         ...
 
-    def edge_attr_at_commit(self, *args, **kwargs) -> Any:
+    def edge_attr_at_commit(self, edge_id: int, attr: str, commit_id: int) -> Optional[AttrValue]:
         ...
 
-    def edge_attr_history(self, *args, **kwargs) -> Any:
+    def edge_attr_history(self, edge_id: int, attr: str, from_commit: int, to_commit: int) -> List[Tuple[int, Optional[AttrValue]]]:
         ...
 
-    def edge_exists_at(self, *args, **kwargs) -> Any:
+    def edge_exists_at(self, edge_id: int, commit_id: int) -> bool:
         ...
 
-    def edges_at_commit(self, *args, **kwargs) -> Any:
+    def edges_at_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def edges_changed_in_commit(self, *args, **kwargs) -> Any:
+    def edges_changed_in_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def neighbors_at_commit(self, *args, **kwargs) -> Any:
+    def neighbors_at_commit(self, node_id: int, commit_id: int) -> List[int]:
         ...
 
-    def neighbors_bulk_at_commit(self, *args, **kwargs) -> Any:
+    def neighbors_bulk_at_commit(self, nodes: List[int], commit_id: int) -> Dict[int, List[int]]:
         ...
 
-    def neighbors_in_window(self, *args, **kwargs) -> Any:
+    def neighbors_in_window(self, node_id: int, start_commit: int, end_commit: int) -> List[int]:
         ...
 
-    def node_attr_at_commit(self, *args, **kwargs) -> Any:
+    def node_attr_at_commit(self, node_id: int, attr: str, commit_id: int) -> Optional[AttrValue]:
         ...
 
-    def node_attr_history(self, *args, **kwargs) -> Any:
+    def node_attr_history(self, node_id: int, attr: str, from_commit: int, to_commit: int) -> List[Tuple[int, Optional[AttrValue]]]:
         ...
 
-    def node_exists_at(self, *args, **kwargs) -> Any:
+    def node_exists_at(self, node_id: int, commit_id: int) -> bool:
         ...
 
-    def nodes_at_commit(self, *args, **kwargs) -> Any:
+    def nodes_at_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def nodes_changed_in_commit(self, *args, **kwargs) -> Any:
+    def nodes_changed_in_commit(self, commit_id: int) -> List[int]:
         ...
 
     def statistics(self, *args, **kwargs) -> Any:

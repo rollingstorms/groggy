@@ -702,13 +702,30 @@ impl TemporalIndex {
             .collect()
     }
 
-    /// Find commits within a timestamp range.
+    /// Find commits within a timestamp range; reversed bounds return an empty list.
+    /// Use [`Self::try_commits_in_time_range`] for explicit bound validation.
     pub fn commits_in_time_range(&self, start_ts: u64, end_ts: u64) -> Vec<StateId> {
-        self.commit_timestamps
+        self.try_commits_in_time_range(start_ts, end_ts)
+            .unwrap_or_default()
+    }
+
+    /// Find recorded commits in an inclusive timestamp range, rejecting reversed bounds.
+    pub fn try_commits_in_time_range(
+        &self,
+        start_ts: u64,
+        end_ts: u64,
+    ) -> GraphResult<Vec<StateId>> {
+        if start_ts > end_ts {
+            return Err(GraphError::InvalidInput(
+                "temporal timestamp range start exceeds end".into(),
+            ));
+        }
+        Ok(self
+            .commit_timestamps
             .iter()
             .filter(|&(_, &ts)| ts >= start_ts && ts <= end_ts)
             .map(|(&cid, _)| cid)
-            .collect()
+            .collect())
     }
 
     /// Get all nodes that changed (created, deleted, or had attributes modified) in a commit.
