@@ -9,6 +9,34 @@ use crate::{
 };
 use std::collections::{BTreeSet, HashMap};
 
+/// Validate identity and rectangular columns without copying property payloads.
+pub(super) fn validate_rows(
+    table: &BaseTable,
+    required: &[&str],
+    endpoint_nodes: Option<&std::collections::HashSet<usize>>,
+) -> GraphResult<std::collections::HashSet<usize>> {
+    let mut seen = std::collections::HashSet::new();
+    for (position, name) in required.iter().enumerate() {
+        for (row, value) in structural::column(table, name)?.iter().enumerate() {
+            let id = structural::id(value, name, row)?;
+            if position > 0 && endpoint_nodes.is_some_and(|nodes| !nodes.contains(&id)) {
+                return Err(crate::GraphError::InvalidInput(format!(
+                    "Visualization {name} {id} is outside the node table"
+                )));
+            }
+            if position == 0 && !seen.insert(id) {
+                return Err(crate::GraphError::InvalidInput(format!(
+                    "Duplicate visualization {name} {id}"
+                )));
+            }
+        }
+    }
+    for name in table.column_names() {
+        structural::column(table, name)?;
+    }
+    Ok(seen)
+}
+
 pub(super) fn attributes(
     table: &BaseTable,
     structural: &[&str],

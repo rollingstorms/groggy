@@ -620,6 +620,11 @@ impl From<Vec<(EdgeId, NodeId, NodeId)>> for EdgesTable {
 // =============================================================================
 
 impl DataSource for EdgesTable {
+    fn validate(&self) -> GraphResult<()> {
+        super::visualization::validate_rows(self.base(), &["edge_id", "source", "target"], None)
+            .map(|_| ())
+    }
+
     fn total_rows(&self) -> usize {
         self.nrows()
     }

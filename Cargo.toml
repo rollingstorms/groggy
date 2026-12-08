@@ -449,3 +449,7 @@ harness = false
 [[bench]]
 name = "legacy_viz_readers"
 harness = false
+
+[[bench]]
+name = "table_viz_validation"
+harness = false

@@ -125,3 +125,24 @@ error presentation, production workloads/budgets and broader coordinator/schema/
 provenance work remain under their existing rows. No new production throughput or
 memory guarantee is introduced. The master remains **218 checked / 50 open / 268
 total**, including 41 expanded-release rows and nine deferred. Unreleased.
+
+## Follow-up: direct native table presentation
+
+The next bounded component uses the new DataSource validation hook on the three
+native table adapters, preserving their own rectangular/presentation interface.
+The explicit checked table-to-GraphDataSource converter already rejected malformed
+identity, but direct VizModule table factories previously bypassed it. Duplicate IDs,
+invalid structural cell types and dangling bundle endpoints could render as valid.
+
+- [x] Share borrowed structural ID decoding and rectangular column checks.
+- [x] Reject duplicate node/edge IDs and bundle endpoints outside the node component.
+- [x] Preserve advisory policy, native table windows, labels and valid loops/parallel edges.
+- [x] Reuse the node identity set; do not clone property payloads for validation.
+- [x] Add four external regressions, including invalid structural cells and direct rendering.
+- [ ] Record final-source full native/artifact/Python/docs/lint gates.
+- [ ] Record structural validation costs independently of vector payload width.
+- [ ] Finish platform qualification of the follow-up source.
+
+`GraphTable::validate()` retains its policy/report API. The rendering contract is
+`DataSource::validate(&table)`, called by output/server entry points. No additional
+master row or broader parent closeout. Final source and receipts follow the gates.

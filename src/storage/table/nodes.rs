@@ -394,6 +394,10 @@ impl From<Vec<NodeId>> for NodesTable {
 // =============================================================================
 
 impl DataSource for NodesTable {
+    fn validate(&self) -> GraphResult<()> {
+        super::visualization::validate_rows(self.base(), &["node_id"], None).map(|_| ())
+    }
+
     fn total_rows(&self) -> usize {
         self.nrows()
     }

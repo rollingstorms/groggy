@@ -200,3 +200,89 @@ fn empty_and_overflowing_windows_are_safe_and_layout_preserves_original_ids() {
     edges[0].source = "missing".into();
     assert!(GraphDataSource::from_entities(nodes, edges, false).is_err());
 }
+
+#[test]
+fn direct_table_data_sources_reject_duplicate_identity_before_rendering() {
+    use groggy::viz::{RenderOptions, VizBackend, VizModule};
+    use std::sync::Arc;
+    let nodes = NodesTable::new(vec![12, 12]);
+    assert!(DataSource::validate(&nodes).is_err());
+    let viz = VizModule::from_nodes_table(Arc::new(nodes));
+    assert!(viz
+        .render(VizBackend::Local, RenderOptions::default())
+        .is_err());
+    let edges = EdgesTable::new(vec![(9, 12, 70), (9, 70, 12)]);
+    assert!(DataSource::validate(&edges).is_err());
+    let viz = VizModule::from_edges_table(Arc::new(edges));
+    assert!(viz
+        .render(VizBackend::Local, RenderOptions::default())
+        .is_err());
+}
+
+#[test]
+fn direct_table_sources_validate_every_structural_cell_without_coercion() {
+    for bad in [
+        V::Null,
+        V::Int(-1),
+        V::Float64(1.),
+        V::Float64(f64::NAN),
+        V::Bool(true),
+        V::Text("1".into()),
+    ] {
+        let nodes =
+            NodesTable::from_base_table(base(vec![("node_id", vec![bad.clone()])])).unwrap();
+        assert!(DataSource::validate(&nodes).is_err());
+        for name in ["edge_id", "source", "target"] {
+            let edges = EdgesTable::from_base_table(base(
+                ["edge_id", "source", "target"]
+                    .into_iter()
+                    .map(|column| {
+                        (
+                            column,
+                            vec![if column == name {
+                                bad.clone()
+                            } else {
+                                V::Int(1)
+                            }],
+                        )
+                    })
+                    .collect(),
+            ))
+            .unwrap();
+            assert!(DataSource::validate(&edges).is_err());
+        }
+    }
+}
+
+#[test]
+fn direct_graph_bundle_visualization_requires_endpoints_even_with_advisory_policy_disabled() {
+    use groggy::viz::{RenderOptions, VizBackend, VizModule};
+    use std::sync::Arc;
+    let mut table = GraphTable::new(NodesTable::new(vec![70]), fixture().edges().clone());
+    let mut policy = table.policy().clone();
+    policy.validate_node_references = false;
+    table.set_policy(policy);
+    assert!(!table.policy().validate_node_references);
+    assert!(DataSource::validate(&table).is_err());
+    let viz = VizModule::from_graph_table(Arc::new(table));
+    assert!(viz
+        .render(VizBackend::Local, RenderOptions::default())
+        .is_err());
+}
+
+#[test]
+fn valid_direct_table_validation_preserves_component_schema_rows_and_owned_values() {
+    let table = fixture();
+    let before = table.get_window(0, usize::MAX);
+    DataSource::validate(table.nodes()).unwrap();
+    DataSource::validate(table.edges()).unwrap();
+    DataSource::validate(&table).unwrap();
+    let after = table.get_window(0, usize::MAX);
+    assert_eq!(before.rows, after.rows);
+    assert_eq!(before.headers, after.headers);
+    assert_eq!(table.get_graph_edges().len(), 3);
+    assert_eq!(table.get_graph_nodes().len(), 2);
+    // Parallel instances and a loop are structurally valid.
+    let empty = GraphTable::empty();
+    DataSource::validate(&empty).unwrap();
+}

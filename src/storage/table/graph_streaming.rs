@@ -17,6 +17,18 @@ pub(super) fn next_identity() -> u64 {
 }
 
 impl DataSource for GraphTable {
+    fn validate(&self) -> crate::GraphResult<()> {
+        // Rendering requires a complete graph independently of advisory policy.
+        let nodes =
+            super::super::visualization::validate_rows(self.nodes.base(), &["node_id"], None)?;
+        super::super::visualization::validate_rows(
+            self.edges.base(),
+            &["edge_id", "source", "target"],
+            Some(&nodes),
+        )
+        .map(|_| ())
+    }
+
     fn total_rows(&self) -> usize {
         // For GraphTable, return total unique entities (nodes + edges)
         self.nodes.nrows() + self.edges.nrows()

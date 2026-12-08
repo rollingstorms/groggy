@@ -73,3 +73,25 @@ The adapter's GraphMetadata retains direction; the existing realtime/debug Graph
 transport does not expose a direction field. Browser presentation is therefore not
 qualified as a complete direction-metadata interchange by these tests. That
 existing transport limitation remains in **28.15 / 19.2**, without a new master row.
+
+## Native table presentation adapters
+
+The direct `NodesTable`, `EdgesTable` and `GraphTable` DataSource implementations
+also validate before VizModule output or server startup. This covers
+`VizModule::from_nodes_table`, `from_edges_table`, `from_graph_table` and direct
+`VizModule::new(Arc::new(table))` usage. Their existing table windows, headers,
+labels and presentation defaults remain intact.
+
+Structural cells must be nonnegative integer IDs with unique node/edge identity.
+Null, floating-point, boolean, text and negative structural IDs reject without
+coercion. Graph bundles require both endpoints in their node component even when
+an advisory table policy permits dangling rows during intermediate processing.
+Loops and parallel edges with distinct IDs remain valid. This rendering check does
+not change the table's advisory policy or repair its data.
+
+For direct consumers, `DataSource::validate(&table)` is the structural rendering
+check. `GraphTable::validate()` remains its existing policy-based validation report;
+the inherent method is a separate API. Validation borrows structural cells, checks
+column lengths and retains only identity sets; it does not clone property payloads
+or materialize another graph. Graph-bundle validation reuses the node identity set
+for endpoint checks.
