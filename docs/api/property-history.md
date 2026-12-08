@@ -93,3 +93,48 @@ user property containing a group reference does not purge that source. Durable
 reopen and full backup reproduce typed history; pooled storage import/compaction
 remain separate roadmap requirements. New journal unset fields are optional and
 omitted when unused, so existing assignment-only records remain readable.
+
+## Replacement identity and large values
+
+A supplied replacement may change the property's type; unset and explicit null
+remain distinct. History comparisons preserve scalar/vector floating widths,
+signed zero and NaN payload bits. Query equality may group signed zeros or NaNs;
+that does not make their stored payloads interchangeable. Compact text, compressed
+text/vectors and small integers are physical representations that retained codecs
+may normalize while preserving their portable value.
+
+Upserts are idempotent only for the same retained payload. An exact repeat leaves
+the state, pool columns and durable journal unchanged. A different zero sign or
+NaN payload is a real replacement and follows the ordinary delta/publication
+path. This applies to node and edge upserts, manual graphs, publishing writers
+and durable writers. Ordinary setters still record same-value assignment events.
+
+```python
+import math
+from groggy import Graph
+
+payload_graph = Graph()
+payload_graph.upsert_nodes([{"external_id": "sample", "value": 0.0}])
+positive = payload_graph.read_view()
+payload_graph.upsert_nodes([{"external_id": "sample", "value": -0.0}])
+assert math.copysign(1.0, positive.node_attr(0, "value")) == 1.0
+assert math.copysign(1.0, payload_graph.get_node_attr(0, "value")) == -1.0
+state = payload_graph.current_state_id
+payload_graph.upsert_nodes([{"external_id": "sample", "value": -0.0}])
+assert payload_graph.current_state_id == state
+```
+
+Ordinary writes append retained column slots; they do not automatically intern
+large text, bytes or vectors. State reconstruction can reuse an already retained
+exact value. Explicit [pool/storage compaction](pool-compaction.md) deduplicates
+portable values **within each column**, without dropping distinct history.
+Reclaiming orphan values or purging retained entities remains explicit. A delta
+stores whole typed before/after values; it is not a byte-diff codec. Slot reduction
+is not a measured byte/RSS or latency guarantee.
+
+Explicit native compact/compressed values must be readable before acceptance.
+Checked Graph writers reject invalid inline length/UTF-8, compression metadata,
+RLE data or float-vector byte layout before writes or ID reservation. Explicit
+compressed inputs incur decompression validation; ordinary text/vector inputs
+retain their ordinary preflight path. Direct raw pool access is a lower-level
+storage interface and does not provide these Graph mutation guarantees.

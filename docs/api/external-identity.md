@@ -26,9 +26,9 @@ graph.commit("rename display name", "example")
 assert graph.snapshot_at_commit(first).node_by_external_id("person-alice") == alice
 ```
 
-Each upsert call validates all rows before writing or allocating IDs. Duplicate external IDs within a call reject the entire call, including identical duplicates. A repeated identical successful payload is a no-op. Node and edge calls are separate write boundaries; a combined ingest transaction and automatic publication remain roadmap item 9. Direct writes currently require an explicit `commit` for historical snapshots.
+Each upsert call validates all rows before writing or allocating IDs. Duplicate external IDs within a call reject the entire call, including identical duplicates. A repeated exact retained payload is a no-op; signed-zero and NaN-payload changes are real replacements even when logical query equality groups them. See [property replacement identity](property-history.md#replacement-identity-and-large-values). Node and edge upsert calls are separate write boundaries. Default graphs publish accepted changes automatically; `Graph(manual=True)` retains pending-change compatibility. A clean `commit` labels an explicit checkpoint rather than recording another property delta.
 
-Edge endpoints can be numeric internal IDs or active external node IDs. Existing directed edges must keep their ordered endpoints; undirected input can reverse equivalent endpoints. Distinct external edge IDs can identify parallel facts or self-loops. Endpoint changes require a future explicit rewire operation.
+Edge endpoints can be numeric internal IDs or active external node IDs. Existing directed edges must keep their ordered endpoints; undirected input can reverse equivalent endpoints. Distinct external edge IDs can identify parallel facts or self-loops. Endpoint changes use the explicit endpoint-revision API; an upsert does not implicitly rewire an existing edge.
 
 `upsert_nodes(rows, uid_key="uuid")` and `upsert_edges(rows, uid_key="uuid")` can read another input key. That key is consumed into the managed `external_id` column. It is not also stored as an ordinary property. Edge identity keys must differ from `source` and `target`.
 

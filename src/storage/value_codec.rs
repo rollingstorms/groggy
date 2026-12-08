@@ -48,8 +48,24 @@ fn validate_json(text: &str) -> Result<(), GraphError> {
 /// Intrinsic syntax required for lossless portable retention. Other logical types
 /// need no parse/allocation here; JSON keeps its original text and number spelling.
 pub(crate) fn validate_property(value: &AttrValue) -> Result<(), GraphError> {
-    if let AttrValue::Json(text) = value {
-        validate_json(text)?;
+    match value {
+        AttrValue::Json(text) => validate_json(text)?,
+        AttrValue::CompactText(crate::types::CompactString::Inline { data, len }) => {
+            let bytes = data
+                .get(..usize::from(*len))
+                .ok_or_else(|| invalid("Compact text length exceeds inline capacity"))?;
+            std::str::from_utf8(bytes).map_err(invalid)?;
+        }
+        // Explicit native compressed values can carry corrupt bytes/metadata.
+        // Reject them in shared preflight, before manual writers allocate or
+        // mutate columns. Ordinary uncompressed inputs keep their fast path.
+        AttrValue::CompressedText(data) => {
+            data.decompress_text().map_err(invalid)?;
+        }
+        AttrValue::CompressedFloatVec(data) => {
+            data.decompress_float_vec().map_err(invalid)?;
+        }
+        _ => {}
     }
     Ok(())
 }

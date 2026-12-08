@@ -1333,3 +1333,18 @@ resolution need follow-up. Existing workbook decisions remain in force; no new
 owner choice or approval gate is introduced. See
 `checked-temporal-builder-bundle-2026-10-24.md` and
 `../../docs/api/builder-temporal.md` for contracts, costs and verification.
+
+## 07.4 implementation clarification — 2026-12-08
+
+Value replacement and upsert idempotence use the existing exact retained payload
+contract, including signed zero, NaN payloads and floating widths. Public query
+logical equality remains unchanged. Compact/compressed storage can normalize to
+its portable value. Ordinary same-value setters remain events; an exactly repeated
+upsert is a no-op, including durable journal I/O.
+
+Large-value sharing already exists as explicit per-column pool/storage compaction;
+ordinary writes append retained slots, and reconstruction can reuse exact retained
+values. This records the implemented explicit-maintenance contract, not a new
+automatic interning policy. Whole typed deltas remain the representation; no byte
+diff or cross-column deduplication is inferred. Evidence and final closure belong
+to `value-change-semantics-exit-2026-12-08.md`.

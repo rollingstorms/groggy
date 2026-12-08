@@ -446,3 +446,121 @@ fn edge_identity_changes_and_deletion_keep_history_and_old_names() {
         .upsert_edges(vec![edge("new", nodes[0], nodes[1], 2)])
         .is_err());
 }
+
+fn exact_float_payload(value: AttrValue) -> Vec<u64> {
+    match value {
+        AttrValue::Float(v) => vec![u64::from(v.to_bits())],
+        AttrValue::Float64(v) => vec![v.to_bits()],
+        AttrValue::FloatVec(v) => v.into_iter().map(|v| u64::from(v.to_bits())).collect(),
+        AttrValue::Float64Vec(v) => v.into_iter().map(f64::to_bits).collect(),
+        AttrValue::CompressedFloatVec(v) => v
+            .decompress_float_vec()
+            .unwrap()
+            .into_iter()
+            .map(|v| u64::from(v.to_bits()))
+            .collect(),
+        other => panic!("unexpected value {other:?}"),
+    }
+}
+
+#[test]
+fn upserts_replace_exact_float_payloads_and_only_skip_exact_repeats() {
+    use AttrValue as V;
+    for automatic in [false, true] {
+        for (before, after) in [
+            (V::Float(0.0), V::Float(-0.0)),
+            (V::Float64(0.0), V::Float64(-0.0)),
+            (
+                V::Float(f32::from_bits(0x7fc00001)),
+                V::Float(f32::from_bits(0x7fc0007b)),
+            ),
+            (
+                V::Float64(f64::from_bits(0x7ff8000000000001)),
+                V::Float64(f64::from_bits(0x7ff800000000007b)),
+            ),
+            (V::FloatVec(vec![0.0]), V::FloatVec(vec![-0.0])),
+            (V::Float64Vec(vec![0.0]), V::Float64Vec(vec![-0.0])),
+            (
+                V::FloatVec(vec![f32::from_bits(0x7fc00001); 64]),
+                V::FloatVec(vec![f32::from_bits(0x7fc0007b); 64]),
+            ),
+            (
+                V::Float64Vec(vec![f64::from_bits(0x7ff8000000000001)]),
+                V::Float64Vec(vec![f64::from_bits(0x7ff800000000007b)]),
+            ),
+        ] {
+            let mut graph = if automatic {
+                Graph::new()
+            } else {
+                Graph::new_manual()
+            };
+            let node_row = |value: V| NodeUpsert {
+                external_id: "node".into(),
+                attrs: HashMap::from([("payload".into(), value)]),
+            };
+            let edge_row = |value: V| EdgeUpsert {
+                external_id: "edge".into(),
+                source: 0,
+                target: 0,
+                attrs: HashMap::from([("payload".into(), value)]),
+            };
+            graph.upsert_nodes(vec![node_row(before.clone())]).unwrap();
+            graph.upsert_edges(vec![edge_row(before.clone())]).unwrap();
+            let first = graph.commit("before".into(), "test".into()).unwrap();
+            let pin = graph.read_view().unwrap();
+            graph.upsert_nodes(vec![node_row(after.clone())]).unwrap();
+            graph.upsert_edges(vec![edge_row(after.clone())]).unwrap();
+            let last = graph.commit("after".into(), "test".into()).unwrap();
+            assert_ne!(first, last, "exact replacement must be recorded");
+            let expected = exact_float_payload(after.clone());
+            assert_eq!(
+                exact_float_payload(graph.get_node_attr(0, &"payload".into()).unwrap().unwrap()),
+                expected
+            );
+            assert_eq!(
+                exact_float_payload(graph.get_edge_attr(0, &"payload".into()).unwrap().unwrap()),
+                expected
+            );
+            assert_eq!(
+                exact_float_payload(pin.node_attr(0, &"payload".into()).unwrap().unwrap()),
+                exact_float_payload(before.clone())
+            );
+            assert_eq!(
+                exact_float_payload(pin.edge_attr(0, &"payload".into()).unwrap().unwrap()),
+                exact_float_payload(before)
+            );
+            let counts = (
+                graph
+                    .pool()
+                    .get_node_attribute_column(&"payload".into())
+                    .unwrap()
+                    .len(),
+                graph
+                    .pool()
+                    .get_edge_attribute_column(&"payload".into())
+                    .unwrap()
+                    .len(),
+            );
+            graph.upsert_nodes(vec![node_row(after.clone())]).unwrap();
+            graph.upsert_edges(vec![edge_row(after)]).unwrap();
+            assert!(!graph.has_uncommitted_changes());
+            assert_eq!(graph.current_state_id(), last);
+            assert_eq!(
+                (
+                    graph
+                        .pool()
+                        .get_node_attribute_column(&"payload".into())
+                        .unwrap()
+                        .len(),
+                    graph
+                        .pool()
+                        .get_edge_attribute_column(&"payload".into())
+                        .unwrap()
+                        .len()
+                ),
+                counts
+            );
+            graph.check_integrity().unwrap();
+        }
+    }
+}

@@ -6,6 +6,14 @@ use super::Graph;
 use crate::{AttrName, AttrValue, EdgeId, GraphError, GraphResult, NodeId};
 use std::collections::HashMap;
 
+// Upsert idempotence follows retained payload identity, not query equality:
+// signed zero and NaN payload replacements must reach the shared change record.
+fn same_upsert_value(current: Option<AttrValue>, value: &AttrValue) -> GraphResult<bool> {
+    current.as_ref().map_or(Ok(false), |current| {
+        crate::state::change::same_value(current, value)
+    })
+}
+
 /// System-managed property storing an entity's current external identifier.
 pub const EXTERNAL_ID: &str = "external_id";
 
@@ -280,8 +288,9 @@ impl Graph {
     }
 
     /// Atomically validate a node upsert list before allocation or property writes.
-    /// A repeated identical upsert is a no-op. Like other direct writers, this
-    /// records changes for the existing explicit commit API.
+    /// A repeated exact-payload upsert is a no-op. Floating bits remain significant
+    /// even when query equality considers two values equal. Manual writers record
+    /// pending changes; publishing writers record an accepted delta immediately.
     pub fn upsert_nodes(&mut self, rows: Vec<NodeUpsert>) -> GraphResult<Vec<NodeId>> {
         if self.automatic_publication {
             return self.writer("groggy").upsert_nodes(rows);
@@ -307,7 +316,7 @@ impl Graph {
             }
             for (name, value) in attrs {
                 let value = super::kinds::normalize_kind_property(&name, value, true)?;
-                if self.get_node_attr(id, &name)?.as_ref() != Some(&value) {
+                if !same_upsert_value(self.get_node_attr(id, &name)?, &value)? {
                     columns.entry(name).or_default().push((id, value));
                 }
             }
@@ -396,7 +405,7 @@ impl Graph {
             }
             for (name, value) in attrs {
                 let value = super::kinds::normalize_kind_property(&name, value, false)?;
-                if self.get_edge_attr(id, &name)?.as_ref() != Some(&value) {
+                if !same_upsert_value(self.get_edge_attr(id, &name)?, &value)? {
                     columns.entry(name).or_default().push((id, value));
                 }
             }
@@ -555,7 +564,8 @@ impl Graph {
             };
             for (name, value) in row.attrs {
                 let value = super::kinds::normalize_kind_property(&name, value, true)?;
-                if existing.is_none() || self.get_node_attr(id, &name)?.as_ref() != Some(&value) {
+                if existing.is_none() || !same_upsert_value(self.get_node_attr(id, &name)?, &value)?
+                {
                     batch
                         .node_attrs
                         .entry(name)
@@ -596,7 +606,8 @@ impl Graph {
             };
             for (name, value) in row.attrs {
                 let value = super::kinds::normalize_kind_property(&name, value, false)?;
-                if existing.is_none() || self.get_edge_attr(id, &name)?.as_ref() != Some(&value) {
+                if existing.is_none() || !same_upsert_value(self.get_edge_attr(id, &name)?, &value)?
+                {
                     batch
                         .edge_attrs
                         .entry(name)
