@@ -1,5 +1,81 @@
 # Priority execution block — 2026-12-02
 
+## Active milestone closure plan — 2026-12-08
+
+**This section supersedes the older “next slice” ordering below.** The owner
+requested visible progress on major checklist rows, while retaining useful
+improvements. Baseline: **218 checked / 50 open / 268 stable rows**, including
+**41 release-scope rows and nine deferred**. No row closes from this planning
+change; the expanded release scope is unchanged.
+
+### Execution rules
+
+1. Work on **one named existing row at a time**. The next target is **07.4**.
+   Related parent rows may close only when their own full exits are demonstrated.
+2. Start with a bounded inventory of remaining cases and existing evidence.
+   Reuse completed work; do not reimplement history, views or storage foundations.
+   List exact public entry points and fixtures before expanding an audit.
+3. Each implementation commit must name the target row, the requirement it
+   finishes, its verification, and what remains before that row can close.
+4. Newly discovered defects block the active milestone only if they invalidate
+   its promised behavior, its required verification, or data integrity. Record
+   unrelated findings against their existing row and continue the active target.
+   A new release requirement needs an explicit scope decision; discovery alone
+   does not expand the active milestone.
+5. A slice ends with one of: **row closed with evidence**, **named remaining
+   requirements**, or **specific blocker/owner decision**. Report major rows
+   closed separately from component fixes. Test counts alone are not milestone
+   completion. Do not promise a checkmark before its evidence exists.
+6. Cross-cutting rows such as 01.2, 05.3 and AR7.11 remain required gates.
+   Evaluate them against the finite supported-surface inventory and contracts,
+   rather than making every adjacent improvement a new prerequisite. Their
+   original obligations remain; future additions receive their own review.
+
+### Ordered major-row targets
+
+| Order / state | Existing row | Deliverable / exit | Boundary |
+| --- | --- | --- | --- |
+| **1 — Active** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
+| **2 — Queued** | **07.3: property types** | Inventory the current AttrValue variants and accepted additional widths; settle any missing width contract explicitly; verify native/Python/schema/history/archive/journal portability, including pooled/meta references; repair remaining gaps and close 07.3. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
+| **3 — Queued** | **08.3: schema evolution** | Finish ontology migration and branch/global schema-policy history rules; cover the remaining supported legacy/manual enforcement entry points; demonstrate migration, rejection, recovery and backup, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
+
+These are closure targets, not estimated one-slice completions. If a target needs
+an owner answer, state the exact question and continue its independent work;
+if none remains, advance to the next queued row with the blocker visible. The
+remaining release domains stay mapped in the master checklist priority table.
+
+### 07.4 finite exit inventory
+
+Use `src/types.rs::AttrValue` at the starting implementation commit as the
+explicit variant inventory (**23 variants at this planning checkpoint**). Include
+compact/compressed representations, both float widths and vectors, temporal
+values, JSON/bytes, pooled references and node/edge ID arrays. Distinguish exact
+stored representation from documented logical equality. Unsupported combinations
+must have a documented checked rejection, not a skipped or silently omitted cell.
+
+| Required case family | Required evidence |
+| --- | --- |
+| Null, absence and deletion | On nodes and edges, distinguish a never-set key, explicit Null, unset, entity deactivation and explicit retained-state restoration. Verify typed old/new values and immutable pre-change views. |
+| Value and type replacement | Account for every variant across accepted assignments, type changes and repeated equal assignments, using the documented exactness rules for floats/compressed values. Preserve the source behind old views and immutable group revisions. |
+| Scalar, bulk and mixed batches | Verify the shared mutation contract, duplicate/invalid input rejection without partial values or consumed IDs, and one accepted publication with explicit per-change times or one batch-clock default. |
+| Recorded and effective reads | Verify current, recorded-state and effective-time reconstruction, including backdated changes and the accepted later-write-wins rule at equal effective timestamps. |
+| History operations | Reuse or extend evidence for branch switching, explicit restore modes, tracked revert and merge; preserve typed values, absence and reference identity. |
+| Retained storage | Account for each variant through full retained archive, journal replay/reopen, backup and supported compaction/purge; retained references must remain readable or explicitly reject before acceptance. Active JSON export is not the retained-storage oracle. |
+| Large values | Inspect current reuse and allocation behavior for equal text, bytes and vectors. Record whether reuse is exact, logical or absent, including retention consequences. If an additional deduplication policy is required beyond accepted behavior, present that decision explicitly; do not claim it is already implemented. |
+
+First implementation action: map existing fixtures in `tests/property_values.rs`,
+`tests/property_unset.rs`, `tests/property_persistence.rs`, their Python counterparts
+and the linked history/restoration/storage exit reviews onto this matrix. Identify
+missing cells before adding tests. Use representative cross-products where one
+shared implementation applies; avoid duplicating every already-proven path.
+
+**Closeout requires:** every case accounted for by implementation/evidence or an
+explicitly accepted contract boundary; focused regressions for actual gaps;
+repository-required native/FFI/Python gates for changed code; updated API/decision
+documentation; a source-pinned exit review; and the existing 07.4 checkbox changed.
+A proposal, a passing subset, or an unresolved deduplication decision cannot close
+this row. No feature scope is removed by this plan.
+
 ## Checked visualization priority slice — 2026-12-08
 
 [Completed component](checked-visualization-readers-2026-12-08.md) at **4ad56edd**

@@ -12,7 +12,18 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
-## Current checkpoint — 2026-11-18
+## Current execution direction — 2026-12-08
+
+The owner requested progress through major milestones. Follow the
+[active milestone closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08):
+**07.4 value-change semantics → 07.3 property types → 08.3 schema evolution**.
+Each target has explicit deliverables and exit evidence; unrelated improvements
+are recorded against their existing rows without expanding the active task.
+The current inventory is **218 checked / 50 open**, including **41 release-scope
+rows and nine deferred**. The full intended scope remains. Planning alone does
+not close a row. Earlier checkpoints below are historical.
+
+## Earlier checkpoint — 2026-11-18 (historical)
 
 The [capability matrix](../../docs/api/capability-matrix.md) publishes 50 feature
 families, all 105 declared Python exports and coverage of all 268 stable checklist

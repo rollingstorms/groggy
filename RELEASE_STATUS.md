@@ -1,5 +1,14 @@
 # Groggy 0.6.0 release qualification
 
+## Active milestone target — 2026-12-08
+
+Next: **close 07.4 (value-change semantics)**, then **07.3 (property types)** and
+**08.3 (schema evolution)** under the
+[finite closure plan](notes/planning/priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
+Component repairs and major-row closures will be reported separately. Inventory
+remains **218 checked / 50 open**; no runtime or qualification claims change from
+this planning update, and the expanded release scope remains intact.
+
 ## Checked visualization priority slice — 2026-12-08
 
 [Completed component](notes/planning/checked-visualization-readers-2026-12-08.md) at **4ad56edd**

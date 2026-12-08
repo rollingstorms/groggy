@@ -56,6 +56,13 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
+**Active closure order (2026-12-08): 07.4 → 07.3 → 08.3.** Follow the
+[finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
+The domain table below retains all release obligations; it is not an instruction
+to keep auditing its first broad group indefinitely. New unrelated findings stay
+with their existing rows. Report major-row closures separately from component
+repairs; no checkboxes change until their full exits are evidenced.
+
 The owner includes all remaining hierarchical groups except group 8. Provenance
 and service/concurrency remain in the expanded target. This table maps all **41**
 currently open release rows; it does not reopen completed work or add new rows.
