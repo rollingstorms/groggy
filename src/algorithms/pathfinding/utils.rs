@@ -254,55 +254,65 @@ pub fn collect_edge_weights(
     weights
 }
 
-/// CSR-optimized BFS traversal with pre-allocated buffers (zero inner-loop allocations).
-///
-/// # Arguments
-/// * `csr` - Pre-built CSR adjacency structure
-/// * `nodes` - Original NodeId array (for reverse mapping)
-/// * `source_idx` - Dense index of source node
-/// * `distances` - Pre-allocated distance buffer (will be cleared and filled)
-/// * `queue` - Pre-allocated queue buffer (will be cleared and reused)
-///
-/// # Returns
-/// Number of reachable nodes (including source)
+/// Validate raw topology and its dense-index-to-node-ID mapping.
+fn validate_csr_input(csr: &Csr, nodes: &[NodeId], source: usize) -> crate::GraphResult<()> {
+    csr.validate()?;
+    if nodes.len() != csr.node_count() || source >= nodes.len() {
+        return Err(crate::GraphError::InvalidInput(
+            "CSR nodes must match row count and source must be in range".into(),
+        ));
+    }
+    let mut seen = rustc_hash::FxHashSet::default();
+    if nodes.iter().any(|&node| !seen.insert(node)) {
+        return Err(crate::GraphError::InvalidInput(
+            "CSR node IDs must be unique".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Checked BFS over caller-owned CSR buffers and unique node IDs.
+/// Validates all rows, including unreachable rows, before traversing. Empty graphs
+/// have no valid source. Distances use `usize::MAX` for unreachable rows. Queue and
+/// distance capacities are reused (and may grow); both buffers clear on error.
+/// Raw CSR has no owner/liveness/direction metadata: callers must supply the
+/// intended topology, or use a captured `AlgorithmRead`/Subgraph instead.
+pub fn try_bfs_layers_csr(
+    csr: &Csr,
+    nodes: &[NodeId],
+    source_idx: usize,
+    distances: &mut Vec<usize>,
+    queue: &mut VecDeque<usize>,
+) -> crate::GraphResult<usize> {
+    let result = validate_csr_input(csr, nodes, source_idx).and_then(|()| {
+        super::bfs_dfs::fill_bfs_distances(|| false, csr, source_idx, distances, queue)
+            .map_err(|error| crate::GraphError::InvalidInput(error.to_string()))
+    });
+    if result.is_err() {
+        distances.clear();
+        queue.clear();
+    }
+    result
+}
+
+/// Compatibility BFS: returns zero and clears buffers on invalid input.
+/// Use [`try_bfs_layers_csr`] for explicit validation errors.
 pub fn bfs_layers_csr(
     csr: &Csr,
-    _nodes: &[NodeId],
+    nodes: &[NodeId],
     source_idx: usize,
     distances: &mut Vec<usize>,
     queue: &mut VecDeque<usize>,
 ) -> usize {
-    let n = csr.node_count();
-
-    // Reset state
-    distances.clear();
-    distances.resize(n, usize::MAX);
-    queue.clear();
-
-    // Initialize BFS
-    distances[source_idx] = 0;
-    queue.push_back(source_idx);
-    let mut reachable = 1;
-
-    // BFS traversal
-    while let Some(u) = queue.pop_front() {
-        let current_dist = distances[u];
-        for &v in csr.neighbors(u) {
-            if distances[v] == usize::MAX {
-                distances[v] = current_dist + 1;
-                queue.push_back(v);
-                reachable += 1;
-            }
-        }
-    }
-
-    reachable
+    try_bfs_layers_csr(csr, nodes, source_idx, distances, queue).unwrap_or_default()
 }
 
 #[derive(Copy, Clone, Debug)]
-pub(crate) struct DijkstraState {
-    pub cost: f64,
-    pub node_idx: usize,
+/// Opaque reusable priority-queue entry for the public CSR Dijkstra helpers.
+/// Entries are created and consumed by the traversal kernel.
+pub struct DijkstraState {
+    pub(crate) cost: f64,
+    pub(crate) node_idx: usize,
 }
 
 impl Eq for DijkstraState {}
@@ -328,19 +338,59 @@ impl PartialOrd for DijkstraState {
     }
 }
 
-/// CSR-optimized Dijkstra SSSP with pre-allocated buffers (zero inner-loop allocations).
-///
-/// # Arguments
-/// * `csr` - Pre-built CSR adjacency structure
-/// * `nodes` - Original NodeId array (for weight map lookups)
-/// * `source_idx` - Dense index of source node
-/// * `weight_map` - Optional edge weights as (src_id, tgt_id) -> weight; defaults to 1.0 if None
-/// * `distances` - Pre-allocated distance buffer (will be cleared and filled)
-/// * `heap` - Pre-allocated priority queue (will be cleared and reused)
-///
-/// # Returns
-/// Number of reachable nodes (including source)
-#[allow(private_interfaces)]
+/// Checked Dijkstra over caller-owned CSR and unique node IDs.
+/// Validates all traversable weights, including unreachable rows: finite and
+/// nonnegative, with missing pairs defaulting to one. Map entries not present in
+/// CSR are ignored. CSR controls direction; parallel occurrences share a pair's
+/// weight and self-loops are retained. Nonfinite accumulated distances reject.
+/// Distances use infinity for unreachable rows. Both reusable buffers clear on
+/// any error, retaining capacity. Raw buffers carry no graph liveness metadata.
+pub fn try_dijkstra_csr(
+    csr: &Csr,
+    nodes: &[NodeId],
+    source_idx: usize,
+    weight_map: Option<&HashMap<(NodeId, NodeId), f64>>,
+    distances: &mut Vec<f64>,
+    heap: &mut BinaryHeap<DijkstraState>,
+) -> crate::GraphResult<usize> {
+    let weight = |pair| {
+        weight_map
+            .and_then(|map| map.get(&pair))
+            .copied()
+            .unwrap_or(1.0)
+    };
+    let result = validate_csr_input(csr, nodes, source_idx).and_then(|()| {
+        for (u, &node) in nodes.iter().enumerate() {
+            for &v in csr.neighbors(u) {
+                let value = weight((node, nodes[v]));
+                if !value.is_finite() || value < 0.0 {
+                    return Err(crate::GraphError::InvalidInput(format!(
+                        "Dijkstra weight for ({node}, {}) must be finite and nonnegative",
+                        nodes[v]
+                    )));
+                }
+            }
+        }
+        super::dijkstra::fill_distances(
+            || false,
+            csr,
+            nodes,
+            source_idx,
+            |pair| Ok(weight(pair)),
+            distances,
+            heap,
+        )
+        .map_err(|error| crate::GraphError::InvalidInput(error.to_string()))
+    });
+    if result.is_err() {
+        distances.clear();
+        heap.clear();
+    }
+    result
+}
+
+/// Compatibility Dijkstra: returns zero and clears buffers on invalid input.
+/// Use [`try_dijkstra_csr`] for explicit errors, including distance overflow.
 pub fn dijkstra_csr(
     csr: &Csr,
     nodes: &[NodeId],
@@ -349,50 +399,7 @@ pub fn dijkstra_csr(
     distances: &mut Vec<f64>,
     heap: &mut BinaryHeap<DijkstraState>,
 ) -> usize {
-    let n = csr.node_count();
-
-    // Reset state
-    distances.clear();
-    distances.resize(n, f64::INFINITY);
-    heap.clear();
-
-    // Initialize Dijkstra
-    distances[source_idx] = 0.0;
-    heap.push(DijkstraState {
-        cost: 0.0,
-        node_idx: source_idx,
-    });
-    let mut reachable = 0;
-
-    // Dijkstra traversal
-    while let Some(DijkstraState { cost, node_idx: u }) = heap.pop() {
-        if cost > distances[u] {
-            continue;
-        }
-
-        reachable += 1;
-
-        let u_id = nodes[u];
-        for &v in csr.neighbors(u) {
-            let v_id = nodes[v];
-            let weight = if let Some(map) = weight_map {
-                map.get(&(u_id, v_id)).copied().unwrap_or(1.0)
-            } else {
-                1.0
-            };
-
-            let next_cost = cost + weight;
-            if next_cost < distances[v] {
-                distances[v] = next_cost;
-                heap.push(DijkstraState {
-                    cost: next_cost,
-                    node_idx: v,
-                });
-            }
-        }
-    }
-
-    reachable
+    try_dijkstra_csr(csr, nodes, source_idx, weight_map, distances, heap).unwrap_or_default()
 }
 
 #[cfg(test)]

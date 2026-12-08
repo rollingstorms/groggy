@@ -9,6 +9,9 @@ use serde_json::json;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::var_os("GROGGY_RAW_CSR_CONTROLS").is_some() {
+        return raw_csr_controls();
+    }
     let mut cases = Vec::new();
     for count in [1_000usize, 10_000] {
         let mut graph = Graph::new_with_type_manual(GraphType::Directed);
@@ -161,4 +164,63 @@ fn component_cases() -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error
         }
     }
     Ok(cases)
+}
+
+/// Same public calls on both revisions: setup and assertions are outside timers.
+fn raw_csr_controls() -> Result<(), Box<dyn std::error::Error>> {
+    use groggy::algorithms::pathfinding::utils::bfs_layers_csr;
+    use std::collections::VecDeque;
+    let mut cases = Vec::new();
+    for count in [1_000usize, 10_000, 100_000] {
+        let mut graph = Graph::new_with_type_manual(GraphType::Directed);
+        let nodes = graph.add_nodes(count)?;
+        for i in 1..count {
+            graph.add_edge(nodes[i - 1], nodes[i])?;
+        }
+        let input = graph.read_view()?.algorithm_input()?;
+        let mut distances = Vec::with_capacity(count);
+        let mut queue = VecDeque::with_capacity(count);
+        let mut raw = Vec::new();
+        let mut bfs = Vec::new();
+        let mut dijkstra = Vec::new();
+        for iteration in 0..11 {
+            let start = Instant::now();
+            let reachable =
+                bfs_layers_csr(input.csr(), input.node_ids(), 0, &mut distances, &mut queue);
+            let elapsed = start.elapsed().as_secs_f64();
+            assert_eq!(reachable, count);
+            assert_eq!(distances[count - 1], count - 1);
+            if iteration >= 2 {
+                raw.push(elapsed);
+            }
+            let start = Instant::now();
+            let result = input.bfs_distances(nodes[0], None)?;
+            let elapsed = start.elapsed().as_secs_f64();
+            assert_eq!(result.len(), count);
+            assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as i64));
+            if iteration >= 2 {
+                bfs.push(elapsed);
+            }
+            let start = Instant::now();
+            let result = input.dijkstra_distances(nodes[0], None, None)?;
+            let elapsed = start.elapsed().as_secs_f64();
+            assert_eq!(result.len(), count);
+            assert_eq!(result[count - 1], (nodes[count - 1], (count - 1) as f64));
+            if iteration >= 2 {
+                dijkstra.push(elapsed);
+            }
+        }
+        cases.push(json!({"nodes":count,"edges":count-1,
+            "raw_bfs_seconds":raw,"prepared_bfs_seconds":bfs,"prepared_dijkstra_seconds":dijkstra}));
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(&json!({
+            "fixture":"directed chain; warm prepared input; two warmups, nine samples per call",
+            "timed":"raw BFS with reusable buffers, prepared BFS and prepared unit-weight Dijkstra",
+            "boundary":"Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
+            "cases":cases
+        }))?
+    );
+    Ok(())
 }

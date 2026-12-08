@@ -99,13 +99,56 @@ pub(crate) fn distances(
     if is_cancelled() {
         return Err(anyhow!("dijkstra cancelled"));
     }
-    let mut distances = vec![f64::INFINITY; nodes.len()];
+    let mut distances = Vec::new();
     let mut heap = BinaryHeap::new();
+    fill_distances(
+        &is_cancelled,
+        csr,
+        nodes,
+        source,
+        |pair| {
+            weights
+                .get(&pair)
+                .copied()
+                .ok_or_else(|| anyhow!("missing checked Dijkstra weight for {pair:?}"))
+        },
+        &mut distances,
+        &mut heap,
+    )?;
+    let rows = nodes
+        .iter()
+        .copied()
+        .zip(distances)
+        .filter(|(_, distance)| distance.is_finite())
+        .collect();
+    if is_cancelled() {
+        return Err(anyhow!("dijkstra cancelled"));
+    }
+    Ok(rows)
+}
+
+/// Shared trusted-topology/weight kernel with reusable output and queue buffers.
+pub(crate) fn fill_distances(
+    is_cancelled: impl Fn() -> bool,
+    csr: &Csr,
+    nodes: &[NodeId],
+    source: usize,
+    weight: impl Fn((NodeId, NodeId)) -> Result<f64>,
+    distances: &mut Vec<f64>,
+    heap: &mut BinaryHeap<DijkstraState>,
+) -> Result<usize> {
+    if is_cancelled() {
+        return Err(anyhow!("dijkstra cancelled"));
+    }
+    distances.clear();
+    distances.resize(nodes.len(), f64::INFINITY);
+    heap.clear();
     distances[source] = 0.0;
     heap.push(DijkstraState {
         cost: 0.0,
         node_idx: source,
     });
+    let mut reachable = 0;
     while let Some(DijkstraState { cost, node_idx: u }) = heap.pop() {
         if is_cancelled() {
             return Err(anyhow!("dijkstra cancelled"));
@@ -113,16 +156,12 @@ pub(crate) fn distances(
         if cost > distances[u] {
             continue;
         }
+        reachable += 1;
         for &v in csr.neighbors(u) {
             if is_cancelled() {
                 return Err(anyhow!("dijkstra cancelled"));
             }
-            let pair = (nodes[u], nodes[v]);
-            let weight = weights
-                .get(&pair)
-                .copied()
-                .ok_or_else(|| anyhow!("missing checked Dijkstra weight for {pair:?}"))?;
-            let candidate = cost + weight;
+            let candidate = cost + weight((nodes[u], nodes[v]))?;
             if !candidate.is_finite() {
                 return Err(anyhow!("Dijkstra distance overflow"));
             }
@@ -135,16 +174,10 @@ pub(crate) fn distances(
             }
         }
     }
-    let rows: Vec<_> = nodes
-        .iter()
-        .copied()
-        .zip(distances)
-        .filter(|(_, distance)| distance.is_finite())
-        .collect();
     if is_cancelled() {
         return Err(anyhow!("dijkstra cancelled"));
     }
-    Ok(rows)
+    Ok(reachable)
 }
 
 impl Algorithm for DijkstraShortestPath {

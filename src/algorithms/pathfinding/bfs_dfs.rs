@@ -45,11 +45,40 @@ pub(crate) fn bfs_distances(
     if is_cancelled() {
         return Err(anyhow!("bfs cancelled"));
     }
-    let mut distances = vec![None; nodes.len()];
+    let mut distances = Vec::new();
     let mut queue = VecDeque::new();
-    distances[source] = Some(0usize);
-    queue.push_back((source, 0usize));
-    while let Some((u, depth)) = queue.pop_front() {
+    fill_bfs_distances(&is_cancelled, csr, source, &mut distances, &mut queue)?;
+    let rows = nodes
+        .iter()
+        .copied()
+        .zip(distances)
+        .filter(|(_, distance)| *distance != usize::MAX)
+        .map(|(node, distance)| Ok((node, i64::try_from(distance)?)))
+        .collect::<Result<_>>()?;
+    if is_cancelled() {
+        return Err(anyhow!("bfs cancelled"));
+    }
+    Ok(rows)
+}
+
+/// Shared trusted-topology kernel; adapters validate raw buffers or captured input.
+pub(crate) fn fill_bfs_distances(
+    is_cancelled: impl Fn() -> bool,
+    csr: &Csr,
+    source: usize,
+    distances: &mut Vec<usize>,
+    queue: &mut VecDeque<usize>,
+) -> Result<usize> {
+    if is_cancelled() {
+        return Err(anyhow!("bfs cancelled"));
+    }
+    distances.clear();
+    distances.resize(csr.node_count(), usize::MAX);
+    queue.clear();
+    distances[source] = 0;
+    queue.push_back(source);
+    let mut reachable = 1;
+    while let Some(u) = queue.pop_front() {
         if is_cancelled() {
             return Err(anyhow!("bfs cancelled"));
         }
@@ -57,29 +86,19 @@ pub(crate) fn bfs_distances(
             if is_cancelled() {
                 return Err(anyhow!("bfs cancelled"));
             }
-            if distances[v].is_none() {
-                let next = depth
+            if distances[v] == usize::MAX {
+                distances[v] = distances[u]
                     .checked_add(1)
                     .ok_or_else(|| anyhow!("BFS distance overflow"))?;
-                distances[v] = Some(next);
-                queue.push_back((v, next));
+                queue.push_back(v);
+                reachable += 1;
             }
         }
     }
     if is_cancelled() {
         return Err(anyhow!("bfs cancelled"));
     }
-    let rows = nodes
-        .iter()
-        .copied()
-        .zip(distances)
-        .filter_map(|(node, distance)| distance.map(|d| (node, d)))
-        .map(|(node, distance)| Ok((node, i64::try_from(distance)?)))
-        .collect::<Result<_>>()?;
-    if is_cancelled() {
-        return Err(anyhow!("bfs cancelled"));
-    }
-    Ok(rows)
+    Ok(reachable)
 }
 
 pub(crate) fn dfs_order(
