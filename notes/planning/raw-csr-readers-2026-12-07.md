@@ -108,3 +108,14 @@ count or RSS improvement follows. Unsorted identity mappings were not benchmarke
 Fresh platform qualification is running in
 [run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218).
 Earlier matrices qualify their own runtime bytes, not this source. Unreleased.
+
+
+## Completed reader platform qualification
+
+Source **ecd88b21** passes all **21 required jobs / 19 wheels / 505 production-source
+comparisons** in [run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218).
+Fresh native gates, source rebuilding and the platform artifact checks pass;
+publication is skipped. [Verified receipt](../benchmarks/readers-ci-qualification-2026-12-07.json).
+Full maintained Python/docs run on Linux 3.12; other wheels run scoped
+ownership/application checks. Earlier pending statements are historical.
+This receipt qualifies ecd88b21, not the subsequent graph-export source 483a6d03.

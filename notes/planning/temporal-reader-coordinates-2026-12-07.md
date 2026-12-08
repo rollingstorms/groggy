@@ -18,7 +18,7 @@ question or stable checklist row.
 - [x] Add concrete Python signatures and an executable documentation example.
 - [x] Pass three new Rust and 48 new Python regression cases.
 - [x] Record combined-source native, artifact and executable-documentation qualification.
-- [ ] Complete fresh combined-source platform qualification.
+- [x] Complete fresh combined-source platform qualification.
 
 ## Reproduced and repaired
 
@@ -76,3 +76,14 @@ new temporal-query performance guarantee. Fresh platform qualification is runnin
 in [run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218),
 with publication skipped by the manual workflow contract. No release is published.
 Master inventory remains **218 checked / 50 open / 268 total**.
+
+
+## Completed reader platform qualification
+
+Source **ecd88b21** passes all **21 required jobs / 19 wheels / 505 production-source
+comparisons** in [run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218).
+Fresh native gates, source rebuilding and the platform artifact checks pass;
+publication is skipped. [Verified receipt](../benchmarks/readers-ci-qualification-2026-12-07.json).
+Full maintained Python/docs run on Linux 3.12; other wheels run scoped
+ownership/application checks. Earlier pending statements are historical.
+This receipt qualifies ecd88b21, not the subsequent graph-export source 483a6d03.

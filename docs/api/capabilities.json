@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "ecd88b2122c1731c14bd201c6f0bb5f92feb1031",
+  "reviewed_runtime": "483a6d035e11eda90d0efe88298b0d742be36ea4",
   "updated": "2026-12-07",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/readers-local-qualification-2026-12-07.json",
+  "local_receipt": "notes/benchmarks/checked-export-local-qualification-2026-12-07.json",
   "features": [
     {
       "id": "graph-model",
@@ -2236,10 +2236,12 @@
       "status": "partial",
       "rust": {
         "support": "partial",
-        "surface": "Underlying graph/table APIs; no completed native consolidation for the Python convenience layer",
+        "surface": "Checked native graph/table conversion; remaining convenience/importer/generator contracts are partial",
         "sources": [
           "src/api/graph.rs",
-          "src/storage/table/mod.rs"
+          "src/storage/table/mod.rs",
+          "src/utils/convert.rs",
+          "src/api/graph/read_attributes.rs"
         ]
       },
       "python": {
@@ -2252,18 +2254,22 @@
         ]
       },
       "persistence": "Format conversion is distinct from retained archives; converted graphs must use the ordinary explicit persistence contracts.",
-      "limits": "Public exports are present, but not all parser/optional-dependency/generator/interop contracts are certified. Optional dependencies and bulk/identity semantics are operation-specific; method presence is not evidence of completion.",
+      "limits": "Public exports are present, but not all parser/optional-dependency/generator/interop contracts are certified. Optional dependencies and bulk/identity semantics are operation-specific; method presence is not evidence of completion. Graph/current/frozen selection export now shares Rust scope/property validation and borrowed conversion; stale/incomplete connected selections reject. The Python exporter delegates instead of replacing the native method with a property allowlist. Omitted direction preserves source; parallel pairs select multigraph storage. Reserved property names install as data; explicit exclusion skips payload reads. Existing complex-value text encoding and generated destination edge keys remain, so no lossless archival/import claim. Optional real-destination calls remain a platform gate; local recording-sink tests qualify marshalling without external graph analysis.",
       "evidence": {
         "contracts": [
           "docs/api/checked-table-conversions.md",
-          "docs/api/table-interchange.md"
+          "docs/api/table-interchange.md",
+          "docs/api/checked-graph-export.md"
         ],
         "native_tests": [
-          "tests/materialized_import_boundary.rs"
+          "tests/materialized_import_boundary.rs",
+          "tests/legacy_export_readers.rs",
+          "src/utils/convert.rs"
         ],
         "python_tests": [
           "tests/test_package_exports.py",
-          "tests/test_checked_table_conversions.py"
+          "tests/test_checked_table_conversions.py",
+          "tests/test_legacy_export_readers.py"
         ]
       },
       "python_exports": [

@@ -1,5 +1,29 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Checked export priority slice — 2026-12-07
+
+[Completed reader consolidation](checked-graph-export-2026-12-07.md) at
+**483a6d03** unifies current/frozen/graph export through checked Rust readers.
+Stale or endpoint-incomplete connected selections reject; frozen properties are
+borrowed rather than cloned into another snapshot. The Python facade delegates
+to native conversion, preserving source direction, arbitrary scalar property names
+and parallel edge occurrences. Explicit exclusion skips property payload reads.
+Existing complex-value text and generated destination edge-key limits remain.
+
+Final local gates pass **1,823 native / 5,145 packaged Python / 332 documentation
+blocks**, strict Clippy, formatting and serial crash recovery; **505 production
+sources / 63 packaged files** match pinned evidence. The optional destination is
+absent locally: recording-sink tests qualify FFI marshalling, and documentation
+conditionally skips actual destination calls. The new
+[platform run 47959305376](https://github.com/rollingstorms/groggy/actions/runs/47959305376)
+must qualify that source and the real optional-package calls.
+
+Matched native controls retain requested allocation and instrumented timing costs,
+with no Python destination or general production-performance claim. The prior
+reader source **ecd88b21** now separately passes all **21 required jobs / 19 wheels /
+505 source comparisons**; its receipt does not qualify the new exporter.
+Master remains **218 checked / 50 open**. Unreleased.
+
 ## Reader priority slice — 2026-12-07
 
 Completed [checked raw CSR readers](raw-csr-readers-2026-12-07.md)
@@ -15,7 +39,9 @@ examples**, strict Clippy, formatting and separate serial crash recovery. All
 controls retain both initial validation overhead and the optimized follow-up;
 small-case costs remain mixed and no universal performance bound is claimed.
 Fresh [platform run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218)
-is pending; earlier matrices do not qualify this changed runtime.
+passes all **21 required jobs / 19 wheels / 505 source comparisons** for
+**ecd88b21**, including source rebuilding and fresh native gates. Publication skipped;
+this historical source qualification does not cover the subsequent export change.
 
 Master remains **218 checked / 50 open**; these complete bounded reader components,
 not the broader liveness/adjacency/API parents. `@compiled` stays deferred until

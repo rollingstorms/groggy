@@ -1,0 +1,1877 @@
+{
+  "date": "2026-12-07",
+  "baseline_runtime": "717fe71a",
+  "candidate_runtime": "483a6d035e11eda90d0efe88298b0d742be36ea4",
+  "helper": "benches/export_readers.rs",
+  "helper_sha256": "255dd28680412b26a60e02ad9b015620a688b8581600513ba08d7d82862a33a6",
+  "binary_sha256": {
+    "old": "0670c99d1c8c8234ba60a7f7729579c436e8a915c5d3f1f86ecbcb863215ff56",
+    "new": "63a5c735e6f24433c67e7f930fbb39a1281d7af3f35af6885d434733c49ff5c2"
+  },
+  "instrumented_manifest_boundary": "Baseline source uses the same new benchmark target declaration/helper and copied local Cargo.lock; production source remains pinned 717fe71a. The matched manifests and instrumentation are identical. This does not claim original Git manifests contained the new bench.",
+  "manifest_sha256": "6eb94d29e6ceb79e6081344c3abb6203f0af76c401feab8f08d45db4a9953abe",
+  "lock_sha256": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+  "boundary": "All known local builds/tests stopped. Directed chain fixtures, two warmups and five measured samples per case. Process-wide requested Rust allocations and instrumented wall time; not allocator overhead/RSS. Setup/captures/assertions/drops outside measurement. No Python/destination object work timed. Unisolated host; no production performance guarantee.",
+  "orders": [
+    [
+      {
+        "version": "old",
+        "result": {
+          "cases": [
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000841292
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000845459
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.00083775
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000834916
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000855292
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000862875
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000882791
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000862625
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000848292
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000861667
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000737083
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000759542
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000740958
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000727208
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000744
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.010339417
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009896458
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009787667
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009723583
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009593542
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009765958
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.0097445
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009809125
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009844458
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009890709
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009984584
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.010031875
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009986791
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009934958
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.010023416
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.00812675
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.008250333
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.007872083
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.007842833
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.007874625
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008651167
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008686958
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008877917
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.00851325
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008432959
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.01130925
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.011187667
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.01097225
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.010865459
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.011152958
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.101710666
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.10052025
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.100447042
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.100528916
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.100303167
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.100677667
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.10112725
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.101770208
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.101258792
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.101179417
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645756,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.104831042
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645756,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.1038615
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645756,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.103993666
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645756,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.104140792
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645756,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.10736375
+                }
+              ],
+              "vector_width": 256
+            }
+          ],
+          "scope": "Directed chains, selected full membership; two warmups and five measured calls. Setup/capture/assertions/drops outside measurement. Process-wide requested Rust allocations, not RSS or allocator overhead. Counter instrumentation affects timings; compare only matched instrumented binaries. No Python/NetworkX execution is timed."
+        }
+      },
+      {
+        "version": "new",
+        "result": {
+          "cases": [
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000560334
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000468125
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000474375
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.00046375
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000456
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000601084
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.00064175
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000649416
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000643167
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000642458
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000317791
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000330125
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000350917
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000308791
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000311792
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.010220791
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009558625
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.0092875
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009268292
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009326209
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009300625
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009254334
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009292542
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009268334
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009316625
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009379625
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009342625
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009378958
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009306125
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009444708
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005604916
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.0057245
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005776292
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005569583
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005610333
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.00537075
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005384791
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005510375
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005480125
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005466666
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006404833
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006754667
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006322625
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006706584
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006503625
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094119542
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.095134417
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094073833
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094637292
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094728167
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.094385083
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.094837458
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.093987333
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.093748666
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.094675083
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095784958
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095693791
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.09557075
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095754333
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095524958
+                }
+              ],
+              "vector_width": 256
+            }
+          ],
+          "scope": "Directed chains, selected full membership; two warmups and five measured calls. Setup/capture/assertions/drops outside measurement. Process-wide requested Rust allocations, not RSS or allocator overhead. Counter instrumentation affects timings; compare only matched instrumented binaries. No Python/NetworkX execution is timed."
+        }
+      }
+    ],
+    [
+      {
+        "version": "new",
+        "result": {
+          "cases": [
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000472291
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000473291
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000486208
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000476417
+                },
+                {
+                  "allocation_calls": 6026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 672383,
+                  "seconds": 0.000473125
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000451917
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.0004425
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000443209
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000448958
+                },
+                {
+                  "allocation_calls": 6029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 635961,
+                  "seconds": 0.000449625
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000362375
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000376417
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000353792
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000347917
+                },
+                {
+                  "allocation_calls": 5029,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 495961,
+                  "seconds": 0.000348875
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009212083
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009277291
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009309291
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009307292
+                },
+                {
+                  "allocation_calls": 14026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4752383,
+                  "seconds": 0.009166458
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009268542
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009206709
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.0092005
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009222417
+                },
+                {
+                  "allocation_calls": 14029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4715961,
+                  "seconds": 0.009217209
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009405208
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009362583
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009403625
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009366292
+                },
+                {
+                  "allocation_calls": 13029,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 4575961,
+                  "seconds": 0.009319166
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005703208
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005662584
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005711542
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005484333
+                },
+                {
+                  "allocation_calls": 60034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 8126831,
+                  "seconds": 0.005713417
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005265458
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005136875
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.006037125
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005667209
+                },
+                {
+                  "allocation_calls": 60037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 7832361,
+                  "seconds": 0.005469
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006582708
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006585834
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006595
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006795542
+                },
+                {
+                  "allocation_calls": 50037,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 6432361,
+                  "seconds": 0.006615833
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094433542
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094850833
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094137417
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094438792
+                },
+                {
+                  "allocation_calls": 140034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48926831,
+                  "seconds": 0.094255125
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.09663425
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.09405275
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.093613333
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.093833042
+                },
+                {
+                  "allocation_calls": 140037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 48632361,
+                  "seconds": 0.093572792
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.09547775
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095149916
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095450834
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095520584
+                },
+                {
+                  "allocation_calls": 130037,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 47232361,
+                  "seconds": 0.095402458
+                }
+              ],
+              "vector_width": 256
+            }
+          ],
+          "scope": "Directed chains, selected full membership; two warmups and five measured calls. Setup/capture/assertions/drops outside measurement. Process-wide requested Rust allocations, not RSS or allocator overhead. Counter instrumentation affects timings; compare only matched instrumented binaries. No Python/NetworkX execution is timed."
+        }
+      },
+      {
+        "version": "old",
+        "result": {
+          "cases": [
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000587042
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000555708
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000552416
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000577375
+                },
+                {
+                  "allocation_calls": 7026,
+                  "peak_additional_requested_bytes": 364872,
+                  "requested_bytes": 972383,
+                  "seconds": 0.000585833
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000626333
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000594041
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000592083
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000571666
+                },
+                {
+                  "allocation_calls": 7027,
+                  "peak_additional_requested_bytes": 357550,
+                  "requested_bytes": 919969,
+                  "seconds": 0.000613666
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.00051875
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.00049725
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000483875
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000540041
+                },
+                {
+                  "allocation_calls": 6032,
+                  "peak_additional_requested_bytes": 550168,
+                  "requested_bytes": 1022101,
+                  "seconds": 0.000519083
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 999,
+              "mode": "live_graph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.00984375
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009768958
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009723875
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009816542
+                },
+                {
+                  "allocation_calls": 16026,
+                  "peak_additional_requested_bytes": 2404872,
+                  "requested_bytes": 7100383,
+                  "seconds": 0.009809166
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "live_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009928083
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009826375
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009879625
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009868666
+                },
+                {
+                  "allocation_calls": 16027,
+                  "peak_additional_requested_bytes": 2397550,
+                  "requested_bytes": 7047969,
+                  "seconds": 0.009887458
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 999,
+              "mode": "frozen_subgraph",
+              "nodes": 1000,
+              "samples": [
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.0099795
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009772666
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.010074
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009997709
+                },
+                {
+                  "allocation_calls": 15032,
+                  "peak_additional_requested_bytes": 2600208,
+                  "requested_bytes": 7150101,
+                  "seconds": 0.009929375
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.007942333
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.008143208
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.008088708
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.00813
+                },
+                {
+                  "allocation_calls": 70034,
+                  "peak_additional_requested_bytes": 4386072,
+                  "requested_bytes": 11126831,
+                  "seconds": 0.008128042
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008340792
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.00857125
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008935459
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.008555208
+                },
+                {
+                  "allocation_calls": 70035,
+                  "peak_additional_requested_bytes": 4306750,
+                  "requested_bytes": 10672369,
+                  "seconds": 0.0086945
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.010867917
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.010507958
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.010969875
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.0111375
+                },
+                {
+                  "allocation_calls": 60038,
+                  "peak_additional_requested_bytes": 5163720,
+                  "requested_bytes": 9547253,
+                  "seconds": 0.011236041
+                }
+              ],
+              "vector_width": 0
+            },
+            {
+              "edges": 9999,
+              "mode": "live_graph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.10038675
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.100947959
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.102270916
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.1003155
+                },
+                {
+                  "allocation_calls": 160034,
+                  "peak_additional_requested_bytes": 24786072,
+                  "requested_bytes": 72406831,
+                  "seconds": 0.100528042
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "live_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.101090167
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.100934417
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.102347
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.101011625
+                },
+                {
+                  "allocation_calls": 160035,
+                  "peak_additional_requested_bytes": 24706750,
+                  "requested_bytes": 71952369,
+                  "seconds": 0.103160834
+                }
+              ],
+              "vector_width": 256
+            },
+            {
+              "edges": 9999,
+              "mode": "frozen_subgraph",
+              "nodes": 10000,
+              "samples": [
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645760,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.105208833
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645760,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.104835125
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645760,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.105288583
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645760,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.104710333
+                },
+                {
+                  "allocation_calls": 150038,
+                  "peak_additional_requested_bytes": 25645760,
+                  "requested_bytes": 70827253,
+                  "seconds": 0.104831042
+                }
+              ],
+              "vector_width": 256
+            }
+          ],
+          "scope": "Directed chains, selected full membership; two warmups and five measured calls. Setup/capture/assertions/drops outside measurement. Process-wide requested Rust allocations, not RSS or allocator overhead. Counter instrumentation affects timings; compare only matched instrumented binaries. No Python/NetworkX execution is timed."
+        }
+      }
+    ]
+  ]
+}
