@@ -1,0 +1,53 @@
+{
+  "runtime": "9247a7aa2a1fd62c40fee6e2d685ef5092ceb421",
+  "date": "2026-12-08",
+  "scope": "07.3 checked existing-type follow-up: f32-to-i32/i64 conversions share checked f64 bounds instead of saturating; direct native detached retained-group revisions preserve source-owner independence, foreign ID scopes, exact f32/f64 values and temporal/ID values through archives and real group journal replay/backup/compaction. Includes 07.4 value-change implementation and explicit ontology label/relation/property migration regression; no extra property widths or schema branch policy inferred.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "14f62ddd58744059763e35bb50aca9711f3c772d1c7b36c9b7cebcbe82fe3963",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1844,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 266,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5164,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 334,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed for upsert payload and ontology workflow regressions",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "fdc03a2b0dcc65d535c6a3bb47344bd291be20965d1ca9d2c453d9e4a20d7a15",
+    "qualification_receipt": "notes/benchmarks/property-types-wheel-qualification-2026-12-08.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests match source; ignored local dependency locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-property-types-native.log": "15151a2be929358db40248f7ff476e937ef58fd8d1e98b3a97fbb830db140a7b",
+    "/tmp/groggy-property-types-serial.log": "7337968dc714aab8af7d6ff6451f45b2c94a03a04c1d408803e4e8097db7f6c6",
+    "/tmp/groggy-property-types-clippy.log": "03001ea6ab80a75e95f2ff012e9c900cff83348a44cbee42a36140fa55737c5d",
+    "/tmp/groggy-property-types-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-property-types-develop.log": "8fa9dd7793def7b350e225be4346ea3db4470dcdb615c087d0315937a5a07a6d",
+    "/tmp/groggy-property-types-wheel-build.log": "617abf23e3b4c5c2b6ddaab96d549b6b990a105f5497d401619af1370f4f1f0f",
+    "/tmp/groggy-property-types-wheel-gates.log": "b28e9a93ae0b878b254976d387f4e02581d1c1ded554ef3bff189f8ca6070981"
+  },
+  "platform_boundary": "Fresh platform qualification required for changed conversion runtime; run 48171976296 only qualifies preceding d216b6b5 value-change source. No result from that matrix is reused for this follow-up. Unreleased.",
+  "cost_boundary": "Explicit compressed native inputs incur decoding validation; ordinary uncompressed inputs retain existing preflight. Large-value fixture verifies raw slot counts, not bytes/RSS or throughput. No performance improvement is claimed.",
+  "remaining_boundary": "07.4 remains closed. 07.3 waits for the numeric property-width answer; 08.3 waits for global/branch schema policy and finite enforcement review. Unchecked raw/alternate migration, general scale/platform/service obligations remain in their existing rows."
+}

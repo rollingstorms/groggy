@@ -1,5 +1,22 @@
 # Groggy 0.6.0 release qualification
 
+## Existing property types qualified; contract choices pending — 2026-12-08
+
+Follow-up **`9247a7aa`** (conversion implementation `ed6fef80`) passes **1,844
+native / 5,164 packaged Python / 334 examples**, strict Clippy, formatting and serial
+crash recovery. **505 production sources / 63 packaged files** match the receipts.
+[07.3 finite exit inventory](notes/planning/property-types-exit-2026-12-08.md) records exact
+existing-type portability and the repaired f32-to-integer overflow rejection.
+The new ontology regression covers one atomic label/relation/property data stage,
+including rejection, retained reads, journal replay and backup.
+
+**07.4 remains closed. Inventory: 219 checked / 49 open / 268 total**, with
+**40 release-scope rows / nine deferred**. 07.3 still needs the numeric-width answer;
+08.3 still needs schema ownership across branches and its finite legacy/manual
+enforcement review. No new master rows or additional type/policy decisions are
+inferred. Fresh platform qualification of this changed runtime remains a release
+gate; run 48171976296 targets only preceding source d216b6b5. Unreleased.
+
 ## Major milestone closed — 07.4, 2026-12-08
 
 **07.4 value-change semantics is complete**, at implementation `d216b6b5`.

@@ -1,8 +1,9 @@
 # 07.3 — Property types: finite remaining work
 
 Status: **open**. The additional numeric-property-width decision is pending.
-The current-type/reference inventory below is complete; a concrete f32 integer
-conversion repair is undergoing final qualification. This does not add a stable
+The current-type/reference inventory and f32 integer conversion repair are
+locally qualified at source `9247a7aa2a1fd62c40fee6e2d685ef5092ceb421`
+(implementation `ed6fef80`; the later commit adds ontology regression evidence). This does not add a stable
 checklist row or reopen completed 07.3a/07.3b work.
 
 ## Current inventory and portability evidence
@@ -39,7 +40,7 @@ No new numeric width or conversion policy is introduced.
 
 ## Remaining exit requirements
 
-1. Finish source-pinned qualification of the conversion repair.
+1. **Complete:** source-pinned local qualification of the conversion repair; see below.
 2. Obtain the explicit owner answer about numeric property widths. The question
    offers the implemented i64/f32/f64 contract (plus compact i32), additional u64,
    or a broader explicitly defined set. No answer is assumed.
@@ -51,3 +52,24 @@ No new numeric width or conversion policy is introduced.
 
 The portability portion is bounded and evidenced above; it must not trigger
 another general reader/algorithm audit. The next queued major row is 08.3.
+
+## Qualification
+
+- `cargo test`: **1,844 passed / 53 ignored**, ten passing doctests, zero failures;
+  266 completed result blocks. The separate serial process-kill recovery test passes.
+- Fresh FFI release rebuild and unpacked wheel: **5,164 Python passed / one skipped**,
+  with 52 established validation warnings; **334 documentation examples passed**.
+- Strict all-target Clippy, Rust formatting, scoped Black/isort, Python 3.8 grammar
+  and whitespace checks pass. Two unrelated established FFI warnings remain.
+- All **505 production sources / 63 packaged Python/stub files** match the pinned
+  tree/artifact; production fingerprint:
+  `14f62ddd58744059763e35bb50aca9711f3c772d1c7b36c9b7cebcbe82fe3963`.
+
+Receipts: `notes/benchmarks/property-types-local-qualification-2026-12-08.json`
+and `notes/benchmarks/property-types-wheel-qualification-2026-12-08.json`.
+
+Fresh platform qualification is still a release gate for this changed runtime.
+Run 48171976296 targets preceding `d216b6b5`; it cannot qualify this conversion
+repair. The extra widths answer is pending, so 07.3 remains open despite completed
+current-type/reference work. Master remains **219 checked / 49 open**, including
+40 release-scope rows and nine deferred. No release is published.
