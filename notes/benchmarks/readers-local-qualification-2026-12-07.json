@@ -1,0 +1,54 @@
+{
+  "runtime": "ecd88b2122c1731c14bd201c6f0bb5f92feb1031",
+  "date": "2026-12-07",
+  "scope": "Checked public raw CSR BFS/Dijkstra share captured native fill kernels, validate topology/unique row IDs/full weight domains, reject overflow and clear reusable buffers on error. Sorted IDs avoid identity-set allocation. Graph temporal state/window reads select the requested end lineage; fourteen Python index methods enforce captured state/range/timestamp bounds. No broad parent closeout or JIT implementation.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "ad896c9bd4b1f4dfd304990eae7b15cc7672e9fc34bc62998e94e3689873ef12",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1816,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 262,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "interpreter": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "maintained_passed": 5126,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 330,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "New regression, updated stub and maintained gate accept Python 3.8 grammar"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "cbd497372200976438af8cd6fdf84434fa818d0e4b843300d010a34c81716651",
+    "qualification_receipt": "notes/benchmarks/readers-wheel-qualification-2026-12-07.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "98303a3f3a8835a01441a49b513b01230bee9122c349dff2e28e46d58107c040",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests match source. Ignored local lock files are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-readers-final-native.log": "dc636fc7e4529a8841d29c37ec4f095f39e1376eeea6823c2d1f39b17533598e",
+    "/tmp/groggy-readers-final-serial.log": "95525de116790fd1521fc028fda0b6b2d1e9a7460a1fea717651fb91f128c385",
+    "/tmp/groggy-readers-final-clippy.log": "01e9d5142e68cca431c04ede328af655a9b974866f9ca845db11af4336d331f3",
+    "/tmp/groggy-readers-final-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-readers-final-python.log": "0ff5fbced1a35a4c749298122999291f8f6dc3649799ada4691e64925796b409",
+    "/tmp/groggy-readers-final-develop.log": "8ed2c2a81801c233c92739293e35ceb5d3433a11973981d7337f1c836b6ee239",
+    "/tmp/groggy-readers-final-wheel-build.log": "b26c9a738728ce47057d6f5de73fa927ab7bf8a9c29149d87c58394d53efca50",
+    "/tmp/groggy-readers-final-wheel-gates.log": "b5d72d114060272fb8b50c71e7140242bfc5580d1d162cddb5fb7b799d15b4aa"
+  },
+  "platform_boundary": "Requires fresh platform qualification for this source; earlier matrices do not qualify changed runtime bytes. Unreleased.",
+  "performance_boundary": "Matched controls retain both initial validation cost and optimized sorted-ID follow-up; unisolated timings do not establish allocations/RSS, production budgets or universal regression bounds."
+}

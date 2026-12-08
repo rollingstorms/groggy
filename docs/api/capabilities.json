@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "4111291d952e37c5e7f2062e9e7f75a02a67abe3",
+  "reviewed_runtime": "ecd88b2122c1731c14bd201c6f0bb5f92feb1031",
   "updated": "2026-12-07",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/builder-literal-exports-local-qualification-2026-12-07.json",
+  "local_receipt": "notes/benchmarks/readers-local-qualification-2026-12-07.json",
   "features": [
     {
       "id": "graph-model",
@@ -356,21 +356,24 @@
         ]
       },
       "persistence": "Accepted before/after values, identity/lifetime and topology changes are retained. Explicit checkpoints are distinct from automatic deltas.",
-      "limits": "Recorded acceptance and effective time differ; later accepted writes win an exact effective-time tie. Current uses the evaluation clock; reads do not publish changes. Full logical-value/storage coverage remains open.",
+      "limits": "Recorded acceptance and effective time differ; later accepted writes win an exact effective-time tie. Current uses the evaluation clock; reads do not publish changes. Full logical-value/storage coverage remains open. Explicit graph state reads select the requested state/end lineage; Python retained index state/range methods reject missing, sibling and later uncaptured coordinates. Recorded timestamp bounds reject when reversed. Raw Rust compatibility queries require explicit coordinate validation.",
       "evidence": {
         "contracts": [
           "docs/api/change-records.md",
           "docs/api/property-history.md",
           "docs/api/property-intervals.md",
-          "docs/api/effective-time-reads.md"
+          "docs/api/effective-time-reads.md",
+          "docs/api/temporal-reader-coordinates.md"
         ],
         "native_tests": [
           "tests/effective_time_reads.rs",
-          "tests/restoration_float_bits.rs"
+          "tests/restoration_float_bits.rs",
+          "tests/temporal_reader_coordinates.rs"
         ],
         "python_tests": [
           "tests/test_effective_time_reads.py",
-          "tests/test_restoration_float_bits.py"
+          "tests/test_restoration_float_bits.py",
+          "tests/test_temporal_reader_coordinates.py"
         ]
       },
       "python_exports": [
@@ -769,19 +772,22 @@
         ]
       },
       "persistence": "Transient definitions/data; rebuild explicitly after changes or reopening. No automatic persisted-index lifecycle is claimed.",
-      "limits": "Indexes bind their captured source; stale ones do not silently become live. Global property/time semantics follow documented exact domains.",
+      "limits": "Indexes bind their captured source; stale ones do not silently become live. Global property/time semantics follow documented exact domains. Explicit graph state reads select the requested state/end lineage; Python retained index state/range methods reject missing, sibling and later uncaptured coordinates. Recorded timestamp bounds reject when reversed. Raw Rust compatibility queries require explicit coordinate validation.",
       "evidence": {
         "contracts": [
           "docs/api/query-indexes.md",
           "docs/api/effective-time-indexes.md",
-          "docs/api/group-membership-indexes.md"
+          "docs/api/group-membership-indexes.md",
+          "docs/api/temporal-reader-coordinates.md"
         ],
         "native_tests": [
-          "tests/effective_time_index.rs"
+          "tests/effective_time_index.rs",
+          "tests/temporal_reader_coordinates.rs"
         ],
         "python_tests": [
           "tests/test_captured_query_indexes.py",
-          "tests/test_effective_time_index.py"
+          "tests/test_effective_time_index.py",
+          "tests/test_temporal_reader_coordinates.py"
         ]
       },
       "python_exports": [
@@ -1123,17 +1129,19 @@
         ]
       },
       "persistence": "Only accepted graph properties are retained in history/archive/journal. Detached algorithm results are transient. Captured-table kernels can run in supported durable step builders, with explicit table.attach for persistence; direct classic-wrapper durable invocation remains unsupported.",
-      "limits": "Selected hop/traversal order and accepted discovery trees; Python max_nodes/target delegate to native rules and zero-result inplace output publishes nothing. Directed/undirected rules are explicit. Broader family/secondary-caller certification remains separate.",
+      "limits": "Selected hop/traversal order and accepted discovery trees; Python max_nodes/target delegate to native rules and zero-result inplace output publishes nothing. Directed/undirected rules are explicit. Broader family/secondary-caller certification remains separate. Checked raw CSR helpers reject malformed buffers and clear both reusable outputs on failure. Raw topology has no liveness/provenance metadata. Sorted row IDs avoid a uniqueness-set allocation; other mappings retain validation costs.",
       "evidence": {
         "contracts": [
           "docs/api/bfs-dfs.md",
           "docs/api/pending-classic-paths.md",
-          "docs/api/pathfinding-validation.md"
+          "docs/api/pathfinding-validation.md",
+          "docs/api/raw-csr-readers.md"
         ],
         "native_tests": [
           "src/algorithms/pathfinding/bfs_dfs.rs",
           "tests/legacy_path_helpers.rs",
-          "tests/direct_traversal_options.rs"
+          "tests/direct_traversal_options.rs",
+          "tests/raw_csr_readers.rs"
         ],
         "python_tests": [
           "tests/test_traversal_wrappers.py",
@@ -1168,18 +1176,20 @@
         ]
       },
       "persistence": "Only accepted graph properties are retained in history/archive/journal. Detached algorithm results are transient. Captured-table kernels can run in supported durable step builders, with explicit table.attach for persistence; direct classic-wrapper durable invocation remains unsupported.",
-      "limits": "Finite nonnegative lengths and explored sums. Direct minimum-cost paths honor inclusive edge-count bounds and retain edge-instance IDs; reserved heuristic strings reject. Python exposes keyword-only bounds and explicit order/cumulative-weight inplace columns, prepared natively from the selected path with one bulk publication. Checked Subgraph helpers pin source/topology. Raw CSR and broader domains remain separate; Subgraph membership iteration is not path order.",
+      "limits": "Finite nonnegative lengths and explored sums. Direct minimum-cost paths honor inclusive edge-count bounds and retain edge-instance IDs; reserved heuristic strings reject. Python exposes keyword-only bounds and explicit order/cumulative-weight inplace columns, prepared natively from the selected path with one bulk publication. Checked Subgraph helpers pin source/topology. Raw CSR checked helpers validate layout/IDs and full weight domains through shared native kernels; broader domains remain separate; Subgraph membership iteration is not path order. Checked raw CSR helpers reject malformed buffers and clear both reusable outputs on failure. Raw topology has no liveness/provenance metadata. Sorted row IDs avoid a uniqueness-set allocation; other mappings retain validation costs.",
       "evidence": {
         "contracts": [
           "docs/api/dijkstra.md",
           "docs/api/pending-classic-paths.md",
-          "docs/api/pathfinding-validation.md"
+          "docs/api/pathfinding-validation.md",
+          "docs/api/raw-csr-readers.md"
         ],
         "native_tests": [
           "tests/pathfinding_validation.rs",
           "tests/legacy_path_helpers.rs",
           "tests/direct_path_options.rs",
-          "tests/direct_path_node_values.rs"
+          "tests/direct_path_node_values.rs",
+          "tests/raw_csr_readers.rs"
         ],
         "python_tests": [
           "tests/test_dijkstra_wrapper.py",

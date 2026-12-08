@@ -1,5 +1,26 @@
 # Groggy 0.6.0 release qualification
 
+## Reader priority slice — 2026-12-07
+
+Completed [checked raw CSR readers](notes/planning/raw-csr-readers-2026-12-07.md)
+and [temporal reader coordinate repairs](notes/planning/temporal-reader-coordinates-2026-12-07.md).
+Raw BFS/Dijkstra share native kernels with captured readers, reject invalid input
+and clear reusable outputs on failure. Sorted IDs avoid a temporary identity set.
+Explicit graph state/window reads now use the requested end lineage; fourteen
+Python index methods enforce captured state/range/timestamp coordinates.
+
+Source **ecd88b21** passes **1,816 native / 5,126 packaged Python / 330 executable
+examples**, strict Clippy, formatting and separate serial crash recovery. All
+**505 production sources / 63 packaged files** match pinned evidence. Matched
+controls retain both initial validation overhead and the optimized follow-up;
+small-case costs remain mixed and no universal performance bound is claimed.
+Fresh [platform run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218)
+is pending; earlier matrices do not qualify this changed runtime.
+
+Master remains **218 checked / 50 open**; these complete bounded reader components,
+not the broader liveness/adjacency/API parents. `@compiled` stays deferred until
+machine-code JIT. Unreleased.
+
 ## Builder priority slice — 2026-12-07
 
 Completed [grouped values and effective strategy](notes/planning/builder-groups-strategy-closeout-2026-12-07.md),

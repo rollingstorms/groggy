@@ -16,7 +16,7 @@ No new stable checklist row; broader liveness and adjacency parents remain open.
 - [x] Verify captured topology remains readable after owner deactivation.
 - [x] Document raw-buffer scope, direction/parallel semantics and validation costs.
 - [x] Complete native/Python checks for the raw-reader implementation.
-- [ ] Record matched raw/prepared-call timing controls.
+- [x] Record matched initial and optimized raw/prepared-call timing controls.
 
 ## Reproduced and repaired
 
@@ -83,3 +83,28 @@ avoiding the temporary uniqueness set for canonical captured mappings. Arbitrary
 unsorted unique mappings retain the checked set fallback. Complete raw-buffer and
 Dijkstra weight validation remain. Repeat controls and combined-source gates
 will qualify the follow-up separately.
+
+
+## Combined source and optimized controls
+
+Final combined source **ecd88b21** passes **1,816 native / 5,126 packaged Python /
+330 executable examples**, strict all-target Clippy, root/FFI formatting and the
+separate serial SIGKILL checkpoint recovery check. All **505 production sources /
+63 packaged Python/stub files** match pinned source/artifact bytes. One Python
+skip, 53 native ignored cases and 52 existing Python warnings remain explicit.
+[Local receipt](../benchmarks/readers-local-qualification-2026-12-07.json),
+[wheel receipt](../benchmarks/readers-wheel-qualification-2026-12-07.json).
+
+[Optimized paired controls](../benchmarks/raw-csr-reader-optimized-controls-2026-12-07.json)
+retain the exact helper and old/new binary hashes. Each receipt contains 324 timed
+calls/samples and 72 warmup calls across two orders, three sizes and three APIs.
+Final/old raw BFS medians span **0.909–1.318x**, prepared BFS **0.797–1.050x** and
+prepared Dijkstra **0.971–1.304x**. At 100k nodes raw BFS is **0.998–1.006x**.
+This removes the consistently larger initial sorted-ID validation cost in the
+chain controls; small cases and prepared Dijkstra remain mixed. The host was
+unisolated, so no universal regression bound, production throughput, allocation
+count or RSS improvement follows. Unsorted identity mappings were not benchmarked.
+
+Fresh platform qualification is running in
+[run 47955858218](https://github.com/rollingstorms/groggy/actions/runs/47955858218).
+Earlier matrices qualify their own runtime bytes, not this source. Unreleased.
