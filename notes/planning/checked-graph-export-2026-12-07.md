@@ -17,7 +17,7 @@ No new master row; broad reader/API/interop certification stays open.
 - [x] Verify immutable captures, corrupt value indices, invalid membership and optional dependency errors.
 - [x] Run final-source native, unpacked-wheel Python and executable-doc checks.
 - [x] Record matched old/new requested-allocation and timing controls.
-- [ ] Finish the fresh platform qualification for this source.
+- [x] Finish the fresh platform qualification for this source.
 
 ## Reproduced and repaired
 
@@ -97,8 +97,13 @@ production-scale or memory budget is established.
 
 ## Platform and master status
 
-Fresh source qualification is running in
+Fresh source qualification completed successfully on 2026-12-08 in
 [run 47959305376](https://github.com/rollingstorms/groggy/actions/runs/47959305376).
+It passes **21 required jobs / 19 wheels / 505 production source comparisons**,
+including the real optional-package documentation calls on maintained Linux.
+The [verified receipt](../benchmarks/checked-export-ci-qualification-2026-12-08.json)
+checks native gates, source rebuilding and skipped publication. This qualifies
+**483a6d03**, not subsequent runtime edits.
 The prior reader source ecd88b21 independently passes all **21 required jobs /
 19 wheels / 505 source comparisons** in run 47955858218; its
 [verified receipt](../benchmarks/readers-ci-qualification-2026-12-07.json)

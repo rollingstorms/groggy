@@ -14,9 +14,10 @@ Final local gates pass **1,823 native / 5,145 packaged Python / 332 documentatio
 blocks**, strict Clippy, formatting and serial crash recovery; **505 production
 sources / 63 packaged files** match pinned evidence. The optional destination is
 absent locally: recording-sink tests qualify FFI marshalling, and documentation
-conditionally skips actual destination calls. The new
+conditionally skips actual destination calls. The completed
 [platform run 47959305376](https://github.com/rollingstorms/groggy/actions/runs/47959305376)
-must qualify that source and the real optional-package calls.
+passes all **21 required jobs / 19 wheels / 505 source comparisons**, including
+the real optional-package calls on maintained Linux. Publication skipped.
 
 Matched native controls retain requested allocation and instrumented timing costs,
 with no Python destination or general production-performance claim. The prior
