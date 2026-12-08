@@ -1,11 +1,18 @@
 # Groggy implementation checklist
 
-**Current inventory: 218 checked / 50 open / 268 stable rows.**
-**0.6.0 target: 41 open rows in scope; nine retrieval/integration rows deferred.**
+**Current inventory: 219 checked / 49 open / 268 stable rows.**
+**0.6.0 target: 40 open rows in scope; nine retrieval/integration rows deferred.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
+Latest major-row closeout: **07.4 — value-change semantics**, source `d216b6b5`.
+[Exit review](value-change-semantics-exit-2026-12-08.md) accounts for all 23 current
+value variants, exact upsert replacement, malformed payload rejection and explicit
+large-value compaction. Local gates: **1,841 native / 5,163 packaged Python /
+334 examples**, Clippy, formatting and serial crash recovery. Fresh platform
+qualification remains a separate release gate. **Next major row: 07.3.**
+
+Earlier completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 [Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
@@ -28,7 +35,7 @@ open; this finishes concrete components without adding stable rows.
 Historical milestone commentary has moved to the ledger; every stable row and
 its current checkbox/detail below is retained unchanged by this cleanup.
 
-Updated 2026-12-05 on `groggy-roadmap-2026-10-20`.
+Updated 2026-12-08 on `groggy-roadmap-2026-10-20`.
 
 One flat list of concrete work, using the stable item numbers from the
 [roadmap](graph-engine-implementation-roadmap.md). Suffixes divide an item into
@@ -56,7 +63,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-08): 07.4 → 07.3 → 08.3.** Follow the
+**Active closure order (2026-12-08): 07.4 complete; 07.3 → 08.3 next.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -64,14 +71,14 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner includes all remaining hierarchical groups except group 8. Provenance
-and service/concurrency remain in the expanded target. This table maps all **41**
+and service/concurrency remain in the expanded target. This table maps all **40**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
 | 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
-| 3 | Remaining property/value-change and schema-evolution contracts. | 07.3, 07.4, 08.3 | Preserve f64 defaults, immutable group revisions and the recorded owner answers; verify remaining value/storage paths. |
+| 3 | Remaining property-type and schema-evolution contracts. | 07.3, 08.3 | Preserve f64 defaults, immutable group revisions and the recorded owner answers; verify remaining value/storage paths. |
 | 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
 | 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 32.3, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
@@ -113,7 +120,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **06.3 — Complete core identity lifecycle.** Active imports, full pooled archives/owned copies, retained history, journal recovery/backup and explicit purge preserve global identity bindings. Current and all retained historical names remain reserved; explicit purge releases only unreferenced names, including obsolete aliases of retained entities. Internal node/edge IDs remain monotonic. UUID normalization belongs to the deferred adapter. Evidence: `retained-purge-2026-10-26.md`.
 - [x] **07.1 — Logical property bridge.** Preserve existing scalar, binary, typed-vector, and structured values across Rust/Python reads, columns, table cells, and recorded snapshots; repair equality/hash/order and corrupt-value errors.
 - [x] **07.2 — Typed active export.** Versioned active export preserves inline logical types and float bits, accepts legacy reads, and rejects unsupported pooled references explicitly.
-- [ ] **07.3 — Partial: complete intended property types.** Add native temporal types and settle/verify numeric widths beyond current i64/f32/f64 properties; support pooled/meta references portably across history and storage.
+- [ ] **07.3 — Partial: complete intended property types.** Native temporal types and f64 defaults are complete. Settle the additional numeric-width contract beyond implemented i64/f32/f64 and compact i32 storage, and finish the explicit pooled/meta-reference portability inventory across history/storage. The 07.4 exit supplies current 23-variant replacement/archive/journal evidence; it does not resolve the wider type promise. Additional numeric property widths are a pending owner question (2026-12-08).
 - [x] **07.3a — Accepted: f64 floating defaults and property representation.** Change ordinary Python float/default numerical precision to f64, add lossless typed representation across scalar/vector bridges as applicable, schema, history, codecs/journal, queries and algorithms. Preserve explicitly typed existing f32 data and verify old-format reads; widening cannot recover lost bits. Workbook A06.2/A13.2 implemented; see `float64-defaults-2026-10-23.md`.
 - [x] **07.3a.1 — f64 scalar/vector representation and codec foundation.** Explicit native/Python f64 tags, identity/dtype/conversion, width-aware schema and lossless export/history/journal handling preserve old f32 data. Shared numeric inputs, captured weights/personalization and matrix conversion recognize f64. Evidence: `float64-property-foundation-2026-10-23.md`; ordinary Python default switch completed in 07.3a.3.
 - [x] **07.3a.2 — Migrate every float consumer and output.** Complete array/table predicates and arithmetic, numerical outputs, legacy graph weight/algorithm persistence paths, vector consumers, display/dtype/CSV inference and explicit width conversion without silently narrowing f64 values.
@@ -128,7 +135,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **07.3a.2i — Remaining supported consumer migration.** Native array masks/sorting/inference and shared legacy aggregation kernels replace f32-only FFI logic. F64 metadata, callbacks, numeric lookups/imports, auxiliary paths and scalar/vector position adapters work; explicit f32 constructors remain checked. Root API baseline: 967 pass/1 existing skip before defaults. See `float-consumer-completion-2026-10-23.md`; default glue/certification completed in 07.3a.3.
 - [x] **07.3a.3 — Switch ordinary Python float inference and certify compatibility.** Default scalars/numeric float collections to f64 after consumer migration; preserve explicit f32 constructors/tags, old-format reads, numerical and history/schema/journal contracts, tests and docs.
 - [x] **07.3b — Accepted: native UTC instant, calendar date and duration.** Implement distinct first-class types with versioned encoding and Rust/Python/history/schema round trips. Local/timezone calendar types require precise follow-on rules; do not infer them from strings. Workbook A06.1 implemented with exact microseconds, UTC normalization, validated versioned payloads and distinct typed predicates; see `temporal-properties-2026-10-23.md`.
-- [ ] **07.4 — Partial: finish value-change semantics.** Verify null versus absence, unset versus removal, type changes, structured/vector changes, and all logical values through every history/storage path. Decide large-value deduplication rather than assume it exists. Native JSON syntax now rejects before scalar/bulk creation, batches and upserts using the retained codec rule, with atomic rejection and exact valid-text round trips (`json-property-validation-2026-10-26.md`).
+- [x] **07.4 — Complete current value-change semantics.** All 23 current variants retain typed node/edge replacements, null/absence, unsets and immutable prior reads through recorded/effective history, retained archive, journal replay, backup and explicit compaction/reclamation. Upserts use exact payload identity, preserving signed zero/NaN changes and skipping exact repeats; malformed compact/compressed/JSON inputs reject before writes or allocation. Large-value deduplication is explicit and per-column; ordinary setters append whole retained values, not byte diffs. Source-pinned exit: `value-change-semantics-exit-2026-12-08.md`. Wider numeric widths remain 07.3, schema evolution 08.3 and unchecked raw/alternate migration 09.4b.2.
 - [x] **08.1 — Semantic kinds.** Version multiple node labels independently of base/meta identity and support optional edge relationship types; validate shapes before checked writes.
 - [x] **08.2 — Schema auditing and checked enforcement.** Audit required/nullable/type rules; validate the complete proposed checked-batch result; support an installed durable schema policy and schema revisions.
 - [ ] **08.3 — Partial: finish schema evolution.** Explicit compatible policy/data/policy stages now have an executable recovery/backup workflow (`docs/api/schema-migration.md`). Define ontology migration, branch versus global schema policy history, and compatible enforcement for remaining legacy/manual mutation paths.

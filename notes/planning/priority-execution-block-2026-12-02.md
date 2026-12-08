@@ -1,5 +1,25 @@
 # Priority execution block — 2026-12-02
 
+## Major milestone closed — 07.4, 2026-12-08
+
+**07.4 value-change semantics is complete**, at implementation `d216b6b5`.
+[Finite exit review](value-change-semantics-exit-2026-12-08.md) records all
+23 current variants, exact upsert replacements, checked malformed-value rejection
+and existing explicit per-column large-value compaction. This is one major-row
+closure, not only another component fix. No new stable row is added.
+
+Final-source local gates: **1,841 native / 5,163 packaged Python / 334 examples**,
+strict Clippy, formatting and serial crash recovery; **505 production sources /
+63 packaged files** match the receipts. Fresh
+[platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48171976296)
+is pending separately. Unreleased.
+
+**Current inventory: 219 checked / 49 open / 268 total; 40 release-scope open,
+nine deferred. Next active row: 07.3 property types, then 08.3 schema evolution.**
+An explicit question about additional numeric property widths is pending; no new
+widths or removal of intended features is inferred. Earlier progress blocks below
+are historical and retain their original source/qualification boundaries.
+
 ## Active milestone closure plan — 2026-12-08
 
 **This section supersedes the older “next slice” ordering below.** The owner
@@ -10,7 +30,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. The next target is **07.4**.
+1. Work on **one named existing row at a time**. The next target is **07.3**; 07.4 is now closed.
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -35,8 +55,8 @@ change; the expanded release scope is unchanged.
 
 | Order / state | Existing row | Deliverable / exit | Boundary |
 | --- | --- | --- | --- |
-| **1 — Active** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
-| **2 — Queued** | **07.3: property types** | Inventory the current AttrValue variants and accepted additional widths; settle any missing width contract explicitly; verify native/Python/schema/history/archive/journal portability, including pooled/meta references; repair remaining gaps and close 07.3. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
+| **1 — Closed** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
+| **2 — Active; width decision pending** | **07.3: property types** | Inventory the current AttrValue variants and accepted additional widths; settle any missing width contract explicitly; verify native/Python/schema/history/archive/journal portability, including pooled/meta references; repair remaining gaps and close 07.3. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
 | **3 — Queued** | **08.3: schema evolution** | Finish ontology migration and branch/global schema-policy history rules; cover the remaining supported legacy/manual enforcement entry points; demonstrate migration, rejection, recovery and backup, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
 
 These are closure targets, not estimated one-slice completions. If a target needs

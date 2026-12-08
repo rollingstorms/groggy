@@ -1,0 +1,53 @@
+{
+  "runtime": "d216b6b5b2f7ccc382496115fd797f8363140024",
+  "date": "2026-12-08",
+  "scope": "07.4 finite value-change closure: exact retained-payload upsert replacements in four native manual/published node/edge routes, shared compact/compressed input validation before mutation, all 23 current value variants through node/edge type replacement, unset, recorded/effective snapshots, full archive, journal delta replay, explicit compaction/reclamation, backup and reopen; explicit per-column large-value deduplication policy.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "ddbffa3c085cb6d67914d2758e484acc09192dfc3a191623b8c146c571640bad",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise for relative .rs/.py/.pyi paths under src, python-groggy/src, python-groggy/python/groggy; SHA256 of concatenated path + NUL + file SHA256 + newline.",
+  "native": {
+    "passed": 1841,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 265,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5163,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 334,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed for tests/test_upsert_payloads.py",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "da5aa652623e4fd0a01624b4e1deb04a31b0d93af9a96e4107468f330cf1b503",
+    "qualification_receipt": "notes/benchmarks/value-change-wheel-qualification-2026-12-08.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests match source; ignored local dependency locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-value-final-native.log": "bf0490aa4d71d104addfd117cb23d6d2eff986ef17e19fb521f9eabb829ea4cb",
+    "/tmp/groggy-value-serial.log": "e30b3058dce962395771fa37c853644bba86906779491c2f34f87684307ae700",
+    "/tmp/groggy-value-clippy.log": "2a2678f929b442c9f3b06a3a6d2b38aae0fa500d7b70f78c3075e44e8856de3f",
+    "/tmp/groggy-value-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-value-final-develop.log": "5075b8a8170cb8b28b8b42773f643e9e3b98c03fbdb2f863e4758af22f2576e3",
+    "/tmp/groggy-value-wheel-build.log": "dbddfe7ced316d37323e9155bbf60feee525da5df265007425fce14b1825dc57",
+    "/tmp/groggy-value-wheel-gates.log": "bccdc27ba9fc0d8e0f6f64e5ee2bcdc53058ed29c58ce23d237367ca19a3d838"
+  },
+  "platform_boundary": "Fresh manual qualification run 48171976296 targets this runtime. Old matrices do not qualify changed runtime bytes. Platform results are separate from local row closure; no release published.",
+  "cost_boundary": "Explicit compressed native inputs incur decoding validation; ordinary uncompressed inputs retain existing preflight. Large-value fixture verifies raw slot counts, not bytes/RSS or throughput. No performance improvement is claimed.",
+  "remaining_boundary": "Current supported-value semantics close 07.4 after final evidence review. Wider property-width policy is 07.3, schema evolution 08.3, raw/alternate unchecked migration remains 09.4b.2 and general scale/platform/service obligations remain in their existing rows."
+}

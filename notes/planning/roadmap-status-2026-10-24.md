@@ -1,5 +1,25 @@
 # Groggy roadmap status — 2026-10-24
 
+## Major milestone closed — 07.4, 2026-12-08
+
+**07.4 value-change semantics is complete**, at implementation `d216b6b5`.
+[Finite exit review](value-change-semantics-exit-2026-12-08.md) records all
+23 current variants, exact upsert replacements, checked malformed-value rejection
+and existing explicit per-column large-value compaction. This is one major-row
+closure, not only another component fix. No new stable row is added.
+
+Final-source local gates: **1,841 native / 5,163 packaged Python / 334 examples**,
+strict Clippy, formatting and serial crash recovery; **505 production sources /
+63 packaged files** match the receipts. Fresh
+[platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48171976296)
+is pending separately. Unreleased.
+
+**Current inventory: 219 checked / 49 open / 268 total; 40 release-scope open,
+nine deferred. Next active row: 07.3 property types, then 08.3 schema evolution.**
+An explicit question about additional numeric property widths is pending; no new
+widths or removal of intended features is inferred. Earlier progress blocks below
+are historical and retain their original source/qualification boundaries.
+
 ## Checked visualization priority slice — 2026-12-08
 
 [Completed component](checked-visualization-readers-2026-12-08.md) at **4ad56edd**

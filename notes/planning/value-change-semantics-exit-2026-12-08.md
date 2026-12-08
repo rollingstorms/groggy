@@ -1,7 +1,7 @@
 # 07.4 — Value-change semantics exit review
 
-Status: implementation and focused cases complete; final qualification pending.
-This closes no row until the qualification and closeout below are recorded.
+Status: **07.4 complete**, implementation source `d216b6b5b2f7ccc382496115fd797f8363140024`.
+The existing stable row closes; no row is added and no other row closes by implication.
 Scope follows the [finite closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 
 ## Finite exit evidence
@@ -44,9 +44,31 @@ promoted to checked Graph contracts; wider migration stays in 09.4b.2.
 
 ## Qualification / closeout
 
-Pending final-source native, Python/FFI, documentation, formatting and Clippy
-results. Platform qualification is a separate source-pinned release gate; an
-older matrix cannot qualify changed runtime bytes. No release is published.
+Final-source local qualification passed:
+
+- `cargo test`: **1,841 passed / 53 ignored**, including ten passing doctests;
+  265 completed result blocks, zero failures.
+- Separate serial `killed_checkpoint_process` recovery: **one passed**.
+- Fresh in-tree FFI release rebuild; two established unrelated FFI warnings.
+- Unpacked final wheel: **5,163 Python passed / one skipped**, with 52 established
+  validation warnings; **334 executable documentation examples passed**.
+- Strict all-target Clippy, root Rust formatting, scoped Black/isort, Python 3.8
+  grammar and whitespace checks passed.
+- All **505 production sources / 63 packaged Python/stub files** match the pinned
+  source/artifact. Production fingerprint:
+  `ddbffa3c085cb6d67914d2758e484acc09192dfc3a191623b8c146c571640bad`.
+
+Receipts: `notes/benchmarks/value-change-local-qualification-2026-12-08.json`
+and `notes/benchmarks/value-change-wheel-qualification-2026-12-08.json`.
+
+Fresh [platform run 48171976296](https://github.com/rollingstorms/groggy/actions/runs/48171976296)
+targets this implementation and is pending at local closeout. It is a separate
+release gate; older matrices do not qualify this source and local closure does
+not claim the new platform matrix passed. No release is published.
+
+The master inventory moves **218 → 219 checked / 50 → 49 open**, retaining
+268 stable rows: **40 release-scope rows and nine deferred**. The next active
+row is 07.3; its extra numeric-width choice is explicitly pending owner input.
 
 No new property widths, automatic deduplication policy, byte-level value-diff
 encoding, schema evolution or service contract is introduced. Those remain in

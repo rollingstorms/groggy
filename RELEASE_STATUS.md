@@ -1,13 +1,33 @@
 # Groggy 0.6.0 release qualification
 
+## Major milestone closed — 07.4, 2026-12-08
+
+**07.4 value-change semantics is complete**, at implementation `d216b6b5`.
+[Finite exit review](notes/planning/value-change-semantics-exit-2026-12-08.md) records all
+23 current variants, exact upsert replacements, checked malformed-value rejection
+and existing explicit per-column large-value compaction. This is one major-row
+closure, not only another component fix. No new stable row is added.
+
+Final-source local gates: **1,841 native / 5,163 packaged Python / 334 examples**,
+strict Clippy, formatting and serial crash recovery; **505 production sources /
+63 packaged files** match the receipts. Fresh
+[platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48171976296)
+is pending separately. Unreleased.
+
+**Current inventory: 219 checked / 49 open / 268 total; 40 release-scope open,
+nine deferred. Next active row: 07.3 property types, then 08.3 schema evolution.**
+An explicit question about additional numeric property widths is pending; no new
+widths or removal of intended features is inferred. Earlier progress blocks below
+are historical and retain their original source/qualification boundaries.
+
 ## Active milestone target — 2026-12-08
 
-Next: **close 07.4 (value-change semantics)**, then **07.3 (property types)** and
+Closed: **07.4 (value-change semantics)**. Next: **07.3 (property types)** and
 **08.3 (schema evolution)** under the
 [finite closure plan](notes/planning/priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
-Component repairs and major-row closures will be reported separately. Inventory
-remains **218 checked / 50 open**; no runtime or qualification claims change from
-this planning update, and the expanded release scope remains intact.
+Component repairs and major-row closures are reported separately. Inventory is
+now **219 checked / 49 open** after the 07.4 exit above; the expanded release scope
+remains intact.
 
 ## Checked visualization priority slice — 2026-12-08
 
