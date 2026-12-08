@@ -604,3 +604,23 @@ concrete work in existing 02.2 / 03.2, not a new stable row or blanket algorithm
 regression. Its source-pinned probe earns no extra suite/test-count credit.
 Final combined-source matrix: [47170476940](https://github.com/rollingstorms/groggy/actions/runs/47170476940),
 in progress; no package publication.
+
+## Next-row preparation after 07.4 — 2026-12-08
+
+07.3 has a [finite current-type and pooled-reference inventory](property-types-exit-2026-12-08.md).
+New direct native revision tests cover off-owner preparation, source-owner drop,
+independent ID scopes, typed old/new frozen revisions, full archive, explicit
+retain-group journal records, duplicate-revision no-op, backup and compaction.
+A reproduced f32-to-integer saturation defect is repaired by sharing the existing
+checked f64 conversion. Final-source qualification is recorded in that exit note.
+The row remains open until the explicit additional-width answer and its chosen
+scope are complete; no numeric types are silently retired.
+
+For queued 08.3, `tests/test_schema_migration_workflow.py` now includes an atomic
+node-label / relationship-type / property rename workflow with rejected mixed
+input, old immutable reads, journal replay and full backup. The documented
+ontology mechanism is explicit compatible policy/data stages; schema selectors
+remain flexible outside declared rules. A07.1 global-versus-branch policy is an
+explicit pending owner question. Broader legacy/manual enforcement still needs
+its finite supported-entry-point review before that row can close. This evidence
+does not close 08.3 or begin another general audit.

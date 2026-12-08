@@ -48,3 +48,18 @@ planning and arbitrary storage-format upgrades remain separate open work.
 
 The regression workflow also covers a rejected mixed conversion, incompatible
 branch checkout, full backup and reopening both source and backup.
+
+## Explicit ontology data stages
+
+The same compatible-stage mechanism can rename node labels, edge relationship
+types and their properties. Put the label/type replacements, new properties and
+old-key unsets in **one GraphBatch**. Preflight evaluates the complete proposed
+state under the intermediate policy: a missing required replacement field rejects
+the entire batch before state or journal changes. Old immutable reads retain the
+original labels, relation types and values after recovery and backup.
+
+This is a caller-described migration, not an automatic ontology inference or
+migration planner. Schema selectors constrain matching labels/types; undeclared
+labels, relation types and properties retain the documented flexible semantics.
+Changing the selector names alone does not prohibit all older labels. A policy
+stage and its data stage remain separate accepted operations.
