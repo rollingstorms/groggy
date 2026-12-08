@@ -591,7 +591,9 @@ impl AttrValue {
         self.numeric_type().is_some()
     }
 
-    /// Convert this AttrValue to a specific numeric type, if possible
+    /// Explicitly convert a numeric property, returning None on unsupported input
+    /// or range overflow. Float-to-integer conversion rounds halfway away from
+    /// zero and rejects nonfinite values; requested narrower floats may round.
     #[allow(dead_code)]
     pub fn to_numeric_type(&self, target: NumericType) -> Option<AttrValue> {
         match (self, target) {
@@ -632,21 +634,10 @@ impl AttrValue {
 
             // Float (f32) conversions
             (AttrValue::Float(f), NumericType::Bool) => Some(AttrValue::Bool(*f != 0.0)),
-            (AttrValue::Float(f), NumericType::Int32) => {
-                let rounded = f.round();
-                if rounded >= i32::MIN as f32 && rounded <= i32::MAX as f32 {
-                    Some(AttrValue::SmallInt(rounded as i32))
-                } else {
-                    None // Overflow
-                }
-            }
-            (AttrValue::Float(f), NumericType::Int64) => {
-                let rounded = f.round();
-                if rounded.is_finite() {
-                    Some(AttrValue::Int(rounded as i64))
-                } else {
-                    None // Infinity or NaN
-                }
+            (AttrValue::Float(f), target @ (NumericType::Int32 | NumericType::Int64)) => {
+                // f64 represents every f32 exactly. Reuse its checked bounds:
+                // i32::MAX rounds up in f32, and finite f32 can exceed i64.
+                AttrValue::Float64(f64::from(*f)).to_numeric_type(target)
             }
             (AttrValue::Float(f), NumericType::Float32) => Some(AttrValue::Float(*f)),
             (AttrValue::Float(f), NumericType::Float64) => Some(AttrValue::Float64(f64::from(*f))),

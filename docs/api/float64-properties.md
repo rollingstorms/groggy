@@ -56,3 +56,12 @@ accept f64. The Python default migration and compatibility evidence complete
 The scalar payload is 8 bytes versus 4 for f32; raw f64 vector payload is twice
 as wide. This does not imply the whole graph's memory doubles. No universal
 throughput/memory SLA is claimed; capture timings are in the benchmark receipt.
+
+## Native integer conversion bounds
+
+`AttrValue::to_numeric_type(Int32/Int64)` rounds floating input halfway away from
+zero, then rejects nonfinite values and rounded values outside the target signed
+range. Both f32 and f64 input use the same checked range rule. A finite f32 can
+exceed the i64 range; finiteness alone is not sufficient. The positive 2^31/2^63
+endpoints reject, while the negative lower endpoints remain valid. Overflow does
+not silently saturate to the nearest integer endpoint.
