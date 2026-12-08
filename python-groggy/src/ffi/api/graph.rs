@@ -3050,8 +3050,8 @@ impl PyGraph {
 
     /// Convert this graph to a NetworkX graph
     ///
-    /// Returns a NetworkX Graph or DiGraph (depending on the graph type)
-    /// with all nodes, edges, and their attributes preserved.
+    /// Returns a NetworkX Graph/DiGraph, or its multigraph variant for parallel pairs
+    /// with selected nodes/edges and the native compatibility attribute representation.
     ///
     /// # Returns
     /// * `PyObject` - A NetworkX graph object
@@ -3069,13 +3069,27 @@ impl PyGraph {
     /// # ... add nodes and edges ...
     /// nx_graph = g.to_networkx()
     /// ```
-    fn to_networkx(&self, py: Python) -> PyResult<PyObject> {
-        // Convert to our internal NetworkX representation
-        let nx_graph = self.inner.borrow().to_networkx().map_err(|e| {
-            PyRuntimeError::new_err(format!("Failed to convert to NetworkX: {}", e))
-        })?;
+    #[pyo3(signature = (directed = None, include_attributes = true, node_attr_prefix = "", edge_attr_prefix = ""))]
+    fn to_networkx(
+        &self,
+        py: Python,
+        directed: Option<bool>,
+        include_attributes: bool,
+        node_attr_prefix: &str,
+        edge_attr_prefix: &str,
+    ) -> PyResult<PyObject> {
+        let options = groggy::utils::convert::NetworkXExportOptions {
+            directed,
+            include_attributes,
+            node_attr_prefix,
+            edge_attr_prefix,
+        };
+        let nx_graph =
+            groggy::utils::convert::graph_to_networkx_with_options(&self.inner.borrow(), &options)
+                .map_err(|e| {
+                    PyRuntimeError::new_err(format!("Failed to convert to NetworkX: {e}"))
+                })?;
 
-        // Convert to actual Python NetworkX graph
         crate::ffi::utils::convert::networkx_graph_to_python(py, &nx_graph)
     }
 

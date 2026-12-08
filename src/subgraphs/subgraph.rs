@@ -565,7 +565,7 @@ impl Subgraph {
 /// Core Graph operations implemented for Subgraph through delegation
 /// This makes Subgraph truly behave like a Graph
 impl Subgraph {
-    pub(super) fn validate_query_scope(&self, graph: &Graph) -> GraphResult<()> {
+    pub(crate) fn validate_query_scope(&self, graph: &Graph) -> GraphResult<()> {
         let version = graph.space().cache_version();
         if self.validated_scope.borrow().as_ref() == Some(&version) {
             return Ok(());

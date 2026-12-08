@@ -441,3 +441,7 @@ harness = false
 [[bench]]
 name = "legacy_path_helpers"
 harness = false
+
+[[bench]]
+name = "export_readers"
+harness = false

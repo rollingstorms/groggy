@@ -22,43 +22,43 @@ pub fn networkx_graph_to_python(py: Python, nx_graph: &NetworkXGraph) -> PyResul
             )
         })?;
 
-    // Create the appropriate NetworkX graph type
-    let graph = if nx_graph.directed {
-        networkx.getattr("DiGraph")?.call0()?
-    } else {
-        networkx.getattr("Graph")?.call0()?
+    // Core determines whether simple destination storage would collapse edges.
+    let parallel = nx_graph.has_parallel_edges();
+    let class = match (nx_graph.directed, parallel) {
+        (false, false) => "Graph",
+        (true, false) => "DiGraph",
+        (false, true) => "MultiGraph",
+        (true, true) => "MultiDiGraph",
     };
+    let graph = networkx.getattr(class)?.call0()?;
 
-    // Add nodes with attributes
     for node in &nx_graph.nodes {
-        if node.attributes.is_empty() {
-            // No attributes - just pass node ID
-            graph.call_method1("add_node", (node.id,))?;
-        } else {
-            // Pass node ID and attributes as keyword arguments
-            let kwargs = PyDict::new(py);
-            for (key, value) in &node.attributes {
-                let py_value = networkx_value_to_python(py, value)?;
-                kwargs.set_item(key, py_value)?;
+        graph.call_method1("add_node", (node.id,))?;
+        if !node.attributes.is_empty() {
+            let attrs = PyDict::new(py);
+            for (name, value) in &node.attributes {
+                attrs.set_item(name, networkx_value_to_python(py, value)?)?;
             }
-            graph.call_method("add_node", (node.id,), Some(kwargs))?;
+            graph
+                .getattr("nodes")?
+                .get_item(node.id)?
+                .call_method1("update", (attrs,))?;
         }
     }
-
-    // Add edges with attributes
     for edge in &nx_graph.edges {
-        let edge_attrs = PyDict::new(py);
-
-        for (key, value) in &edge.attributes {
-            let py_value = networkx_value_to_python(py, value)?;
-            edge_attrs.set_item(key, py_value)?;
-        }
-
-        // Only pass edge attributes if they exist
-        if !edge_attrs.is_empty() {
-            graph.call_method("add_edge", (edge.source, edge.target), Some(edge_attrs))?;
-        } else {
-            graph.call_method1("add_edge", (edge.source, edge.target))?;
+        let key = graph.call_method1("add_edge", (edge.source, edge.target))?;
+        if !edge.attributes.is_empty() {
+            let attrs = PyDict::new(py);
+            for (name, value) in &edge.attributes {
+                attrs.set_item(name, networkx_value_to_python(py, value)?)?;
+            }
+            let rows = graph.getattr("edges")?;
+            let row = if parallel {
+                rows.get_item((edge.source, edge.target, key))?
+            } else {
+                rows.get_item((edge.source, edge.target))?
+            };
+            row.call_method1("update", (attrs,))?;
         }
     }
 

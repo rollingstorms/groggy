@@ -25,6 +25,29 @@ pub struct NetworkXGraph {
     pub graph_attrs: HashMap<String, NetworkXValue>,
 }
 
+/// Presentation options for the existing compatibility export format.
+#[derive(Debug, Clone, Copy)]
+pub struct NetworkXExportOptions<'a> {
+    /// Omitted direction preserves source orientation; no reverse edges are synthesized.
+    pub directed: Option<bool>,
+    /// When false, property payloads are neither read nor converted.
+    pub include_attributes: bool,
+    /// Prefix for every exported node property name.
+    pub node_attr_prefix: &'a str,
+    /// Prefix for every exported edge property name.
+    pub edge_attr_prefix: &'a str,
+}
+impl Default for NetworkXExportOptions<'_> {
+    fn default() -> Self {
+        Self {
+            directed: None,
+            include_attributes: true,
+            node_attr_prefix: "",
+            edge_attr_prefix: "",
+        }
+    }
+}
+
 /// NetworkX node representation
 #[derive(Debug, Clone)]
 pub struct NetworkXNode {
@@ -122,190 +145,209 @@ impl From<&AttrValue> for NetworkXValue {
     }
 }
 
-/// Convert a Graph to NetworkX format
-pub fn graph_to_networkx(graph: &Graph) -> GraphResult<NetworkXGraph> {
-    let directed = graph.is_directed();
-
-    // Convert nodes
-    let mut nodes = Vec::new();
-    for node_id in graph.node_ids() {
-        let attributes = graph
-            .get_node_attrs(node_id)?
-            .into_iter()
-            .map(|(k, v)| (k, NetworkXValue::from(&v)))
-            .collect();
-
-        nodes.push(NetworkXNode {
-            id: node_id,
-            attributes,
-        });
-    }
-
-    // Convert edges
-    let mut edges = Vec::new();
-    for edge_id in graph.edge_ids() {
-        let (source, target) = graph.edge_endpoints(edge_id)?;
-        let attributes = graph
-            .get_edge_attrs(edge_id)?
-            .into_iter()
-            .map(|(k, v)| (k, NetworkXValue::from(&v)))
-            .collect();
-
-        edges.push(NetworkXEdge {
-            source,
-            target,
-            attributes,
-        });
-    }
-
-    // Graph-level attributes (can be extended as needed)
-    let mut graph_attrs = HashMap::new();
-    graph_attrs.insert(
-        "groggy_version".to_string(),
-        NetworkXValue::String(crate::VERSION.to_string()),
-    );
-    graph_attrs.insert("directed".to_string(), NetworkXValue::Boolean(directed));
-
-    Ok(NetworkXGraph {
-        directed,
-        nodes,
-        edges,
-        graph_attrs,
-    })
+/// Borrow exactly one current owner or retained immutable source for export.
+enum ExportSource<'a> {
+    Live(&'a Graph),
+    Frozen(&'a crate::GraphView),
 }
-
-/// Convert a Subgraph to NetworkX format
-pub fn subgraph_to_networkx(subgraph: &Subgraph) -> GraphResult<NetworkXGraph> {
-    if let Some(view) = subgraph.frozen_view() {
-        let mut snapshot = view.to_snapshot();
-        let attributes = |attrs: HashMap<String, AttrValue>| {
-            attrs
-                .into_iter()
-                .map(|(key, value)| (key, NetworkXValue::from(&value)))
-                .collect()
-        };
-        let mut nodes: Vec<_> = snapshot
-            .active_nodes
-            .into_iter()
-            .map(|id| NetworkXNode {
-                id,
-                attributes: attributes(snapshot.node_attributes.remove(&id).unwrap_or_default()),
-            })
-            .collect();
-        nodes.sort_unstable_by_key(|node| node.id);
-        let mut entries: Vec<_> = snapshot.edges.into_iter().collect();
-        entries.sort_unstable_by_key(|(id, _)| *id);
-        let edges = entries
-            .into_iter()
-            .map(|(id, (source, target))| NetworkXEdge {
-                source,
-                target,
-                attributes: attributes(snapshot.edge_attributes.remove(&id).unwrap_or_default()),
-            })
-            .collect();
-        return Ok(NetworkXGraph {
-            directed: view.is_directed(),
-            nodes,
-            edges,
-            graph_attrs: HashMap::from([
-                (
-                    "groggy_version".into(),
-                    NetworkXValue::String(crate::VERSION.into()),
-                ),
-                (
-                    "directed".into(),
-                    NetworkXValue::Boolean(view.is_directed()),
-                ),
-                (
-                    "subgraph_type".into(),
-                    NetworkXValue::String(subgraph.subgraph_type().into()),
-                ),
-                (
-                    "subgraph_node_count".into(),
-                    NetworkXValue::Integer(view.node_count() as i64),
-                ),
-                (
-                    "subgraph_edge_count".into(),
-                    NetworkXValue::Integer(view.edge_count() as i64),
-                ),
-            ]),
-        });
-    }
-
-    let graph = subgraph.graph();
-    let graph_borrow = graph.borrow();
-    let directed = graph_borrow.is_directed();
-
-    // Convert nodes (only those in the subgraph)
-    let mut nodes = Vec::new();
-    for &node_id in subgraph.nodes() {
-        let attributes = graph_borrow
-            .get_node_attrs(node_id)?
-            .into_iter()
-            .map(|(k, v)| (k, NetworkXValue::from(&v)))
-            .collect();
-
-        nodes.push(NetworkXNode {
-            id: node_id,
-            attributes,
-        });
-    }
-
-    // Convert edges (only those in the subgraph)
-    let mut edges = Vec::new();
-    for &edge_id in subgraph.edges() {
-        // Check if edge exists before trying to get attributes
-        if let Ok((source, target)) = graph_borrow.edge_endpoints(edge_id) {
-            // Only include edges where both endpoints are in the subgraph
-            if subgraph.nodes().contains(&source) && subgraph.nodes().contains(&target) {
-                match graph_borrow.get_edge_attrs(edge_id) {
-                    Ok(attrs) => {
-                        let attributes = attrs
-                            .into_iter()
-                            .map(|(k, v)| (k, NetworkXValue::from(&v)))
-                            .collect();
-
-                        edges.push(NetworkXEdge {
-                            source,
-                            target,
-                            attributes,
-                        });
-                    }
-                    Err(_) => {
-                        // Skip edges that can't be accessed
-                        continue;
-                    }
-                }
+impl ExportSource<'_> {
+    fn attributes(&self, id: usize, node: bool) -> GraphResult<HashMap<String, NetworkXValue>> {
+        match self {
+            Self::Live(graph) => {
+                graph.map_current_attributes(id, node, |value| NetworkXValue::from(value))
+            }
+            Self::Frozen(view) => {
+                let snapshot = view.read_state().snapshot();
+                let rows = if node {
+                    &snapshot.node_attributes
+                } else {
+                    &snapshot.edge_attributes
+                };
+                Ok(rows
+                    .get(&id)
+                    .into_iter()
+                    .flat_map(|row| row.iter())
+                    .map(|(name, value)| (name.clone(), NetworkXValue::from(value)))
+                    .collect())
             }
         }
     }
+    fn endpoints(&self, edge: crate::EdgeId) -> GraphResult<(NodeId, NodeId)> {
+        match self {
+            Self::Live(graph) => graph.edge_endpoints(edge),
+            Self::Frozen(view) => view.edge_endpoints(edge),
+        }
+    }
+    fn directed(&self) -> bool {
+        match self {
+            Self::Live(graph) => graph.is_directed(),
+            Self::Frozen(view) => view.is_directed(),
+        }
+    }
+}
 
-    // Graph-level attributes
-    let mut graph_attrs = HashMap::new();
-    graph_attrs.insert(
-        "groggy_version".to_string(),
-        NetworkXValue::String(crate::VERSION.to_string()),
-    );
-    graph_attrs.insert("directed".to_string(), NetworkXValue::Boolean(directed));
-    graph_attrs.insert(
-        "subgraph_type".to_string(),
-        NetworkXValue::String(subgraph.subgraph_type().to_string()),
-    );
-    graph_attrs.insert(
-        "subgraph_node_count".to_string(),
-        NetworkXValue::Integer(subgraph.node_count() as i64),
-    );
-    graph_attrs.insert(
-        "subgraph_edge_count".to_string(),
-        NetworkXValue::Integer(subgraph.edge_count() as i64),
-    );
-
+fn export_selection(
+    source: ExportSource<'_>,
+    mut node_ids: Vec<NodeId>,
+    mut edge_ids: Vec<crate::EdgeId>,
+    subgraph_type: Option<&str>,
+    options: &NetworkXExportOptions<'_>,
+) -> GraphResult<NetworkXGraph> {
+    node_ids.sort_unstable();
+    edge_ids.sort_unstable();
+    let nodes = node_ids
+        .into_iter()
+        .map(|id| {
+            Ok(NetworkXNode {
+                id,
+                attributes: if options.include_attributes {
+                    source.attributes(id, true)?
+                } else {
+                    HashMap::new()
+                },
+            })
+        })
+        .collect::<GraphResult<Vec<_>>>()?;
+    let edges = edge_ids
+        .into_iter()
+        .map(|id| {
+            let (u, v) = source.endpoints(id)?;
+            Ok(NetworkXEdge {
+                source: u,
+                target: v,
+                attributes: if options.include_attributes {
+                    source.attributes(id, false)?
+                } else {
+                    HashMap::new()
+                },
+            })
+        })
+        .collect::<GraphResult<Vec<_>>>()?;
+    let mut graph_attrs = HashMap::from([
+        (
+            "groggy_version".into(),
+            NetworkXValue::String(crate::VERSION.into()),
+        ),
+        ("directed".into(), NetworkXValue::Boolean(source.directed())),
+    ]);
+    if let Some(name) = subgraph_type {
+        graph_attrs.insert("subgraph_type".into(), NetworkXValue::String(name.into()));
+        graph_attrs.insert(
+            "subgraph_node_count".into(),
+            NetworkXValue::Integer(nodes.len() as i64),
+        );
+        graph_attrs.insert(
+            "subgraph_edge_count".into(),
+            NetworkXValue::Integer(edges.len() as i64),
+        );
+    }
     Ok(NetworkXGraph {
-        directed,
+        directed: source.directed(),
         nodes,
         edges,
         graph_attrs,
-    })
+    }
+    .apply_options(options))
+}
+
+/// Convert active graph membership through checked borrowed property reads.
+pub fn graph_to_networkx(graph: &Graph) -> GraphResult<NetworkXGraph> {
+    graph_to_networkx_with_options(graph, &NetworkXExportOptions::default())
+}
+
+/// Export current membership with property projection and presentation options.
+pub fn graph_to_networkx_with_options(
+    graph: &Graph,
+    options: &NetworkXExportOptions<'_>,
+) -> GraphResult<NetworkXGraph> {
+    export_selection(
+        ExportSource::Live(graph),
+        graph.node_ids(),
+        graph.edge_ids(),
+        None,
+        options,
+    )
+}
+
+/// Convert one selected source, rejecting stale/incomplete live membership.
+/// Frozen exports borrow retained values directly; no full snapshot copy is made.
+pub fn subgraph_to_networkx(subgraph: &Subgraph) -> GraphResult<NetworkXGraph> {
+    subgraph_to_networkx_with_options(subgraph, &NetworkXExportOptions::default())
+}
+
+/// Export selected captured/current membership with explicit property projection.
+pub fn subgraph_to_networkx_with_options(
+    subgraph: &Subgraph,
+    options: &NetworkXExportOptions<'_>,
+) -> GraphResult<NetworkXGraph> {
+    if let Some(view) = subgraph.frozen_view() {
+        export_selection(
+            ExportSource::Frozen(view),
+            view.node_ids(),
+            view.edge_ids(),
+            Some(subgraph.subgraph_type()),
+            options,
+        )
+    } else {
+        let owner = subgraph.graph();
+        let graph = owner.borrow();
+        subgraph.validate_query_scope(&graph)?;
+        export_selection(
+            ExportSource::Live(&graph),
+            subgraph.node_ids(),
+            subgraph.edge_ids(),
+            Some(subgraph.subgraph_type()),
+            options,
+        )
+    }
+}
+
+impl NetworkXGraph {
+    /// Apply presentation options to an owned export. Omitted direction preserves source.
+    pub fn apply_options(mut self, options: &NetworkXExportOptions<'_>) -> Self {
+        if let Some(directed) = options.directed {
+            self.directed = directed;
+            self.graph_attrs
+                .insert("directed".into(), NetworkXValue::Boolean(directed));
+        }
+        fn attributes(attrs: &mut HashMap<String, NetworkXValue>, include: bool, prefix: &str) {
+            if !include {
+                attrs.clear();
+            } else if !prefix.is_empty() {
+                *attrs = attrs
+                    .drain()
+                    .map(|(name, value)| (format!("{prefix}{name}"), value))
+                    .collect();
+            }
+        }
+        for node in &mut self.nodes {
+            attributes(
+                &mut node.attributes,
+                options.include_attributes,
+                options.node_attr_prefix,
+            );
+        }
+        for edge in &mut self.edges {
+            attributes(
+                &mut edge.attributes,
+                options.include_attributes,
+                options.edge_attr_prefix,
+            );
+        }
+        self
+    }
+    /// Whether simple destination storage would collapse distinct exported edges.
+    pub fn has_parallel_edges(&self) -> bool {
+        let mut seen = rustc_hash::FxHashSet::default();
+        self.edges.iter().any(|edge| {
+            let pair = if self.directed || edge.source <= edge.target {
+                (edge.source, edge.target)
+            } else {
+                (edge.target, edge.source)
+            };
+            !seen.insert(pair)
+        })
+    }
 }
 
 /// Convert NetworkX graph back to Graph (for future bidirectional conversion)
@@ -521,5 +563,33 @@ mod tests {
 
         // Note: Node IDs may be different after reconstruction, so we check by count
         // In a more sophisticated test, we could check attributes match
+    }
+
+    #[test]
+    fn corrupt_property_indices_reject_unless_properties_are_explicitly_excluded() {
+        for node in [false, true] {
+            let mut graph = Graph::new_manual();
+            graph.add_nodes(2).unwrap();
+            graph.add_edge(0, 1).unwrap();
+            if node {
+                graph
+                    .space_mut()
+                    .set_node_attr_index(0, "broken".into(), usize::MAX);
+            } else {
+                graph
+                    .space_mut()
+                    .set_edge_attr_index(0, "broken".into(), usize::MAX);
+            }
+            assert!(graph_to_networkx(&graph).is_err());
+            let options = NetworkXExportOptions {
+                include_attributes: false,
+                ..Default::default()
+            };
+            let result = graph_to_networkx_with_options(&graph, &options).unwrap();
+            assert_eq!(result.nodes.len(), 2);
+            assert_eq!(result.edges.len(), 1);
+            assert!(result.nodes.iter().all(|node| node.attributes.is_empty()));
+            assert!(result.edges.iter().all(|edge| edge.attributes.is_empty()));
+        }
     }
 }

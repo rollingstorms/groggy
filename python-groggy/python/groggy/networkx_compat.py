@@ -14,120 +14,25 @@ from .types import EdgeId, NodeId
 
 def to_networkx(
     graph: Graph,
-    directed: bool = False,
+    directed: Optional[bool] = None,
     include_attributes: bool = True,
     node_attr_prefix: str = "",
     edge_attr_prefix: str = "",
 ) -> "networkx.Graph":
+    """Export through the checked native reader.
+
+    Omitted direction preserves the source graph's direction. An explicit bool
+    selects the destination orientation without synthesizing reverse edges.
+    Parallel pairs choose MultiGraph/MultiDiGraph so no edge instance is dropped.
+    All attributes use the existing native compatibility representation; complex
+    values may be textual. Prefixes apply only to node/edge attribute names.
     """
-    Convert a Groggy graph to a NetworkX graph.
-
-    Args:
-        graph: Groggy graph to convert
-        directed: If True, create a directed NetworkX graph
-        include_attributes: If True, include node and edge attributes
-        node_attr_prefix: Prefix for node attribute names in NetworkX
-        edge_attr_prefix: Prefix for edge attribute names in NetworkX
-
-    Returns:
-        NetworkX graph (Graph or DiGraph depending on directed parameter)
-
-    Example:
-        >>> import groggy as gr
-        >>> g = gr.generators.karate_club()
-        >>> nx_graph = to_networkx(g)
-        >>> print(f"NetworkX graph: {nx_graph.number_of_nodes()} nodes, {nx_graph.number_of_edges()} edges")
-    """
-    try:
-        import networkx as nx
-    except ImportError:
-        raise ImportError(
-            "NetworkX is required for interoperability. Install with: pip install networkx"
-        )
-
-    # Create NetworkX graph
-    if directed:
-        nx_graph = nx.DiGraph()
-    else:
-        nx_graph = nx.Graph()
-
-    # Add nodes
-    node_ids = graph.node_ids
-    for i, node_id in enumerate(node_ids):
-        node_attrs = {}
-        if include_attributes:
-            # Try to get common attributes
-            for attr_name in [
-                "name",
-                "index",
-                "level",
-                "component_id",
-                "age",
-                "dept",
-                "salary",
-                "location",
-                "community",
-            ]:
-                try:
-                    # Get the attribute array for all nodes
-                    attr_array = graph.nodes[attr_name]
-                    # Extract the value for this specific node (using index)
-                    attr_value = (
-                        attr_array[i] if hasattr(attr_array, "__getitem__") else None
-                    )
-                    if attr_value is not None:
-                        # Convert to Python native types for NetworkX compatibility
-                        if hasattr(attr_value, "inner"):
-                            attr_value = attr_value.inner
-                        node_attrs[f"{node_attr_prefix}{attr_name}"] = attr_value
-                except (KeyError, AttributeError, IndexError):
-                    continue
-
-        nx_graph.add_node(node_id, **node_attrs)
-
-    # Add edges
-    edge_ids = graph.edge_ids
-
-    for i, edge_id in enumerate(edge_ids):
-        try:
-            # Get source and target from the edge table
-            source = graph.edges.sources[i]
-            target = graph.edges.targets[i]
-
-            edge_attrs = {}
-            if include_attributes:
-                # Try to get common edge attributes
-                for attr_name in [
-                    "weight",
-                    "relationship",
-                    "type",
-                    "strength",
-                    "frequency",
-                ]:
-                    try:
-                        # Get the attribute array for all edges
-                        attr_array = graph.edges[attr_name]
-                        # Extract the value for this specific edge (using index)
-                        attr_value = (
-                            attr_array[i]
-                            if hasattr(attr_array, "__getitem__")
-                            else None
-                        )
-                        if attr_value is not None:
-                            # Convert to Python native types for NetworkX compatibility
-                            if hasattr(attr_value, "inner"):
-                                attr_value = attr_value.inner
-                            edge_attrs[f"{edge_attr_prefix}{attr_name}"] = attr_value
-                    except (KeyError, AttributeError, IndexError):
-                        continue
-
-            nx_graph.add_edge(source, target, **edge_attrs)
-
-        except Exception:
-            # Skip edges that can't be processed
-            continue
-
-    return nx_graph
+    return graph.to_networkx(
+        directed=directed,
+        include_attributes=include_attributes,
+        node_attr_prefix=node_attr_prefix,
+        edge_attr_prefix=edge_attr_prefix,
+    )
 
 
 def from_networkx(
@@ -268,28 +173,3 @@ def _convert_networkx_attr_value(value: Any) -> Any:
 
     # For other types, convert to string
     return str(value)
-
-
-# Add convenience methods to Graph class
-def _add_networkx_methods():
-    """Add NetworkX interoperability methods to the Graph class."""
-
-    def to_networkx_method(
-        self, directed: bool = False, include_attributes: bool = True
-    ):
-        """Convert this graph to a NetworkX graph."""
-        return to_networkx(
-            self, directed=directed, include_attributes=include_attributes
-        )
-
-    # Add method to Graph class if it exists
-    try:
-        from . import Graph
-
-        Graph.to_networkx = to_networkx_method
-    except ImportError:
-        pass
-
-
-# Initialize NetworkX compatibility when module is imported
-_add_networkx_methods()

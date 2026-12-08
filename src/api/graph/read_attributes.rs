@@ -79,22 +79,20 @@ impl Graph {
             .transpose()
     }
 
-    fn current_attribute_row(
+    fn map_current_attribute_row<T>(
         &self,
         pool: &GraphPool,
         id: usize,
         is_node: bool,
         names: Option<&[AttrName]>,
-    ) -> GraphResult<HashMap<AttrName, AttrValue>> {
+        mut map: impl FnMut(&AttrValue) -> T,
+    ) -> GraphResult<HashMap<AttrName, T>> {
         let mut output = HashMap::new();
         if let Some(names) = names {
             // Requested bulk projections do not scan/clone unrelated column indices.
             for name in names {
                 if let Some(index) = self.space.get_attr_index(id, name, is_node) {
-                    output.insert(
-                        name.clone(),
-                        value_at(pool, id, name, index, is_node)?.clone(),
-                    );
+                    output.insert(name.clone(), map(value_at(pool, id, name, index, is_node)?));
                 }
             }
         } else {
@@ -105,11 +103,33 @@ impl Graph {
             };
             output.reserve(indices.len());
             for (name, index) in indices {
-                let value = value_at(pool, id, &name, index, is_node)?.clone();
+                let value = map(value_at(pool, id, &name, index, is_node)?);
                 output.insert(name, value);
             }
         }
         Ok(output)
+    }
+
+    fn current_attribute_row(
+        &self,
+        pool: &GraphPool,
+        id: usize,
+        is_node: bool,
+        names: Option<&[AttrName]>,
+    ) -> GraphResult<HashMap<AttrName, AttrValue>> {
+        self.map_current_attribute_row(pool, id, is_node, names, Clone::clone)
+    }
+
+    /// Convert borrowed current values while retaining checked liveness/index reads.
+    /// Conversion creates only the caller's owned output, without cloning source payloads.
+    pub(crate) fn map_current_attributes<T>(
+        &self,
+        id: usize,
+        is_node: bool,
+        map: impl FnMut(&AttrValue) -> T,
+    ) -> GraphResult<HashMap<AttrName, T>> {
+        self.validate_attribute_entity(id, is_node, "map attributes")?;
+        self.map_current_attribute_row(&self.pool.borrow(), id, is_node, None, map)
     }
 
     fn current_attribute_rows(

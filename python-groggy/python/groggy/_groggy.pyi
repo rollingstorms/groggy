@@ -5336,7 +5336,7 @@ class Graph:
         """
         ...
 
-    def to_networkx(self, *args, **kwargs) -> Any:
+    def to_networkx(self, directed: Optional[bool] = None, include_attributes: bool = True, node_attr_prefix: str = "", edge_attr_prefix: str = "") -> Any:
         """
         Convert this graph to a NetworkX graph.
         """
@@ -9769,7 +9769,7 @@ class Subgraph:
         """
         ...
 
-    def to_networkx(self, *args, **kwargs) -> Any:
+    def to_networkx(self, directed: Optional[bool] = None, include_attributes: bool = True, node_attr_prefix: str = "", edge_attr_prefix: str = "") -> Any:
         """
         Convert to NetworkX graph (if available)
 

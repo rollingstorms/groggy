@@ -596,7 +596,7 @@ impl PySubgraph {
 
     /// Convert to NetworkX graph (if available)
     ///
-    /// Returns a NetworkX Graph or DiGraph (depending on the parent graph type)
+    /// Returns a source-directed graph, with multigraph storage when needed
     /// containing only the nodes and edges from this subgraph, with all attributes preserved.
     ///
     /// # Returns
@@ -616,13 +616,27 @@ impl PySubgraph {
     /// subgraph = g.filter_nodes("age > 25")
     /// nx_subgraph = subgraph.to_networkx()
     /// ```
-    fn to_networkx(&self, py: Python) -> PyResult<PyObject> {
-        // Convert to our internal NetworkX representation
-        let nx_graph = self.inner.to_networkx().map_err(|e| {
-            PyRuntimeError::new_err(format!("Failed to convert subgraph to NetworkX: {}", e))
-        })?;
+    #[pyo3(signature = (directed = None, include_attributes = true, node_attr_prefix = "", edge_attr_prefix = ""))]
+    fn to_networkx(
+        &self,
+        py: Python,
+        directed: Option<bool>,
+        include_attributes: bool,
+        node_attr_prefix: &str,
+        edge_attr_prefix: &str,
+    ) -> PyResult<PyObject> {
+        let options = groggy::utils::convert::NetworkXExportOptions {
+            directed,
+            include_attributes,
+            node_attr_prefix,
+            edge_attr_prefix,
+        };
+        let nx_graph =
+            groggy::utils::convert::subgraph_to_networkx_with_options(&self.inner, &options)
+                .map_err(|e| {
+                    PyRuntimeError::new_err(format!("Failed to convert to NetworkX: {e}"))
+                })?;
 
-        // Convert to actual Python NetworkX graph
         crate::ffi::utils::convert::networkx_graph_to_python(py, &nx_graph)
     }
 
