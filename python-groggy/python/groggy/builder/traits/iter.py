@@ -121,8 +121,8 @@ class _ConvergenceContext:
                 break
         row["watched"] = watched
         row["tolerance"] = self.tolerance
-        # The current optional register program has no criterion control. Keep
-        # the ordinary native body rather than submit a different fixed loop.
+        # Preserve this context's ordinary-body lowering. Explicit supplied
+        # register plans support criteria through their separate native boundary.
         row.pop("batch_plan", None)
         row.pop("_batch_optimized", None)
         if self.loop.builder.use_ir:

@@ -69,3 +69,11 @@ register-plan limits, publication or retained history. A new native copy-on-writ
 regression mutates watched map bindings and verifies earlier pins stay unchanged;
 invalid subsequent values still reject. Final combined gates and controls are
 recorded separately rather than reusing initial-source performance evidence.
+
+## Supplied-plan continuation — 2026-12-08
+
+The earlier rejection boundary above is superseded by the explicit register-plan
+work in `register-plan-convergence-2026-12-08.md`. Ordinary context lowering stays
+unchanged; supplied plans reuse the same criterion with one register file,
+simultaneous inter-iteration carries and the native atomic coordinator. This is
+not machine-code JIT and does not change the owner's deferred `compiled` contract.

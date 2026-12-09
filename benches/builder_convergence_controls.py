@@ -13,6 +13,11 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("wheel", type=Path)
 parser.add_argument("--include-convergence", action="store_true")
+parser.add_argument(
+    "--register-plan",
+    action="store_true",
+    help="Use an explicit supplied register program",
+)
 args = parser.parse_args()
 wheel = args.wheel.resolve()
 with tempfile.TemporaryDirectory(prefix="groggy-convergence-control-") as work:
@@ -21,7 +26,7 @@ with tempfile.TemporaryDirectory(prefix="groggy-convergence-control-") as work:
     sys.path.insert(0, work)
     import groggy
     from groggy import Graph
-    from groggy.builder import AlgorithmBuilder
+    from groggy.builder import AlgorithmBuilder, step_pipeline
 
     assert Path(work) in Path(groggy.__file__).parents
     cases = []
@@ -53,6 +58,61 @@ with tempfile.TemporaryDirectory(prefix="groggy-convergence-control-") as work:
                     row.pop("batch_plan", None)
                     row.pop("_batch_optimized", None)
             handle = builder.build(atomic=True, optimize=False)
+            if args.register_plan:
+
+                def stage(kind, **params):
+                    return {"id": kind, "params": params}
+
+                controls = {"iterations": 20 if mode != "fixed4" else 4}
+                if mode == "converged4":
+                    controls.update(watched="values", tolerance=0.5)
+                handle = step_pipeline(
+                    mode,
+                    [
+                        stage("core.init_nodes", target="values", value=8.0),
+                        stage("core.init_nodes", target="counter", value=0),
+                        stage(
+                            "iter.loop",
+                            body=[],
+                            batch_plan={
+                                "slot_count": 4,
+                                "carried_slots": [],
+                                "instructions": [
+                                    {
+                                        "type": "load_value",
+                                        "dst": 0,
+                                        "var_name": "values",
+                                    },
+                                    {"type": "load_scalar", "dst": 1, "value": 0.5},
+                                    {"type": "mul", "dst": 0, "lhs": 0, "rhs": 1},
+                                    {
+                                        "type": "store_value",
+                                        "src": 0,
+                                        "var_name": "values",
+                                    },
+                                    {
+                                        "type": "load_value",
+                                        "dst": 2,
+                                        "var_name": "counter",
+                                    },
+                                    {"type": "load_scalar", "dst": 3, "value": 1.0},
+                                    {"type": "add", "dst": 2, "lhs": 2, "rhs": 3},
+                                    {
+                                        "type": "store_value",
+                                        "src": 2,
+                                        "var_name": "counter",
+                                    },
+                                ],
+                            },
+                            **controls,
+                        ),
+                        stage("core.attach_node_attr", source="values", attr="value"),
+                        stage(
+                            "core.attach_node_attr", source="counter", attr="counter"
+                        ),
+                    ],
+                    atomic=True,
+                )
             warmups, samples = [], []
             calls = 3
             iterations = 20 if mode == "fixed20" else 4
@@ -91,7 +151,12 @@ with tempfile.TemporaryDirectory(prefix="groggy-convergence-control-") as work:
                 "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
                 "package": str(Path(groggy.__file__).relative_to(work)),
                 "cases": cases,
-                "boundary": "Ordinary native body; optional fixed register compilation removed explicitly. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim.",
+                "program": (
+                    "supplied register plan"
+                    if args.register_plan
+                    else "ordinary native body"
+                ),
+                "boundary": "Same selected fixture and explicit transient outputs; fixed4 is comparable across versions. Optional supplied register plan or ordinary body; no machine-code JIT. Two warmups/seven measured samples per case, three calls/sample. Includes initialization, loop, explicit transient attachments and Python profile conversion; fixture/plan setup excluded. No allocation/RSS or production-budget claim.",
             }
         )
     )

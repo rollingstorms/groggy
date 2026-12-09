@@ -386,6 +386,29 @@ impl LoweredBatchPlan {
         scope: &mut ReadStepScope<'_>,
         iterations: usize,
     ) -> Result<StepVariables> {
+        self.execute_loop(ctx, scope, iterations, None)
+            .map(|(values, _)| values)
+    }
+
+    /// Keep one register file and simultaneous carries across criterion checks.
+    pub(super) fn execute_until(
+        &self,
+        ctx: &mut Context,
+        scope: &mut ReadStepScope<'_>,
+        iterations: usize,
+        criterion: &super::convergence::Convergence,
+    ) -> Result<usize> {
+        self.execute_loop(ctx, scope, iterations, Some(criterion))
+            .map(|(_, completed)| completed)
+    }
+
+    fn execute_loop(
+        &self,
+        ctx: &mut Context,
+        scope: &mut ReadStepScope<'_>,
+        iterations: usize,
+        criterion: Option<&super::convergence::Convergence>,
+    ) -> Result<(StepVariables, usize)> {
         if ctx.is_cancelled() {
             bail!("Batch loop cancelled");
         }
@@ -403,6 +426,8 @@ impl LoweredBatchPlan {
                 }
                 drop(zero);
             }
+            let mut watched = criterion.map(|c| c.capture(ctx, outer)).transpose()?;
+            let mut completed = 0;
             for iteration in 0..iterations {
                 if ctx.is_cancelled() {
                     bail!("Batch loop cancelled before iteration {}", iteration + 1);
@@ -436,6 +461,14 @@ impl LoweredBatchPlan {
                         )
                     })?;
                 }
+                completed += 1;
+                if let (Some(criterion), Some(before)) = (criterion, watched.as_mut()) {
+                    let (done, after) = criterion.advance(ctx, before, outer)?;
+                    *before = after;
+                    if done {
+                        break;
+                    }
+                }
                 if iteration + 1 < iterations {
                     // Phi assignments are simultaneous: swaps/chains observe the same
                     // iteration-end register file, independent of carry list order.
@@ -457,7 +490,7 @@ impl LoweredBatchPlan {
             if ctx.is_cancelled() {
                 bail!("Batch loop cancelled");
             }
-            Ok(locals)
+            Ok((locals, completed))
         })
     }
 }
@@ -662,6 +695,53 @@ mod binding_tests {
         let mut scope = ReadStepScope::memory(&selected, &mut vars, false);
         let registers = plan.execute(&mut Context::new(), &mut scope, 2).unwrap();
         assert_eq!(registers.edge_map("slot/1").unwrap()[&0], V::Float(7.));
+    }
+
+    #[test]
+    fn convergence_preserves_register_carries_and_skips_carry_after_stopping() {
+        let plan: BatchPlan = serde_json::from_value(serde_json::json!({
+            "slot_count": 4,
+            "carried_slots": [[1, 0]],
+            "instructions": [
+                {"type":"load_scalar", "dst":3, "value":1.0},
+                {"type":"add", "dst":1, "lhs":0, "rhs":3},
+                {"type":"store_value", "src":1, "var_name":"watched"},
+                {"type":"store_value", "src":0, "var_name":"previous"}
+            ]
+        }))
+        .unwrap();
+        let plan = LoweredBatchPlan::compile(&plan).unwrap();
+        let mut graph = crate::Graph::new();
+        graph.add_node().unwrap();
+        let selected = crate::subgraphs::Subgraph::from_nodes(
+            graph.into_shared(),
+            [0].into(),
+            "convergence carry".into(),
+        )
+        .unwrap();
+        for (tolerance, expected) in [(0.0, 3), (1.0, 1)] {
+            let mut vars = StepVariables::default();
+            vars.set_node_map("watched", [(0, V::Float(0.0))].into());
+            let mut scope = ReadStepScope::memory(&selected, &mut vars, false);
+            let criterion =
+                super::super::convergence::Convergence::new("watched".into(), tolerance).unwrap();
+            let (registers, completed) = plan
+                .execute_loop(&mut Context::new(), &mut scope, 3, Some(&criterion))
+                .unwrap();
+            assert_eq!(completed, expected);
+            assert_eq!(
+                registers.node_map("slot/0").unwrap()[&0],
+                V::Float((expected - 1) as f64)
+            );
+            assert_eq!(
+                vars.node_map("watched").unwrap()[&0],
+                V::Float(expected as f64)
+            );
+            assert_eq!(
+                vars.node_map("previous").unwrap()[&0],
+                V::Float((expected - 1) as f64)
+            );
+        }
     }
 
     #[test]

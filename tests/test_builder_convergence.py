@@ -158,7 +158,7 @@ def test_invalid_controls_reject_before_recording(tolerance, limit):
     assert builder.steps == before
 
 
-def test_convergence_controls_survive_ir_roundtrip_and_raw_batch_guard():
+def test_convergence_controls_survive_ir_roundtrip_and_reject_malformed_plans():
     builder = plan()
     builder._rebuild_ir_from_steps()
     row = next(
@@ -181,7 +181,7 @@ def test_convergence_controls_survive_ir_roundtrip_and_raw_batch_guard():
             "batch_plan": {},
         },
     }
-    with pytest.raises((RuntimeError, ValueError), match="batch plans"):
+    with pytest.raises((RuntimeError, ValueError), match="does not yet support atomic property execution"):
         graph.apply(step_pipeline("guarded convergence", [stage], atomic=True))
 
 

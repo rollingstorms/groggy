@@ -61,11 +61,52 @@ roll back the run. Transient execution returns explicit attachment outputs witho
 publishing. Ordinary non-atomic mutation keeps its existing publication behavior.
 
 The public context records criterion controls on `iter.loop`. It uses the ordinary
-native body and omits automatic optional register compilation for this loop,
-because the register program has no convergence control. Explicit raw supplied
-`batch_plan` plus convergence criteria rejects; it is never silently run as a
-fixed loop or replaced by another supplied program. Nested body and IR rebuilds
+native body and omits automatic optional register compilation for this loop
+to keep its established ordinary-body lowering. Explicit supplied `batch_plan`
+programs also support `watched` and `tolerance`: the native executor checks the
+named outer value after each complete register-program iteration. The plan must
+export updated watched values using `store_value`, `store_node_prop` or
+`store_edge_prop`. Watching a value the program leaves unchanged can stop after
+one iteration; the criterion observes only the named binding.
+
+Register storage is initialized once per invocation. Simultaneous carried-slot
+assignments happen only between continuing iterations, after the criterion check;
+they are not applied after early stopping or the final hard-limit iteration.
+Nested invocations reset their watched input independently. Explicit plans retain
+their own instructions even when a different ordinary body is supplied. Malformed
+plans reject before atomic work; no ordinary-body fallback occurs. Nested body and IR rebuilds
 preserve `watched` and `tolerance`. Per-node message blocks reject this standalone
 control. If recording the context body raises, its draft stages and logical
 bindings are discarded before the exception propagates. Global strategy selection and the pass-through compilation decorator
 retain their separate limitations.
+
+## Explicit supplied register program
+
+The named binding is the criterion input/output; registers remain private. This
+program exports the halved value each iteration, so it stops at 0.5 rather than
+executing all twenty iterations. Its property attachment publishes once.
+
+```python
+from groggy import Graph
+from groggy.builder import step_pipeline
+
+stages = [
+    {"id": "core.init_nodes", "params": {"target": "values", "value": 8.0}},
+    {"id": "iter.loop", "params": {
+        "iterations": 20, "watched": "values", "tolerance": 0.5, "body": [],
+        "batch_plan": {"slot_count": 2, "carried_slots": [], "instructions": [
+            {"type": "load_value", "dst": 0, "var_name": "values"},
+            {"type": "load_scalar", "dst": 1, "value": 0.5},
+            {"type": "mul", "dst": 0, "lhs": 0, "rhs": 1},
+            {"type": "store_value", "src": 0, "var_name": "values"},
+        ]},
+    }},
+    {"id": "core.attach_node_attr", "params": {"source": "values", "attr": "value"}},
+]
+graph = Graph()
+node = graph.add_node()
+head = graph.current_state_id
+graph.apply(step_pipeline("register decay", stages, atomic=True))
+assert graph.get_node_attr(node, "value") == 0.5
+assert graph.current_state_id == head + 1
+```

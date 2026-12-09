@@ -84,16 +84,10 @@ impl LoopStep {
         }
     }
 
-    /// Add an explicit absolute maximum-change criterion to ordinary native loops.
-    /// Supplied register plans keep their separate faithful-program boundary.
+    /// Add an absolute maximum-change criterion without replacing the supplied body.
     pub(super) fn with_convergence(mut self, watched: String, tolerance: f64) -> Result<Self> {
         if self.iterations == 0 {
             return Err(anyhow!("Convergence loops require at least one iteration"));
-        }
-        if self.body_json.get("batch_plan").is_some() {
-            return Err(anyhow!(
-                "Convergence criteria do not support supplied batch plans"
-            ));
         }
         self.convergence = Some(super::convergence::Convergence::new(watched, tolerance)?);
         Ok(self)
@@ -301,10 +295,18 @@ impl ReadStep for LoopStep {
             .ok_or_else(|| anyhow!("iter.loop has no prepared native batch program"))?;
         initialize_bindings(scope.variables_mut(), self.loop_vars.as_deref())?;
         self.stats.execution_count.fetch_add(1, Ordering::Relaxed);
-        self.stats
-            .total_iterations
-            .fetch_add(self.iterations as u64, Ordering::Relaxed);
-        plan.execute(ctx, scope, self.iterations).map(|_| ())
+        if let Some(criterion) = &self.convergence {
+            let completed = plan.execute_until(ctx, scope, self.iterations, criterion)?;
+            self.stats
+                .total_iterations
+                .fetch_add(completed as u64, Ordering::Relaxed);
+            Ok(())
+        } else {
+            self.stats
+                .total_iterations
+                .fetch_add(self.iterations as u64, Ordering::Relaxed);
+            plan.execute(ctx, scope, self.iterations).map(|_| ())
+        }
     }
 }
 
