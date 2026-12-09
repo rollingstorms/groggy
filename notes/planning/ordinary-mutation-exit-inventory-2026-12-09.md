@@ -68,5 +68,20 @@ before calling bulk setters. Both branches now marshal one typed native column
 and delegate to Graph.set_node_attrs/set_edge_attrs. No native business logic or
 new mutation abstraction is added. Empty/manual/failure cases and sizes 1/2/10/11
 are covered by `tests/test_accessor_column_publication.py`; the executable API
-contract is `docs/api/accessor-column-writes.md`. Qualification is collected with
-the active-import repair. This is an existing 09.4 requirement, not a new row.
+contract is `docs/api/accessor-column-writes.md`. Both repairs are qualified at f544c375 in
+[the slice receipt](ordinary-mutation-slice-2026-12-09.md). This is an existing 09.4 requirement, not a new row.
+
+## Additional caller checks within the same finite inventory
+
+`src/traits/graph_entity.rs::set_attribute` delegates node/meta-node/edge scalar
+writes to Graph setters. Its pooled selection-attribute branch reaches explicit
+NotImplemented rejection in `src/storage/pool.rs`, not an untracked write; callers
+must use meta-node properties or a frozen source revision. The deprecated stored-
+group membership removal hooks are documented no-ops preserving immutable groups.
+`src/traits/subgraph_operations.rs::set_node_attrs/set_edge_attrs` validates selected
+domains and delegates one native bulk operation. `src/subgraphs/subgraph.rs`
+bulk convenience methods delegate to those traits. These inspected paths are
+accounted for; do not reclassify their explicit unsupported/rejected behavior as
+silently successful mutation. The remaining composition/writeback public caller
+map still governs the 09.4 exit; broader reader and planned API scope stays in its
+existing rows.

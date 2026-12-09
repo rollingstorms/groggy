@@ -1,5 +1,24 @@
 # Priority execution block — 2026-12-02
 
+## Ordinary mutation repairs qualified — 2026-12-09
+
+Native active imports now publish by default, with an explicit manual loader.
+Node/edge accessor column assignments now use one native bulk operation at every
+size, preventing scalar-loop prefix publication. Existing ID order, manual pending
+work, typed values and immutable reads are preserved. [Slice and finite next exit](ordinary-mutation-slice-2026-12-09.md).
+**09.4 remains open** for its remaining composition/writeback caller map; no new
+master rows or deferrals.
+
+Source **f544c375**: **1,863 native / 53 ignored / ten doctests**, strict Clippy,
+formatting and fresh serial recovery; unpacked wheel **5,285 Python / one skipped /
+340 examples**, **506 production / 63 packaged-file** matches. New
+[platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48334252377)
+is pending. Prior provenance source 6b6feb5b passes its own 21 jobs / 19 wheels;
+that result is not reused for these changed Rust/FFI sources. No publication.
+
+**17.1/17.2 complete; 223 checked / 45 open; 34 release-scope / 11 deferred.**
+Earlier blocks retain their historical source/fixture boundaries.
+
 ## Evidence lifecycle milestone closed — 2026-12-09
 
 **17.2 is complete** within the explicit property/reference-change model.
@@ -164,7 +183,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. 07.3, 07.4 and 08.3 are now closed. Next bounded work: explicit register-plan convergence under 30.1.
+1. Work on **one named existing row at a time**. 07.3, 07.4, 08.3, 17.1 and 17.2 are now closed. Next bounded work: the [09.4 ordinary mutation exit inventory](ordinary-mutation-exit-inventory-2026-12-09.md).
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -192,6 +211,15 @@ change; the expanded release scope is unchanged.
 | **1 — Closed** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
 | **2 — Closed within owner-approved 0.6.0 scope** | **07.3: property types** | Existing 23-variant lifecycle and detached reference portability are qualified. Owner accepts current numeric widths; additional unsigned/other widths are deferred beyond 0.6.0. Exit: `property-types-exit-2026-12-08.md`. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
 | **3 — Closed** | **08.3: schema evolution** | Global installed policy is accepted for 0.6.0; branch-specific policies are deferred. Ontology data migration/recovery/backup evidence exists. Finish the finite supported legacy/manual enforcement review, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
+
+Completed subsequent targets: **17.1** source-qualified identity/atomic evidence and
+**17.2** explicit correction/withdrawal. Their finite exits are
+[17.1](atomic-evidence-exit-2026-12-09.md) and
+[17.2](evidence-lifecycle-exit-2026-12-09.md). Current inventory: **223 checked /
+45 open; 34 release-scope / 11 deferred**. Next is **09.4**: finish the bounded
+public ordinary-mutation map, qualify the native active-import default repair,
+and assess its remaining composition/writeback callers. The existing wider
+09.4b.2/30.1 execution obligations remain distinct; no parent closes by implication.
 
 These are closure targets, not estimated one-slice completions. If a target needs
 an owner answer, state the exact question and continue its independent work;

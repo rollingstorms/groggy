@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "86ec398a6eccbf26090090fb909e5d973c4889d5",
+  "reviewed_runtime": "f544c37597ca8056cd8c78b8ff6fc4516e30b9ac",
   "updated": "2026-12-09",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/evidence-lifecycle-local-qualification-2026-12-09.json",
+  "local_receipt": "notes/benchmarks/ordinary-mutation-local-qualification-2026-12-09.json",
   "features": [
     {
       "id": "graph-model",
@@ -88,32 +88,38 @@
         "surface": "GraphBatch, checked writer and write coordinates",
         "sources": [
           "src/api/batch.rs",
-          "src/state/publication.rs"
+          "src/state/publication.rs",
+          "src/api/graph/ordinary.rs"
         ]
       },
       "python": {
         "support": "available",
         "surface": "GraphBatch, writer and supported direct Graph mutations",
         "sources": [
-          "python-groggy/src/ffi/api/graph.rs"
+          "python-groggy/src/ffi/api/graph.rs",
+          "python-groggy/src/ffi/storage/accessors.rs"
         ]
       },
       "persistence": "One successful checked batch publishes one typed delta and accepted state; explicit effective times or one acceptance-clock default.",
-      "limits": "Rejected inputs preserve values and issued IDs. Native escapes, every compound/alternate route and service concurrency remain open; no universal transaction claim.",
+      "limits": "Rejected inputs preserve values and issued IDs. Native escapes, every compound/alternate route and service concurrency remain open; no universal transaction claim. Native active imports publish one clean state by default with an explicit manual loader. Accessor column assignment marshals typed values once into native bulk preparation for all sizes; empty/no-op, manual pending and whole-input rejection preserve existing semantics and ID order. The finite ordinary composition/writeback caller exit remains open.",
       "evidence": {
         "contracts": [
           "docs/api/publishing-writes.md",
           "docs/api/write-coordinates.md",
-          "docs/api/automatic-publication.md"
+          "docs/api/automatic-publication.md",
+          "docs/api/accessor-column-writes.md",
+          "notes/planning/ordinary-mutation-slice-2026-12-09.md"
         ],
         "native_tests": [
           "tests/atomic_batches.rs",
-          "tests/view_batch_complete_ops.rs"
+          "tests/view_batch_complete_ops.rs",
+          "tests/native_import_defaults.rs"
         ],
         "python_tests": [
           "tests/test_mutation_validation.py",
           "tests/test_automatic_publication.py",
-          "tests/test_view_batch_complete_ops.py"
+          "tests/test_view_batch_complete_ops.py",
+          "tests/test_accessor_column_publication.py"
         ]
       },
       "python_exports": [

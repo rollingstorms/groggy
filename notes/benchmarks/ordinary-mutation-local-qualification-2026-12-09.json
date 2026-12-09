@@ -1,0 +1,58 @@
+{
+  "runtime": "f544c37597ca8056cd8c78b8ff6fc4516e30b9ac",
+  "date": "2026-12-09",
+  "scope": "09.4 bounded ordinary-write repairs: native active imports publish by default with an explicit manual loader; node/edge accessor column assignment marshals once through native bulk preparation at every size, retiring scalar prefix publication and large-column Python round-trips. Whole-input rejection, one acceptance, manual pending preservation, empty input, existing ID order and immutable reads are qualified. Wider migration/caller exit remains open.",
+  "production_source_file_count": 506,
+  "production_source_tree_sha256": "72ca9da778f45625af4e4ae2ec6ca5a63d0f42333af0a3f023abc9f750232803",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1863,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 271,
+    "doctests_passed": 10,
+    "count_boundary": "Passed total includes the ten doctests.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed",
+    "focused_native_import_passed": 2
+  },
+  "python": {
+    "maintained_passed": 5285,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 340,
+    "focused_passed": 43,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "e9017ef89521b0533d466f4787046926bb3ddce6a4dc912713c7ed57c171a74e",
+    "qualification_receipt": "notes/benchmarks/ordinary-mutation-wheel-qualification-2026-12-09.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests unchanged; ignored local locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-native-import-native.log": "c9968a97167e5551847ec86335dc715c433d0d2ad1c5b2003f0d6afe1d3d190f",
+    "/tmp/groggy-native-import-clippy.log": "5ea5fd391e64bb4215766ba49abe741368437fba365fd2591eb1ab1ff2d8969d",
+    "/tmp/groggy-native-import-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-native-import-serial.log": "44d6dc45adf864ccc4cffb247b1f651486fda6dbbdd9e9738d58e70ededa0268",
+    "/tmp/groggy-native-import-focused.log": "6cf7c91d869bcf1b7eb425f91b0bb9810f3ffdbd5b62d5c95629051647b2e1bd",
+    "/tmp/groggy-accessor-column-develop.log": "c215a384984f0827fa3100cedab48a73c74f9211ac5c094e9c9991c3b49d39d9",
+    "/tmp/groggy-accessor-column-wheel-build.log": "256d6ad417a4c4b7d1b823d8c273caddd4a016ded4e8c4caa6beb809340ba217",
+    "/tmp/groggy-accessor-column-focused.log": "e6282354d752c699ae8fbe79b034e3c04f0948bba87bdf0416728a953bcf3813",
+    "/tmp/groggy-accessor-column-format.log": "c78d4bc341e5cfb6cba20095bbb680bc8471adaac200271c9ee2cc1424564efe",
+    "/tmp/groggy-accessor-column-final-wheel-gates.log": "b6b432fa3ce5e13ce696187d59459274176ed1bd19f610d17072df974fba1852"
+  },
+  "platform_boundary": "Final f544c375 qualification 48334252377 is pending at local closeout. Superseded intermediate runs 48332989829 and 48334004121 were explicitly cancelled after later source/fixture changes, not credited as passing. Production 6b6feb5b provenance CI 48329212521 passes 21 jobs/19 wheels/506 source comparisons; its receipt is separate and not reused for these changed Rust/FFI sources. No publication.",
+  "remaining_boundary": "Master 223 checked/45 open; 34 release-scope/11 deferred. 17.1/17.2 closed. 09.4 remains open pending finite composition/writeback caller inventory and full exit; broader execution/storage/scale obligations retain their rows. Optional request IDs remain unimplemented approved work. No new rows, deferrals or performance guarantee."
+}

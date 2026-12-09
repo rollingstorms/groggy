@@ -19,6 +19,13 @@ matches. [Fresh platform qualification](https://github.com/rollingstorms/groggy/
 is separate and predates the nine lifecycle fixtures/example. No publication.
 Next bounded target: the finite **09.4 ordinary mutation migration** exit inventory.
 
+Latest qualified ordinary-write source **f544c375** repairs native import defaults
+and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
+strict Clippy/fmt/serial recovery and **506 source / 63 packaged-file** matches.
+[Slice and finite remaining 09.4 exit](ordinary-mutation-slice-2026-12-09.md).
+The provenance source's 21-job/19-wheel platform gate passed; this newer source has
+its own [pending platform run](https://github.com/rollingstorms/groggy/actions/runs/48334252377).
+
 **07.3, 07.4 and 08.3 remain closed.** [Owner decisions](release-scope-decisions-2026-12-08.md)
 retain deferred widths, branch schemas, service deployment and broadcasting.
 Remaining execution/custom/streaming/cache, numerical and scale work stays visible
@@ -155,7 +162,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **09.1 — Mixed atomic input batches.** GraphBatch validates insertion, updates, and removal together before allocation and publishes one in-memory state on acceptance.
 - [x] **09.2 — Checked writer and change clocks.** Rust/Python checked direct/bulk writes use batches, expected-state checks, typed deltas, engine-recorded batch time, batch effective-time defaults, and per-change overrides.
 - [x] **09.3 — Durable checked publication.** Journal sync precedes memory publication; schema and managed identity changes participate; injected write/sync/rollback/publication failures have coverage.
-- [ ] **09.4 — Partial: finish mutation migration.** Migrate ordinary Graph mutations to checked automatic publication now (A03.1); commit denotes an explicit checkpoint. Include pooled/meta writes, visible failures and compatibility fixtures.
+- [ ] **09.4 — Partial: finish mutation migration.** Migrate ordinary Graph mutations to checked automatic publication now (A03.1); commit denotes an explicit checkpoint. Include pooled/meta writes, visible failures and compatibility fixtures. Native active imports and accessor column assignments are repaired/qualified in `ordinary-mutation-slice-2026-12-09.md`. Remaining finite composition/writeback caller map: `ordinary-mutation-exit-inventory-2026-12-09.md`.
 - [x] **09.4a — Fallible publishing constructors.** Native `try_add_node`/`try_add_nodes` use checked publication, retain one bulk delta, consume no IDs on rejection and treat count zero as a no-op. The later native migration retires infallible node insertion and switches ordinary native defaults; explicit manual factories remain. See `native-default-migration-2026-10-26.md`.
 - [ ] **09.4b — Partial: ordinary mutation default migration.** Route remaining public Rust/Python mutations, pooled/meta operations and algorithm/table writeback through checked operation boundaries; preserve compound/bulk atomicity and propagate publication failures. Owner already authorized switching defaults.
 - [x] **09.4b.1 — Ordinary Python automatic publication and native policy.** Python `Graph()` defaults to checked publication; explicit `manual=True` preserves deferred compatibility. Native publishing policy/routes cover node/edge creation with properties, scalar/bulk/column setters, kinds, identity/upserts, removals/cascades and staged base graph copying. Prepared execution avoids recursive publication. Active imports and owned graph factories return clean publishing graphs; meta creation publishes required fields together and logical compact-text classification works. See `automatic-publication-2026-10-23.md` for evidence and scope.

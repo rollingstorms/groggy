@@ -81,3 +81,12 @@ Fingerprint: `8bdcefc47f1dfcda7cdfaa64418dcc6fd23849e0202e423df0fdd99713478808`.
 targets this exact production commit. Its result is pending at local closeout;
 no old result is reused and no release is published. Master: **222 checked /
 46 open; 35 release-scope / 11 deferred**. The next bounded target is 17.2.
+
+## Platform qualification completed
+
+[Run 48329212521](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
+passes **21 required jobs / 19 wheel combinations / 506 production-source
+comparisons**, with source rebuild passing and publication skipped.
+[Verified receipt](../benchmarks/evidence-ci-qualification-2026-12-09.json).
+Its maintained suite is Linux CPython 3.12; other wheels run ownership/application
+smoke. This qualifies 6b6feb5b, not subsequent changed ordinary-write sources.

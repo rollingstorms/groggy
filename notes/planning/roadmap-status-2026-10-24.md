@@ -1,5 +1,24 @@
 # Groggy roadmap status — 2026-10-24
 
+## Ordinary mutation repairs qualified — 2026-12-09
+
+Native active imports now publish by default, with an explicit manual loader.
+Node/edge accessor column assignments now use one native bulk operation at every
+size, preventing scalar-loop prefix publication. Existing ID order, manual pending
+work, typed values and immutable reads are preserved. [Slice and finite next exit](ordinary-mutation-slice-2026-12-09.md).
+**09.4 remains open** for its remaining composition/writeback caller map; no new
+master rows or deferrals.
+
+Source **f544c375**: **1,863 native / 53 ignored / ten doctests**, strict Clippy,
+formatting and fresh serial recovery; unpacked wheel **5,285 Python / one skipped /
+340 examples**, **506 production / 63 packaged-file** matches. New
+[platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48334252377)
+is pending. Prior provenance source 6b6feb5b passes its own 21 jobs / 19 wheels;
+that result is not reused for these changed Rust/FFI sources. No publication.
+
+**17.1/17.2 complete; 223 checked / 45 open; 34 release-scope / 11 deferred.**
+Earlier blocks retain their historical source/fixture boundaries.
+
 ## Evidence lifecycle milestone closed — 2026-12-09
 
 **17.2 is complete** within the explicit property/reference-change model.
