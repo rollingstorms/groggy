@@ -179,8 +179,10 @@ class ParallelAnalyzer:
             node.id for node in self.ir_graph.nodes if in_degree[node.id] == 0
         ]
 
+        # Derive a fresh snapshot; prior analyses and returned plans keep theirs.
+        levels = []
         while current_level:
-            self.dependency_levels.append(current_level)
+            levels.append(current_level)
             next_level = []
 
             for node_id in current_level:
@@ -191,6 +193,7 @@ class ParallelAnalyzer:
                         next_level.append(dependent_id)
 
             current_level = next_level
+        self.dependency_levels = levels
 
     def _create_parallel_groups(self) -> List[ParallelGroup]:
         """
