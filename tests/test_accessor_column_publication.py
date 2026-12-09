@@ -24,14 +24,16 @@ def test_column_assignment_is_one_operation_and_keeps_prior_reads(
         graph = Graph(manual=manual)
         prior = graph.read_view()
         head = graph.current_state_id
-    getattr(graph, domain)["value"] = values
+    accessor = getattr(graph, domain)
+    ids = accessor.ids().to_list()
+    accessor["value"] = values
     assert graph.current_state_id == head + int(not manual and count > 0)
     if manual:
         assert graph.has_uncommitted_changes() is (count > 0)
         if count:
             graph.commit("column", "test")
     current = graph.read_view()
-    for i, value in enumerate(values):
+    for i, value in zip(ids, values):
         reader = "node_attr" if domain == "nodes" else "edge_attr"
         assert getattr(current, reader)(i, "value") == value
         assert getattr(prior, reader)(i, "value") is None

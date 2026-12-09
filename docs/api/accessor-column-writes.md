@@ -3,7 +3,8 @@
 `graph.nodes[name] = values` and `graph.edges[name] = values` marshal the entire
 column and call the existing native bulk setter once. Empty, small and large
 columns use the same checked mutation boundary. Array length must match the
-accessor's selected entity IDs. Initial values are decoded before mutation;
+accessor's selected entity IDs, in its existing ID order. Read `.ids()` when
+matching positional input to explicit entity IDs; ascending order is not implied. Initial values are decoded before mutation;
 semantic kind, liveness and property validation belong to native preparation.
 
 ```python
@@ -13,10 +14,11 @@ graph = Graph()
 graph.add_nodes(2)
 old = graph.read_view()
 head = graph.current_state_id
+ids = graph.nodes.ids().to_list()
 graph.nodes["value"] = [1.25, 2.5]
 assert graph.current_state_id == head + 1
 assert old.node_attr(0, "value") is None
-assert graph.read_view().node_attr(1, "value") == 2.5
+assert graph.read_view().node_attr(ids[1], "value") == 2.5
 head = graph.current_state_id
 try:
     graph.nodes["labels"] = [["Good"], ["Duplicate", "Duplicate"]]
