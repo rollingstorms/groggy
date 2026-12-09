@@ -610,58 +610,16 @@ impl PyNodesAccessor {
             )));
         }
 
-        // Optimize: Use existing set_attrs bulk method for better performance on larger datasets
-        if node_ids.len() > 10 {
-            // For larger datasets, use existing set_attrs bulk infrastructure (inherently atomic)
-            // Create a Python dict with the format: {attr_name: {node_id: value, ...}}
-            let py_dict = PyDict::new(py);
-            let node_values_dict = PyDict::new(py);
-
-            // Build the inner dict mapping node_id -> value
-            for (i, &node_id) in node_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    let py_value = attr_value_to_python_value(py, value)?;
-                    node_values_dict.set_item(node_id, py_value)?;
-                }
-            }
-
-            py_dict.set_item(&attr_name, node_values_dict)?;
-            // The set_attrs_internal method provides atomic transaction semantics
-            self.set_attrs_internal(py, py_dict)?;
-        } else {
-            // For small datasets, implement atomic transaction semantics manually
-            // Phase 1: Pre-validate all operations will succeed (fail-fast)
-            let mut updates = Vec::new();
-            for (i, &node_id) in node_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    // Pre-validate node exists
-                    {
-                        let graph = self.graph.borrow();
-                        if !graph.contains_node(node_id) {
-                            return Err(PyRuntimeError::new_err(format!(
-                                "Node {} not found during atomic validation",
-                                node_id
-                            )));
-                        }
-                    }
-                    updates.push((node_id, value.clone()));
-                }
-            }
-
-            // Phase 2: Apply all updates atomically (all-or-nothing)
-            let mut graph = self.graph.borrow_mut();
-            for (node_id, value) in updates {
-                graph
-                    .set_node_attr(node_id, attr_name.clone(), value)
-                    .map_err(|e| {
-                        PyRuntimeError::new_err(format!(
-                            "Atomic transaction failed at node {}: {}",
-                            node_id, e
-                        ))
-                    })?;
-            }
-            // If we reach here, all updates succeeded atomically
-        }
+        // Marshal the complete column once. Native bulk preparation owns validation,
+        // publication and manual staging, independent of the column's size.
+        let updates = node_ids.into_iter().enumerate().map(|(i, id)| {
+            attr_array.get(i).cloned().map(|value| (id, value)).ok_or_else(|| {
+                PyValueError::new_err("Column value is missing at a validated position")
+            })
+        }).collect::<PyResult<Vec<_>>>()?;
+        self.graph.borrow_mut().set_node_attrs(
+            std::collections::HashMap::from([(attr_name, updates)])
+        ).map_err(graph_error_to_py_err)?;
 
         Ok(())
     }
@@ -2031,58 +1989,16 @@ impl PyEdgesAccessor {
             )));
         }
 
-        // Optimize: Use existing set_attrs bulk method for better performance on larger datasets
-        if edge_ids.len() > 10 {
-            // For larger datasets, use existing set_attrs bulk infrastructure (inherently atomic)
-            // Create a Python dict with the format: {attr_name: {edge_id: value, ...}}
-            let py_dict = PyDict::new(py);
-            let edge_values_dict = PyDict::new(py);
-
-            // Build the inner dict mapping edge_id -> value
-            for (i, &edge_id) in edge_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    let py_value = attr_value_to_python_value(py, value)?;
-                    edge_values_dict.set_item(edge_id, py_value)?;
-                }
-            }
-
-            py_dict.set_item(&attr_name, edge_values_dict)?;
-            // The set_attrs_internal method provides atomic transaction semantics
-            self.set_attrs_internal(py, py_dict)?;
-        } else {
-            // For small datasets, implement atomic transaction semantics manually
-            // Phase 1: Pre-validate all operations will succeed (fail-fast)
-            let mut updates = Vec::new();
-            for (i, &edge_id) in edge_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    // Pre-validate edge exists
-                    {
-                        let graph = self.graph.borrow();
-                        if !graph.contains_edge(edge_id) {
-                            return Err(PyRuntimeError::new_err(format!(
-                                "Edge {} not found during atomic validation",
-                                edge_id
-                            )));
-                        }
-                    }
-                    updates.push((edge_id, value.clone()));
-                }
-            }
-
-            // Phase 2: Apply all updates atomically (all-or-nothing)
-            let mut graph = self.graph.borrow_mut();
-            for (edge_id, value) in updates {
-                graph
-                    .set_edge_attr(edge_id, attr_name.clone(), value)
-                    .map_err(|e| {
-                        PyRuntimeError::new_err(format!(
-                            "Atomic transaction failed at edge {}: {}",
-                            edge_id, e
-                        ))
-                    })?;
-            }
-            // If we reach here, all updates succeeded atomically
-        }
+        // Marshal the complete column once. Native bulk preparation owns validation,
+        // publication and manual staging, independent of the column's size.
+        let updates = edge_ids.into_iter().enumerate().map(|(i, id)| {
+            attr_array.get(i).cloned().map(|value| (id, value)).ok_or_else(|| {
+                PyValueError::new_err("Column value is missing at a validated position")
+            })
+        }).collect::<PyResult<Vec<_>>>()?;
+        self.graph.borrow_mut().set_edge_attrs(
+            std::collections::HashMap::from([(attr_name, updates)])
+        ).map_err(graph_error_to_py_err)?;
 
         Ok(())
     }

@@ -57,3 +57,16 @@ Optional graph-scoped request IDs remain approved, unimplemented work under
 already qualified one-acceptance mutation semantics. Keep their atomic receipt,
 conflicting-payload and recovery/retention requirements explicit. No service
 concurrency is reintroduced; its owner-approved deferral remains.
+
+## Second concrete gap: accessor column assignments
+
+Public `graph.nodes[name] = values` / `graph.edges[name] = values` used a FFI
+size threshold. Inputs of at most ten entities invoked scalar setters in a loop:
+two rows published two versions, and an invalid later semantic label/relation
+left an accepted prefix. Larger inputs round-tripped values through Python
+before calling bulk setters. Both branches now marshal one typed native column
+and delegate to Graph.set_node_attrs/set_edge_attrs. No native business logic or
+new mutation abstraction is added. Empty/manual/failure cases and sizes 1/2/10/11
+are covered by `tests/test_accessor_column_publication.py`; the executable API
+contract is `docs/api/accessor-column-writes.md`. Qualification is collected with
+the active-import repair. This is an existing 09.4 requirement, not a new row.
