@@ -89,36 +89,59 @@ class IRGraph:
         """Get all nodes that use a variable."""
         return self.var_uses.get(var_name, [])
 
+    def _binding_maps(
+        self,
+    ) -> Tuple[
+        Dict[str, List[AnyIRNode]], Dict[str, List[AnyIRNode]], Dict[str, Set[str]]
+    ]:
+        """Derive value uses and scheduling hazards from recorded statement order.
+
+        Reads consume the preceding definition, before this node assigns its
+        output. A later assignment never captures an earlier external input.
+        Value edges drive liveness; scheduling also preserves WAR/WAW hazards.
+        Snapshots are rebuilt per analysis, without mutable-node cache invalidation.
+        """
+        values = {node.id: [] for node in self.nodes}
+        users = {node.id: [] for node in self.nodes}
+        ordering = {node.id: set() for node in self.nodes}
+        definitions = {}
+        readers = defaultdict(set)
+        for node in self.nodes:
+            for name in dict.fromkeys(node.inputs):
+                previous = definitions.get(name)
+                if previous is not None:
+                    values[node.id].append(previous)
+                    users[previous.id].append(node)
+                    ordering[node.id].add(previous.id)
+                readers[name].add(node.id)
+            if node.output:
+                previous = definitions.get(node.output)
+                if previous is not None:
+                    ordering[node.id].add(previous.id)
+                ordering[node.id].update(readers[node.output] - {node.id})
+                readers[node.output].clear()
+                definitions[node.output] = node
+        return values, users, ordering
+
+    def _rebuild_indexes(self) -> None:
+        """Refresh lookup indexes after an optimizer changes the recorded nodes."""
+        self.node_map.clear()
+        self.var_defs.clear()
+        self.var_uses.clear()
+        for node in self.nodes:
+            self.node_map[node.id] = node
+            if node.output:
+                self.var_defs[node.output] = node
+            for name in node.inputs:
+                self.var_uses[name].append(node)
+
     def get_dependencies(self, node: AnyIRNode) -> List[AnyIRNode]:
-        """
-        Get all nodes that this node depends on (inputs).
-
-        Args:
-            node: Node to find dependencies for
-
-        Returns:
-            List of nodes that produce the inputs this node consumes
-        """
-        deps = []
-        for input_var in node.inputs:
-            def_node = self.get_defining_node(input_var)
-            if def_node:
-                deps.append(def_node)
-        return deps
+        """Value producers preceding this statement, with duplicate inputs folded."""
+        return self._binding_maps()[0].get(node.id, [])
 
     def get_dependents(self, node: AnyIRNode) -> List[AnyIRNode]:
-        """
-        Get all nodes that depend on this node (consumers).
-
-        Args:
-            node: Node to find dependents for
-
-        Returns:
-            List of nodes that consume this node's output
-        """
-        if node.output:
-            return self.get_using_nodes(node.output)
-        return []
+        """Consumers of this specific binding before its name is overwritten."""
+        return self._binding_maps()[1].get(node.id, [])
 
     def topological_order(self) -> List[AnyIRNode]:
         """
@@ -131,6 +154,7 @@ class IRGraph:
         # But verify with a proper topological sort
         visited = set()
         order = []
+        dependencies = self._binding_maps()[0]
 
         def visit(node: AnyIRNode):
             if node.id in visited:
@@ -138,7 +162,7 @@ class IRGraph:
             visited.add(node.id)
 
             # Visit dependencies first
-            for dep in self.get_dependencies(node):
+            for dep in dependencies[node.id]:
                 visit(dep)
 
             order.append(node)

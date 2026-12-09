@@ -146,20 +146,12 @@ class ParallelAnalyzer:
         self.node_dependencies = defaultdict(set)
         self.node_dependents = defaultdict(set)
 
-        # Map variable to producing node
-        var_to_producer: Dict[str, str] = {}
-
-        for node in self.ir_graph.nodes:
-            # Record this node as producer of its output
-            if node.output:
-                var_to_producer[node.output] = node.id
-
-            # Find dependencies based on inputs
-            for input_var in node.inputs:
-                if input_var in var_to_producer:
-                    producer_id = var_to_producer[input_var]
-                    self.node_dependencies[node.id].add(producer_id)
-                    self.node_dependents[producer_id].add(node.id)
+        # One binding authority serves value analysis and scheduling hazards.
+        ordering = self.ir_graph._binding_maps()[2]
+        for node_id, dependencies in ordering.items():
+            self.node_dependencies[node_id].update(dependencies)
+            for dependency in dependencies:
+                self.node_dependents[dependency].add(node_id)
 
     def _compute_execution_levels(self):
         """

@@ -76,11 +76,8 @@ class IROptimizer:
                 dead_nodes.append(node)
 
         if dead_nodes:
-            for node in dead_nodes:
-                self.ir.nodes.remove(node)
-                del self.ir.node_map[node.id]
-                if node.output in self.ir.var_defs:
-                    del self.ir.var_defs[node.output]
+            self.ir.nodes[:] = [node for node in self.ir.nodes if node.id in live_nodes]
+            self.ir._rebuild_indexes()
             return True
 
         return False
@@ -99,10 +96,11 @@ class IROptimizer:
                 live.add(node.id)
                 worklist.append(node)
 
+        dependencies = self.ir._binding_maps()[0]
         # Backward traversal to mark dependencies
         while worklist:
             current = worklist.pop()
-            deps = self.ir.get_dependencies(current)
+            deps = dependencies[current.id]
             for dep in deps:
                 if dep.id not in live:
                     live.add(dep.id)
@@ -158,9 +156,28 @@ class IROptimizer:
             # and opaque/custom operations require effects and source-version
             # identity that this IR does not yet represent.
             if node.domain != IRDomain.CORE or node.op_type not in {
-                "constant", "scalar", "add", "sub", "mul", "div", "pow",
-                "neg", "recip", "sqrt", "abs", "exp", "log", "sum", "mean", "min", "max",
-                "norm", "compare", "where", "broadcast_scalar", "reduce_scalar",
+                "constant",
+                "scalar",
+                "add",
+                "sub",
+                "mul",
+                "div",
+                "pow",
+                "neg",
+                "recip",
+                "sqrt",
+                "abs",
+                "exp",
+                "log",
+                "sum",
+                "mean",
+                "min",
+                "max",
+                "norm",
+                "compare",
+                "where",
+                "broadcast_scalar",
+                "reduce_scalar",
             }:
                 seen_ops.clear()
                 continue
@@ -370,7 +387,10 @@ class IROptimizer:
             return True
 
         # Recip of a scalar is also scalar
-        if def_node.op_type in {"recip", "abs", "sqrt", "exp", "log"} and len(def_node.inputs) >= 1:
+        if (
+            def_node.op_type in {"recip", "abs", "sqrt", "exp", "log"}
+            and len(def_node.inputs) >= 1
+        ):
             return self._is_scalar_variable(def_node.inputs[0])
 
         # Division/multiplication of scalars produces scalar

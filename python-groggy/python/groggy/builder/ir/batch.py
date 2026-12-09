@@ -15,6 +15,7 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from .graph import IRGraph
 from .nodes import ControlIRNode, CoreIRNode, GraphIRNode, IRNode
 
+
 def _f64_literal(value: Any) -> float:
     """Float-only register fields must not change literal/default value domains.
 
@@ -208,6 +209,7 @@ class BatchPlanGenerator:
         visited = set()
         temp_mark = set()
         order = []
+        dependencies = self.ir_graph._binding_maps()[0]
 
         def visit(node_id: str):
             if node_id in visited:
@@ -219,7 +221,7 @@ class BatchPlanGenerator:
             node = self.ir_graph.node_map[node_id]
 
             # Visit dependencies first (inputs must be computed before this node)
-            deps = self.ir_graph.get_dependencies(node)
+            deps = dependencies[node.id]
             for dep_node in deps:
                 visit(dep_node.id)
 
@@ -1091,7 +1093,11 @@ class IRToBatchCompiler:
             if node_type == "const":
                 slot = self._alloc_temp()
                 instructions.append(
-                    {"type": "init_nodes", "dst": slot, "value": _f64_literal(node["value"])}
+                    {
+                        "type": "init_nodes",
+                        "dst": slot,
+                        "value": _f64_literal(node["value"]),
+                    }
                 )
                 return slot
             if node_type == "var":
@@ -1217,8 +1223,13 @@ def _collect_batch_diagnostics(
             # Register StoreNodeProp exports an intermediate binding, not a
             # graph attribute. Keep publication and explicit clocks on the
             # canonical ordinary attachment path.
-            diagnostics.append({"step_index": idx, "step_type": step_type,
-                                "reason": "property_attachment_not_batchable"})
+            diagnostics.append(
+                {
+                    "step_index": idx,
+                    "step_type": step_type,
+                    "reason": "property_attachment_not_batchable",
+                }
+            )
             continue
         if step_type not in SUPPORTED_BATCH_OPS:
             diagnostics.append(
