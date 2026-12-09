@@ -1,0 +1,30 @@
+{
+  "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "artifacts": [
+    {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "sha256": "582efa81b3f5fc4edc363e89cae28b15e716d02f8937cf09ced1f95d773aff54",
+      "smoke": {
+        "version": "0.6.0",
+        "exports": 105,
+        "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-8xz_qrd1/groggy/__init__.py",
+        "workflows": [
+          {
+            "storage": "archive",
+            "initial": 1,
+            "edited": 2,
+            "restored": 3
+          },
+          {
+            "storage": "journal",
+            "initial": 1,
+            "edited": 2,
+            "restored": 3
+          }
+        ]
+      },
+      "tests": "maintained"
+    }
+  ]
+}

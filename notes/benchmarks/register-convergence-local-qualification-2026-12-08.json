@@ -1,0 +1,54 @@
+{
+  "runtime": "7040abc086049a06e09ba430e52c87d8d71014bd",
+  "date": "2026-12-08",
+  "scope": "Supplied native register plans reuse exact typed convergence with persistent register/carry state and normal checked memory/durable execution; same fixed-loop executor; ordinary lowering/JIT scope unchanged. Includes completed 07.3 and 08.3 within accepted contracts.",
+  "production_source_file_count": 505,
+  "production_source_tree_sha256": "919adb54ef83681ebcc302609bbc2454b93eea908f05945eaca93d3d015fab20",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1845,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 266,
+    "doctests_passed": 10,
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5190,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 335,
+    "focused_passed": 289,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "582efa81b3f5fc4edc363e89cae28b15e716d02f8937cf09ced1f95d773aff54",
+    "qualification_receipt": "notes/benchmarks/register-convergence-wheel-qualification-2026-12-08.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests remain unchanged; ignored local locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-register-convergence-native.log": "930bb82c69a772671fb851f3b9299a476f23d6387afdc58826cfa95d12bd80cd",
+    "/tmp/groggy-register-convergence-clippy.log": "c5b6a597b89e8fb96408bc1311540d98ed0d4d2ec2837ce3015ec78e164c92bf",
+    "/tmp/groggy-register-convergence-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-register-convergence-serial.log": "4e390b488e37faf08799856a6311f9d09c354faa61ce6572981beb391764d44b",
+    "/tmp/groggy-register-convergence-develop.log": "ec5eb425139b2ee40340bbfc2536d49a1478d93c74a137ba2e0cc911d31f8fb9",
+    "/tmp/groggy-register-convergence-wheel-build.log": "a2c1c36dcd6f60fc3abfb4f45123652fe3863206b8a086daf397d6a58ed1ca48",
+    "/tmp/groggy-register-convergence-wheel-gates.log": "2094150dadde742cf4b65bd6425b42c24f80dcb6cfea078d06b5a286f779c4d7",
+    "/tmp/groggy-register-convergence-focused-final.log": "593f6f9af52834d89fe94122617b7e543a54d848871b819ab74bb1fbd42dbb6c"
+  },
+  "platform_boundary": "Fresh final-source platform qualification remains required. No publication.",
+  "remaining_boundary": "Master 221 checked/47 open, 36 release-scope/11 deferred. Broader public/alternate/custom/streaming/cache/run-recording contracts retain existing 30.1/09.4b.2/AR7.8 scope. Repeated IR planner analysis and binding-dependency findings are follow-up within the same rows."
+}

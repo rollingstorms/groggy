@@ -1,5 +1,25 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Explicit register-plan convergence qualified — 2026-12-08
+
+Source **7040abc0** completes the named supplied-plan convergence component under
+30.1 / 09.4b.2 / AR7.8. One native register executor reuses exact typed stopping
+criteria, preserving register/carry state, supplied program precedence, selected
+identities, transient outputs, one acceptance and rollback. Ordinary lowering and
+the deferred machine-code JIT contract remain unchanged.
+
+Gates: **1,845 native / 53 ignored / ten doctests; 5,190 packaged Python / one
+skipped / 335 examples**, strict Clippy, formatting and serial process-kill recovery.
+All **505 production sources / 63 packaged files** match. Opposite-order bounded
+controls record criterion cost and fixed-path variation; no universal speed claim.
+See [component exit](register-plan-convergence-2026-12-08.md). Fresh final-source platform qualification remains a
+release gate. No publication.
+
+**221 checked / 47 open; 36 release-scope / 11 deferred.** 08.3, 07.3 and 07.4
+remain closed. Next concrete existing-row work: repeatable public IR planning;
+false in-place binding cycles remain a separate named dependency-resolution issue.
+No new master row is added and no wider execution parent is closed.
+
 ## Schema evolution milestone closed — 2026-12-08
 
 **08.3 is complete within the accepted 0.6.0 contract.** Global durable policy,
