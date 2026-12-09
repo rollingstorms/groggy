@@ -358,6 +358,16 @@ impl Graph {
         attrs: HashMap<AttrName, AttrValue>,
         effective_at: Option<i64>,
     ) -> GraphResult<GraphBatch> {
+        self.pool.borrow().validate_stored_subgraph(subgraph_id)?;
+        self.meta_node_creation_batch(subgraph_id, attrs, effective_at)
+    }
+    /// Validate user fields while allowing a separately prepared managed source.
+    pub(crate) fn meta_node_creation_batch(
+        &self,
+        subgraph_id: SubgraphId,
+        attrs: HashMap<AttrName, AttrValue>,
+        effective_at: Option<i64>,
+    ) -> GraphResult<GraphBatch> {
         self.validate_new_node_attrs(std::slice::from_ref(&attrs))?;
         if attrs.contains_key("contains_subgraph") {
             return Err(GraphError::InvalidInput(
@@ -365,7 +375,6 @@ impl Graph {
             ));
         }
         let pool = self.pool.borrow();
-        pool.validate_stored_subgraph(subgraph_id)?;
         for value in attrs.values() {
             if let AttrValue::SubgraphRef(id) = value {
                 pool.validate_stored_subgraph(*id)?;

@@ -1170,6 +1170,19 @@ impl PyGraph {
         self.inner.borrow().fact_identity(groggy::ExternalEntityRef::Edge(id))
             .map(fact_identity_to_python).map_err(graph_error_to_py_err)
     }
+    /// Retain a qualified immutable source and create its evidence meta-node atomically.
+    #[pyo3(signature=(source, *, attrs=None, expected_state=None, effective_at=None))]
+    fn create_evidence(
+        &mut self, py: Python<'_>, source: &crate::ffi::subgraphs::view::PyGraphView,
+        attrs: Option<&PyDict>, expected_state: Option<StateId>, effective_at: Option<&PyAny>,
+    ) -> PyResult<usize> {
+        let values = parse_meta_attrs(attrs)?;
+        let at = effective_at.map(crate::ffi::api::graph_batch::timestamp).transpose()?;
+        let revision = py.allow_threads(|| groggy::storage::retained_group::RetainedGroup::for_evidence(source.inner.clone()))
+            .map_err(graph_error_to_py_err)?;
+        let expected = expected_state.unwrap_or(self.inner.borrow().current_state_id());
+        self.inner.borrow_mut().create_evidence_revision(revision, values, expected, at).map_err(graph_error_to_py_err)
+    }
     /// Create a meta-node referencing an explicitly retained source revision.
     #[pyo3(signature=(group, *, attrs=None, effective_at=None))]
     fn create_meta_node(

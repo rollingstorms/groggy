@@ -507,6 +507,19 @@ impl PyDurableGraph {
         self.core()?.graph().map_err(graph_error_to_py_err)?.fact_identity(groggy::ExternalEntityRef::Edge(id))
             .map(super::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
     }
+    /// Retain a qualified immutable source and create its evidence meta-node atomically.
+    #[pyo3(signature=(source, *, attrs=None, expected_state=None, effective_at=None))]
+    fn create_evidence(
+        &mut self, py: Python<'_>, source: &crate::ffi::subgraphs::view::PyGraphView,
+        attrs: Option<&PyDict>, expected_state: Option<StateId>, effective_at: Option<&PyAny>,
+    ) -> PyResult<usize> {
+        let values = super::graph::parse_meta_attrs(attrs)?;
+        let at = effective_at.map(crate::ffi::api::graph_batch::timestamp).transpose()?;
+        let revision = py.allow_threads(|| groggy::storage::retained_group::RetainedGroup::for_evidence(source.inner.clone()))
+            .map_err(graph_error_to_py_err)?;
+        let expected = expected_state.unwrap_or(self.core()?.graph().map_err(graph_error_to_py_err)?.current_state_id());
+        self.core_mut()?.create_evidence_revision(revision, values, expected, at).map_err(graph_error_to_py_err)
+    }
     /// Publish a meta-node referencing a persisted frozen group.
     #[pyo3(signature=(group, *, attrs=None, effective_at=None))]
     fn create_meta_node(

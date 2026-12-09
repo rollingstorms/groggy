@@ -93,7 +93,7 @@ and replace/select its references before querying. Group-specific legacy reads
 continue to work. Low-level raw snapshots without owner metadata remain
 unqualified; no namespace is inferred from an external name or content hash.
 
-Source-qualified identity and versioned reference lookup advance checklist 17.1.
-The example intentionally retains the source separately from creating its episode;
-combined source-retention/episode acceptance and the full parent exit remain open.
-Correction/withdrawal is separate 17.2 work.
+Use [atomic evidence creation](atomic-evidence.md) to retain a new source, create
+its episode identity and set content in one checked operation. The separate calls
+above remain useful for explicit reuse and composition. Correction/withdrawal
+remains separate checklist 17.2 work.

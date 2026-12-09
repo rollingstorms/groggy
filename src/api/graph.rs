@@ -1562,6 +1562,35 @@ impl Graph {
         additional_schema: Option<&GraphSchema>,
         recorded_at: Option<i64>,
     ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        self.prepare_publication_inner(
+            batch,
+            expected_state,
+            (schema, additional_schema),
+            recorded_at,
+            None,
+        )
+    }
+
+    pub(crate) fn prepare_publication_with_sources(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        schema: Option<&GraphSchema>,
+        sources: &[crate::storage::pool::PreparedStoredSubgraph],
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        let allowed = sources.iter().map(|source| source.id).collect();
+        self.prepare_publication_inner(batch, expected_state, (schema, None), None, Some(&allowed))
+    }
+
+    fn prepare_publication_inner(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        policies: (Option<&GraphSchema>, Option<&GraphSchema>),
+        recorded_at: Option<i64>,
+        staged: Option<&HashSet<SubgraphId>>,
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        let (schema, additional_schema) = policies;
         self.validate_write_head(expected_state)?;
 
         let allocated = self.pool.borrow().statistics();
@@ -1576,9 +1605,9 @@ impl Graph {
         self.validate_endpoint_revisions(&prepared)?;
         self.validate_unsets(&prepared)?;
 
-        // Every checked pooled reference must already exist. Compound creation
-        // stages its trusted managed reference after preparation and installs its
-        // validated source before execution.
+        // Ordinary checked references must exist. Source creation can additionally
+        // name independently validated staged revisions; public batches cannot
+        // supply this allowance. Sources are installed only after preparation.
         let references: HashSet<_> = prepared
             .node_attrs
             .values()
@@ -1600,7 +1629,9 @@ impl Graph {
             })
             .collect();
         for id in references {
-            self.pool.borrow().validate_stored_subgraph(id)?;
+            if !staged.is_some_and(|sources| sources.contains(&id)) {
+                self.pool.borrow().validate_stored_subgraph(id)?;
+            }
         }
 
         let mut identity_errors = Vec::new();

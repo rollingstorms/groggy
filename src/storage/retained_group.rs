@@ -132,6 +132,29 @@ impl RetainedGroup {
             .map_err(|_| invalid("Group reference exceeds platform ID width"))?;
         Ok(group)
     }
+    /// Freeze a source for first-class evidence. Opaque legacy sources require
+    /// explicit owner qualification, including any nested source revisions.
+    pub fn for_evidence(view: GraphView) -> GraphResult<Self> {
+        let source = Self::new(view, "evidence".into())?;
+        source.validate_qualified_sources()?;
+        Ok(source)
+    }
+    pub(crate) fn validate_qualified_sources(&self) -> GraphResult<()> {
+        let mut pending = vec![self];
+        let mut seen = HashSet::new();
+        while let Some(source) = pending.pop() {
+            if !seen.insert(source.id()) {
+                continue;
+            }
+            if source.view.source_id().is_none() {
+                return Err(invalid(
+                    "Evidence creation requires qualified source revisions",
+                ));
+            }
+            pending.extend(source.view.read_state().groups().values());
+        }
+        Ok(())
+    }
     /// Content-addressed revision ID.
     pub fn id(&self) -> SubgraphId {
         self.id
@@ -167,6 +190,10 @@ impl RetainedGroup {
     }
 }
 impl GroupDocument {
+    pub(crate) fn has_source_identity(&self) -> bool {
+        self.source_id.is_some()
+    }
+
     pub(crate) fn restore(
         self,
         available: &HashMap<SubgraphId, RetainedGroup>,

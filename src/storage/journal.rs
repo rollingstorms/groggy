@@ -83,6 +83,11 @@ fn install_meta_kinds(
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StoredBatch {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    sources: Vec<(
+        crate::types::SubgraphId,
+        super::retained_group::GroupDocument,
+    )>,
     add_nodes: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     meta_nodes: Vec<usize>,
@@ -105,6 +110,7 @@ struct StoredBatch {
 impl StoredBatch {
     fn encode(batch: &GraphBatch) -> GraphResult<Self> {
         Ok(Self {
+            sources: Vec::new(),
             add_nodes: batch.add_nodes,
             meta_nodes: Vec::new(),
             add_edges: batch.add_edges.clone(),
@@ -561,12 +567,28 @@ impl DurableGraph {
             }
             Record::Batch {
                 expected_state,
-                batch,
+                mut batch,
                 metadata,
                 message,
                 author,
                 additional_schema,
             } => {
+                if !batch.sources.is_empty() {
+                    if batch
+                        .sources
+                        .iter()
+                        .any(|(_, source)| !source.has_source_identity())
+                    {
+                        return Err(invalid(
+                            "Evidence batch contains an unqualified source revision",
+                        ));
+                    }
+                    let documents = std::mem::take(&mut batch.sources);
+                    let groups = graph.pool_mut().prepare_group_documents(documents)?;
+                    for source in groups {
+                        graph.pool_mut().install_stored_subgraph(source);
+                    }
+                }
                 let meta_nodes = batch.meta_nodes.clone();
                 let batch = batch.decode()?;
                 validate_group_refs(
@@ -939,6 +961,80 @@ impl DurableGraph {
         Ok(result.added_nodes[0])
     }
 
+    /// Retain a qualified source and create its evidence meta-node in one frame.
+    pub fn create_evidence(
+        &mut self,
+        source: &crate::GraphView,
+        attrs: std::collections::HashMap<crate::AttrName, crate::AttrValue>,
+        expected_state: StateId,
+        effective_at: Option<i64>,
+    ) -> GraphResult<crate::NodeId> {
+        self.create_evidence_revision(
+            super::retained_group::RetainedGroup::for_evidence(source.clone())?,
+            attrs,
+            expected_state,
+            effective_at,
+        )
+    }
+    /// Accept independently prepared evidence without exposing source registration
+    /// before the synced publication. Already retained source payloads are reused.
+    pub fn create_evidence_revision(
+        &mut self,
+        source: super::retained_group::RetainedGroup,
+        attrs: std::collections::HashMap<crate::AttrName, crate::AttrValue>,
+        expected_state: StateId,
+        effective_at: Option<i64>,
+    ) -> GraphResult<crate::NodeId> {
+        self.ready()?;
+        source.validate_qualified_sources()?;
+        if self.graph.source_id().is_none() {
+            return Err(invalid(
+                "Initialize the evidence owner's source identity explicitly",
+            ));
+        }
+        let id = source.id();
+        let existing = self.graph.pool().retained_groups();
+        let (documents, groups) = if let Some(old) = existing.get(&id) {
+            if !old.same_content(&source)? {
+                return Err(invalid("Frozen evidence source collision"));
+            }
+            (Vec::new(), Vec::new())
+        } else {
+            let all = super::retained_group::documents(&source)?;
+            drop(source);
+            let groups = self.graph.pool_mut().prepare_group_documents(all.clone())?;
+            let documents = all
+                .into_iter()
+                .filter(|(id, _)| !existing.contains_key(id))
+                .collect();
+            (documents, groups)
+        };
+        drop(existing);
+        let batch = self
+            .graph
+            .meta_node_creation_batch(id, attrs, effective_at)?;
+        let mut stored = StoredBatch::encode(&batch)?;
+        stored.meta_nodes = vec![0];
+        stored.sources = documents;
+        let first = self.graph.pool().statistics().node_count;
+        let mut prepared = self.graph.prepare_publication_with_sources(
+            batch,
+            expected_state,
+            self.schema.as_ref(),
+            &groups,
+        )?;
+        install_meta_kinds(&mut prepared, first, &[0])?;
+        let result = self.execute_prepared_batch_with_sources(
+            prepared,
+            (stored, groups),
+            expected_state,
+            "create_evidence".into(),
+            "groggy".into(),
+            None,
+        )?;
+        Ok(result.added_nodes[0])
+    }
+
     /// Capture the current durable head as an immutable selection with write provenance.
     pub fn read_view(&self) -> GraphResult<crate::GraphView> {
         self.graph()?.read_view()
@@ -1028,6 +1124,34 @@ impl DurableGraph {
         author: String,
         additional_schema: Option<&GraphSchema>,
     ) -> GraphResult<BatchResult> {
+        self.execute_prepared_batch_with_sources(
+            prepared,
+            (stored, Vec::new()),
+            expected_state,
+            message,
+            author,
+            additional_schema,
+        )
+    }
+    fn execute_prepared_batch_with_sources(
+        &mut self,
+        prepared: crate::api::batch::PreparedPublication,
+        staged: (
+            StoredBatch,
+            Vec<crate::storage::pool::PreparedStoredSubgraph>,
+        ),
+        expected_state: StateId,
+        message: String,
+        author: String,
+        additional_schema: Option<&GraphSchema>,
+    ) -> GraphResult<BatchResult> {
+        let (stored, sources) = staged;
+        let allowed = (!sources.is_empty()).then(|| {
+            sources
+                .iter()
+                .map(|source| source.id)
+                .collect::<std::collections::HashSet<_>>()
+        });
         validate_group_refs(
             &self.graph,
             prepared
@@ -1036,7 +1160,8 @@ impl DurableGraph {
                 .values()
                 .flatten()
                 .map(|(_, v)| v)
-                .chain(prepared.batch.edge_attrs.values().flatten().map(|(_, v)| v)),
+                .chain(prepared.batch.edge_attrs.values().flatten().map(|(_, v)| v))
+                .filter(|value| !matches!(value, crate::AttrValue::SubgraphRef(id) if allowed.as_ref().is_some_and(|ids| ids.contains(id)))),
         )?;
         self.append(Record::Batch {
             expected_state,
@@ -1046,6 +1171,9 @@ impl DurableGraph {
             author: author.clone(),
             additional_schema: additional_schema.cloned(),
         })?;
+        for source in sources {
+            self.graph.pool_mut().install_stored_subgraph(source);
+        }
         match self.graph.execute_publication(prepared, message, author) {
             Ok(result) => Ok(result),
             Err(error) => {
@@ -2339,5 +2467,149 @@ mod source_identity_tests {
         let mut recovered = DurableGraph::open(&path).unwrap();
         let id = recovered.graph.source_id().unwrap();
         assert_eq!(recovered.initialize_source_identity().unwrap(), id);
+    }
+}
+
+#[cfg(test)]
+mod atomic_evidence_tests {
+    use super::*;
+    fn source() -> crate::GraphView {
+        let mut graph = Graph::new();
+        graph.add_node().unwrap();
+        graph
+            .set_node_attr(
+                0,
+                "raw".into(),
+                crate::AttrValue::Text("source content".repeat(1024)),
+            )
+            .unwrap();
+        graph.read_view().unwrap()
+    }
+    #[test]
+    fn rejected_evidence_appends_never_register_sources_nodes_or_partial_content() {
+        for failure in [
+            Failure::BeforeHeader,
+            Failure::AfterHeader,
+            Failure::AfterPayload,
+            Failure::AfterSync,
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("evidence");
+            let mut graph = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
+            let bytes = std::fs::read(&path).unwrap();
+            let source = source();
+            graph.failure = Some(failure);
+            assert!(graph
+                .create_evidence(&source, Default::default(), 0, Some(20))
+                .is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            assert_eq!(graph.graph.pool().subgraph_count(), 0);
+            assert_eq!(graph.graph.node_count(), 0);
+            assert_eq!(graph.graph.current_state_id(), 0);
+            graph.failure = None;
+            assert_eq!(
+                graph
+                    .create_evidence(&source, Default::default(), 0, Some(20))
+                    .unwrap(),
+                0
+            );
+            let first_bytes = std::fs::metadata(&path).unwrap().len();
+            assert_eq!(
+                graph
+                    .create_evidence(&source, Default::default(), 1, Some(21))
+                    .unwrap(),
+                1
+            );
+            let second_bytes = std::fs::metadata(&path).unwrap().len();
+            assert!(second_bytes - first_bytes < first_bytes / 2); // no repeated source payload
+            drop(graph);
+            let graph = DurableGraph::open(&path).unwrap();
+            assert_eq!(graph.graph.node_count(), 2);
+            assert_eq!(graph.graph.pool().subgraph_count(), 1);
+            assert_eq!(graph.graph.current_state_id(), 2);
+        }
+    }
+    #[test]
+    fn complete_forged_or_opaque_source_frames_reject_without_repairing_storage() {
+        for opaque in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("evidence");
+            let mut store = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
+            let revision =
+                super::super::retained_group::RetainedGroup::for_evidence(source()).unwrap();
+            let id = revision.id();
+            let documents = super::super::retained_group::documents(&revision).unwrap();
+            let staged = store
+                .graph
+                .pool_mut()
+                .prepare_group_documents(documents.clone())
+                .unwrap();
+            let batch = store
+                .graph
+                .meta_node_creation_batch(id, Default::default(), Some(20))
+                .unwrap();
+            let mut prepared = store
+                .graph
+                .prepare_publication_with_sources(batch.clone(), 0, None, &staged)
+                .unwrap();
+            install_meta_kinds(&mut prepared, 0, &[0]).unwrap();
+            let mut stored = StoredBatch::encode(&batch).unwrap();
+            stored.meta_nodes = vec![0];
+            stored.sources = documents;
+            let last = stored.sources.len() - 1;
+            let mut value = serde_json::to_value(&stored.sources[last].1).unwrap();
+            if opaque {
+                value.as_object_mut().unwrap().remove("source_id");
+                value["version"] = serde_json::json!(1);
+            } else {
+                value["source_id"] = serde_json::json!(crate::SourceId::new().to_string());
+            }
+            stored.sources[last].1 = serde_json::from_value(value).unwrap();
+            store
+                .append(Record::Batch {
+                    expected_state: 0,
+                    batch: Box::new(stored),
+                    metadata: prepared.metadata,
+                    message: "create_evidence".into(),
+                    author: "test".into(),
+                    additional_schema: None,
+                })
+                .unwrap();
+            drop(store);
+            let bytes = std::fs::read(&path).unwrap();
+            assert!(DurableGraph::open(&path).is_err());
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+    }
+    #[test]
+    fn indeterminate_evidence_frame_recovers_one_complete_source_and_episode() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("evidence");
+        let mut graph = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
+        let source = source();
+        let fact = source
+            .fact_identity(crate::ExternalEntityRef::Node(0))
+            .unwrap();
+        graph.failure = Some(Failure::Rollback);
+        assert!(graph
+            .create_evidence(&source, Default::default(), 0, Some(20))
+            .is_err());
+        assert!(graph.graph().is_err());
+        drop(graph);
+        let graph = DurableGraph::open(&path).unwrap();
+        assert_eq!(graph.graph.current_state_id(), 1);
+        assert_eq!(graph.graph.node_count(), 1);
+        assert_eq!(graph.graph.pool().subgraph_count(), 1);
+        assert_eq!(
+            graph
+                .read_view()
+                .unwrap()
+                .build_group_index()
+                .unwrap()
+                .fact_node_references(fact, false)
+                .unwrap()
+                .len(),
+            1
+        );
     }
 }
