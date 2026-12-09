@@ -101,11 +101,12 @@ and reopening storage, see the [end-to-end workflow](docs/api/core-release-workf
 ## Benchmarks
 
 The [benchmark suite and recorded results](benches/README.md) cover algorithm
-comparisons, numerical kernels, allocations, and storage workflows. In the saved
-October 27 baseline (Groggy 0.5.2), a 10,000-node / 20,000-edge graph took **9.90 ms
-for PageRank** and **5.09 ms for connected components**, including result
-materialization. See the benchmark page for all libraries, validation and rerun
-commands; these are historical measurements, not 0.6.0 performance guarantees.
+comparisons, numerical kernels, allocations, and storage workflows. In the
+December 9 run of Groggy **0.6.0**, a 10,000-node / 20,000-edge graph took
+**25.17 ms for PageRank** and **18.25 ms for connected components**, including
+result materialization. PageRank was 1.37× faster than NetworkX; connected
+components was slower. Both regressed against the saved October Groggy baseline.
+See the benchmark page for comparisons, validation, raw samples and run limits.
 
 ## Contributing
 

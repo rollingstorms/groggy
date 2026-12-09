@@ -30,7 +30,45 @@ select a small fixture, for example `--sizes 100:200 --algorithms betweenness`.
 Output is written only with `--output`; overwriting requires explicit `--force`.
 The script can be invoked by absolute path from another directory as well.
 
-### Recorded baseline: October 27, 2026
+### Current run: December 9, 2026
+
+[Full JSON report](results/algorithm-comparison-2026-12-09.json): freshly built
+Groggy **0.6.0**, NetworkX **3.2.1**, igraph **0.11.9**, NetworKit **11.0.1**;
+macOS 26.3.1 arm64, Python **3.9.6**, seed **42**, one warmup and five measured
+samples. Source revision: `cd2585a03c3b7d724f0646ba52bfa627f792efba`.
+The fixtures' hashes match the October baseline. Median **milliseconds** include
+the public algorithm call and result materialization; graph construction is
+excluded.
+
+| Nodes / edges | Algorithm | Groggy | NetworkX | igraph | NetworKit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1,000 / 2,000 | PageRank | 1.965 | 3.953 | 0.835 | 7.802 |
+| 1,000 / 2,000 | Connected components | 2.183 | 0.432 | 0.312 | 0.306 |
+| 10,000 / 20,000 | PageRank | 25.168 | 34.556 | 10.281 | 8.429 |
+| 10,000 / 20,000 | Connected components | 18.245 | 7.211 | 3.066 | 2.973 |
+
+All PageRank score and connected-components partition checks passed. All LPA
+partitions passed coverage/disjointness and disconnected-component checks;
+modularity and timing are in the report. Different LPA update/stopping rules
+prevent interpreting those timings as an equivalent-algorithm ranking.
+
+At 10,000 nodes / 20,000 edges, Groggy PageRank was **1.37× faster than
+NetworkX**, while connected components took **2.53× as long as NetworkX**.
+igraph and NetworKit were faster than Groggy on both operations at that size.
+Compared with the October Groggy 0.5.2 record below, current PageRank took
+**2.54× as long** and connected components **3.59× as long**. This observed
+regression needs profiling of the public execution/view/materialization path;
+the measurements alone do not identify its cause or isolate kernel performance.
+The historical and current runs were not a controlled, same-session comparison
+of the two Groggy builds, so the ratios are observations rather than causal
+attribution to a particular change.
+
+The report retains all 24 library/algorithm/size rows, raw samples, validations,
+versions, fixture/script hashes and source revision. CPU model, explicit thread
+controls and peak memory are not recorded. No memory conclusion or general
+performance guarantee follows from this run.
+
+### Historical baseline: October 27, 2026
 
 [Full JSON report](results/algorithm-comparison-2026-10-27.json): Groggy **0.5.2**,
 NetworkX **3.2.1**, igraph **0.11.9**, NetworKit **11.0.1**; macOS arm64,
@@ -57,9 +95,8 @@ they are deliberately excluded from this equivalent-result table.
 The report retains raw samples, validation errors, versions, graph/script hashes
 and the recorded Git revision. CPU model, explicit thread controls and peak
 memory were not recorded. No memory conclusion can be drawn from this suite.
-A fresh comparison requires installing the desired reference libraries alongside
-the current Groggy release build; the existing records have not been relabeled
-as current measurements.
+The December run above uses the same comparison-library versions and fixture
+hashes; the original October records remain unchanged.
 
 ## Native workloads
 
