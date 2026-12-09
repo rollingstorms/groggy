@@ -90,3 +90,11 @@ crediting planner estimates as actual native parallel execution.
 
 Master remains **221 checked / 47 open**, including **36 release-scope rows / 11
 deferred**. 08.3, 07.3 and 07.4 are closed. Wider execution parents remain open.
+
+### Binding-dependency continuation
+
+The named false-cycle/old-binding follow-up above is now repaired within its
+bounded dependency consumers at `b45d512e`; see
+[shared ordered dependencies](ir-binding-dependencies-2026-12-08.md). Broader
+control-flow, scalar/fusion inference and custom-effect work remains in existing
+parents; no general frontend completion is inferred.

@@ -17,11 +17,11 @@ The stages describe related work, with Graphiti-specific integration and retriev
 The owner requested progress through major milestones. Follow the
 [active milestone closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08):
 **07.4 value-change semantics, 07.3 property types and 08.3 schema evolution complete**.
-Explicit register-plan convergence under 30.1 is now qualified at 7040abc0; see
-[its exit](register-plan-convergence-2026-12-08.md). Next bounded work: repeatable
-ordered IR binding dependencies, after repeatable planning is qualified at
-ae350a23 (`ir-planning-reanalysis-2026-12-08.md`). Broader execution parents
-retain their remaining scope.
+Supplied-plan convergence and public IR repeatability/binding dependencies are
+qualified components under 30.1 at b45d512e; see
+[the combined continuation](ir-binding-dependencies-2026-12-08.md). Next major-row
+target: **17.1 provenance**, beginning with a finite existing meta/source inventory.
+Wider execution parents retain their remaining scope.
 Each target has explicit deliverables and exit evidence; unrelated improvements
 are recorded against their existing rows without expanding the active task.
 The current inventory is **221 checked / 47 open**, including **36 release-scope

@@ -1,0 +1,476 @@
+{
+  "date": "2026-12-08",
+  "before_runtime": "ae350a23782e13c3be9063def719c0f89b22aa89",
+  "after_runtime": "b45d512e5b4b86cffaf6af4e2934783022c756ca",
+  "helper_source": "import hashlib,json,statistics,sys,tempfile,time,zipfile\nfrom pathlib import Path\nwheel=Path(sys.argv[1])\nwith tempfile.TemporaryDirectory() as work:\n with zipfile.ZipFile(wheel) as z: z.extractall(work)\n sys.path.insert(0,work)\n import groggy\n from groggy.builder.ir.graph import IRGraph\n from groggy.builder.ir.nodes import CoreIRNode\n from groggy.builder.ir.batch import BatchPlanGenerator\n from groggy.builder.ir.parallel import ParallelAnalyzer\n assert Path(work) in Path(groggy.__file__).parents\n rows=[]\n for n in (100,500,1000):\n  graph=IRGraph('unique binding control')\n  graph.add_node(CoreIRNode('0','init_nodes',[],'v0',value=1.0))\n  for i in range(1,n): graph.add_node(CoreIRNode(str(i),'add',[f'v{i-1}',f'v{i-1}'],f'v{i}'))\n  for mode in ('batch','parallel'):\n   samples=[]\n   for repeat in range(9):\n    start=time.perf_counter_ns()\n    plan=BatchPlanGenerator(graph).generate() if mode=='batch' else ParallelAnalyzer(graph).analyze()\n    elapsed=time.perf_counter_ns()-start\n    seq=plan if mode=='batch' else plan.sequential_plan\n    assert seq.execution_order==[str(i) for i in range(n)]\n    if mode=='parallel': assert [x for g in plan.groups for x in g.node_ids]==seq.execution_order\n    samples.append(elapsed)\n   rows.append({'stages':n,'mode':mode,'warmups_ns':samples[:2],'samples_ns':samples[2:],'median_ns':statistics.median(samples[2:])})\n print(json.dumps({'wheel':wheel.name,'wheel_sha256':hashlib.sha256(wheel.read_bytes()).hexdigest(),'cases':rows,'boundary':'Fresh planner each call over an unchanged valid unique-name chain; includes binding analysis and full returned plan construction, excludes fixture setup and checks. Does not time graph computation or certify scheduler/native execution. Existing transitive group dependency representation is retained; no global complexity/memory or production guarantee.'}))\n",
+  "helper_sha256": "c80008c56d05b625ea2de4a3642be6ec9bd9029c5a3062f0f5798761524dc44e",
+  "execution_order": [
+    "before",
+    "after",
+    "after-reverse",
+    "before-reverse"
+  ],
+  "runs": {
+    "before": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "ef3debd51aa7e62142bbb4953ae8c54cef0cee8fb4ff702efa89c2c9d665cc56",
+      "cases": [
+        {
+          "stages": 100,
+          "mode": "batch",
+          "warmups_ns": [
+            381500,
+            405042
+          ],
+          "samples_ns": [
+            355875,
+            315750,
+            313625,
+            310417,
+            310416,
+            309167,
+            383458
+          ],
+          "median_ns": 313625
+        },
+        {
+          "stages": 100,
+          "mode": "parallel",
+          "warmups_ns": [
+            764041,
+            784042
+          ],
+          "samples_ns": [
+            743083,
+            735459,
+            730625,
+            733709,
+            729209,
+            853375,
+            735459
+          ],
+          "median_ns": 735459
+        },
+        {
+          "stages": 500,
+          "mode": "batch",
+          "warmups_ns": [
+            1831542,
+            1603625
+          ],
+          "samples_ns": [
+            1577167,
+            1698541,
+            1560375,
+            1793000,
+            1570208,
+            1564708,
+            1573459
+          ],
+          "median_ns": 1573459
+        },
+        {
+          "stages": 500,
+          "mode": "parallel",
+          "warmups_ns": [
+            6606416,
+            9064541
+          ],
+          "samples_ns": [
+            6670709,
+            7356208,
+            7203875,
+            5514542,
+            7394250,
+            9417208,
+            6718708
+          ],
+          "median_ns": 7203875
+        },
+        {
+          "stages": 1000,
+          "mode": "batch",
+          "warmups_ns": [
+            4808750,
+            3724500
+          ],
+          "samples_ns": [
+            3542125,
+            3276625,
+            3127000,
+            3649708,
+            3141208,
+            3321167,
+            3490541
+          ],
+          "median_ns": 3321167
+        },
+        {
+          "stages": 1000,
+          "mode": "parallel",
+          "warmups_ns": [
+            17099292,
+            39639875
+          ],
+          "samples_ns": [
+            22650208,
+            18433125,
+            54005166,
+            23669458,
+            18466459,
+            25433166,
+            20185000
+          ],
+          "median_ns": 22650208
+        }
+      ],
+      "boundary": "Fresh planner each call over an unchanged valid unique-name chain; includes binding analysis and full returned plan construction, excludes fixture setup and checks. Does not time graph computation or certify scheduler/native execution. Existing transitive group dependency representation is retained; no global complexity/memory or production guarantee."
+    },
+    "after": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "0c01b28e7082b609174f5fb21a2805ce14ae232b04650777aa2e28afe5ab5ce1",
+      "cases": [
+        {
+          "stages": 100,
+          "mode": "batch",
+          "warmups_ns": [
+            487250,
+            436208
+          ],
+          "samples_ns": [
+            400625,
+            396250,
+            471917,
+            387583,
+            396500,
+            433541,
+            497334
+          ],
+          "median_ns": 400625
+        },
+        {
+          "stages": 100,
+          "mode": "parallel",
+          "warmups_ns": [
+            1082667,
+            1048084
+          ],
+          "samples_ns": [
+            1166625,
+            972291,
+            936791,
+            922167,
+            1148000,
+            938333,
+            923166
+          ],
+          "median_ns": 938333
+        },
+        {
+          "stages": 500,
+          "mode": "batch",
+          "warmups_ns": [
+            2181625,
+            2406125
+          ],
+          "samples_ns": [
+            2335000,
+            3778666,
+            2226916,
+            2172625,
+            2351417,
+            2209916,
+            2178917
+          ],
+          "median_ns": 2226916
+        },
+        {
+          "stages": 500,
+          "mode": "parallel",
+          "warmups_ns": [
+            9317125,
+            11614000
+          ],
+          "samples_ns": [
+            9984500,
+            8443625,
+            17820750,
+            8018000,
+            7844834,
+            9024875,
+            10320333
+          ],
+          "median_ns": 9024875
+        },
+        {
+          "stages": 1000,
+          "mode": "batch",
+          "warmups_ns": [
+            5827709,
+            5718583
+          ],
+          "samples_ns": [
+            5126250,
+            5225708,
+            4781875,
+            5127291,
+            12545250,
+            4474209,
+            4573083
+          ],
+          "median_ns": 5126250
+        },
+        {
+          "stages": 1000,
+          "mode": "parallel",
+          "warmups_ns": [
+            22857417,
+            27914167
+          ],
+          "samples_ns": [
+            25589500,
+            51687792,
+            24889250,
+            26707750,
+            30060208,
+            24665125,
+            42903459
+          ],
+          "median_ns": 26707750
+        }
+      ],
+      "boundary": "Fresh planner each call over an unchanged valid unique-name chain; includes binding analysis and full returned plan construction, excludes fixture setup and checks. Does not time graph computation or certify scheduler/native execution. Existing transitive group dependency representation is retained; no global complexity/memory or production guarantee."
+    },
+    "after-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "0c01b28e7082b609174f5fb21a2805ce14ae232b04650777aa2e28afe5ab5ce1",
+      "cases": [
+        {
+          "stages": 100,
+          "mode": "batch",
+          "warmups_ns": [
+            516625,
+            438458
+          ],
+          "samples_ns": [
+            412667,
+            414042,
+            471792,
+            477958,
+            431250,
+            404417,
+            477042
+          ],
+          "median_ns": 431250
+        },
+        {
+          "stages": 100,
+          "mode": "parallel",
+          "warmups_ns": [
+            1001625,
+            987166
+          ],
+          "samples_ns": [
+            1054584,
+            943917,
+            927333,
+            1012292,
+            1329083,
+            997625,
+            936833
+          ],
+          "median_ns": 997625
+        },
+        {
+          "stages": 500,
+          "mode": "batch",
+          "warmups_ns": [
+            2119458,
+            2238542
+          ],
+          "samples_ns": [
+            2220625,
+            2303542,
+            2012875,
+            2013833,
+            2382083,
+            2117709,
+            2002167
+          ],
+          "median_ns": 2117709
+        },
+        {
+          "stages": 500,
+          "mode": "parallel",
+          "warmups_ns": [
+            7343000,
+            8834416
+          ],
+          "samples_ns": [
+            8146584,
+            8873458,
+            21542917,
+            10312209,
+            9849583,
+            9423584,
+            9834000
+          ],
+          "median_ns": 9834000
+        },
+        {
+          "stages": 1000,
+          "mode": "batch",
+          "warmups_ns": [
+            5185458,
+            4333916
+          ],
+          "samples_ns": [
+            4865125,
+            4091042,
+            4673000,
+            4284917,
+            12797584,
+            4310417,
+            4343750
+          ],
+          "median_ns": 4343750
+        },
+        {
+          "stages": 1000,
+          "mode": "parallel",
+          "warmups_ns": [
+            23035334,
+            27406208
+          ],
+          "samples_ns": [
+            33820708,
+            44497500,
+            26414167,
+            32922292,
+            26736083,
+            26460084,
+            51281292
+          ],
+          "median_ns": 32922292
+        }
+      ],
+      "boundary": "Fresh planner each call over an unchanged valid unique-name chain; includes binding analysis and full returned plan construction, excludes fixture setup and checks. Does not time graph computation or certify scheduler/native execution. Existing transitive group dependency representation is retained; no global complexity/memory or production guarantee."
+    },
+    "before-reverse": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "ef3debd51aa7e62142bbb4953ae8c54cef0cee8fb4ff702efa89c2c9d665cc56",
+      "cases": [
+        {
+          "stages": 100,
+          "mode": "batch",
+          "warmups_ns": [
+            464500,
+            373042
+          ],
+          "samples_ns": [
+            334666,
+            341334,
+            358375,
+            341541,
+            344209,
+            407416,
+            444000
+          ],
+          "median_ns": 344209
+        },
+        {
+          "stages": 100,
+          "mode": "parallel",
+          "warmups_ns": [
+            1683875,
+            914458
+          ],
+          "samples_ns": [
+            895916,
+            894708,
+            878583,
+            830042,
+            829833,
+            948000,
+            1040625
+          ],
+          "median_ns": 894708
+        },
+        {
+          "stages": 500,
+          "mode": "batch",
+          "warmups_ns": [
+            2000583,
+            1741166
+          ],
+          "samples_ns": [
+            1676667,
+            1825459,
+            1675583,
+            1694291,
+            1806625,
+            4221541,
+            1813917
+          ],
+          "median_ns": 1806625
+        },
+        {
+          "stages": 500,
+          "mode": "parallel",
+          "warmups_ns": [
+            7366625,
+            8548667
+          ],
+          "samples_ns": [
+            6684959,
+            7487125,
+            7305375,
+            5694459,
+            7385917,
+            7709375,
+            5896709
+          ],
+          "median_ns": 7305375
+        },
+        {
+          "stages": 1000,
+          "mode": "batch",
+          "warmups_ns": [
+            3875708,
+            3304000
+          ],
+          "samples_ns": [
+            3131750,
+            3239250,
+            3402125,
+            3447833,
+            3427750,
+            4130667,
+            3742958
+          ],
+          "median_ns": 3427750
+        },
+        {
+          "stages": 1000,
+          "mode": "parallel",
+          "warmups_ns": [
+            19803500,
+            29326292
+          ],
+          "samples_ns": [
+            21943125,
+            19388375,
+            42949042,
+            25226042,
+            20937667,
+            25332708,
+            20317709
+          ],
+          "median_ns": 21943125
+        }
+      ],
+      "boundary": "Fresh planner each call over an unchanged valid unique-name chain; includes binding analysis and full returned plan construction, excludes fixture setup and checks. Does not time graph computation or certify scheduler/native execution. Existing transitive group dependency representation is retained; no global complexity/memory or production guarantee."
+    }
+  },
+  "boundary": "Matched valid unique-name chains, fresh planner per call, opposite orders after local tests/builds ended; otherwise unisolated host. Two warmups/seven measured calls per case. Full returned plan construction included, graph fixture/checks excluded. No native graph execution, allocator/RSS or production throughput claim. Old invalid rebinding cases cannot be measured as valid equivalents."
+}

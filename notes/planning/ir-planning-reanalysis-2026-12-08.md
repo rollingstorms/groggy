@@ -62,3 +62,11 @@ native parallel execution/performance certification is claimed.
 
 Master remains **221 checked / 47 open; 36 release-scope / 11 deferred**. This is
 an existing 30.1 component repair, not a new master row or parent closeout.
+
+### Binding-dependency continuation
+
+The named false-cycle/old-binding follow-up above is now repaired within its
+bounded dependency consumers at `b45d512e`; see
+[shared ordered dependencies](ir-binding-dependencies-2026-12-08.md). Broader
+control-flow, scalar/fusion inference and custom-effect work remains in existing
+parents; no general frontend completion is inferred.

@@ -1,7 +1,7 @@
 # Shared ordered IR binding dependencies — 2026-12-08
 
 Target: concrete binding dependency gap under **30.1 / AR7.7**.
-Status: implementation and focused tests pass; final artifact qualification pending.
+Status: **bounded component complete**, qualified source `b45d512e`.
 This component adds no master row and does not close the broader execution parents.
 
 ## Failures reproduced
@@ -52,3 +52,34 @@ Those retain their original parent scope. No original API is removed.
 
 Intermediate platform run 48222710326 was cancelled as superseded by this Python
 source repair. Its partial results are not credited as final qualification.
+
+## Final qualification and costs
+
+Source **b45d512e**: fresh unpacked wheel **5,197 Python / one skipped / 52
+established warnings**, **335 documentation examples**, **161 focused tests**.
+Python 3.8 grammar, scoped Black/isort and whitespace checks pass. All **505
+production files / 63 packaged Python/stub files** match the commit/artifact.
+All **442 Rust sources and six recorded build inputs** are identical to qualified
+`7040abc0`; its **1,845 native / 53 ignored / ten doctests**, strict Clippy,
+formatting and serial crash-recovery evidence remain applicable without rerunning
+unchanged native code. Two established unrelated FFI warnings remain.
+
+[Local receipt](../benchmarks/ir-bindings-local-qualification-2026-12-08.json),
+[wheel receipt](../benchmarks/ir-bindings-wheel-qualification-2026-12-08.json).
+Production fingerprint:
+`37c41c45dc502fb21fe6a84f6dbb0ac664377448ff28d9a40cf418a71cc9459b`.
+
+[Matched frontend controls](../benchmarks/ir-bindings-performance-2026-12-08.json)
+retain helper source, wheel digests, opposite orders and every sample over
+100/500/1,000-stage valid unique-name chains (168 timed calls / 48 warmups).
+Batch-plan median new/old ratios are **1.17–1.55x**; parallel-plan ratios
+**1.12–1.50x**. At 1,000 stages, batch medians are 3.32→5.13 and 3.43→4.34 ms;
+parallel medians 22.65→26.71 and 21.94→32.92 ms. Correct value/use/hazard snapshots
+add real planning work and working metadata. The existing transitive group
+representation remains unchanged; linear binding construction does not imply
+linear whole-planner memory/runtime. Native graph computation is not timed by
+these controls. No unchanged-cost or general speed claim follows.
+
+Fresh final-source platform qualification remains a release gate. The superseded
+intermediate run is not reused. No release is published. Master remains **221
+checked / 47 open; 36 release-scope / 11 deferred**; these are existing-row repairs.
