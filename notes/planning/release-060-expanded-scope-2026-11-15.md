@@ -1,5 +1,23 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Public IR reanalysis qualified — 2026-12-08
+
+Source **ae350a23** repairs repeated `ParallelAnalyzer` calls accumulating duplicate
+groups. Each call derives current levels once and leaves prior returned plans
+independent. This is planning metadata, not native parallel execution. In-place
+binding dependency false cycles remain a named existing-row follow-up requiring
+one ordered def/use authority across planner/optimizer/analysis consumers.
+
+Fresh release wheel: **5,192 Python / one skipped / 335 examples**, **505 production
+files / 63 packaged files** matched. All 442 Rust sources and build inputs equal
+`7040abc0`; its **1,845 native / 53 ignored / ten doctests**, strict Clippy, formatting
+and serial recovery remain applicable. See [component exit](ir-planning-reanalysis-2026-12-08.md). Fresh final-source
+platform qualification remains a release gate. No publication.
+
+**221 checked / 47 open; 36 release-scope / 11 deferred.** 08.3 is closed, as are
+07.3 and 07.4. Supplied register-plan convergence and repeated planning are completed
+30.1 components; wider execution parents remain open. No new master rows.
+
 ## Explicit register-plan convergence qualified — 2026-12-08
 
 Source **7040abc0** completes the named supplied-plan convergence component under
