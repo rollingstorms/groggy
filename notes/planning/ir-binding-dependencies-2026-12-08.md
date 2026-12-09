@@ -83,3 +83,14 @@ these controls. No unchanged-cost or general speed claim follows.
 Fresh final-source platform qualification remains a release gate. The superseded
 intermediate run is not reused. No release is published. Master remains **221
 checked / 47 open; 36 release-scope / 11 deferred**; these are existing-row repairs.
+
+### Platform qualification completed
+
+[Run 48224626976](https://github.com/rollingstorms/groggy/actions/runs/48224626976)
+passes all **21 required jobs / 19 wheels**, source rebuild and **505 production
+source comparisons**, targeting `557885c9` with production bytes equivalent to
+`b45d512e`. Publication was skipped. The validated
+[CI receipt](../benchmarks/ir-bindings-ci-qualification-2026-12-08.json) records
+per-wheel coverage: Linux CPython 3.12 runs the full maintained Python/docs suite;
+other wheels run ownership/application smoke checks. This does not qualify later
+Rust/FFI changes merely because they follow on the same branch.

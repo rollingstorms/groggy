@@ -1846,3 +1846,13 @@ must preserve identity through explicit renames and distinguish independent owne
 namespaces. Reserved identity aliases, frozen property names and source revision
 IDs have different roles. No automatic recorded_by, read publication, permanent
 audit pins or implicit retention policy is added.
+
+### Initial meta properties qualified — 2026-12-08
+
+`create_meta_node(attrs=...)` now publishes/stages initial content, semantic labels
+and the managed source reference together, using shared native preparation in
+memory/durable owners. Source e43cb8fb passes the complete local gates recorded in
+[the component exit](meta-creation-properties-2026-12-08.md). This advances existing
+17.1 without closing it or adding rows. Continuing identity, exact supported-version
+links, combined source-retention acceptance and their complete recovery exit remain
+in [the finite provenance inventory](provenance-exit-inventory-2026-12-08.md).

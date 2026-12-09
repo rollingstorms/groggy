@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "b45d512e5b4b86cffaf6af4e2934783022c756ca",
+  "reviewed_runtime": "e43cb8fb5e32384a370d5c310f1b6a107f3a0e2c",
   "updated": "2026-12-08",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/ir-bindings-local-qualification-2026-12-08.json",
+  "local_receipt": "notes/benchmarks/meta-attrs-local-qualification-2026-12-08.json",
   "features": [
     {
       "id": "graph-model",
@@ -308,31 +308,40 @@
       "status": "partial",
       "rust": {
         "support": "available",
-        "surface": "Retained group references, meta nodes and collapse/expand",
+        "surface": "Retained group references, meta nodes with atomic initial properties, collapse/expand",
         "sources": [
           "src/storage/retained_group.rs",
-          "src/subgraphs/subgraph.rs"
+          "src/subgraphs/subgraph.rs",
+          "src/api/graph/ordinary.rs",
+          "src/storage/journal.rs"
         ]
       },
       "python": {
         "support": "available",
-        "surface": "Selection collapse/extract/expand and group revision APIs",
+        "surface": "Selection collapse/extract/expand, group revisions and create_meta_node(attrs=...)",
         "sources": [
-          "python-groggy/src/ffi/subgraphs/subgraph.rs"
+          "python-groggy/src/ffi/subgraphs/subgraph.rs",
+          "python-groggy/src/ffi/api/graph.rs",
+          "python-groggy/src/ffi/api/durable.rs"
         ]
       },
-      "persistence": "Qualified group revisions pin immutable sources; ordinary node properties can retain raw content.",
-      "limits": "First-class source/episode/fact, repeated-evidence and correction/withdrawal contracts are not complete. Existing meta composition is not a completed domain-ingestion layer.",
+      "persistence": "Qualified group revisions pin immutable sources. Initial meta identity/reference/content share one accepted durable batch; retention remains separate.",
+      "limits": "Stable continuing fact identity plus its pinned supported version is accepted; first-class typed links, combined source-retention/episode creation, repeated-evidence reads and correction/withdrawal are not complete. Content-addressed group equality is not owner identity.",
       "evidence": {
         "contracts": [
           "docs/api/meta-composition.md",
-          "docs/api/retained-subgraphs.md"
+          "docs/api/retained-subgraphs.md",
+          "notes/planning/meta-creation-properties-2026-12-08.md",
+          "notes/planning/provenance-exit-inventory-2026-12-08.md"
         ],
         "native_tests": [
-          "src/api/graph/storage_boundary_tests/retained_subgraphs.rs"
+          "src/api/graph/storage_boundary_tests/retained_subgraphs.rs",
+          "tests/meta_creation_attributes.rs"
         ],
         "python_tests": [
-          "tests/test_retained_subgraphs.py"
+          "tests/test_retained_subgraphs.py",
+          "tests/test_meta_creation_attributes.py",
+          "tests/test_provenance_foundations.py"
         ]
       },
       "python_exports": [

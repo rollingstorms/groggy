@@ -1,7 +1,7 @@
 # Initial meta-node properties — 17.1 component
 
-Status: implementation and focused native checks pass; complete artifact gates
-pending. Parent 17.1 and correction/withdrawal 17.2 remain open.
+Status: **bounded component complete**, qualified source `e43cb8fb`. Parent
+17.1 and correction/withdrawal 17.2 remain open.
 
 ## Concrete gap and implementation
 
@@ -54,3 +54,46 @@ are added. No performance improvement or general provenance completion is claime
 
 See [the finite provenance exit](provenance-exit-inventory-2026-12-08.md) and
 [public creation contract](../../docs/api/meta-composition.md#initial-meta-node-properties).
+
+## Source-pinned qualification
+
+Fresh source **e43cb8fb** passes **1,848 Rust tests** (including ten doctests),
+**53 ignored**, strict all-target Clippy, root formatting and a separate serial
+checkpoint process-kill recovery test. Fresh in-tree release extension and unpacked
+wheel pass **56 focused Python / 5,212 maintained Python / one skipped / 52
+established warnings**, **336 documentation examples**, Python 3.8 syntax and
+scoped Black/isort. All **505 production files / 63 packaged Python/stub files**
+match the commit/artifact. Two established unrelated FFI warnings remain.
+
+[Local receipt](../benchmarks/meta-attrs-local-qualification-2026-12-08.json),
+[wheel receipt](../benchmarks/meta-attrs-wheel-qualification-2026-12-08.json).
+Production fingerprint:
+`464a06db85780bf2e1ddd36d0c83049985fea156a1b5879142acb7f7feedc607`.
+
+[Final-source platform run](https://github.com/rollingstorms/groggy/actions/runs/48227015514)
+was dispatched for `e43cb8fb`; completion/receipt remains a separate gate. Earlier
+[run 48224626976](https://github.com/rollingstorms/groggy/actions/runs/48224626976)
+qualifies b45d512e-equivalent code with 21 required jobs / 19 wheels and publication
+skipped, not this later Rust/FFI change. No release has been published.
+
+Inventory remains **221 checked / 47 open; 36 release-scope / 11 deferred**.
+This is a concrete initial-content component within 17.1, not an extra master row.
+
+## Existing benchmark reused
+
+`cargo bench --bench meta_creation` passes on e43cb8fb, using the existing
+1k/10k/100k-member fixtures and five meta creations per owner mode. Setup and
+correctness checks are excluded from creation timing; separate global-selection
+checks still scan active nodes. These are current-source short observations, not
+a matched speedup, allocation/RSS, FFI or production-latency guarantee.
+
+| Source members | Mode | Median creation ms |
+| ---: | --- | ---: |
+| 1,000 | manual | 0.0090 |
+| 1,000 | publishing | 0.0337 |
+| 10,000 | manual | 0.0175 |
+| 10,000 | publishing | 0.0380 |
+| 100,000 | manual | 0.0296 |
+| 100,000 | publishing | 0.0437 |
+
+[Recorded samples](../benchmarks/meta-attrs-creation-current-2026-12-08.json).

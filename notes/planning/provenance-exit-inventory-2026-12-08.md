@@ -74,3 +74,29 @@ writes determine validity; later accepted writes win equal-time key conflicts.
 Global identity follows the existing owner contract. Indexes remain transient and
 rebuild explicitly. No mandatory retention grace period, backup or extra permanent
 audit pins are introduced. Multi-client service remains deferred beyond 0.6.0.
+
+## Identity probe and next implementation boundary
+
+At source `e43cb8fb`, two independent Graph owners each upserting the same
+`external_id="same-name", value=7` produce the same retained `kind="evidence"`
+revision ID (`251235529421162142`). This is consistent with the existing
+content-addressed group contract: equal frozen payloads may share storage. It
+**does not establish that the independently allocated facts are one identity**.
+The distinct-value/parallel/rename fixtures in `tests/test_provenance_foundations.py`
+qualify existing foundations; they are not proof of a continuing-identity API.
+
+The next implementation must give continuing fact identity an explicit persisted
+source namespace, plus entity domain and allocation identity, independently of
+its supporting revision. Display/external-name edits must not change that key;
+reopening, backup and retained historical reads must preserve it. Physical writer
+provenance remains separate: a portable identity must not grant write authority.
+An old source lacking an identity proof cannot acquire one by guessing from
+numeric IDs, an external name or equal retained content. Exact typed evidence
+must preserve both its identity key and its source-version pin.
+
+This is a concrete implementation requirement inside 17.1, not a new master row or
+an unanswered repetition of the owner's link decision. A namespace/format change
+needs a compatibility/recovery inventory before implementation. Full-state
+restoration versus newly materialized graphs, legacy-source qualification,
+parallel edge instances, endpoint revisions and explicit reclamation belong in
+that finite identity inventory. Keep existing content sharing where safe.

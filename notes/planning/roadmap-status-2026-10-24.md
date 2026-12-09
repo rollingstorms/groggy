@@ -1,25 +1,26 @@
 # Groggy roadmap status — 2026-10-24
 
-## Combined priority work qualified — 2026-12-08
+## Priority slice qualified — 2026-12-08
 
-**08.3 is closed** within the accepted schema contract. Existing execution rows
-now also include supplied register-plan convergence, repeatable planning and one
-ordered binding dependency authority across IR consumers. In-place updates retain
-initializers and preceding-value reads; scheduling preserves overwrite hazards;
-DCE retains coherent indexes. See [latest component exit](ir-binding-dependencies-2026-12-08.md).
+**08.3 schema evolution is closed** within the accepted global durable policy.
+Existing execution rows now include supplied register-plan convergence, repeatable
+planning and shared ordered IR binding dependencies. **17.1 remains open**, with
+atomic initial meta-node content/labels now complete as one native batch. The
+owner accepted stable fact identity plus an exact supported-version pin; a group
+content hash alone does not supply continuing identity. See [latest component](meta-creation-properties-2026-12-08.md).
 
-Source **b45d512e** passes **5,197 packaged Python / one skipped / 335 examples**;
-**505 production files / 63 packaged files** match. All 442 Rust sources and build
-inputs equal **7040abc0**, whose **1,845 native / 53 ignored / ten doctests**, strict
-Clippy, formatting and serial crash recovery remain applicable. Frontend controls
-record higher planning cost explicitly; no unchanged-cost claim. Intermediate
-platform run 48222710326 was cancelled as superseded, not credited. Fresh combined
-source platform qualification remains a release gate. No publication.
+Source **e43cb8fb**: **1,848 Rust tests** including ten doctests / **53 ignored**,
+strict Clippy, formatting, serial crash recovery; fresh unpacked wheel **5,212
+Python / one skipped / 336 examples**; **505 production / 63 packaged-file** matches.
+Earlier b45d512e-equivalent run 48224626976 passes 21 required jobs / 19 wheels;
+new Rust/FFI source has its own [run 48227015514](https://github.com/rollingstorms/groggy/actions/runs/48227015514),
+whose completion/receipt is a separate gate. No publication.
 
-**221 checked / 47 open; 36 release-scope / 11 deferred.** 07.3 and 07.4 remain
-closed. Wider execution/control-flow/scalar/custom/streaming/cache contracts stay
-open. Next major-row target: **17.1 first-class provenance**, with a finite existing
-meta-node/source API inventory before implementation. No new master row is added.
+**221 checked / 47 open; 36 release-scope / 11 deferred.** No new rows. The next
+17.1 deliverable is a persisted source-qualified stable fact identity linked to an
+exact retained version, with explicit compatibility/recovery evidence. Combined
+source-retention/episode acceptance and correction/withdrawal remain visible.
+Broader execution, numerical, lifecycle and scale obligations retain their rows.
 
 ## Explicit register-plan convergence qualified — 2026-12-08
 
