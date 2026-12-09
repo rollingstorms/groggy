@@ -1,0 +1,100 @@
+# Benchmarks
+
+This is the home for Groggy's maintained performance tools, run commands and
+recorded results. Python comparisons and native Rust workloads have different
+measurement boundaries; each result should be read with its fixture and metadata.
+
+## Algorithm comparisons
+
+[algorithm_comparison.py](algorithm_comparison.py) compares Groggy, NetworkX,
+igraph and NetworKit on identical seeded, undirected, unweighted simple graphs.
+Each fixture has exactly two connected components. PageRank and connected-
+components results are checked against NetworkX before timing. Betweenness is
+available explicitly for graphs of at most 300 nodes. LPA is checked for valid
+partitions and reports modularity; its different update/stopping rules mean those
+times are not an equivalent-algorithm ranking.
+
+From the repository root, using the Python environment with the release extension:
+
+```sh
+maturin develop --release --manifest-path python-groggy/Cargo.toml
+python benches/algorithm_comparison.py \
+  --sizes 1000:2000,10000:20000 --repeats 5 --warmups 1 \
+  --output /tmp/groggy-algorithms.json
+```
+
+NetworkX is required for reference validation; igraph and NetworKit are optional
+and skipped when unavailable. No dependencies are installed by the script. Use
+`--libraries groggy networkx` for a smaller comparison. To include betweenness,
+select a small fixture, for example `--sizes 100:200 --algorithms betweenness`.
+Output is written only with `--output`; overwriting requires explicit `--force`.
+The script can be invoked by absolute path from another directory as well.
+
+### Recorded baseline: October 27, 2026
+
+[Full JSON report](results/algorithm-comparison-2026-10-27.json): Groggy **0.5.2**,
+NetworkX **3.2.1**, igraph **0.11.9**, NetworKit **11.0.1**; macOS arm64,
+Python **3.9.6**, seed **42**, one warmup and five measured samples. The table
+shows median **milliseconds**, including the public algorithm call and result
+materialization. Graph construction is excluded. These are historical baseline
+measurements, not a benchmark of current 0.6.0 or a general performance guarantee.
+
+| Nodes / edges | Algorithm | Groggy | NetworkX | igraph | NetworKit |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1,000 / 2,000 | PageRank | 0.842 | 4.206 | 0.801 | 4.888 |
+| 1,000 / 2,000 | Connected components | 0.521 | 0.363 | 0.270 | 0.261 |
+| 10,000 / 20,000 | PageRank | 9.899 | 29.801 | 9.158 | 7.549 |
+| 10,000 / 20,000 | Connected components | 5.087 | 5.376 | 2.802 | 2.671 |
+
+At 10,000 nodes / 20,000 edges, recorded Groggy PageRank was about **3.0× faster
+than NetworkX**; connected-components times were similar. igraph and NetworKit
+were faster than Groggy on both larger-fixture operations. On the 1,000-node
+fixture, Groggy connected components was slower than all three comparison
+libraries. These differences include API/materialization overhead, not just core
+kernels. LPA timings and partition-quality diagnostics remain in the full JSON;
+they are deliberately excluded from this equivalent-result table.
+
+The report retains raw samples, validation errors, versions, graph/script hashes
+and the recorded Git revision. CPU model, explicit thread controls and peak
+memory were not recorded. No memory conclusion can be drawn from this suite.
+A fresh comparison requires installing the desired reference libraries alongside
+the current Groggy release build; the existing records have not been relabeled
+as current measurements.
+
+## Native workloads
+
+These existing registered Cargo targets run release builds using Groggy's native
+APIs. They do not require another graph library.
+
+| Workload | Command | What it measures / result context |
+| --- | --- | --- |
+| Dense/sparse/vector numerical corpus | `GROGGY_NUMERICAL_PROFILE=/tmp/groggy-numerical.json cargo bench --bench numerical_completion` | Operation timing and requested Rust allocations. [Recorded 55-case analysis](../notes/planning/priority-numerical-2026-11-14.md). |
+| Graph application workflow | `cargo bench --bench core_workflow_scale -- 10000` | Bulk ingest, indexed/scanned pages, neighborhoods, temporal reads and archive recovery. [Recorded 1k/100k/1m fixtures](../notes/planning/core-workflow-scale-2026-10-28.md). |
+| Workflow allocations | `cargo bench --bench core_workflow_allocations -- 10000` | Per-phase requested allocations/peaks for the same workflow; these are not process RSS. |
+| Retained archive costs | `cargo bench --bench graph_archive` | Explicit save/restore costs for 1k/10k/100k-node fixtures; separate from ordinary mutation throughput. |
+
+Additional focused `.rs` and `.py` controls live beside these targets. Not every
+historical file is a registered Cargo target; use `Cargo.toml` for the registered
+set. Performance analyses and release qualification receipts remain under
+[notes/benchmarks](../notes/benchmarks/) and [notes/planning](../notes/planning/).
+Tests, examples, build times and CI pass counts are qualification evidence rather
+than algorithm throughput results. Running the complete Cargo benchmark set can
+be expensive; choose the workload being investigated.
+
+## Historical records
+
+- [October 21/22 record](results/algorithm-comparison-2026-10-21_215426.json),
+  [October 26 record](results/algorithm-comparison-2026-10-26.json), and
+  [October 27 record](results/algorithm-comparison-2026-10-27.json). File names and
+  original payloads are retained; the first file's UTC creation time is October 22.
+- March 6 legacy report: [Markdown](results/legacy/algorithm-comparison-2026-03-06.md)
+  and [CSV](results/legacy/algorithm-comparison-2026-03-06.csv). Its older harness,
+  graph fixtures and settings differ. Its memory fields do not establish peak
+  memory and should not be compared with allocation-counter reports.
+- [Legacy graph-library harness](../notes/development/benchmark_graph_libraries.py)
+  remains historical development material, with machine-specific paths and RSS
+  sampling that require review before reuse.
+
+The previous `notes/development/benchmark_algorithms_comparison.py` CLI forwards
+to the maintained top-level script. New comparisons and links should use
+`benches/algorithm_comparison.py`.

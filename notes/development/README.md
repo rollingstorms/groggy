@@ -33,8 +33,17 @@ Long-term vision for algorithm expansion, phase-by-phase breakdown, and architec
 
 ### Benchmarks & Validation
 
-**[benchmark_algorithms_comparison.py](benchmark_algorithms_comparison.py)** – Performance comparison suite  
-Benchmarks Groggy against NetworkX, igraph, and NetworKit on standard algorithms. Run after any optimization work.
+The maintained comparison suite, recorded results, methodology and native benchmark
+commands are now in the top-level **[benches/](../../benches/README.md)** directory.
+
+```bash
+python benches/algorithm_comparison.py --sizes 1000:2000,10000:20000 --repeats 5 --output /tmp/groggy-algorithms.json
+```
+
+The old `notes/development/benchmark_algorithms_comparison.py` command forwards to
+the maintained script. The [benchmark index](../../benches/README.md) distinguishes
+the dated October baseline from the legacy March reports and explains timing,
+validation and memory-measurement boundaries.
 
 ---
 
@@ -68,19 +77,12 @@ Benchmarks Groggy against NetworkX, igraph, and NetworKit on standard algorithms
 
 ---
 
-## 📊 Current Performance (v0.6)
+## 📊 Recorded Performance
 
-**Optimized Algorithms** (following STYLE_ALGO):
-- Connected Components: 30ms @ 200K nodes
-- PageRank: 45ms @ 200K nodes
-- LPA: 250ms @ 200K nodes
-- Louvain: 180ms @ 200K nodes
-- Betweenness: 800ms @ 200K nodes
-
-**In Progress** (need refactoring):
-- Closeness, Dijkstra, BFS/DFS, A*, Leiden, Infomap, Girvan-Newman
-
-See **ALGORITHM_REFACTORING_SUMMARY.md** for full details.
+See the top-level [benchmark results and methodology](../../benches/README.md).
+Results are tied to their recorded versions, graph fixtures and timing boundaries;
+they are not current-release performance budgets. Current implementation coverage
+is tracked separately in the [capability matrix](../../docs/api/capability-matrix.md).
 
 ---
 

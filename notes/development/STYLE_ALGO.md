@@ -347,7 +347,7 @@ After implementing:
 
 1. **Unit Tests**: Edge cases (empty graph, single node, disconnected)
 2. **Integration Tests**: Realistic scenarios on small graphs
-3. **Benchmark**: Run `benchmark_algorithms_comparison.py` @ 200K nodes
+3. **Benchmark**: Run `python benches/algorithm_comparison.py --sizes 200000:600000` from the repository root; see [benchmark methodology](../../benches/README.md)
 4. **Profiling**: Check report with `GROGGY_PROFILE_{ALGO}=1`
 5. **Determinism**: Multiple runs produce identical results
 6. **Performance**: Meets or beats budget (see table above)

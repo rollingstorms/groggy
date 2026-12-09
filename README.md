@@ -15,7 +15,8 @@ writes, temporal queries, and native graph and numerical algorithms.
 [Walkthrough & examples](docs/reviews/groggy-language-atlas.ipynb) ·
 [API reference](docs/api/index.md) ·
 [Documentation](https://rollingstorms.github.io/groggy/) ·
-[Release notes](RELEASE_NOTES_0.6.0.md)
+[Release notes](RELEASE_NOTES_0.6.0.md) ·
+[Benchmarks](benches/README.md)
 
 ## Quickstart
 
@@ -96,6 +97,15 @@ APIs in the [capability matrix](docs/api/capability-matrix.md).
 
 For a small application that connects writes, immutable reads, analysis, history,
 and reopening storage, see the [end-to-end workflow](docs/api/core-release-workflow.md).
+
+## Benchmarks
+
+The [benchmark suite and recorded results](benches/README.md) cover algorithm
+comparisons, numerical kernels, allocations, and storage workflows. In the saved
+October 27 baseline (Groggy 0.5.2), a 10,000-node / 20,000-edge graph took **9.90 ms
+for PageRank** and **5.09 ms for connected components**, including result
+materialization. See the benchmark page for all libraries, validation and rerun
+commands; these are historical measurements, not 0.6.0 performance guarantees.
 
 ## Contributing
 
