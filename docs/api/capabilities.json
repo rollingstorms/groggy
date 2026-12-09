@@ -172,7 +172,7 @@
       "checklist_prefixes": [
         "07"
       ],
-      "status": "partial",
+      "status": "bounded",
       "rust": {
         "support": "available",
         "surface": "AttrValue, native typed scalar/vector/structured values",
@@ -189,7 +189,7 @@
         ]
       },
       "persistence": "Versioned codecs retain supported widths, floating bits, null and structured spellings; pooled-reference portability has additional rules.",
-      "limits": "f64 ordinary defaults retain explicit f32 values. Current 23-variant replacement/null/absence/history/storage semantics close 07.4, including exact floating upsert identity and shared compact/compressed preflight. Storage codecs may normalize physical representations. Ordinary large-value writes append; per-column deduplication is explicit. Additional numeric-width policy and the broader property-type exit remain 07.3; raw unchecked storage is not a checked Graph mutation contract. Existing f32-to-integer conversions now share checked signed bounds rather than saturating. Detached typed group revisions preserve source-owner independence and foreign ID scopes across retained archives and journal group records.",
+      "limits": "f64 ordinary defaults retain explicit f32 values. Current 23-variant replacement/null/absence/history/storage semantics close 07.4, including exact floating upsert identity and shared compact/compressed preflight. Storage codecs may normalize physical representations. Ordinary large-value writes append; per-column deduplication is explicit. 07.3 closes within owner-approved existing numeric widths; additional unsigned/other widths are explicitly deferred beyond 0.6.0; raw unchecked storage is not a checked Graph mutation contract. Existing f32-to-integer conversions now share checked signed bounds rather than saturating. Detached typed group revisions preserve source-owner independence and foreign ID scopes across retained archives and journal group records.",
       "evidence": {
         "contracts": [
           "docs/api/property-values.md",

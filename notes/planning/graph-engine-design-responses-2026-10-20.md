@@ -1358,3 +1358,13 @@ Explicit compatible policy/data/policy stages and readable historical states
 remain the contract; an incompatible working branch switch requires explicitly
 installing a compatible policy. This resolves the ownership question without
 closing the remaining 08.3 enforcement review or adding a checklist row.
+
+## Release scope clarifications — 2026-12-08
+
+The owner defers additional unsigned/other numeric property widths, multi-client
+service work and broader broadcasting beyond 0.6.0. Keep existing embedded writer
+safety, current property types and verified numerical shape behavior. Optional
+graph-scoped durable request IDs are approved but not yet implemented. Reuse the
+existing algorithm comparison harnesses before adding benchmark infrastructure;
+their timing/RSS measurement boundaries remain explicit. Full mapping, remaining
+work and release accounting: [scope decisions](release-scope-decisions-2026-12-08.md).

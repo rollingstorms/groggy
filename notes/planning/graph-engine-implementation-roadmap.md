@@ -16,11 +16,13 @@ The stages describe related work, with Graphiti-specific integration and retriev
 
 The owner requested progress through major milestones. Follow the
 [active milestone closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08):
-**07.4 value-change semantics complete → 07.3 property types → 08.3 schema evolution**.
+**07.4 value-change semantics and 07.3 property types complete → 08.3 schema evolution**.
 Each target has explicit deliverables and exit evidence; unrelated improvements
 are recorded against their existing rows without expanding the active task.
-The current inventory is **219 checked / 49 open**, including **40 release-scope
-rows and nine deferred**. The full intended scope remains. Planning alone does
+The current inventory is **220 checked / 48 open**, including **37 release-scope
+rows and 11 deferred**. Additional widths, broader broadcasting and multi-client
+service work are explicitly deferred beyond 0.6.0, not removed from the vision.
+See [owner scope decisions](release-scope-decisions-2026-12-08.md). Planning alone does
 not close a row. Earlier checkpoints below are historical.
 
 **Schema decision and deferral (2026-12-08, A07.1 / 08.3):** Keep one installed
@@ -106,7 +108,7 @@ Preserve Groggy's established graph model and make its behavior consistent acros
 4. **Edge instance identity verified on this branch.** Parallel edges and self-loops retain distinct stable IDs across storage and recorded snapshots. Shortest path now returns the edge instance selected by its weight, and all simple paths retain parallel edge instances rather than reconstructing an arbitrary edge afterward. Rust and Python checks cover these rules. Explicit edge relationship types belong to item 8; endpoint rewiring belongs to item 13.
 5. **Mutation validation repaired on this branch.** Creation parses properties and checks reserved node fields before allocating IDs. Bulk property writes and removals reject inactive, unknown, and duplicate targets before writing. Conversion and semantic errors aggregate across decodable rows and columns, retaining original input positions. Rust/Python tests verify rejected calls preserve state and IDs. Zero-count Rust node allocation now returns an empty list without changing IDs or activating nodes; the pool also handles zero explicitly. External-ID uniqueness, schema, and automatic publication follow in items 6, 8, and 9. See the [conformance record](engine-contract-conformance.md).
 6. **Managed external identities implemented on this branch.** Rust/Python node and edge upserts preserve IDs, reject conflicts before allocation, and make identical payloads a no-op. One namespace spans entity kinds, groups and retained branches. Renames/removal retain reservations; snapshots read pinned identities. Legacy UID mappings reject ambiguity. See the [identity API](../../docs/api/external-identity.md). Durable reservations and purge remain items 10 and 15.
-7. **Complete the property model — current value-change semantics complete; property-width contract remains open.** Row 07.4 now verifies all 23 current variants through typed node/edge replacements, null/absence/unsets, exact upsert identity, recorded/effective history, retained archive, journal replay, backup and explicit compaction. Malformed compact/compressed/JSON inputs reject before mutation. F64 defaults and native UTC instant/date/duration are implemented. Row 07.3 still owns the explicit additional numeric-width decision and its portability exit. See [07.4 closeout](value-change-semantics-exit-2026-12-08.md); active JSON export remains narrower than retained graph storage.
+7. **Complete the 0.6.0 property model — current types and value-change semantics complete; additional widths deferred.** Row 07.4 now verifies all 23 current variants through typed node/edge replacements, null/absence/unsets, exact upsert identity, recorded/effective history, retained archive, journal replay, backup and explicit compaction. Malformed compact/compressed/JSON inputs reject before mutation. F64 defaults and native UTC instant/date/duration are implemented. Row 07.3 is complete within the owner-approved current numeric-width scope and qualified portability exit; additional unsigned/other widths are deferred beyond 0.6.0. See [07.4 closeout](value-change-semantics-exit-2026-12-08.md); active JSON export remains narrower than retained graph storage.
 8. **Semantic kinds and explicit schema audit implemented; enforcement open.** Multiple versioned node labels remain independent of base/meta storage identity; edges carry an optional named relationship type. Shape checks run before checked creation, bulk updates, upserts and mixed batches. Optional schema auditing reports required/nullable/type violations for every matching label/type without mutating state. See [kinds/schema API](../../docs/api/kinds-schema.md). Item 9 adds schema-controlled batch publication; graph-wide enforcement still needs a compatible checked direct-write path; schema policy versioning and ontology migration remain open.
 
 ## Stage 2 — Durable writes and graph history

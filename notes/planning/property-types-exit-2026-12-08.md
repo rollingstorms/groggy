@@ -1,6 +1,8 @@
 # 07.3 — Property types: finite remaining work
 
-Status: **open**. The additional numeric-property-width decision is pending.
+Status: **complete within the accepted 0.6.0 scope** (owner decision 2026-12-08).
+Keep i64/compact i32, f32/f64 and all current nonnumeric variants. Additional
+unsigned/other numeric widths are explicitly deferred to a future release.
 The current-type/reference inventory and f32 integer conversion repair are
 locally qualified at source `9247a7aa2a1fd62c40fee6e2d685ef5092ceb421`
 (implementation `ed6fef80`; the later commit adds ontology regression evidence). This does not add a stable
@@ -38,20 +40,17 @@ representable interior values, target widths and nonfinite rejection. Native
 boundary tests independently assert rejected overflow and exact in-range results.
 No new numeric width or conversion policy is introduced.
 
-## Remaining exit requirements
+## Exit and retained future scope
 
-1. **Complete:** source-pinned local qualification of the conversion repair; see below.
-2. Obtain the explicit owner answer about numeric property widths. The question
-   offers the implemented i64/f32/f64 contract (plus compact i32), additional u64,
-   or a broader explicitly defined set. No answer is assumed.
-3. Implement any additional approved types through their complete
-   native/Python/schema/history/storage lifecycle, if required by that answer.
-4. Update the API/type contract and close this existing row only when the chosen
-   scope and its qualification are complete. Keep any further type ambition
-   explicit rather than silently retiring it.
+The owner explicitly deferred additional unsigned/other numeric widths on
+2026-12-08. Existing i64/compact i32 and f32/f64 define the numeric contract for
+0.6.0. The current 23-variant inventory, checked conversion repair and portability
+qualification above meet this finite exit, so 07.3 is checked off. Additional
+widths remain future work and must traverse the complete native/Python/schema/
+history/storage lifecycle when introduced. No current supported type is removed.
 
-The portability portion is bounded and evidenced above; it must not trigger
-another general reader/algorithm audit. The next queued major row is 08.3.
+The next major row is 08.3; its global-policy ownership choice is answered, with
+branch-specific schemas deferred. Its enforcement review remains open.
 
 ## Qualification
 
@@ -70,6 +69,6 @@ and `notes/benchmarks/property-types-wheel-qualification-2026-12-08.json`.
 
 Fresh platform qualification is still a release gate for this changed runtime.
 Run 48171976296 targets preceding `d216b6b5`; it cannot qualify this conversion
-repair. The extra widths answer is pending, so 07.3 remains open despite completed
-current-type/reference work. Master remains **219 checked / 49 open**, including
-40 release-scope rows and nine deferred. No release is published.
+repair. The owner width answer now closes 07.3 within the accepted release scope.
+Inventory: **220 checked / 48 open**, including **37 release-scope rows and 11
+deferred** after the separately approved service deferral. No release is published.

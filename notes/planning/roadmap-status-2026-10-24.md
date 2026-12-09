@@ -1,5 +1,22 @@
 # Groggy roadmap status — 2026-10-24
 
+## Owner scope update and 07.3 closure — 2026-12-08
+
+**220 checked / 48 open / 268 stable rows; 37 open release-scope rows and 11 deferred.**
+07.3 is complete within the owner's accepted existing-type scope. Additional
+numeric widths, branch-specific schemas and broader broadcasting are future work.
+Multi-client concurrency/service rows 09.5 and 33.3 are now deferred beyond 0.6.0;
+embedded guarantees stay in scope. Optional durable request IDs are approved work,
+not an implemented feature. Reuse existing benchmark harnesses and review their
+measurement boundaries before adding infrastructure.
+
+Next major row: **08.3 schema evolution**. Global-policy ownership is resolved;
+finite enforcement checks remain. The existing source `9247a7aa` evidence is
+**1,844 native / 5,164 packaged Python / 334 examples**. Fresh platform qualification
+remains a release gate. No runtime change or release is made by this scope update.
+See [owner decisions](release-scope-decisions-2026-12-08.md) and [07.3 exit](property-types-exit-2026-12-08.md).
+Earlier counts and pending markers below are historical, superseded here.
+
 ## Existing property types qualified; contract choices pending — 2026-12-08
 
 Follow-up **`9247a7aa`** (conversion implementation `ed6fef80`) passes **1,844

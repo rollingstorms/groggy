@@ -65,3 +65,12 @@ range. Both f32 and f64 input use the same checked range rule. A finite f32 can
 exceed the i64 range; finiteness alone is not sufficient. The positive 2^31/2^63
 endpoints reject, while the negative lower endpoints remain valid. Overflow does
 not silently saturate to the nearest integer endpoint.
+
+## 0.6.0 numeric property scope
+
+The accepted numeric property types are signed i64 integers (with compact i32
+storage where applicable) and f32/f64 floating scalars and supported vectors.
+Ordinary Python floating inputs default to f64; explicit f32 remains supported.
+Additional unsigned/other numeric property widths are deferred to a future release.
+This property contract does not redefine numerical matrix dtype or broadcasting
+support. See the [property-type exit](../../notes/planning/property-types-exit-2026-12-08.md).

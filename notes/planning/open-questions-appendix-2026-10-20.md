@@ -579,7 +579,7 @@ Roadmap: 29. Timing: BEFORE NUMERICAL COMPLETION CLAIMS.
 
 Suggested: exact shapes and explicit scalars first; preserve any verified existing broadcast promises.
 
-Decision: ____________________
+Decision (2026-12-08): Confirmed: preserve verified existing shape/scalar/broadcast behavior and reject unsupported combinations explicitly. Broader automatic broadcasting is deferred beyond 0.6.0.
 
 ### A13.2 - What precision guarantees are essential: f64 computation/output support, per-operation tolerances, and explicit errors for nonconvergence or unsupported matrix domains?
 
@@ -649,13 +649,13 @@ Roadmap: 32, 33. Timing: BEFORE SCALE AND MULTIUSER CLAIMS.
 
 Suggested: start with a measured million-node tier, plus tiny and stress fixtures; set budgets from your hardware.
 
-Decision (2026-10-22): Add compute elapsed time and end-to-end wall time; label CPU time separately. Exact workload/hardware/budgets remain open.
+Decision (2026-10-22): Add compute elapsed time and end-to-end wall time; label CPU time separately. Reuse the existing algorithm time/memory comparison scripts before adding infrastructure (owner clarification 2026-12-08). Current newer harness measures timing, not memory; older RSS samples are not peak measurements. Exact application workload/hardware/budgets remain open.
 
 ### A15.2 - Which limits should the first service enforce: maximum queued writes, timeout/cancellation rules, graph access boundaries and acceptable stale-read behavior?
 
 Suggested: serialized bounded write queue, explicit timeouts, state-pinned reads and authorization in the wrapper.
 
-Decision: ____________________
+Decision (2026-12-08): Embedded-first 0.6.0; multi-client service scheduling/isolation/deployment is deferred. Specific queue/timeouts/access policies remain future service decisions. Existing embedded guards and pinned reads remain required.
 
 Notes / conditions: ____________________
 
@@ -686,7 +686,7 @@ Decision (2026-10-22): Recorded interpretation: reject duplicates by default; co
 
 Suggested: optional graph-scoped request key with payload checking and replay of the original result.
 
-Decision: ____________________
+Decision (2026-12-08): Confirmed: optional graph-scoped request IDs; identical retries return the original result and reuse with different contents rejects. Implementation, payload identity and retention/recovery details remain work under 09.4 / 10.4; this answer does not claim availability.
 
 Notes / conditions: ____________________
 

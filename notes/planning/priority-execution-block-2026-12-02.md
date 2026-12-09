@@ -1,5 +1,22 @@
 # Priority execution block — 2026-12-02
 
+## Owner scope update and 07.3 closure — 2026-12-08
+
+**220 checked / 48 open / 268 stable rows; 37 open release-scope rows and 11 deferred.**
+07.3 is complete within the owner's accepted existing-type scope. Additional
+numeric widths, branch-specific schemas and broader broadcasting are future work.
+Multi-client concurrency/service rows 09.5 and 33.3 are now deferred beyond 0.6.0;
+embedded guarantees stay in scope. Optional durable request IDs are approved work,
+not an implemented feature. Reuse existing benchmark harnesses and review their
+measurement boundaries before adding infrastructure.
+
+Next major row: **08.3 schema evolution**. Global-policy ownership is resolved;
+finite enforcement checks remain. The existing source `9247a7aa` evidence is
+**1,844 native / 5,164 packaged Python / 334 examples**. Fresh platform qualification
+remains a release gate. No runtime change or release is made by this scope update.
+See [owner decisions](release-scope-decisions-2026-12-08.md) and [07.3 exit](property-types-exit-2026-12-08.md).
+Earlier counts and pending markers below are historical, superseded here.
+
 ## Existing property types qualified; contract choices pending — 2026-12-08
 
 Follow-up **`9247a7aa`** (conversion implementation `ed6fef80`) passes **1,844
@@ -47,7 +64,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. The next target is **07.3**; 07.4 is now closed.
+1. Work on **one named existing row at a time**. The next target is **08.3**; 07.3 and 07.4 are now closed.
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -73,8 +90,8 @@ change; the expanded release scope is unchanged.
 | Order / state | Existing row | Deliverable / exit | Boundary |
 | --- | --- | --- | --- |
 | **1 — Closed** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
-| **2 — Active; width decision pending** | **07.3: property types** | Inventory the current AttrValue variants and accepted additional widths; settle any missing width contract explicitly; verify native/Python/schema/history/archive/journal portability, including pooled/meta references; repair remaining gaps and close 07.3. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
-| **3 — Queued** | **08.3: schema evolution** | Finish ontology migration and branch/global schema-policy history rules; cover the remaining supported legacy/manual enforcement entry points; demonstrate migration, rejection, recovery and backup, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
+| **2 — Closed within owner-approved 0.6.0 scope** | **07.3: property types** | Existing 23-variant lifecycle and detached reference portability are qualified. Owner accepts current numeric widths; additional unsigned/other widths are deferred beyond 0.6.0. Exit: `property-types-exit-2026-12-08.md`. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
+| **3 — Active; global policy accepted** | **08.3: schema evolution** | Global installed policy is accepted for 0.6.0; branch-specific policies are deferred. Ontology data migration/recovery/backup evidence exists. Finish the finite supported legacy/manual enforcement review, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
 
 These are closure targets, not estimated one-slice completions. If a target needs
 an owner answer, state the exact question and continue its independent work;

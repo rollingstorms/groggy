@@ -1,20 +1,22 @@
 # Groggy implementation checklist
 
-**Current inventory: 219 checked / 49 open / 268 stable rows.**
-**0.6.0 target: 40 open rows in scope; nine retrieval/integration rows deferred.**
+**Current inventory: 220 checked / 48 open / 268 stable rows.**
+**0.6.0 target: 37 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeout: **07.4 — value-change semantics**, source `d216b6b5`.
-[Exit review](value-change-semantics-exit-2026-12-08.md) accounts for all 23 current
-value variants, exact upsert replacement, malformed payload rejection and explicit
-large-value compaction. Local gates: **1,841 native / 5,163 packaged Python /
-334 examples**, Clippy, formatting and serial crash recovery. Fresh platform
-qualification remains a separate release gate. **Next major row: 07.3.**
-Current 07.3/08.3 follow-up source `9247a7aa` passes **1,844 native / 5,164 packaged
-Python / 334 examples**. Existing-type portability and conversion work is evidenced
-in [the 07.3 exit inventory](property-types-exit-2026-12-08.md); its numeric-width
-answer remains pending. The major-row count is unchanged by this follow-up.
+Latest major-row closeout: **07.3 — current property types**, qualified source
+`9247a7aa`. The owner accepts implemented numeric widths for 0.6.0 and explicitly
+defers additional unsigned/other widths. All 23 current variants and reference
+portability are accounted for in [the exit review](property-types-exit-2026-12-08.md).
+Existing gates: **1,844 native / 5,164 packaged Python / 334 examples**, strict
+Clippy, formatting and serial crash recovery. Fresh platform qualification remains
+a release gate; this documentation change does not rerun or broaden that evidence.
+07.4 remains closed. **Next major row: 08.3 schema evolution.**
+
+[Owner scope decisions](release-scope-decisions-2026-12-08.md) retain all deferrals,
+approve optional durable request IDs as unimplemented work, and prioritize reuse
+of existing benchmark scripts. Multi-client service is deferred beyond 0.6.0.
 
 Earlier completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
@@ -67,30 +69,31 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-08): 07.4 complete; 07.3 → 08.3 next.** Follow the
+**Active closure order (2026-12-08): 07.4 and 07.3 complete; 08.3 next.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
 with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
-The owner includes all remaining hierarchical groups except group 8. Provenance
-and service/concurrency remain in the expanded target. This table maps all **40**
+The owner retains the expanded core target, with multi-client service additionally
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **37**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
 | 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
-| 3 | Remaining property-type and schema-evolution contracts. | 07.3, 08.3 | Preserve f64 defaults, immutable group revisions and the recorded owner answers; verify remaining value/storage paths. |
+| 3 | Remaining schema-evolution enforcement. | 08.3 | 07.3 closes within accepted widths. Preserve global installed policy and staged migrations; branch-specific policies are deferred. |
 | 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
 | 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 32.3, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
-| 7 | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Embedded writer guards/locks are implemented; service scheduling/isolation is a separate remaining contract. |
+| Deferred | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Deferred beyond 0.6.0 by the owner on 2026-12-08; existing embedded guards remain required. |
 | 8 | Synchronize release documentation with qualified behavior. | 34.2 | Keep source/artifact/platform evidence scoped and preserve workbook answers and deferred original-vision work. |
 
-The nine deferred rows are **20.1, 20.2, 22.1, 23.1, 23.2, 24.1, 25.1, 25.2,
-32.4**. Detailed supported domains and acceptance evidence remain in the stable
+The 11 deferred rows are **09.5, 20.1, 20.2, 22.1, 23.1, 23.2, 24.1, 25.1, 25.2,
+32.4, 33.3**. Additional numeric widths, branch-specific schemas and broader
+broadcasting are explicitly deferred portions, not additional checklist rows. Detailed supported domains and acceptance evidence remain in the stable
 rows, component notes and [capability matrix](../../docs/api/capability-matrix.md).
 
 ## Owner answer update — 2026-10-22
@@ -124,7 +127,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **06.3 — Complete core identity lifecycle.** Active imports, full pooled archives/owned copies, retained history, journal recovery/backup and explicit purge preserve global identity bindings. Current and all retained historical names remain reserved; explicit purge releases only unreferenced names, including obsolete aliases of retained entities. Internal node/edge IDs remain monotonic. UUID normalization belongs to the deferred adapter. Evidence: `retained-purge-2026-10-26.md`.
 - [x] **07.1 — Logical property bridge.** Preserve existing scalar, binary, typed-vector, and structured values across Rust/Python reads, columns, table cells, and recorded snapshots; repair equality/hash/order and corrupt-value errors.
 - [x] **07.2 — Typed active export.** Versioned active export preserves inline logical types and float bits, accepts legacy reads, and rejects unsupported pooled references explicitly.
-- [ ] **07.3 — Partial: complete intended property types.** Native temporal types, f64 defaults and the current 23-variant lifecycle are verified. Direct detached immutable group revisions now have explicit owner-drop / independent-ID-scope / archive / journal / backup / compaction evidence; f32-to-integer conversion rejects range overflow through shared checked bounds. Local exit evidence: `property-types-exit-2026-12-08.md`, source 9247a7aa. **Remaining:** settle the numeric property-width contract beyond implemented i64/f32/f64 and compact i32 storage, then implement any additional approved widths through the same lifecycle. This owner question remains pending (2026-12-08); no wider type ambition is silently removed.
+- [x] **07.3 — Complete intended 0.6.0 property types.** Owner decision (2026-12-08): implemented i64/compact i32, f32/f64 and the current 23-variant property set define this release; additional unsigned/other numeric widths are deferred to a future release. Native temporal types, f64 defaults, detached immutable reference portability, checked conversions and node/edge history/archive/journal/backup/compaction are qualified at source 9247a7aa. Exit: `property-types-exit-2026-12-08.md`. Fresh platform qualification remains a separate release gate; future types are retained in `release-scope-decisions-2026-12-08.md`.
 - [x] **07.3a — Accepted: f64 floating defaults and property representation.** Change ordinary Python float/default numerical precision to f64, add lossless typed representation across scalar/vector bridges as applicable, schema, history, codecs/journal, queries and algorithms. Preserve explicitly typed existing f32 data and verify old-format reads; widening cannot recover lost bits. Workbook A06.2/A13.2 implemented; see `float64-defaults-2026-10-23.md`.
 - [x] **07.3a.1 — f64 scalar/vector representation and codec foundation.** Explicit native/Python f64 tags, identity/dtype/conversion, width-aware schema and lossless export/history/journal handling preserve old f32 data. Shared numeric inputs, captured weights/personalization and matrix conversion recognize f64. Evidence: `float64-property-foundation-2026-10-23.md`; ordinary Python default switch completed in 07.3a.3.
 - [x] **07.3a.2 — Migrate every float consumer and output.** Complete array/table predicates and arithmetic, numerical outputs, legacy graph weight/algorithm persistence paths, vector consumers, display/dtype/CSV inference and explicit width conversion without silently narrowing f64 values.
@@ -195,11 +198,11 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 
 
 
-- [ ] **09.5 — Partial: service transaction/concurrency contract.** Embedded Python writers now bind owner/branch/head across batches, upserts, checkpoints, merge preparation and explicit restore; same-head branch switching requires refresh. Native writers retain exclusive borrow and durable owners retain exclusive file locks. Coordinates pin no history and survive physical maintenance; reopened owners reject old coordinates. Evidence: `write-coordinate-guards-2026-10-27.md`. Multi-client service scheduling/isolation and episode/meta grouping remain open; embedded sessions are not a service database.
+- [ ] **09.5 — Deferred beyond 0.6.0: service transaction/concurrency contract.** Embedded Python writers now bind owner/branch/head across batches, upserts, checkpoints, merge preparation and explicit restore; same-head branch switching requires refresh. Native writers retain exclusive borrow and durable owners retain exclusive file locks. Coordinates pin no history and survive physical maintenance; reopened owners reject old coordinates. Evidence: `write-coordinate-guards-2026-10-27.md`. Multi-client service scheduling/isolation and episode/meta grouping remain open; embedded sessions are not a service database. Owner explicitly chose embedded-first release scope on 2026-12-08; retain multi-client scheduling/isolation as future work.
 - [x] **10.1 — Recoverable checked journal.** Versioned checksummed CBOR preserves supported inline checked writes, IDs/reservations, schema/configuration, branches, typed history, and original clocks; restart/corruption/truncation/subprocess tests exist.
 - [x] **10.2 — Verified full-journal backup.** Sync and verify a temporary backup, publish without overwriting, and restore through ordinary recovery. Active graph export remains a separate narrower format.
 - [x] **10.3 — Persist all retained contents.** Complete versioned binary graph archives and existing-graph journal initialization preserve raw column positions/values, inactive allocations and identity reservations, all retained history/branches/clocks/checkpoints/configuration, and legacy/frozen nested source scopes. Dirty/inconsistent input and corruption reject; continued writes, schema, reopen and backup are verified. Active JSON export remains separate. See `retained-archive-import-2026-10-26.md`; bounded recovery, physical compaction and migrations remain 10.4.
-- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15.
+- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15. Owner-approved A16.2 work (2026-12-08), not yet implemented: optional graph-scoped request IDs, identical-payload replay of the original result, conflicting reuse rejection, and atomic recovery/retention semantics; see `release-scope-decisions-2026-12-08.md`.
 - [x] **11.1 — Typed recorded property states.** Historical recorded snapshots resolve typed node/edge values and typed before/after changes instead of placeholder representations.
 - [x] **11.2 — Complete property history.** Explicit node/edge unsets span scalar/bulk/mixed checked operations, optional typed old/new deltas, schema validation, recorded/effective reconstruction and durable replay. Absence remains distinct from Null, clocks/ties remain exact, pending scalar/bulk sequences coalesce correctly, and old views/all typed representations/frozen references remain readable. Existing assignment-only hashes and older journal records remain compatible. Exit: `property-history-exit-review-2026-10-26.md`; value-byte diffs are a separate encoding concern.
 - [x] **12.1 — Recorded state switching foundations.** Preserve direction, ID allocation, retained membership/endpoints, and backing column references through branch switches/reset; reject missing referents.
@@ -325,7 +328,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [ ] **32.4 — Deferred: retrieval benchmarks.** Measure lexical/vector/hybrid relevance and latency after those features exist; no zero-latency guarantee is assumed.
 - [x] **33.1 — Supported backup/restore.** Verified synced full-journal backup and recovery exist for the documented inline checked-write storage domain.
 - [ ] **33.2 — Partial: integrity and operational visibility.** Add complete integrity scans, actionable metrics/errors, storage/version checks, and documented size/recovery/concurrent-writer limits. The fixed twelve-entry current-property reader family now rejects corrupt value indices consistently, preserving existing liveness/null/absence policies (`current-property-reads-2026-10-25.md`); broader scans/consumers remain open. Explicit retained-memory/schema check_integrity now verifies every retained state, including nonheads, with structured counts and contextual errors (`retained-integrity-2026-10-26.md`). Physical `DurableGraph.verify_storage` now shares the recovery parser, reads actual bytes without repairing tails, and checks full retained transitions/current schema (`storage-verification-2026-10-26.md`). Eligible current GraphSpace topology caches now verify captured columns, membership, neighbor rows and complete CSR incidence against authoritative active topology without rebuilding cold/stale caches; corruption, poisoned locks and detached lifetimes are covered (`current-topology-integrity-2026-10-27.md`). Secondary indexes, other cache families and wider service diagnostics retain their original scope.
-- [ ] **33.3 — Open: service deployment.** Complete the embedded-to-multi-user path, isolation/access boundaries, writer coordination, operational migration, and observability after the concurrency contract is decided.
+- [ ] **33.3 — Deferred beyond 0.6.0: service deployment.** Complete the embedded-to-multi-user path, isolation/access boundaries, writer coordination, operational migration, and observability after the concurrency contract is decided. Owner-approved deferral (2026-12-08); implemented embedded writer guarantees remain in scope.
 - [x] **34.1 — Publish the capability matrix.** Fifty feature-family records classify all 105 declared Python exports and map all 268 stable checklist rows. Each states Rust/Python scope, applicable persistence, contract/source/test evidence, limits and remaining work; bounded/native-only/partial/unsupported/deferred are distinct, and method existence never upgrades status. Reproducible validation checks references, export/checklist coverage and generated output, with optional pinned-runtime source verification. Historical documentation completion/count/default claims are scoped or corrected; broad documentation cleanup remains 34.2. See `docs/api/capability-matrix.md`, `docs/api/capabilities.json` and `capability-matrix-closeout-2026-11-18.md`.
 - [ ] **34.2 — Partial: release documentation.** Synchronize examples/API docs/roadmap with tested behavior, remove obsolete completion claims, and keep deferred original-vision work visible. Preserve the owner's workbook answers and appendix. Scoped 0.6.0 package/export qualification, archive/journal acceptance, performance baseline and migration/runbook documentation are implemented. Artifact-backed regression gates, source rebuilds and all 21 required CI jobs (19 wheel combinations) now pass; current receipts are in `priority-pass-2026-11-14.md` and `priority-pass-final-gates-2026-11-14.json`. Broader documentation coverage remains open.
 - [ ] **AR1 — Partial: one liveness authority.** Finish routing public live readers, algorithms, indexes, and views through GraphSpace while retaining GraphPool history; covered in part by 02, 18, 26, and 28.
