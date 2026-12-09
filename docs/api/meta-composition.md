@@ -122,3 +122,48 @@ rewiring is not implied. Native callers use `MetaNodePlan::execute_many` with
 `(MetaNodePlan, Subgraph)` pairs. All plans are declarative: unrestricted custom
 callbacks do not become atomic by calling this API. Streaming iterators and
 multistage topology pipelines remain separate unfinished work.
+
+## Initial meta-node properties
+
+`Graph.create_meta_node(group, attrs=..., effective_at=...)` and the same
+`DurableGraph` method accept initial user properties. Meta identity, the managed
+`contains_subgraph` reference, semantic labels and content share **one prepared
+mutation**. Durable creation validates the installed schema against the whole
+proposed state and writes one accepted batch record. Required episode fields can
+therefore be present at creation. A rejected value/schema/reference leaves node
+allocation, properties, accepted head and journal bytes unchanged.
+
+```python
+from groggy import Graph
+
+facts = Graph(directed=True)
+facts.add_nodes(2)
+fact = facts.add_edge(0, 1, confidence=0.8)
+evidence = Graph()
+revision = evidence.retain_group(facts.read_view().select_edges([fact]), kind="evidence")
+head = evidence.current_state_id
+episode = evidence.create_meta_node(
+    revision,
+    attrs={"labels": ["Episode"], "content": "Original supporting text", "raw": b"\x00\xff"},
+    effective_at=20,
+)
+assert evidence.current_state_id == head + 1
+assert evidence.read_view_at(19).node_ids == []
+assert evidence.read_view_at(20).node_attr(episode, "content") == "Original supporting text"
+assert evidence.read_view().meta_subgraph(episode).edge_attr(fact, "confidence") == 0.8
+```
+
+`attrs` is an optional dictionary. `entity_type`, `external_id` and
+`contains_subgraph` cannot be assigned through it. Other typed reference values
+must already resolve in the owner. Labels retain the normal validation and sort
+order; content uses the existing lossless property codec. Supplying no attributes
+preserves the previous API. In manual compatibility mode, an omitted effective
+time stages all these changes together; an explicit effective time follows the
+existing publishing creation path and requires a clean working state.
+
+The source group must **already be retained**: retention and meta creation remain
+separate explicit boundaries. This is not yet a first-class stable-fact evidence
+link, a combined source-retention/episode transaction, or a correction/withdrawal
+API. A group pins an exact source version; it does not establish continuing fact
+identity across independent owners or external-ID renames. Checklist 17.1/17.2
+remain open under the accepted stable-identity-plus-pinned-version contract.

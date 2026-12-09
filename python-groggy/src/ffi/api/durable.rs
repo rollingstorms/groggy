@@ -1,5 +1,7 @@
 //! Thin translation for the binary journal and its checked writer.
-use super::graph::{parse_config, parse_edge_upserts, parse_node_upserts, parse_schema};
+use super::graph::{
+    parse_config, parse_edge_upserts, parse_meta_attrs, parse_node_upserts, parse_schema,
+};
 use super::graph_batch::{parse_batch, publication_to_python, timestamp};
 use crate::ffi::temporal::PyTemporalSnapshot;
 use crate::ffi::utils::{attr_value_to_python_value, graph_error_to_py_err};
@@ -489,8 +491,14 @@ impl PyDurableGraph {
             .map_err(graph_error_to_py_err)
     }
     /// Publish a meta-node referencing a persisted frozen group.
-    #[pyo3(signature=(group, *, effective_at=None))]
-    fn create_meta_node(&mut self, group: usize, effective_at: Option<&PyAny>) -> PyResult<usize> {
+    #[pyo3(signature=(group, *, attrs=None, effective_at=None))]
+    fn create_meta_node(
+        &mut self,
+        group: usize,
+        attrs: Option<&PyDict>,
+        effective_at: Option<&PyAny>,
+    ) -> PyResult<usize> {
+        let values = parse_meta_attrs(attrs)?;
         let at = effective_at
             .map(crate::ffi::api::graph_batch::timestamp)
             .transpose()?;
@@ -500,7 +508,7 @@ impl PyDurableGraph {
             .map_err(graph_error_to_py_err)?
             .current_state_id();
         self.core_mut()?
-            .create_meta_node(group, state, at)
+            .create_meta_node_with_attrs(group, values, state, at)
             .map_err(graph_error_to_py_err)
     }
     /// Explicitly build a transient effective-time event index over this branch.

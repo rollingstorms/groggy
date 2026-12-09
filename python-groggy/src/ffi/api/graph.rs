@@ -36,6 +36,15 @@ use crate::ffi::api::graph_version::{PyBranchInfo, PyCommit, PyHistoricalView};
 use crate::ffi::api::graph_analysis::PyGraphAnalysis;
 use crate::ffi::api::graph_matrix::PyGraphMatrixHelper;
 
+/// Translate initial properties before borrowing a graph for meta creation.
+pub(crate) fn parse_meta_attrs(attrs: Option<&PyDict>) -> PyResult<HashMap<AttrName, RustAttrValue>> {
+    let (values, errors) = parse_creation_attrs(attrs, &[]);
+    if !errors.is_empty() {
+        return Err(PyValueError::new_err(errors.join("; ")));
+    }
+    Ok(values)
+}
+
 /// Decode configuration only; defaults and validation belong to the core type.
 pub(crate) fn parse_config(
     config: Option<&PyDict>,
@@ -1136,14 +1145,20 @@ impl PyGraph {
             .map_err(graph_error_to_py_err)
     }
     /// Create a meta-node referencing an explicitly retained source revision.
-    #[pyo3(signature=(group, *, effective_at=None))]
-    fn create_meta_node(&self, group: usize, effective_at: Option<&PyAny>) -> PyResult<usize> {
+    #[pyo3(signature=(group, *, attrs=None, effective_at=None))]
+    fn create_meta_node(
+        &self,
+        group: usize,
+        attrs: Option<&PyDict>,
+        effective_at: Option<&PyAny>,
+    ) -> PyResult<usize> {
+        let values = parse_meta_attrs(attrs)?;
         let at = effective_at
             .map(crate::ffi::api::graph_batch::timestamp)
             .transpose()?;
         self.inner
             .borrow_mut()
-            .create_meta_node_at(group, at)
+            .create_meta_node_with_attrs(group, values, at)
             .map_err(graph_error_to_py_err)
     }
     /// Pin legacy membership using an explicitly chosen retained source state.

@@ -869,19 +869,25 @@ impl DurableGraph {
         expected_state: StateId,
         effective_at: Option<i64>,
     ) -> GraphResult<crate::NodeId> {
+        self.create_meta_node_with_attrs(group, Default::default(), expected_state, effective_at)
+    }
+
+    /// Publish a meta-node and initial properties as one durable batch. Group
+    /// retention remains explicit and must have completed before this call.
+    pub fn create_meta_node_with_attrs(
+        &mut self,
+        group: crate::types::SubgraphId,
+        attrs: std::collections::HashMap<crate::AttrName, crate::AttrValue>,
+        expected_state: StateId,
+        effective_at: Option<i64>,
+    ) -> GraphResult<crate::NodeId> {
         self.ready()?;
         if !self.graph.pool().retained_groups().contains_key(&group) {
             return Err(invalid("Meta-node requires a persisted frozen group"));
         }
-        let batch = GraphBatch {
-            add_nodes: 1,
-            effective_at,
-            node_attrs: std::collections::HashMap::from([(
-                "contains_subgraph".into(),
-                vec![(BatchNodeRef::Added(0), crate::AttrValue::SubgraphRef(group))],
-            )]),
-            ..Default::default()
-        };
+        let batch = self
+            .graph
+            .prepare_meta_node_creation(group, attrs, effective_at)?;
         let mut stored = StoredBatch::encode(&batch)?;
         stored.meta_nodes = vec![0];
         let first = self.graph.pool().statistics().node_count;

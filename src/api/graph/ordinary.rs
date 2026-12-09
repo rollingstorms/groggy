@@ -315,19 +315,19 @@ impl Graph {
         subgraph_id: SubgraphId,
         effective_at: Option<i64>,
     ) -> GraphResult<NodeId> {
-        self.pool.borrow().validate_stored_subgraph(subgraph_id)?;
-        let mut batch = GraphBatch {
-            add_nodes: 1,
-            effective_at,
-            ..Default::default()
-        };
-        batch.node_attrs.insert(
-            "contains_subgraph".into(),
-            vec![(
-                crate::BatchNodeRef::Added(0),
-                AttrValue::SubgraphRef(subgraph_id),
-            )],
-        );
+        self.create_meta_node_with_attrs(subgraph_id, HashMap::new(), effective_at)
+    }
+
+    /// Create a meta-node and its initial user properties in one checked batch.
+    /// The retained source must already exist; system identity/reference fields
+    /// cannot be supplied as user properties. Manual/time rules match creation.
+    pub fn create_meta_node_with_attrs(
+        &mut self,
+        subgraph_id: SubgraphId,
+        attrs: HashMap<AttrName, AttrValue>,
+        effective_at: Option<i64>,
+    ) -> GraphResult<NodeId> {
+        let batch = self.prepare_meta_node_creation(subgraph_id, attrs, effective_at)?;
         let counts = self.pool.borrow().statistics();
         let node = counts.node_count;
         let kind = vec![(node, AttrValue::Text("meta".into()))];
@@ -349,5 +349,48 @@ impl Graph {
             self.execute_prepared_mutation(prepared)?;
         }
         Ok(node)
+    }
+
+    /// Shared user-property and source validation for memory/durable meta creation.
+    pub(crate) fn prepare_meta_node_creation(
+        &self,
+        subgraph_id: SubgraphId,
+        attrs: HashMap<AttrName, AttrValue>,
+        effective_at: Option<i64>,
+    ) -> GraphResult<GraphBatch> {
+        self.validate_new_node_attrs(std::slice::from_ref(&attrs))?;
+        if attrs.contains_key("contains_subgraph") {
+            return Err(GraphError::InvalidInput(
+                "contains_subgraph is managed by meta-node creation".into(),
+            ));
+        }
+        let pool = self.pool.borrow();
+        pool.validate_stored_subgraph(subgraph_id)?;
+        for value in attrs.values() {
+            if let AttrValue::SubgraphRef(id) = value {
+                pool.validate_stored_subgraph(*id)?;
+            }
+        }
+        drop(pool);
+        let mut batch = GraphBatch {
+            add_nodes: 1,
+            effective_at,
+            ..Default::default()
+        };
+        for (name, value) in attrs {
+            batch
+                .node_attrs
+                .entry(name)
+                .or_default()
+                .push((crate::BatchNodeRef::Added(0), value));
+        }
+        batch.node_attrs.insert(
+            "contains_subgraph".into(),
+            vec![(
+                crate::BatchNodeRef::Added(0),
+                AttrValue::SubgraphRef(subgraph_id),
+            )],
+        );
+        Ok(batch)
     }
 }

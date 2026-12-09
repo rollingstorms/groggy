@@ -3448,8 +3448,8 @@ class DurableGraph:
         """Retain a frozen source revision; changed source state produces a new ID."""
         ...
 
-    def create_meta_node(self, group: int, *, effective_at: Optional[int] = None) -> int:
-        """Create a node referencing an explicitly retained group revision."""
+    def create_meta_node(self, group: int, *, attrs: Optional[Dict[str, Any]] = None, effective_at: Optional[int] = None) -> int:
+        """Create a meta-node and initial attributes in one batch from a retained revision."""
         ...
 
     def read_view_at(self, effective_at: int, *, recorded_by: Optional[int] = None, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> GraphView:
@@ -5517,8 +5517,8 @@ class Graph:
         """Retain a frozen source revision; changed source state produces a new ID."""
         ...
 
-    def create_meta_node(self, group: int, *, effective_at: Optional[int] = None) -> int:
-        """Create a node referencing an explicitly retained group revision."""
+    def create_meta_node(self, group: int, *, attrs: Optional[Dict[str, Any]] = None, effective_at: Optional[int] = None) -> int:
+        """Create a meta-node and initial attributes in one batch from a retained revision."""
         ...
 
     def read_view_at(self, effective_at: int, *, recorded_by: Optional[int] = None, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> GraphView:
