@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ['docs/api/atomic-evidence.md',
+DOCS = ['docs/api/evidence-lifecycle.md',
+        'docs/api/atomic-evidence.md',
         'docs/api/source-identity.md',
         'docs/api/checked-visualization-readers.md',
         'docs/api/checked-graph-export.md',
