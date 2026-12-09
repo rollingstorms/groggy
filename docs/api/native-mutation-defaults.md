@@ -126,3 +126,21 @@ insertion does not dispatch another public mutation or repeat endpoint filtering
 Parallel edges, self edges, input order, IDs and change tracking are unchanged.
 This removes a repeated validation pass; it is not a general mutation-latency or
 allocation guarantee.
+
+## Native active-import defaults
+
+`Graph::load_from_path(path)` now matches ordinary constructors and Python's
+default loader: validate the complete active export, then accept its nonempty
+contents as one clean published import with new acceptance clocks. Typed v2 and
+legacy sparse IDs retain their existing values, identity aliases and direction;
+active export still does not recover retained history or inactive reservations.
+Empty exports return a clean publishing graph at state zero. The next ordinary
+mutation publishes normally. `load_publishing_from_path` remains an alias.
+
+Native callers requiring deferred assembly must use the explicit
+`Graph::load_manual_from_path(path)`. It preserves the former manual/pending
+import behavior. Python `Graph.load_from_path(path, manual=True)` maps to that
+method and remains compatible. Failed input rejects without modifying the source
+file. `load_archive` and durable reopen preserve their retained-storage policies
+and clocks; they are not active-import entry points. This finishes a concrete
+native/Python default-policy mismatch under 09.4, not the wider migration exit.

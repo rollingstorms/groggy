@@ -306,8 +306,14 @@ impl Graph {
         self.self_reference.as_ref().and_then(|weak| weak.upgrade())
     }
 
-    /// Load an active graph export, accepting typed v2 and legacy JSON.
+    /// Load active typed v2 or legacy JSON as one clean published import.
+    /// This assigns new acceptance clocks; retained recovery uses load_archive.
     pub fn load_from_path(path: &Path) -> Result<Self, GraphError> {
+        persistence::load(path)?.into_publishing()
+    }
+
+    /// Load an active export for explicit deferred/manual acceptance.
+    pub fn load_manual_from_path(path: &Path) -> GraphResult<Self> {
         persistence::load(path)
     }
 

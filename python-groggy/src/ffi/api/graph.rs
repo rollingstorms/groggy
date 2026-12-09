@@ -438,7 +438,7 @@ impl PyGraph {
     #[pyo3(signature=(path,*,manual=false))]
     fn load_from_path(path: std::path::PathBuf, manual: bool) -> PyResult<Self> {
         let graph = if manual {
-            RustGraph::load_from_path(&path)
+            RustGraph::load_manual_from_path(&path)
         } else {
             RustGraph::load_publishing_from_path(&path)
         }

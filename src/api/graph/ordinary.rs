@@ -120,7 +120,7 @@ impl Graph {
     /// Load an active export as one newly published imported state. This creates
     /// new acceptance clocks; it does not recover the source graph's history.
     pub fn load_publishing_from_path(path: &Path) -> GraphResult<Self> {
-        Self::load_from_path(path)?.into_publishing()
+        Self::load_from_path(path)
     }
 
     /// Adopt a privately assembled graph as publishing, accepting its pending

@@ -67,9 +67,11 @@ manual compatibility and atomic Python `nodes.append/extend`.
 
 ## Imports and pooled operations
 
-`Graph.load_from_path(path)` accepts active contents as one new published import
-with current acceptance clocks; it does not recreate the source history. Use
-`manual=True` to retain the previous deferred-import behavior. Graph-table and
+Python `Graph.load_from_path(path)` and Rust `Graph::load_from_path(path)` accept
+active contents as one new published import with current acceptance clocks; they
+do not recreate source history. Use Python `manual=True` or Rust's explicit
+`load_manual_from_path` to retain deferred-import behavior. Native
+`load_publishing_from_path` remains a compatibility alias. Graph-table and
 subgraph-array factories also return publishing graphs after accepting their
 privately assembled contents. Existing checked journals retain their recovery
 semantics and original clocks.
