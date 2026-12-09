@@ -65,3 +65,36 @@ migration planner. Schema selectors constrain matching labels/types; undeclared
 labels, relation types and properties retain the documented flexible semantics.
 Changing the selector names alone does not prohibit all older labels. A policy
 stage and its data stage remain separate accepted operations.
+
+## Enforcement scope
+
+For an in-memory `Graph`, a schema is explicit: `validate_schema` is a read-only
+audit, a batch's `schema` applies to that call, and `graph.writer(schema=...)`
+keeps a private policy for the writer session. This works with both ordinary
+and `manual=True` graphs. It does not install a permanent policy on the owner.
+Direct flexible writes outside the session remain supported; a session detects
+stale coordinates, and after explicit refresh its next checked operation must
+validate the whole proposed state. Repairing legacy invalid data in one valid
+batch is supported. Empty/identical upserts and checkpoints also validate the
+session policy rather than treating no-op status as a policy bypass.
+
+For `DurableGraph`, the installed policy is owned by the store. Its checked
+write boundary enforces that policy, including when a writer supplies no policy
+or supplies a weaker one. A per-call/session policy is an additional constraint.
+Use `set_schema` explicitly to change or remove the installed policy; its expected
+state and schema revision guards reject stale installation attempts. The policy
+revision is independent of data state IDs and survives journal recovery and backup.
+Historical reads do not install historical policies or mutate current enforcement.
+
+All matching labels constrain a node; a matching relationship type constrains an
+edge. The complete proposed state is validated before allocation/publication,
+including unchanged surviving entities, while explicitly removed entities are
+excluded. Required absence, explicit Null and type mismatches retain distinct
+validation rules. Rejection does not consume node IDs, external-ID reservations,
+writer state or durable journal bytes.
+
+This completes the supported 0.6.0 schema-evolution contract. Branch-specific
+policies and automatic ontology migration planning remain future work. Raw native
+storage access is a low-level interface, not a schema-enforcing graph writer.
+Execution families that remain unsupported have their own roadmap work and do
+not acquire schema guarantees merely from this contract.
