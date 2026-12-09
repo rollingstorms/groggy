@@ -764,3 +764,15 @@ delta. Switch of an already-selected clean state is a no-op. Switch accepts no
 change timestamps. This section supersedes the earlier pending tracked-revert
 question and earlier reference-only restore signatures; existing history semantics
 and explicit checkpoints are unchanged. Details: `docs/api/state-restoration.md`.
+
+## Core provenance link decision — 2026-12-08 / 17.1
+
+**Accepted:** each evidence link carries both stable node/edge fact identity and
+the exact pinned fact version supported by that source. Later edits do not retarget
+old evidence. This answers the core link question; it does not choose an external
+adapter contract or close 17.1/17.2. See the
+[finite provenance exit](provenance-exit-inventory-2026-12-08.md). Implementation
+must preserve identity through explicit renames and distinguish independent owner
+namespaces. Reserved identity aliases, frozen property names and source revision
+IDs have different roles. No automatic recorded_by, read publication, permanent
+audit pins or implicit retention policy is added.

@@ -1314,3 +1314,15 @@ from publishing the matrix. Broader documentation synchronization remains 34.2.
 
 Current inventory: **217 checked / 51 unchecked**, **42 expanded-release rows**
 and nine deferred; no added rows. Evidence: `capability-matrix-closeout-2026-11-18.md`.
+
+## Core provenance link decision — 2026-12-08 / 17.1
+
+**Accepted:** each evidence link carries both stable node/edge fact identity and
+the exact pinned fact version supported by that source. Later edits do not retarget
+old evidence. This answers the core link question; it does not choose an external
+adapter contract or close 17.1/17.2. See the
+[finite provenance exit](provenance-exit-inventory-2026-12-08.md). Implementation
+must preserve identity through explicit renames and distinguish independent owner
+namespaces. Reserved identity aliases, frozen property names and source revision
+IDs have different roles. No automatic recorded_by, read publication, permanent
+audit pins or implicit retention policy is added.
