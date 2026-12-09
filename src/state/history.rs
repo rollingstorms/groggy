@@ -732,6 +732,7 @@ impl HistoryForest {
             .map(|(&id, time)| (id, (time.effective_at, time.recorded_at)))
             .collect();
         Ok(crate::state::effective_read::EffectiveReadPlan {
+            source_id: None,
             context,
             graph_type: self.graph_type,
             time: crate::state::effective_read::ReadTime {

@@ -109,6 +109,7 @@ pub(crate) struct RetainedTemporalRead {
         >,
     >,
     materialization: Arc<SnapshotMaterialization>,
+    source_id: Option<SourceId>,
 }
 impl RetainedTemporalRead {
     pub(crate) fn head(&self) -> StateId {
@@ -122,6 +123,7 @@ impl RetainedTemporalRead {
             self.records.identity.clone(),
         )?
         .with_groups(self.groups.clone())
+        .with_source_id(self.source_id)
         .with_materialization(self.materialization.clone()))
     }
     pub(crate) fn at_timestamp(&self, timestamp: u64) -> GraphResult<TemporalSnapshot> {
@@ -160,6 +162,7 @@ impl Graph {
             head: self.current_state_id(),
             groups: self.pool.borrow().retained_groups(),
             materialization: self.snapshot_materialization(false),
+            source_id: self.source_id(),
         }
     }
 }

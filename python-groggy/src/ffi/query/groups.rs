@@ -4,6 +4,22 @@ use crate::ffi::{subgraphs::view::PyGraphView, utils::graph_error_to_py_err};
 use groggy::query::GroupMembershipIndex;
 use pyo3::prelude::*;
 
+fn fact_identity(value: &PyAny) -> PyResult<groggy::FactIdentity> {
+    let row = value.downcast::<pyo3::types::PyTuple>()?;
+    if row.len() != 3 {
+        return Err(pyo3::exceptions::PyValueError::new_err("Fact identity requires (source UUID, entity kind, ID)"));
+    }
+    let source: String = row.get_item(0)?.extract()?;
+    let kind: String = row.get_item(1)?.extract()?;
+    let id = nonnegative_count(row.get_item(2)?, "fact ID")?;
+    let entity = match kind.as_str() {
+        "node" => groggy::ExternalEntityRef::Node(id),
+        "edge" => groggy::ExternalEntityRef::Edge(id),
+        _ => return Err(pyo3::exceptions::PyValueError::new_err("Fact entity kind must be node or edge")),
+    };
+    Ok(groggy::FactIdentity { source: groggy::SourceId::parse(&source).map_err(graph_error_to_py_err)?, entity })
+}
+
 #[pyclass(name = "GroupMembershipIndex")]
 #[derive(Clone)]
 pub struct PyGroupMembershipIndex {
@@ -83,6 +99,26 @@ impl PyGroupMembershipIndex {
                     .map(|row| (row.entity_id, row.property))
                     .collect()
             })
+            .map_err(graph_error_to_py_err)
+    }
+    fn fact_groups(&self, py: Python<'_>, identity: &PyAny) -> PyResult<Vec<usize>> {
+        let identity = fact_identity(identity)?;
+        py.allow_threads(|| self.inner.fact_groups(identity)).map_err(graph_error_to_py_err)
+    }
+    #[pyo3(signature=(identity, *, recursive=false))]
+    fn fact_node_references(&self, py: Python<'_>, identity: &PyAny, recursive: bool)
+        -> PyResult<Vec<(usize, usize, String)>> {
+        let identity = fact_identity(identity)?;
+        py.allow_threads(|| self.inner.fact_node_references(identity, recursive))
+            .map(|rows| rows.into_iter().map(|(group,row)| (group,row.entity_id,row.property)).collect())
+            .map_err(graph_error_to_py_err)
+    }
+    #[pyo3(signature=(identity, *, recursive=false))]
+    fn fact_edge_references(&self, py: Python<'_>, identity: &PyAny, recursive: bool)
+        -> PyResult<Vec<(usize, usize, String)>> {
+        let identity = fact_identity(identity)?;
+        py.allow_threads(|| self.inner.fact_edge_references(identity, recursive))
+            .map(|rows| rows.into_iter().map(|(group,row)| (group,row.entity_id,row.property)).collect())
             .map_err(graph_error_to_py_err)
     }
     fn rebuild(&self, py: Python<'_>, view: &PyGraphView) -> PyResult<Self> {

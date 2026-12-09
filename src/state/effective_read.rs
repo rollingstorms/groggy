@@ -112,6 +112,7 @@ enum Position {
 /// Owned immutable input: no mutable graph or GIL is needed for indexed replay.
 #[derive(Debug, Clone)]
 pub struct EffectiveReadPlan {
+    pub(crate) source_id: Option<crate::SourceId>,
     pub(crate) context: Arc<ReadContext>,
     pub(crate) graph_type: GraphType,
     pub(crate) time: ReadTime,
@@ -372,6 +373,7 @@ impl EffectiveReadPlan {
         Ok(GraphView::all(
             PinnedReadState::from_snapshot(snapshot)?
                 .with_groups(self.groups)
+                .with_source_id(self.source_id)
                 .with_read_time(self.time),
         ))
     }
@@ -699,6 +701,7 @@ mod tests {
             )
             .unwrap();
         let plan = EffectiveReadPlan {
+            source_id: None,
             context: Arc::new(ReadContext::new(vec![
                 history.get_commit(first).unwrap(),
                 history.get_commit(second).unwrap(),

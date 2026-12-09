@@ -20,6 +20,8 @@ pub struct RetainedGroup {
 #[serde(deny_unknown_fields)]
 pub(crate) struct GroupDocument {
     version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source_id: Option<crate::SourceId>,
     kind: String,
     state_id: u64,
     graph_type: GraphType,
@@ -113,7 +115,9 @@ impl RetainedGroup {
         }
         // Store only selected rows and directly referenced groups, without retaining
         // the full parent graph or granting writeback authority to a group revision.
-        let mut state = PinnedReadState::from_snapshot(snapshot)?.with_groups(Arc::new(groups));
+        let mut state = PinnedReadState::from_snapshot(snapshot)?
+            .with_groups(Arc::new(groups))
+            .with_source_id(view.source_id());
         if let Some(time) = view.read_state().read_time() {
             state = state.with_read_time(time.clone());
         }
@@ -138,7 +142,12 @@ impl RetainedGroup {
     pub(crate) fn document(&self) -> GraphResult<GroupDocument> {
         let snapshot = self.view.to_snapshot();
         Ok(GroupDocument {
-            version: 1,
+            version: if self.view.source_id().is_some() {
+                2
+            } else {
+                1
+            },
+            source_id: self.view.source_id(),
             kind: self.kind.clone(),
             state_id: snapshot.state_id,
             graph_type: snapshot.graph_type,
@@ -162,7 +171,10 @@ impl GroupDocument {
         self,
         available: &HashMap<SubgraphId, RetainedGroup>,
     ) -> GraphResult<RetainedGroup> {
-        if self.version != 1 {
+        if !matches!(self.version, 1 | 2)
+            || (self.version == 1 && self.source_id.is_some())
+            || (self.version == 2 && self.source_id.is_none())
+        {
             return Err(invalid("Unsupported retained group format version"));
         }
         let snapshot = GraphSnapshot {
@@ -200,7 +212,9 @@ impl GroupDocument {
                     .ok_or_else(|| invalid("Missing or cyclic retained group dependency"))
             })
             .collect::<GraphResult<_>>()?;
-        let mut state = PinnedReadState::from_snapshot(snapshot)?.with_groups(Arc::new(groups));
+        let mut state = PinnedReadState::from_snapshot(snapshot)?
+            .with_groups(Arc::new(groups))
+            .with_source_id(self.source_id);
         if let Some(time) = self.read_time {
             state = state.with_read_time(time);
         }

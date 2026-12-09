@@ -15,6 +15,8 @@ pub struct GroupReference {
 #[derive(Debug, Default)]
 struct GroupData {
     groups: HashMap<SubgraphId, GraphView>,
+    sources: HashMap<crate::SourceId, Vec<SubgraphId>>,
+    unqualified: bool,
     roots: BTreeSet<SubgraphId>,
     children: HashMap<SubgraphId, BTreeSet<SubgraphId>>,
     parents: HashMap<SubgraphId, BTreeSet<SubgraphId>>,
@@ -101,6 +103,16 @@ impl GroupMembershipIndex {
                 }
             }
         }
+        for (&id, source) in &data.groups {
+            if let Some(namespace) = source.source_id() {
+                data.sources.entry(namespace).or_default().push(id);
+            } else {
+                data.unqualified = true;
+            }
+        }
+        for groups in data.sources.values_mut() {
+            groups.sort_unstable();
+        }
         Ok(Self {
             view,
             data: Arc::new(data),
@@ -123,6 +135,60 @@ impl GroupMembershipIndex {
     /// Sorted revisions directly referenced by selected root properties.
     pub fn root_groups(&self) -> Vec<SubgraphId> {
         self.data.roots.iter().copied().collect()
+    }
+    /// All captured versions containing this source-qualified node/edge fact.
+    /// Legacy opaque sources reject instead of claiming a complete negative.
+    /// The immutable index publishes nothing and never scans live owner values.
+    pub fn fact_groups(&self, identity: crate::FactIdentity) -> GraphResult<Vec<SubgraphId>> {
+        if self.data.unqualified {
+            return Err(GraphError::InvalidInput(
+                "Fact lookup requires qualified source revisions; explicitly pin legacy sources first".into(),
+            ));
+        }
+        Ok(self
+            .data
+            .sources
+            .get(&identity.source)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|group| match identity.entity {
+                crate::ExternalEntityRef::Node(id) => self.data.groups[group].nodes().contains(&id),
+                crate::ExternalEntityRef::Edge(id) => self.data.groups[group].edges().contains(&id),
+            })
+            .collect())
+    }
+    /// Selected root node/property evidence links, each carrying its exact version pin.
+    pub fn fact_node_references(
+        &self,
+        identity: crate::FactIdentity,
+        recursive: bool,
+    ) -> GraphResult<Vec<(SubgraphId, GroupReference)>> {
+        self.fact_references(identity, recursive, true)
+    }
+    /// Selected root edge/property references with exact supported group versions.
+    pub fn fact_edge_references(
+        &self,
+        identity: crate::FactIdentity,
+        recursive: bool,
+    ) -> GraphResult<Vec<(SubgraphId, GroupReference)>> {
+        self.fact_references(identity, recursive, false)
+    }
+    fn fact_references(
+        &self,
+        identity: crate::FactIdentity,
+        recursive: bool,
+        node: bool,
+    ) -> GraphResult<Vec<(SubgraphId, GroupReference)>> {
+        let mut result = Vec::new();
+        for group in self.fact_groups(identity)? {
+            result.extend(
+                self.root_references(group, recursive, node)?
+                    .into_iter()
+                    .map(|row| (group, row)),
+            );
+        }
+        Ok(result)
     }
     /// Exact frozen source selection; not a join with the root graph's node IDs.
     pub fn group_view(&self, group: SubgraphId) -> GraphResult<GraphView> {

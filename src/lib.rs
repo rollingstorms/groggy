@@ -170,12 +170,12 @@ pub mod api {
 // Re-export commonly used types and the main API
 pub use api::batch::{BatchChangeRef, BatchEdgeRef, BatchNodeRef, BatchResult, GraphBatch};
 pub use api::graph::{
-    EdgeUpsert, ExternalEntityRef, Graph, GraphMergeOptions, GraphMergeOutcome, GraphMergePlan,
-    GraphMergeReadPlan, GraphPublicationOptions, GraphSchema, IntegrityCheckPlan, IntegrityReport,
-    NodeUpsert, PoolCompactionOutcome, PoolCompactionPlan, PoolCompactionReport, PreparedArchive,
-    PropertyConstraint, PropertyKind, PurgeOutcome, PurgePlan, PurgeReport, SchemaViolation,
-    StateRestoreMode, StateRestoreOutcome, StateRestorePlan, ViewBatchResult, WriteCoordinate,
-    EXTERNAL_ID, LABELS, RELATIONSHIP_TYPE,
+    EdgeUpsert, ExternalEntityRef, FactIdentity, Graph, GraphMergeOptions, GraphMergeOutcome,
+    GraphMergePlan, GraphMergeReadPlan, GraphPublicationOptions, GraphSchema, IntegrityCheckPlan,
+    IntegrityReport, NodeUpsert, PoolCompactionOutcome, PoolCompactionPlan, PoolCompactionReport,
+    PreparedArchive, PropertyConstraint, PropertyKind, PurgeOutcome, PurgePlan, PurgeReport,
+    SchemaViolation, SourceId, StateRestoreMode, StateRestoreOutcome, StateRestorePlan,
+    ViewBatchResult, WriteCoordinate, EXTERNAL_ID, LABELS, RELATIONSHIP_TYPE,
 };
 pub use api::writer::GraphWriter;
 pub use errors::{GraphError, GraphResult};

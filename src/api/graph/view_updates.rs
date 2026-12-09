@@ -152,6 +152,7 @@ impl Graph {
         // capture or selected-membership validation runs after the graph changes.
         let state = PinnedReadState::from_snapshot(snapshot)?
             .with_groups(self.pool.borrow().retained_groups())
+            .with_source_id(self.source_id())
             .with_origin(
                 Arc::clone(self.history.identity()),
                 self.current_branch.clone(),

@@ -68,6 +68,7 @@ impl WeakReadData {
         self.0.upgrade().map(|data| PinnedReadState {
             data,
             capture: Arc::new(()),
+            source_id: None,
             origin: None,
             read_time: None,
             groups: Default::default(),
@@ -81,6 +82,7 @@ pub(crate) struct WeakReadCapture {
     data: Weak<ReadData>,
     capture: Weak<()>,
     groups: Weak<HashMap<crate::types::SubgraphId, crate::storage::retained_group::RetainedGroup>>,
+    source_id: Option<crate::SourceId>,
     origin: Option<Arc<ReadOrigin>>,
     read_time: Option<Arc<super::effective_read::ReadTime>>,
 }
@@ -96,6 +98,7 @@ impl WeakReadCapture {
             data: self.data.upgrade()?,
             capture: self.capture.upgrade()?,
             groups: self.groups.upgrade()?,
+            source_id: self.source_id,
             origin: self.origin.clone(),
             read_time: self.read_time.clone(),
         })
@@ -116,6 +119,7 @@ pub struct PinnedReadState {
     data: Arc<ReadData>,
     // Writeback distinguishes independent captures even when their payload is shared.
     capture: Arc<()>,
+    source_id: Option<crate::SourceId>,
     origin: Option<Arc<ReadOrigin>>,
     read_time: Option<Arc<super::effective_read::ReadTime>>,
     groups: Arc<HashMap<crate::types::SubgraphId, crate::storage::retained_group::RetainedGroup>>,
@@ -126,6 +130,7 @@ impl PinnedReadState {
             data: Arc::downgrade(&self.data),
             capture: Arc::downgrade(&self.capture),
             groups: Arc::downgrade(&self.groups),
+            source_id: self.source_id,
             origin: self.origin.clone(),
             read_time: self.read_time.clone(),
         }
@@ -206,6 +211,7 @@ impl PinnedReadState {
             .collect();
         Ok(Self {
             capture: Arc::new(()),
+            source_id: None,
             origin: None,
             read_time: None,
             groups: Default::default(),
@@ -216,6 +222,14 @@ impl PinnedReadState {
                 incident,
             }),
         })
+    }
+    /// Logical namespace only; independent of checked-write provenance.
+    pub fn source_id(&self) -> Option<crate::SourceId> {
+        self.source_id
+    }
+    pub(crate) fn with_source_id(mut self, source: Option<crate::SourceId>) -> Self {
+        self.source_id = source;
+        self
     }
     pub(crate) fn with_groups(
         mut self,

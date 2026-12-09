@@ -199,6 +199,11 @@ enum Record {
     Init {
         config: GraphConfig,
         schema: Option<GraphSchema>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source_id: Option<crate::SourceId>,
+    },
+    QualifySource {
+        source_id: crate::SourceId,
     },
     Batch {
         expected_state: StateId,
@@ -338,7 +343,17 @@ impl DurableGraph {
     ) -> GraphResult<Self> {
         config.validate().map_err(invalid)?;
         let graph = Graph::with_config_manual(config.clone())?;
-        Self::create_initialized(path, graph, schema.clone(), Record::Init { config, schema })
+        let source_id = graph.source_id();
+        Self::create_initialized(
+            path,
+            graph,
+            schema.clone(),
+            Record::Init {
+                config,
+                schema,
+                source_id,
+            },
+        )
     }
 
     /// Start a new journal from a complete clean graph, preserving retained history,
@@ -413,6 +428,18 @@ impl DurableGraph {
         crate::storage::filesystem::sync_directory(parent)
             .map_err(|e| io_error(parent, "sync_journal_directory", e))?;
         Ok(store)
+    }
+    /// Explicitly qualify legacy allocation identity in a synced metadata record.
+    /// Existing namespace returns unchanged without appending or publishing.
+    pub fn initialize_source_identity(&mut self) -> GraphResult<crate::SourceId> {
+        self.ready()?;
+        if let Some(id) = self.graph.source_id() {
+            return Ok(id);
+        }
+        let id = crate::SourceId::new();
+        self.append(Record::QualifySource { source_id: id })?;
+        self.graph.install_source_identity(Some(id));
+        Ok(id)
     }
     /// Reopen under an exclusive OS file lock. A partial final frame is discarded;
     /// complete checksum failures, bad versions and semantic corruption are errors.
@@ -526,6 +553,12 @@ impl DurableGraph {
         record: Record,
     ) -> GraphResult<()> {
         match record {
+            Record::QualifySource { source_id } => {
+                if graph.source_id().is_some() {
+                    return Err(invalid("Source identity is already initialized"));
+                }
+                graph.install_source_identity(Some(source_id));
+            }
             Record::Batch {
                 expected_state,
                 batch,
@@ -2046,9 +2079,11 @@ fn read_journal(file: &mut File, path: &Path) -> GraphResult<RecoveredJournal> {
             Record::Init {
                 config,
                 schema: policy,
+                source_id,
             } if graph.is_none() && sequence == 0 => {
                 config.validate().map_err(invalid)?;
-                let candidate = Graph::with_config_manual(config)?;
+                let mut candidate = Graph::with_config_manual(config)?;
+                candidate.install_source_identity(source_id);
                 if let Some(schema) = &policy {
                     candidate.check_schema_policy(schema)?;
                 }
@@ -2241,5 +2276,68 @@ mod state_restore_failure_tests {
             }
             assert_eq!(std::fs::read(&path).unwrap(), bytes);
         }
+    }
+}
+
+#[cfg(test)]
+mod source_identity_tests {
+    use super::*;
+    fn legacy(path: &Path) -> DurableGraph {
+        let mut graph = Graph::new_manual();
+        graph.install_source_identity(None);
+        DurableGraph::create_initialized(
+            path,
+            graph,
+            None,
+            Record::Init {
+                config: GraphConfig::new(),
+                schema: None,
+                source_id: None,
+            },
+        )
+        .unwrap()
+    }
+    #[test]
+    fn namespace_append_failures_preserve_unqualified_storage_and_retry_once() {
+        for failure in [
+            Failure::BeforeHeader,
+            Failure::AfterHeader,
+            Failure::AfterPayload,
+            Failure::AfterSync,
+        ] {
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("legacy");
+            let mut graph = legacy(&path);
+            let bytes = std::fs::read(&path).unwrap();
+            graph.failure = Some(failure);
+            assert!(graph.initialize_source_identity().is_err());
+            assert_eq!(graph.graph.source_id(), None);
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            graph.failure = None;
+            let id = graph.initialize_source_identity().unwrap();
+            let accepted = std::fs::read(&path).unwrap();
+            assert_eq!(graph.initialize_source_identity().unwrap(), id);
+            assert_eq!(std::fs::read(&path).unwrap(), accepted);
+            assert_eq!(graph.graph.current_state_id(), 0);
+            drop(graph);
+            assert_eq!(
+                DurableGraph::open(&path).unwrap().graph.source_id(),
+                Some(id)
+            );
+        }
+    }
+    #[test]
+    fn indeterminate_namespace_write_requires_reopen_and_recovers_accepted_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("legacy");
+        let mut graph = legacy(&path);
+        graph.failure = Some(Failure::Rollback);
+        assert!(graph.initialize_source_identity().is_err());
+        assert_eq!(graph.graph.source_id(), None);
+        assert!(graph.initialize_source_identity().is_err());
+        drop(graph);
+        let mut recovered = DurableGraph::open(&path).unwrap();
+        let id = recovered.graph.source_id().unwrap();
+        assert_eq!(recovered.initialize_source_identity().unwrap(), id);
     }
 }

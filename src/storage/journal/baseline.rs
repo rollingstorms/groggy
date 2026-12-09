@@ -339,6 +339,7 @@ mod tests {
             encode_record(
                 0,
                 &Record::Init {
+                    source_id: None,
                     config: GraphConfig::new(),
                     schema: None,
                 },
@@ -351,6 +352,7 @@ mod tests {
         write_chunked(
             &mut bytes,
             &Record::Init {
+                source_id: None,
                 config: GraphConfig::new(),
                 schema: None,
             },

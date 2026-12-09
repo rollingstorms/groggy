@@ -9,18 +9,21 @@ pub struct ViewRevision {
     branch: String,
     state: StateId,
     clean: bool,
+    source_id: Option<SourceId>,
 }
 impl Graph {
     /// Canonical immutable current default view. Related default selections share
     /// one capture while a caller owns it; the cache itself pins no values/groups.
     pub fn view(&self) -> GraphResult<crate::GraphView> {
         if let Some(state) = self.space.cached_default_capture() {
-            if state.origin().is_some_and(|origin| {
-                Arc::ptr_eq(&origin.history, self.history.identity())
-                    && origin.branch == self.current_branch
-                    && origin.state == self.current_commit
-                    && origin.clean == self.current_view_clean()
-            }) {
+            if state.source_id() == self.source_id()
+                && state.origin().is_some_and(|origin| {
+                    Arc::ptr_eq(&origin.history, self.history.identity())
+                        && origin.branch == self.current_branch
+                        && origin.state == self.current_commit
+                        && origin.clean == self.current_view_clean()
+                })
+            {
                 return Ok(crate::GraphView::all(state));
             }
         }
@@ -38,11 +41,13 @@ impl Graph {
             branch: self.current_branch.clone(),
             state: self.current_commit,
             clean: self.current_view_clean(),
+            source_id: self.source_id(),
         }
     }
     /// Check a cached token without copying IDs, attributes, or branch names.
     pub fn view_revision_is_current(&self, revision: &ViewRevision) -> bool {
-        self.space.matches_read_revision(&revision.data)
+        self.source_id() == revision.source_id
+            && self.space.matches_read_revision(&revision.data)
             && self.current_commit == revision.state
             && self.current_branch == revision.branch
             && self.current_view_clean() == revision.clean

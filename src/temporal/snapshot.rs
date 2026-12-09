@@ -87,6 +87,21 @@ impl TemporalSnapshot {
         })
     }
 
+    /// Shared immutable historical source; does not materialize a writable graph.
+    pub fn read_view(&self) -> crate::GraphView {
+        crate::GraphView::all(self.state.clone())
+    }
+    /// Qualified allocation identity within this historical selection.
+    pub fn fact_identity(
+        &self,
+        entity: crate::ExternalEntityRef,
+    ) -> crate::GraphResult<crate::FactIdentity> {
+        self.read_view().fact_identity(entity)
+    }
+    pub(crate) fn with_source_id(mut self, source: Option<crate::SourceId>) -> Self {
+        self.state = self.state.with_source_id(source);
+        self
+    }
     pub(crate) fn with_materialization(
         mut self,
         context: Arc<crate::api::graph::snapshot::SnapshotMaterialization>,

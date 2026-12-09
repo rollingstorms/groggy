@@ -211,7 +211,16 @@ impl Graph {
         node_indices.sort_unstable();
         edge_indices.sort_unstable();
         Ok(GraphArchive {
-            version: if self.history.has_exact_delta_collisions() {
+            version: if self.source_id().is_some()
+                || self
+                    .pool
+                    .borrow()
+                    .retained_groups()
+                    .values()
+                    .any(|g| g.view.source_id().is_some())
+            {
+                6
+            } else if self.history.has_exact_delta_collisions() {
                 5
             } else if self
                 .history_records()
@@ -375,13 +384,26 @@ impl GraphArchive {
     }
 
     pub(crate) fn restore(self) -> GraphResult<Graph> {
-        if !(VERSION..=5).contains(&self.version) {
+        if !(VERSION..=6).contains(&self.version) {
             return Err(invalid("unsupported document version"));
+        }
+        if self.version < 6 && self.identities.source_id.is_some() {
+            return Err(invalid("source identity requires document version 6"));
         }
         self.config.validate().map_err(invalid)?;
         let pool = self.pool.restore(self.config.graph_type)?;
         if self.version < pool.archive_version() {
             return Err(invalid("storage layout requires a newer document version"));
+        }
+        if self.version < 6
+            && pool
+                .retained_groups()
+                .values()
+                .any(|g| g.view.source_id().is_some())
+        {
+            return Err(invalid(
+                "qualified group sources require document version 6",
+            ));
         }
         let history = self.history.restore(&pool)?;
         if self.version < 5 && history.has_exact_delta_collisions() {
@@ -511,6 +533,7 @@ mod tests {
     use super::*;
     fn document() -> GraphArchive {
         let mut graph = Graph::new_publishing();
+        graph.install_source_identity(None);
         graph.try_add_node().unwrap();
         graph
             .writer("test")
@@ -634,7 +657,7 @@ mod tests {
     #[test]
     fn semantic_archive_validation_rejects_bad_version_indices_ids_and_reservations() {
         let mut d = document();
-        d.version = 6;
+        d.version = 7;
         assert!(d.restore().is_err());
         let mut d = document();
         d.node_indices.push(d.node_indices[0].clone());
@@ -787,6 +810,7 @@ mod tests {
             assert!(d.restore().is_err());
         }
         let mut graph = Graph::new();
+        graph.install_source_identity(None);
         graph.pool.borrow_mut().preserve_allocation(0, 100);
         graph.purge_unreferenced().unwrap();
         for version in [1, 2] {
@@ -803,6 +827,7 @@ mod tests {
     #[test]
     fn endpoint_revision_archives_require_the_new_document_version() {
         let mut graph = Graph::new();
+        graph.install_source_identity(None);
         graph.add_nodes(3).unwrap();
         graph.add_edge(0, 1).unwrap();
         graph.set_edge_endpoints(0, 2, 1).unwrap();
@@ -818,6 +843,7 @@ mod tests {
     #[test]
     fn exact_delta_hash_collision_archives_require_version_five_without_changing_legacy_hashes() {
         let mut graph = Graph::new();
+        graph.install_source_identity(None);
         graph.add_node().unwrap();
         graph
             .set_node_attr(0, "value".into(), AttrValue::Int(7))

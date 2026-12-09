@@ -490,6 +490,23 @@ impl PyDurableGraph {
             .retain_group_revision(revision)
             .map_err(graph_error_to_py_err)
     }
+    #[getter]
+    fn source_id(&self) -> PyResult<Option<String>> {
+        Ok(self.core()?.graph().map_err(graph_error_to_py_err)?.source_id().map(|id| id.to_string()))
+    }
+    fn initialize_source_identity(&mut self) -> PyResult<String> {
+        self.core_mut()?.initialize_source_identity().map(|id| id.to_string()).map_err(graph_error_to_py_err)
+    }
+    fn node_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "node ID")?;
+        self.core()?.graph().map_err(graph_error_to_py_err)?.fact_identity(groggy::ExternalEntityRef::Node(id))
+            .map(super::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
+    fn edge_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "edge ID")?;
+        self.core()?.graph().map_err(graph_error_to_py_err)?.fact_identity(groggy::ExternalEntityRef::Edge(id))
+            .map(super::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
     /// Publish a meta-node referencing a persisted frozen group.
     #[pyo3(signature=(group, *, attrs=None, effective_at=None))]
     fn create_meta_node(

@@ -70,6 +70,7 @@ impl Graph {
             }
         }
         Ok(EffectiveReadPlan {
+            source_id: self.source_id(),
             context,
             graph_type: self.graph_type(),
             groups,

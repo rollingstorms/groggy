@@ -13,6 +13,23 @@ pub struct PyTemporalSnapshot {
 
 #[pymethods]
 impl PyTemporalSnapshot {
+    fn read_view(&self) -> crate::ffi::subgraphs::view::PyGraphView {
+        crate::ffi::subgraphs::view::PyGraphView { inner: self.inner.read_view() }
+    }
+    #[getter]
+    fn source_id(&self) -> Option<String> {
+        self.inner.read_state().source_id().map(|id| id.to_string())
+    }
+    fn node_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "node ID")?;
+        self.inner.fact_identity(groggy::ExternalEntityRef::Node(id))
+            .map(crate::ffi::api::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
+    fn edge_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "edge ID")?;
+        self.inner.fact_identity(groggy::ExternalEntityRef::Edge(id))
+            .map(crate::ffi::api::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
     #[getter]
     fn commit_id(&self) -> u64 {
         self.inner.lineage().commit_id

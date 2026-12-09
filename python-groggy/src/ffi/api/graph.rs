@@ -45,6 +45,15 @@ pub(crate) fn parse_meta_attrs(attrs: Option<&PyDict>) -> PyResult<HashMap<AttrN
     Ok(values)
 }
 
+/// Marshal a qualified identity; namespace/entity validation belongs to Rust.
+pub(crate) fn fact_identity_to_python(value: groggy::FactIdentity) -> (String, &'static str, usize) {
+    let (kind, id) = match value.entity {
+        groggy::ExternalEntityRef::Node(id) => ("node", id),
+        groggy::ExternalEntityRef::Edge(id) => ("edge", id),
+    };
+    (value.source.to_string(), kind, id)
+}
+
 /// Decode configuration only; defaults and validation belong to the core type.
 pub(crate) fn parse_config(
     config: Option<&PyDict>,
@@ -1143,6 +1152,23 @@ impl PyGraph {
             .borrow_mut()
             .retain_group_revision(revision)
             .map_err(graph_error_to_py_err)
+    }
+    #[getter]
+    fn source_id(&self) -> Option<String> {
+        self.inner.borrow().source_id().map(|id| id.to_string())
+    }
+    fn initialize_source_identity(&self) -> String {
+        self.inner.borrow_mut().initialize_source_identity().to_string()
+    }
+    fn node_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "node ID")?;
+        self.inner.borrow().fact_identity(groggy::ExternalEntityRef::Node(id))
+            .map(fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
+    fn edge_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "edge ID")?;
+        self.inner.borrow().fact_identity(groggy::ExternalEntityRef::Edge(id))
+            .map(fact_identity_to_python).map_err(graph_error_to_py_err)
     }
     /// Create a meta-node referencing an explicitly retained source revision.
     #[pyo3(signature=(group, *, attrs=None, effective_at=None))]

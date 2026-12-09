@@ -45,6 +45,8 @@ pub struct EdgeUpsert {
 #[serde(deny_unknown_fields)]
 pub(super) struct ExternalIdentityIndex {
     pub(super) bindings: HashMap<String, ExternalEntityRef>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) source_id: Option<super::SourceId>,
 }
 
 impl ExternalIdentityIndex {

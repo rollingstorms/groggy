@@ -21,6 +21,8 @@ pub(crate) mod composition;
 mod effective_read;
 mod endpoints;
 mod identity;
+mod provenance;
+pub use provenance::{FactIdentity, SourceId};
 mod integrity;
 pub use integrity::{IntegrityCheckPlan, IntegrityReport};
 pub(crate) mod kinds;
@@ -271,7 +273,10 @@ impl Graph {
             traversal_engine: TraversalEngine::new(),
             neighborhood_sampler: NeighborhoodSampler::new(),
             self_reference: None,
-            identities: ExternalIdentityIndex::default(),
+            identities: ExternalIdentityIndex {
+                source_id: Some(SourceId::new()),
+                ..Default::default()
+            },
             change_tracker: ChangeTracker::new(),
             automatic_publication,
             config,
@@ -2075,6 +2080,7 @@ impl Graph {
         TemporalSnapshot::at_commit(&self.history, commit_id).map(|snapshot| {
             snapshot
                 .with_groups(self.pool.borrow().retained_groups())
+                .with_source_id(self.source_id())
                 .with_materialization(self.snapshot_materialization(false))
         })
     }
@@ -2086,6 +2092,7 @@ impl Graph {
             .map(|snapshot| {
                 snapshot
                     .with_groups(self.pool.borrow().retained_groups())
+                    .with_source_id(self.source_id())
                     .with_materialization(self.snapshot_materialization(false))
             })
     }
@@ -2254,6 +2261,7 @@ impl Graph {
             .capture_read_state(&self.pool.borrow(), self.current_commit)?;
         Ok(state
             .with_groups(self.pool.borrow().retained_groups())
+            .with_source_id(self.source_id())
             .with_origin(
                 Arc::clone(self.history.identity()),
                 self.current_branch.clone(),
