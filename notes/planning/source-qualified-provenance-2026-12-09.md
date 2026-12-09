@@ -1,7 +1,9 @@
 # Source-qualified provenance — 17.1 implementation slice
 
 Status: bounded identity/version-reference component locally qualified at 4f5893f1.
-The stable master checklist remains 221 checked / 47 open (36 in scope, 11 deferred).
+This foundation receipt preserves its original component boundary. The subsequent
+[atomic evidence exit](atomic-evidence-exit-2026-12-09.md) closes 17.1 at 6b6feb5b;
+current master inventory is 222 checked / 46 open (35 in scope, 11 deferred).
 
 ## Bounded exit
 
@@ -25,7 +27,7 @@ The stable master checklist remains 221 checked / 47 open (36 in scope, 11 defer
   feature-floor tests intentionally use unqualified legacy owners to retain their
   original version-3/4/5 downgrade coverage; modern identity gets its own exit.
 
-## Remaining parent boundary
+## Original remaining parent boundary — superseded by the atomic exit
 
 17.1 is not checked off merely by introducing a key. Combined source-retention /
 episode acceptance, the full lifecycle/reclamation fixture and final API exit must

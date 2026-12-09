@@ -68,7 +68,11 @@ durable reopen, backup and storage checkpoints preserve it. These copies retain
 logical fact identity but keep separate physical write provenance: an old view
 cannot authorize writes into a newly restored owner. Explicitly materializing a
 new graph from selected data allocates a new namespace. Identity does not imply
-synchronized replicas or automatic cross-owner updates.
+synchronized replicas or automatic cross-owner updates. Writable restored copies
+represent the same logical source, not independent distributed ID allocators.
+Do not independently allocate divergent new facts in such copies and expect
+globally distinct identities; explicitly materialize a new source for independent
+allocation. Coordinating replicas is outside this embedded identity contract.
 
 Archive document **version 6** preserves qualified owners/sources. Frozen group
 document **version 2** includes the source UUID in its revision identity: equal

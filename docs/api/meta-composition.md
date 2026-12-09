@@ -161,9 +161,9 @@ preserves the previous API. In manual compatibility mode, an omitted effective
 time stages all these changes together; an explicit effective time follows the
 existing publishing creation path and requires a clean working state.
 
-The source group must **already be retained**: retention and meta creation remain
-separate explicit boundaries. This is not yet a first-class stable-fact evidence
-link, a combined source-retention/episode transaction, or a correction/withdrawal
-API. A group pins an exact source version; it does not establish continuing fact
-identity across independent owners or external-ID renames. Checklist 17.1/17.2
-remain open under the accepted stable-identity-plus-pinned-version contract.
+The source group must **already be retained** for `create_meta_node`: retention
+and low-level meta creation remain separate explicit boundaries. Use
+[create_evidence](atomic-evidence.md) for one checked source-retention/episode
+transaction with source-qualified identity and exact version lookup. A bare
+group content hash or local numeric ID alone does not establish continuing fact
+identity across independent owners. Correction/withdrawal remains checklist 17.2.

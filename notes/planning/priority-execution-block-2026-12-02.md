@@ -1,5 +1,25 @@
 # Priority execution block — 2026-12-02
 
+## First-class provenance milestone closed — 2026-12-09
+
+**17.1 is complete**: persistent source-qualified node/edge fact identity, exact
+supported-version pins, direct/recursive many-to-many evidence lookup, and atomic
+source-retention/meta identity/content acceptance. Legacy qualification is explicit.
+Schema, clocks, rejected writes, nested sources, recovery, backup/checkpoint and
+explicit purge/open-reader lifetimes have a [finite exit](atomic-evidence-exit-2026-12-09.md).
+Correction/withdrawal remains separate **17.2**, now the next bounded target.
+
+Source **6b6feb5b**: **1,860 native passes** including ten doctests / **53 ignored**,
+strict Clippy, formatting and serial crash recovery; fresh unpacked wheel **5,248
+Python / one skipped / 338 examples**, **506 production / 63 packaged-file** matches.
+Fresh [platform run 48329212521](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
+is tracked separately; no old platform result is reused. No publication.
+
+**222 checked / 46 open / 268 stable rows; 35 release-scope / 11 deferred.**
+No new rows or deferrals. 07.3, 07.4 and 08.3 remain closed. Broader execution,
+numerical, storage and scale obligations retain their existing rows. Older blocks
+below record historical counts and source boundaries.
+
 ## Priority slice qualified — 2026-12-08
 
 **08.3 schema evolution is closed** within the accepted global durable policy.

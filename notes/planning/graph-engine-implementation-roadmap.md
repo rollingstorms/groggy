@@ -12,23 +12,22 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
-## Current execution direction — 2026-12-08
+## Current execution direction — 2026-12-09
 
-The owner requested progress through major milestones. Follow the
-[active milestone closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08):
-**07.4 value-change semantics, 07.3 property types and 08.3 schema evolution complete**.
-Supplied-plan convergence and public IR repeatability/binding dependencies are
-qualified components under 30.1 at b45d512e; see
-[the combined continuation](ir-binding-dependencies-2026-12-08.md). Next major-row
-target: **17.1 provenance**, beginning with a finite existing meta/source inventory.
-Wider execution parents retain their remaining scope.
-Each target has explicit deliverables and exit evidence; unrelated improvements
-are recorded against their existing rows without expanding the active task.
-The current inventory is **221 checked / 47 open**, including **36 release-scope
-rows and 11 deferred**. Additional widths, broader broadcasting and multi-client
-service work are explicitly deferred beyond 0.6.0, not removed from the vision.
-See [owner scope decisions](release-scope-decisions-2026-12-08.md). Planning alone does
-not close a row. Earlier checkpoints below are historical.
+The owner requested progress through major milestones. **07.4, 07.3, 08.3 and
+17.1 are complete** within their documented exits. First-class provenance now has
+persistent source-qualified fact identity, exact version references, many-to-many
+lookups and atomic source/meta/content acceptance. See the
+[17.1 finite exit](atomic-evidence-exit-2026-12-09.md). Next: **17.2 evidence
+correction/withdrawal**, reusing explicit typed property/reference deltas and
+qualifying its retained history, recovery and reclamation behavior.
+
+The current inventory is **222 checked / 46 open**, including **35 release-scope
+rows and 11 deferred**. Additional widths, branch-specific schemas, broader
+broadcasting and service deployment remain deferred; no new master rows or
+unrequested deferrals. Execution, numerical, storage and scale parents retain
+their finite obligations. [Owner scope decisions](release-scope-decisions-2026-12-08.md).
+Earlier checkpoints below are historical.
 
 **Schema decision and deferral (2026-12-08, A07.1 / 08.3):** Keep one installed
 graph-wide schema policy governing all working branches for 0.6.0. Use explicit

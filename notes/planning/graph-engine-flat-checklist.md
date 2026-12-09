@@ -1,35 +1,27 @@
 # Groggy implementation checklist
 
-**Current inventory: 221 checked / 47 open / 268 stable rows.**
-**0.6.0 target: 36 open rows in scope; 11 rows deferred, including service work.**
+**Current inventory: 222 checked / 46 open / 268 stable rows.**
+**0.6.0 target: 35 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeout: **08.3 — schema evolution**, production source
-`9247a7aa`, new enforcement fixture commit `f97fabd2`. Explicit staged ontology
-migration and global durable policy have a finite enforcement inventory covering
-manual/automatic sessions, durable owners, rejected/no-op writes, history,
-recovery and backup. Branch-specific policies remain deferred. See the
-[schema exit review](schema-evolution-exit-2026-12-08.md).
+Latest major-row closeout: **17.1 — first-class provenance**, source `6b6feb5b`.
+Stable source-qualified fact identity, exact supported revisions, many-to-many
+versioned reads and atomic qualified source/meta/content acceptance have a
+[finite implementation exit](atomic-evidence-exit-2026-12-09.md). Raw properties,
+source clocks, explicit legacy qualification and existing reclamation rules remain
+canonical. **17.2 correction/withdrawal is the next bounded milestone.**
 
-Current qualified source **e43cb8fb** passes **1,848 Rust tests** (including ten
-doctests) / **53 ignored**, strict Clippy, formatting and serial crash recovery;
-**5,212 packaged Python / one skipped / 336 examples**, with all **505 production
-sources / 63 packaged files** matched. [Creation qualification](meta-creation-properties-2026-12-08.md).
-Its fresh platform run is separate from the completed earlier b45d512e-equivalent
-[21-job / 19-wheel qualification](ir-binding-dependencies-2026-12-08.md#platform-qualification-completed).
+Current local qualification: **1,860 Rust passes** including ten doctests /
+**53 ignored**, strict Clippy, formatting and serial crash recovery; **5,248
+packaged Python / one skipped / 338 examples**, with **506 production sources /
+63 packaged files** matched. [Fresh platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
+is tracked separately. No publication or new performance guarantee.
 
-Completed existing-row components: [supplied-plan convergence](register-plan-convergence-2026-12-08.md),
-[repeatable planning](ir-planning-reanalysis-2026-12-08.md),
-[shared ordered IR dependencies](ir-binding-dependencies-2026-12-08.md), and
-[atomic initial meta properties](meta-creation-properties-2026-12-08.md).
-Planning cost is measured explicitly; no wider execution parent closes.
-**Next major-row target: 17.1 provenance**. Stable fact identity plus the exact
-supported version is accepted. Initial episode content now has one native mutation;
-first-class identity/link/recovery work remains in its [finite exit](provenance-exit-inventory-2026-12-08.md).
-Remaining execution/custom/streaming/cache work stays visible in existing rows.
-**07.3 and 07.4 remain closed.** [Owner decisions](release-scope-decisions-2026-12-08.md)
+**07.3, 07.4 and 08.3 remain closed.** [Owner decisions](release-scope-decisions-2026-12-08.md)
 retain deferred widths, branch schemas, service deployment and broadcasting.
+Remaining execution/custom/streaming/cache, numerical and scale work stays visible
+in existing rows. No new rows or deferrals were added.
 
 Earlier completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
@@ -82,7 +74,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-08): 07.4, 07.3 and 08.3 complete; 17.1 is the next major-row target.** Follow the
+**Active closure order (2026-12-09): 07.4, 07.3, 08.3 and 17.1 complete; 17.2 is the next bounded target.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -90,7 +82,7 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **36**
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **35**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
@@ -98,7 +90,7 @@ currently open release rows; it does not reopen completed work or add new rows.
 | 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
 | Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
-| 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |
+| 4 | Retained evidence correction/withdrawal; first-class provenance 17.1 is complete. | 17.2 | Explicit property/reference changes and recovery/pruning are the next finite exit. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
 | 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 32.3, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
 | Deferred | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Deferred beyond 0.6.0 by the owner on 2026-12-08; existing embedded guards remain required. |
@@ -232,7 +224,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **16.1 — Effective-time write metadata.** Checked changes accept explicit effective timestamps or batch defaults; the engine separately records acceptance time.
 - [x] **16.2 — Reconstructed effective-time graph.** Graph/DurableGraph reconstruct branch/head-pinned typed topology/properties at T between checkpoints, with accepted-order ties, explicit recorded cutoffs and inherited source pins. Complete affected endpoint timelines reject atomically. Frozen group revisions/nested sources survive deactivation, owner destruction, durable reopen and backup. Missing legacy clocks/source pins accept explicit read-local inputs; known clocks/revisions reject overrides. Resolved merges follow first-parent state plus resolution deltas. Selected-head ancestry/event indexes cache warm prefix reads. Exit: `effective-time-exit-review-2026-10-26.md`. Property history (11.2), owned/configuration snapshots (12.2) and branch lifecycle (14.1) are complete; merge planning and storage checkpoints remain 14.2/10.4.
 - [x] **16.3 — Explicit optional recorded cutoff and derived pins.** `read_view_at(T, recorded_by=U)` filters acceptance time only when requested, with one value per effective key and accepted-order corrections. Selections/table sources retain branch/head/effective/recorded context and explicit legacy bindings; temporal results have no implicit current-head writeback. Frozen source revisions persist that context through durable reopen. See `effective-time-exit-review-2026-10-26.md`.
-- [ ] **17.1 — Open: first-class provenance.** Represent episodes/meta nodes, repeated evidence for a fact, retained raw content, and links among sources/entities/facts. Owner accepted stable fact identity plus its exact pinned supported version (2026-12-08); preserve identity through renames and keep source namespaces explicit. Initial meta content/labels now share one checked native batch (`meta-creation-properties-2026-12-08.md`); typed identity/link/source-retention and parent recovery exits remain open. Finite exit: `provenance-exit-inventory-2026-12-08.md`.
+- [x] **17.1 — First-class provenance.** Persistent source UUID + node/edge allocation identity, exact supported source revisions, direct/recursive many-to-many evidence lookups and atomic source-retention/meta identity/content acceptance on Graph/DurableGraph. Explicit legacy qualification, managed-field/schema rejection, source clocks, replay/backup/checkpoint and purge/open-reader lifetimes are qualified at `6b6feb5b`. See `atomic-evidence-exit-2026-12-09.md`; correction/withdrawal remains 17.2.
 - [ ] **17.2 — Open: evidence correction and withdrawal.** Record corrections/invalidation as historical changes without erasing retained evidence; define how provenance participates in recovery and pruning.
 - [x] **18.1 — Managed identity index.** Index allocation-lifetime external IDs with active/group checks; persist reservations for supported durable writes. Historical identity lookup currently scans pinned properties.
 - [x] **18.2 — Immutable secondary index families.** Explicit GraphQueryIndex indexes global/selected labels, relationship types, endpoints/incidence/degrees, typed property equality and exact numeric/temporal ranges. Queries return captured IDs/views, preserve scope/clocks and share values; no implicit maintenance. EffectiveTimeIndex now adds branch/head-pinned effective event windows, entity-local events, structural activation intervals and canonical reconstructed reads with explicit optional recorded cutoffs. Property-specific postings now provide exact typed value/absence intervals within active lifetimes, including explicitly stored boolean fact validity. GroupMembershipIndex completes selected root node/edge references, nested revision links, qualified frozen membership and direct/recursive reverse lookups with canonical alias resolution. Capture/build/rebuild, lifecycle, strict controls, source/time pins, native/Python/durable and bounded release evidence cover the fixed family inventory. Exit: `secondary-indexes-exit-review-2026-10-28.md`. Broader legacy query migration remains 21.2; scale/operational certification retains its separate items.

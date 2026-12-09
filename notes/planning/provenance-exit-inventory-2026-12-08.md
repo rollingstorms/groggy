@@ -1,8 +1,11 @@
 # 17.1 — First-class provenance finite exit inventory
 
-Status: **open**. This maps existing engine foundations to the remaining milestone;
-it does not introduce an accepted new ontology/API or mark provenance complete.
-Correction/withdrawal behavior remains the separate 17.2 milestone.
+Status: **17.1 complete at 6b6feb5b**, with the
+[implementation/qualification exit](atomic-evidence-exit-2026-12-09.md).
+Stable fact identity plus exact pinned supported versions are implemented; source,
+meta identity and initial content now accept atomically. **17.2 remains separate.**
+The inventory and probe below preserve the original pre-implementation review;
+its stated missing features are resolved by the linked exit, not current blockers.
 
 ## Accepted link contract — 2026-12-08
 
