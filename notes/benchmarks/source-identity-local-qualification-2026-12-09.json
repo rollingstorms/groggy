@@ -1,0 +1,56 @@
+{
+  "runtime": "4f5893f1c09e31ed661713fa3be2b399c6bdc6c2",
+  "date": "2026-12-09",
+  "scope": "Persistent source-qualified fact identity; current/effective/recorded captures and retained group v2. Legacy qualification is explicit. Group indexes return source-correct fact versions and root references. Archive v6 and journal namespace replay/recovery are qualified. Atomic source-retention/episode acceptance and correction/withdrawal remain separate.",
+  "production_source_file_count": 506,
+  "production_source_tree_sha256": "2e879eadd77a8196a807b5e05519549bce829f9a28f82b6447b01bdb3667cd42",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1855,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 268,
+    "doctests_passed": 10,
+    "count_boundary": "Passed total includes the ten doctests.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5233,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 337,
+    "focused_passed": 71,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "674fd2ce835c1819d0a0f2729176191628997d99b5b2547d032a335ab11e6fb7",
+    "qualification_receipt": "notes/benchmarks/source-identity-wheel-qualification-2026-12-09.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests unchanged; ignored local locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-source-identity-native.log": "137bfe207370d146e59c88b07647748e8038980f8e6441affb2e4b779a59aeae",
+    "/tmp/groggy-source-identity-clippy.log": "41cb2670b16b824d2c0ede1e2ce9a2f5ff78f0d4dcae87f51fadf792764d0ecf",
+    "/tmp/groggy-source-identity-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-source-identity-serial.log": "348f5f4dc306ff9832a9a1518b8b0983600c0771636d563b063e025c6f990ec1",
+    "/tmp/groggy-source-identity-develop-qualified.log": "f4d4de36033755d7f8cbc1fcf75621fa2bca9860fba58e439c98e8719b521e74",
+    "/tmp/groggy-source-identity-wheel-build.log": "1ea586c7ccebfbca75effa6733c9b7b04d345b75c547219013b8ffb632277468",
+    "/tmp/groggy-source-identity-wheel-gates-final.log": "5ef760765e17a992bb2e22e2eff7eab3bf42b97d234b38cccfda290b942409a3",
+    "/tmp/groggy-source-identity-focused-final.log": "728c4d1d3f31805d6394caa2f9cf690ad55e47c94eab0a4c5447c5b53b14b819",
+    "/tmp/groggy-source-identity-format.log": "1a56c7cd8457fd05d978cfbd139d7bfd86e86acaa9b57668e718ef8bccc0cf48"
+  },
+  "platform_boundary": "Prior e43cb8fb CI 48227015514 passes 21 jobs/19 wheels; no platform results reused for these changed Rust/FFI sources. Fresh final-source platform qualification remains required. No publication.",
+  "remaining_boundary": "Master 221 checked/47 open, 36 release-scope/11 deferred. Existing 17.1 identity/version component complete; combined source-retention/episode acceptance and full lifecycle exit remain open. 17.2 remains separate. No new master rows or performance guarantee."
+}

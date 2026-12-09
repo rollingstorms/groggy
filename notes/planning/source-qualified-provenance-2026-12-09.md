@@ -1,6 +1,6 @@
 # Source-qualified provenance — 17.1 implementation slice
 
-Status: implementation and focused native/Python checks pass; full gates pending.
+Status: bounded identity/version-reference component locally qualified at 4f5893f1.
 The stable master checklist remains 221 checked / 47 open (36 in scope, 11 deferred).
 
 ## Bounded exit
@@ -35,3 +35,21 @@ unqualified. Pipeline-run provenance remains opt-in and is not implemented here.
 
 [Public contract](../../docs/api/source-identity.md) and
 [finite parent inventory](provenance-exit-inventory-2026-12-08.md).
+
+## Local qualification complete
+
+Source **4f5893f1**: **1,855 Rust passes** including ten doctests / **53 ignored**,
+strict all-target Clippy, formatting and separate serial process-kill recovery;
+fresh unpacked wheel **5,233 Python / one skipped / 52 established warnings**,
+**337 documentation examples**, **71 focused Python**. All **506 production
+sources / 63 packaged files** match the commit/wheel. Two established unrelated
+FFI warnings remain. Python 3.8 grammar and scoped Black/isort pass.
+
+[Local receipt](../benchmarks/source-identity-local-qualification-2026-12-09.json),
+[wheel receipt](../benchmarks/source-identity-wheel-qualification-2026-12-09.json).
+Fingerprint: `2e879eadd77a8196a807b5e05519549bce829f9a28f82b6447b01bdb3667cd42`.
+The new executable API document is explicitly included in the maintained example
+gate. Prior e43cb8fb-equivalent [platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48227015514)
+passes 21 required jobs / 19 wheels / 505 source comparisons, publication skipped
+([receipt](../benchmarks/meta-attrs-ci-qualification-2026-12-09.json)); these changed
+Rust/FFI sources require their own final platform run.
