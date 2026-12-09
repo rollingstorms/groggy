@@ -15,14 +15,15 @@ The stages describe related work, with Graphiti-specific integration and retriev
 ## Current execution direction — 2026-12-09
 
 The owner requested progress through major milestones. **07.4, 07.3, 08.3 and
-17.1 are complete** within their documented exits. First-class provenance now has
+17.1 and 17.2 are complete** within their documented exits. First-class provenance now has
 persistent source-qualified fact identity, exact version references, many-to-many
 lookups and atomic source/meta/content acceptance. See the
-[17.1 finite exit](atomic-evidence-exit-2026-12-09.md). Next: **17.2 evidence
-correction/withdrawal**, reusing explicit typed property/reference deltas and
-qualifying its retained history, recovery and reclamation behavior.
+[17.1 finite exit](atomic-evidence-exit-2026-12-09.md). [17.2 lifecycle behavior](evidence-lifecycle-exit-2026-12-09.md) is now qualified
+through existing explicit typed property/reference deltas. Next: the finite
+**09.4 ordinary mutation migration** exit inventory, separating ordinary data
+writes from explicit metadata/maintenance and broader execution obligations.
 
-The current inventory is **222 checked / 46 open**, including **35 release-scope
+The current inventory is **223 checked / 45 open**, including **34 release-scope
 rows and 11 deferred**. Additional widths, branch-specific schemas, broader
 broadcasting and service deployment remain deferred; no new master rows or
 unrequested deferrals. Execution, numerical, storage and scale parents retain

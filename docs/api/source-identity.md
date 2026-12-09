@@ -99,5 +99,4 @@ unqualified; no namespace is inferred from an external name or content hash.
 
 Use [atomic evidence creation](atomic-evidence.md) to retain a new source, create
 its episode identity and set content in one checked operation. The separate calls
-above remain useful for explicit reuse and composition. Correction/withdrawal
-remains separate checklist 17.2 work.
+above remain useful for explicit reuse and composition. [Correction/withdrawal](evidence-lifecycle.md) uses existing explicit timed property/reference changes.

@@ -1,5 +1,26 @@
 # Priority execution block — 2026-12-02
 
+## Evidence lifecycle milestone closed — 2026-12-09
+
+**17.2 is complete** within the explicit property/reference-change model.
+Corrections preserve earlier content and exact source pins; withdrawal uses an
+explicit caller-owned validity property. Effective/recorded reads, independent
+support, atomic rejection, archive/owned restore, durable reopen/checkpoint/backup,
+incomplete-frame recovery and branch/purge/open-reader lifetime have a
+[finite exit](evidence-lifecycle-exit-2026-12-09.md). Existing native bulk
+setters provide this contract; no extra lifecycle API or implicit policy was added.
+
+Fixture **86ec398a** retains all **506 production sources** identical to **6b6feb5b**.
+Full local gates: **1,861 native / 53 ignored / ten doctests**, strict Clippy/fmt;
+fresh unpacked existing wheel **5,257 Python / one skipped / 339 examples**.
+The production-equivalent [platform run](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
+is separate and predates these nine local lifecycle cases/example. No publication.
+
+**223 checked / 45 open / 268 stable rows; 34 release-scope / 11 deferred.**
+No new rows or deferrals. Next bounded work: finite **09.4 ordinary mutation
+migration** exit inventory; broader builder/custom/streaming obligations remain
+in their own existing rows. Earlier blocks preserve historical source boundaries.
+
 ## First-class provenance milestone closed — 2026-12-09
 
 **17.1 is complete**: persistent source-qualified node/edge fact identity, exact

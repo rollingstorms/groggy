@@ -4,6 +4,10 @@ Source: **6b6feb5b** (atomic acceptance), following **4f5893f1** (qualified
 identity and version lookup). **17.1 complete within this finite contract.** Local qualification passes;
 platform qualification is tracked separately. No new master rows or deferrals.
 
+Subsequent closeout: [17.2 lifecycle](evidence-lifecycle-exit-2026-12-09.md) is now
+qualified separately. References below to its open boundary describe this original
+17.1 source/receipt scope, not a current blocker.
+
 ## Accepted contract
 
 An episode is an ordinary system meta-node with caller-supplied content and labels,

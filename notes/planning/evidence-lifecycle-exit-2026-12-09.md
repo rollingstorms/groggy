@@ -2,8 +2,8 @@
 
 Implementation source: **6b6feb5b**, unchanged from the 17.1 qualified runtime.
 This exit verifies existing typed reference/property deltas; it adds no lifecycle
-abstraction, implicit ontology or new storage format. Final qualification is being
-collected before the master checkbox changes.
+abstraction, implicit ontology or new storage format. **17.2 complete** within the finite explicit-change model below. Fixture commit
+**86ec398a**; all production code remains identical to 6b6feb5b.
 
 ## Existing row and accepted model
 
@@ -54,3 +54,21 @@ rollback/indeterminate/forged-source qualification is recorded in the
   their own source payloads; no new retention pin policy is introduced.
 - Application-specific withdrawal propagation, evidence weighting, extraction and
   external adapter semantics are outside this core row, not implied new tasks.
+
+## Qualification
+
+Fresh full native gate: **1,861 passes** including ten doctests / **53 ignored**,
+strict all-target Clippy and root formatting. The earlier 6b6feb5b serial process-
+kill recovery gate is reused with all production files unchanged. Fresh unpacked
+wheel gate: **5,257 maintained Python passes / one skipped / 52 established
+warnings**, **339 executable API examples**, **nine focused lifecycle cases**.
+Python 3.8 grammar and scoped Black/isort pass.
+
+All **506 production files** match both fixture commit 86ec398a and runtime
+6b6feb5b; all **63 packaged Python files** match the exact previously built wheel.
+[Local receipt](../benchmarks/evidence-lifecycle-local-qualification-2026-12-09.json),
+[wheel receipt](../benchmarks/evidence-lifecycle-wheel-qualification-2026-12-09.json).
+The [platform run](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
+targets production-equivalent 6b6feb5b; its native/maintained tests predate the nine
+new lifecycle fixtures/example. These local cases are not claimed as CI results.
+No publication. Master: **223 checked / 45 open; 34 release-scope / 11 deferred**.

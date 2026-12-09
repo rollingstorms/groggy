@@ -166,4 +166,4 @@ and low-level meta creation remain separate explicit boundaries. Use
 [create_evidence](atomic-evidence.md) for one checked source-retention/episode
 transaction with source-qualified identity and exact version lookup. A bare
 group content hash or local numeric ID alone does not establish continuing fact
-identity across independent owners. Correction/withdrawal remains checklist 17.2.
+identity across independent owners. [Correction/withdrawal](evidence-lifecycle.md) uses explicit timed property/reference changes (17.2).

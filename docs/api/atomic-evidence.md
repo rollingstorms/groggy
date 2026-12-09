@@ -96,6 +96,6 @@ Retained archives, backup, checkpoints and reopen preserve source identity,
 content and pins. Explicit branch removal/purge follows existing shared-source and
 open-view rules; there are no automatic expiry, permanent audit pins or mandatory
 grace periods. Raw text/bytes are retained as supplied until explicit reclamation.
-Correction/withdrawal policy and helpers remain checklist 17.2. Low-level
+Explicit [correction/withdrawal](evidence-lifecycle.md) reuses timed bulk property/reference changes (checklist 17.2). Low-level
 `retain_group` and `create_meta_node` are still available as separate operations;
 a Python sequence of those calls is not this atomic acceptance boundary.
