@@ -54,7 +54,14 @@ no production defect was observed or runtime change needed.
 
 Existing source-pinned full native qualification: **1,844 passed / 53 ignored**,
 ten doctests, strict all-target Clippy, formatting and separate serial process-kill
-recovery. The source and original receipt remain unchanged. Additional artifact
-and focused-native evidence is recorded alongside this closeout after execution.
+recovery. The source and original receipt remain unchanged. Fresh focused-native review: **27 passed** across eight schema/writer/merge/restore
+suites. The unchanged production wheel freshly unpacked against the expanded
+maintained suite passes **5,169 Python / one skipped / 52 established warnings**
+and **334 documentation examples**. Python 3.8 grammar and scoped Black/isort pass.
+All 505 production files match the pinned fingerprint and the wheel digest matches
+the existing source-pinned artifact.
+
+Receipts: `notes/benchmarks/schema-evolution-local-qualification-2026-12-08.json`
+and `notes/benchmarks/schema-evolution-wheel-qualification-2026-12-08.json`.
 Fresh final-source platform qualification remains a release gate. This local
 closeout does not declare a published release or service database readiness.

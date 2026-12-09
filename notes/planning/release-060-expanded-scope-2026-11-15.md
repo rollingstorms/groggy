@@ -1,5 +1,22 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Schema evolution milestone closed — 2026-12-08
+
+**08.3 is complete within the accepted 0.6.0 contract.** Global durable policy,
+explicit in-memory session/call policies and atomic compatible migration stages
+have a [finite enforcement exit](schema-evolution-exit-2026-12-08.md). Branch-specific policies remain deferred.
+No runtime change was needed for this closeout; new fixture source `f97fabd2`
+uses qualified production `9247a7aa` with all 505 production files unchanged.
+Fresh unpacked-wheel gates: **5,169 Python / one skipped / 334 examples**;
+focused native review **27 passed**. Existing full native qualification is 1,844.
+Final-source platform testing remains a release gate; no publication.
+
+**221 checked / 47 open / 268 total; 36 release-scope open / 11 deferred.**
+07.3 and 07.4 remain complete. Next bounded execution component under 30.1:
+explicit register-plan convergence, preserving supplied programs and native
+carried-slot semantics. Broader execution parents remain open; no new master rows.
+Earlier progress blocks below retain historical counts and source boundaries.
+
 ## Owner scope update and 07.3 closure — 2026-12-08
 
 **220 checked / 48 open / 268 stable rows; 37 open release-scope rows and 11 deferred.**

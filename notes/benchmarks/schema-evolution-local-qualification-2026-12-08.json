@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-08",
+  "scope": "08.3 finite schema enforcement/migration exit, owner-approved global durable policy; branch-specific policies deferred. Tests/documentation only, no production changes.",
+  "evidence_commit": "f97fabd22cf04164973b9872f872fd8da0d76dce",
+  "runtime": "9247a7aa2a1fd62c40fee6e2d685ef5092ceb421",
+  "production_source_tree_sha256": "14f62ddd58744059763e35bb50aca9711f3c772d1c7b36c9b7cebcbe82fe3963",
+  "production_source_file_count": 505,
+  "native": {
+    "focused_passed": 27,
+    "focused_failed": 0,
+    "unchanged_full_qualification": "notes/benchmarks/property-types-local-qualification-2026-12-08.json"
+  },
+  "python": {
+    "focused_passed": 63,
+    "maintained_passed": 5169,
+    "maintained_skipped": 1,
+    "documentation_examples": 334,
+    "python_38_grammar": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "qualification_receipt": "notes/benchmarks/schema-evolution-wheel-qualification-2026-12-08.json",
+    "sha256": "fdc03a2b0dcc65d535c6a3bb47344bd291be20965d1ca9d2c453d9e4a20d7a15",
+    "boundary": "Same previously built production wheel, freshly unpacked against the expanded maintained suite; not a new compilation."
+  },
+  "log_sha256": {
+    "groggy-schema-native.log": "3957099bea69d185e95a20036e2c776cb97910ce596700c54f9e3b4f087057df",
+    "groggy-schema-focused.log": "ebf9d9bcdaf1079e00ce8355244604633f6cf6ca6fc41e3354f3c9abba53707b",
+    "groggy-schema-wheel-gates.log": "64630c345d07a378247d785a1397f4d2b26d2b67f3156a547f4eade768dcfb0a"
+  },
+  "release_boundary": "Fresh final-source platform qualification remains required. No publication, no multi-client guarantee."
+}

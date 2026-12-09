@@ -1,22 +1,26 @@
 # Groggy implementation checklist
 
-**Current inventory: 220 checked / 48 open / 268 stable rows.**
-**0.6.0 target: 37 open rows in scope; 11 rows deferred, including service work.**
+**Current inventory: 221 checked / 47 open / 268 stable rows.**
+**0.6.0 target: 36 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeout: **07.3 — current property types**, qualified source
-`9247a7aa`. The owner accepts implemented numeric widths for 0.6.0 and explicitly
-defers additional unsigned/other widths. All 23 current variants and reference
-portability are accounted for in [the exit review](property-types-exit-2026-12-08.md).
-Existing gates: **1,844 native / 5,164 packaged Python / 334 examples**, strict
-Clippy, formatting and serial crash recovery. Fresh platform qualification remains
-a release gate; this documentation change does not rerun or broaden that evidence.
-07.4 remains closed. **Next major row: 08.3 schema evolution.**
+Latest major-row closeout: **08.3 — schema evolution**, production source
+`9247a7aa`, new enforcement fixture commit `f97fabd2`. Explicit staged ontology
+migration and global durable policy have a finite enforcement inventory covering
+manual/automatic sessions, durable owners, rejected/no-op writes, history,
+recovery and backup. Branch-specific policies remain deferred. See the
+[schema exit review](schema-evolution-exit-2026-12-08.md).
 
-[Owner scope decisions](release-scope-decisions-2026-12-08.md) retain all deferrals,
-approve optional durable request IDs as unimplemented work, and prioritize reuse
-of existing benchmark scripts. Multi-client service is deferred beyond 0.6.0.
+Fresh artifact gates: **5,169 Python / one skipped / 334 examples**. Focused
+native schema/writer/merge/restore review: **27 passed**; unchanged full native
+qualification remains **1,844 tests**. The same 505 production files and wheel
+match the previous qualification; fresh final-source platform testing remains a
+release gate. **07.3 and 07.4 remain closed.**
+
+Next bounded component: explicit native register-plan convergence under 30.1;
+wider mutation/execution parents remain open. [Owner scope decisions](release-scope-decisions-2026-12-08.md)
+retain deferred widths, branch schemas, service deployment and broadcasting.
 
 Earlier completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
@@ -69,7 +73,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-08): 07.4 and 07.3 complete; 08.3 next.** Follow the
+**Active closure order (2026-12-08): 07.4, 07.3 and 08.3 complete; bounded execution work next.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -77,14 +81,14 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **37**
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **36**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
 | 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
-| 3 | Remaining schema-evolution enforcement. | 08.3 | 07.3 closes within accepted widths. Preserve global installed policy and staged migrations; branch-specific policies are deferred. |
+| Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
 | 4 | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Core provenance remains in scope; external integration remains deferred. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
 | 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 32.3, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
@@ -145,7 +149,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **07.4 — Complete current value-change semantics.** All 23 current variants retain typed node/edge replacements, null/absence, unsets and immutable prior reads through recorded/effective history, retained archive, journal replay, backup and explicit compaction/reclamation. Upserts use exact payload identity, preserving signed zero/NaN changes and skipping exact repeats; malformed compact/compressed/JSON inputs reject before writes or allocation. Large-value deduplication is explicit and per-column; ordinary setters append whole retained values, not byte diffs. Source-pinned exit: `value-change-semantics-exit-2026-12-08.md`. Wider numeric widths remain 07.3, schema evolution 08.3 and unchecked raw/alternate migration 09.4b.2.
 - [x] **08.1 — Semantic kinds.** Version multiple node labels independently of base/meta identity and support optional edge relationship types; validate shapes before checked writes.
 - [x] **08.2 — Schema auditing and checked enforcement.** Audit required/nullable/type rules; validate the complete proposed checked-batch result; support an installed durable schema policy and schema revisions.
-- [ ] **08.3 — Partial: finish schema evolution.** Explicit compatible policy/data/policy stages have an executable recovery/backup workflow (`docs/api/schema-migration.md`), including atomic node-label, relation-type and property renames with all-or-nothing rejection. Owner decision (2026-12-08, A07.1): one installed graph-wide policy governs all working branches for 0.6.0; branch-specific schema policies are deferred beyond 0.6.0 and retained as future work. Historical states remain readable; incompatible working branch switches require an explicit compatible policy. Compatible enforcement for remaining legacy/manual mutation paths still needs its finite entry-point review.
+- [x] **08.3 — Complete explicit schema evolution for 0.6.0.** Compatible policy/data/policy stages cover atomic property, node-label and relationship-type migrations, rejection, historical reads, replay and backup. Finite entry-point review covers whole-state enforcement through scalar/bulk/unset/upsert/mixed/checkpoint/merge/restore calls on supported manual/automatic writer sessions and durable installed policies. In-memory Graph policies remain explicit per call/session; audit never installs a policy. Global durable policy ownership is accepted; branch-specific policies and automatic migration planning remain deferred. Exit: `schema-evolution-exit-2026-12-08.md`; production 9247a7aa, added fixture f97fabd2. Fresh final-source platform qualification remains a separate release gate.
 - [x] **09.1 — Mixed atomic input batches.** GraphBatch validates insertion, updates, and removal together before allocation and publishes one in-memory state on acceptance.
 - [x] **09.2 — Checked writer and change clocks.** Rust/Python checked direct/bulk writes use batches, expected-state checks, typed deltas, engine-recorded batch time, batch effective-time defaults, and per-change overrides.
 - [x] **09.3 — Durable checked publication.** Journal sync precedes memory publication; schema and managed identity changes participate; injected write/sync/rollback/publication failures have coverage.

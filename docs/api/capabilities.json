@@ -262,7 +262,7 @@
       "checklist_prefixes": [
         "08"
       ],
-      "status": "partial",
+      "status": "bounded",
       "rust": {
         "support": "available",
         "surface": "Graph schema validation and durable policy revisions",
@@ -278,11 +278,12 @@
         ]
       },
       "persistence": "Durable policy/revision is persisted; install validates current data and conversion is a separate checked batch.",
-      "limits": "Compatible intermediate-policy workflow exists. Global versus branch schema history and broader ontology migration remain unsettled.",
+      "limits": "Explicit compatible policy/data/policy stages validate ontology property/label/relation replacements. Durable stores retain one global installed policy for 0.6.0; in-memory Graph uses per-call/session policies and audit is nonmutating. Whole proposed states validate before publication/allocation; weaker additional policy cannot bypass durable installed rules. Historical states remain readable. Branch-specific policies and automatic migration planning are deferred; selectors do not enforce a closed-world vocabulary. Raw native storage and unsupported execution routes are outside checked schema enforcement.",
       "evidence": {
         "contracts": [
           "docs/api/kinds-schema.md",
-          "docs/api/schema-migration.md"
+          "docs/api/schema-migration.md",
+          "notes/planning/schema-evolution-exit-2026-12-08.md"
         ],
         "native_tests": [
           "tests/kinds_schema.rs",
@@ -291,7 +292,8 @@
         "python_tests": [
           "tests/test_kinds_schema.py",
           "tests/test_batch_schema.py",
-          "tests/test_schema_migration_workflow.py"
+          "tests/test_schema_migration_workflow.py",
+          "tests/test_schema_writer_contract.py"
         ]
       },
       "python_exports": []

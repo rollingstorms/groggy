@@ -16,10 +16,12 @@ The stages describe related work, with Graphiti-specific integration and retriev
 
 The owner requested progress through major milestones. Follow the
 [active milestone closure plan](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08):
-**07.4 value-change semantics and 07.3 property types complete → 08.3 schema evolution**.
+**07.4 value-change semantics, 07.3 property types and 08.3 schema evolution complete**.
+Next bounded work: explicit register-plan convergence under 30.1; broader execution
+parents retain their remaining scope.
 Each target has explicit deliverables and exit evidence; unrelated improvements
 are recorded against their existing rows without expanding the active task.
-The current inventory is **220 checked / 48 open**, including **37 release-scope
+The current inventory is **221 checked / 47 open**, including **36 release-scope
 rows and 11 deferred**. Additional widths, broader broadcasting and multi-client
 service work are explicitly deferred beyond 0.6.0, not removed from the vision.
 See [owner scope decisions](release-scope-decisions-2026-12-08.md). Planning alone does
@@ -30,8 +32,8 @@ graph-wide schema policy governing all working branches for 0.6.0. Use explicit
 compatible migration stages and keep historical states readable. **Branch-specific
 schema policies are deferred beyond 0.6.0**, retained as future work rather than
 a release blocker. Switching to an incompatible branch still requires explicitly
-installing a compatible policy. Remaining 08.3 enforcement checks stay open; this
-decision alone does not complete the row.
+installing a compatible policy. The finite 08.3 enforcement review is now complete; see
+[schema evolution exit](schema-evolution-exit-2026-12-08.md).
 
 ## Earlier checkpoint — 2026-11-18 (historical)
 

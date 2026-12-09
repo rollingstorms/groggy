@@ -1,5 +1,22 @@
 # Priority execution block — 2026-12-02
 
+## Schema evolution milestone closed — 2026-12-08
+
+**08.3 is complete within the accepted 0.6.0 contract.** Global durable policy,
+explicit in-memory session/call policies and atomic compatible migration stages
+have a [finite enforcement exit](schema-evolution-exit-2026-12-08.md). Branch-specific policies remain deferred.
+No runtime change was needed for this closeout; new fixture source `f97fabd2`
+uses qualified production `9247a7aa` with all 505 production files unchanged.
+Fresh unpacked-wheel gates: **5,169 Python / one skipped / 334 examples**;
+focused native review **27 passed**. Existing full native qualification is 1,844.
+Final-source platform testing remains a release gate; no publication.
+
+**221 checked / 47 open / 268 total; 36 release-scope open / 11 deferred.**
+07.3 and 07.4 remain complete. Next bounded execution component under 30.1:
+explicit register-plan convergence, preserving supplied programs and native
+carried-slot semantics. Broader execution parents remain open; no new master rows.
+Earlier progress blocks below retain historical counts and source boundaries.
+
 ## Owner scope update and 07.3 closure — 2026-12-08
 
 **220 checked / 48 open / 268 stable rows; 37 open release-scope rows and 11 deferred.**
@@ -64,7 +81,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. The next target is **08.3**; 07.3 and 07.4 are now closed.
+1. Work on **one named existing row at a time**. 07.3, 07.4 and 08.3 are now closed. Next bounded work: explicit register-plan convergence under 30.1.
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -91,7 +108,7 @@ change; the expanded release scope is unchanged.
 | --- | --- | --- | --- |
 | **1 — Closed** | **07.4: value-change semantics** | Complete the finite value/mutation/history/storage matrix below; repair demonstrated gaps; document the large-value reuse/deduplication policy; publish an exit review and check off 07.4 when all cells are accounted for. | Reuse completed 11.2/12.2/10.3/13.3/14.2/15 work. Byte-level value-diff encoding is a separate concern. No general reader/layout audit. |
 | **2 — Closed within owner-approved 0.6.0 scope** | **07.3: property types** | Existing 23-variant lifecycle and detached reference portability are qualified. Owner accepts current numeric widths; additional unsigned/other widths are deferred beyond 0.6.0. Exit: `property-types-exit-2026-12-08.md`. | f64 defaults and native temporal types are already complete. Do not invent unsigned/complex/timezone property promises or silently drop intended types. |
-| **3 — Active; global policy accepted** | **08.3: schema evolution** | Global installed policy is accepted for 0.6.0; branch-specific policies are deferred. Ontology data migration/recovery/backup evidence exists. Finish the finite supported legacy/manual enforcement review, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
+| **3 — Closed** | **08.3: schema evolution** | Global installed policy is accepted for 0.6.0; branch-specific policies are deferred. Ontology data migration/recovery/backup evidence exists. Finish the finite supported legacy/manual enforcement review, then close 08.3. | Reuse the existing staged policy/data migration workflow. Any unresolved owner policy is a named blocker, not permission to start unrelated audits. |
 
 These are closure targets, not estimated one-slice completions. If a target needs
 an owner answer, state the exact question and continue its independent work;
