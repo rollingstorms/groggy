@@ -1,12 +1,13 @@
 # Groggy implementation checklist
 
-**Current inventory: 223 checked / 45 open / 268 stable rows.**
-**0.6.0 target: 34 open rows in scope; 11 rows deferred, including service work.**
+**Current inventory: 224 checked / 44 open / 268 stable rows.**
+**0.6.0 target: 33 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeouts: **17.1 first-class provenance and 17.2 evidence
-correction/withdrawal**. Source-qualified identity, exact supporting versions and
+Latest major-row closeout: **09.4 ordinary mutation migration**, with its
+[qualified finite exit](ordinary-mutation-closeout-2026-12-13.md). Earlier major
+closeouts: **17.1 first-class provenance and 17.2 evidence correction/withdrawal**. Source-qualified identity, exact supporting versions and
 atomic initial evidence creation have a [17.1 exit](atomic-evidence-exit-2026-12-09.md).
 Existing explicit bulk property/reference deltas preserve corrected/withdrawn
 content and sources through history, recovery and reclamation; the
@@ -17,25 +18,26 @@ including ten doctests / **53 ignored**, strict Clippy/fmt; fresh unpacked wheel
 **5,257 Python / one skipped / 339 examples**, **506 production / 63 packaged-file**
 matches. [Fresh platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
 is separate and predates the nine lifecycle fixtures/example. No publication.
-Current bounded target: final-source platform qualification for **09.4 ordinary
-mutation migration**. Its supported caller map and local gates are complete.
+**09.4 is now closed** with its supported caller map and final-source gates.
+Next bounded work is the existing **32.3** benchmark-regression investigation.
 
-Latest qualified ordinary-write source **f544c375** repairs native import defaults
+Earlier qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
 strict Clippy/fmt/serial recovery and **506 source / 63 packaged-file** matches.
-[Slice and finite remaining 09.4 exit](ordinary-mutation-slice-2026-12-09.md).
+[Earlier slice and its then-remaining 09.4 exit](ordinary-mutation-slice-2026-12-09.md).
 Its [21-job / 19-wheel platform gate now passes](../benchmarks/ordinary-mutation-ci-qualification-2026-12-09.json).
 The newer December 13 source has a separate gate below.
 
-**09.4 local implementation complete — 2026-12-13:** source **1c7a905e** passes
+**09.4 closed — 2026-12-13:** source **1c7a905e** passes
 **1,868 native / 5,333 packaged Python / 341 examples**, strict Clippy/formatting,
 serial recovery and **506 production / 63 packaged-file** comparisons. Scoped
 Python column forms and post-conversion source checks share native selected
 writers; existing native owner-wide temporal writeback is preserved. Meta-node
 re-aggregation now uses one retained-source bulk update through both wrappers.
 The finite caller map is complete. [Closeout](ordinary-mutation-closeout-2026-12-13.md);
-[final-source matrix](https://github.com/rollingstorms/groggy/actions/runs/49135668200)
-is still running, so the major checkbox remains open at this update.
+[verified final-source matrix](../benchmarks/ordinary-mutation-ci-qualification-2026-12-13.json)
+passes **21 qualification jobs / 19 wheels**; source rebuilding passed and
+publication was skipped. Broader 09.4b.2/30.1 execution obligations remain open.
 
 **07.3, 07.4 and 08.3 remain closed.** [Owner decisions](release-scope-decisions-2026-12-08.md)
 retain deferred widths, branch schemas, service deployment and broadcasting.
@@ -93,7 +95,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-09): 07.4, 07.3, 08.3, 17.1 and 17.2 complete; 09.4 ordinary mutation migration awaits its final-source platform gate.** Follow the
+**Active closure order (2026-12-09): 07.4, 07.3, 08.3, 17.1 and 17.2 and 09.4 complete; the next bounded case is the existing 32.3 benchmark-regression investigation.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -101,13 +103,13 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **34**
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **33**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
 | --- | --- | --- | --- |
 | 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
-| 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4, 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
+| 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
 | Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
 | Closed | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Finite source identity, atomic creation and explicit lifecycle exits are qualified; external integration remains deferred. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
@@ -173,7 +175,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **09.1 — Mixed atomic input batches.** GraphBatch validates insertion, updates, and removal together before allocation and publishes one in-memory state on acceptance.
 - [x] **09.2 — Checked writer and change clocks.** Rust/Python checked direct/bulk writes use batches, expected-state checks, typed deltas, engine-recorded batch time, batch effective-time defaults, and per-change overrides.
 - [x] **09.3 — Durable checked publication.** Journal sync precedes memory publication; schema and managed identity changes participate; injected write/sync/rollback/publication failures have coverage.
-- [ ] **09.4 — Implemented; final platform qualification pending.** Ordinary Graph mutations publish checked deltas automatically (A03.1); commit is an explicit checkpoint. The finite caller map covers creation/removal/properties/identity, pooled/meta writes, composition/table/algorithm writeback, defaults, failures and manual compatibility. Scoped Python forms and post-conversion source checks use explicit native selected writers; legacy native owner-wide temporal attachments are preserved. Both meta re-aggregation APIs use one retained-source bulk update. Local source 1c7a905e passes 1,868 native / 5,333 packaged Python / 341 examples; final matrix 49135668200 is still running. Exit: `ordinary-mutation-closeout-2026-12-13.md`. Broader planned/custom/alternate facade work remains in 09.4b.2/30.1, and retry receipts in 10.4.
+- [x] **09.4 — Ordinary mutation migration.** Ordinary Graph mutations publish checked deltas automatically (A03.1); commit is an explicit checkpoint. The finite caller map covers creation/removal/properties/identity, pooled/meta writes, composition/table/algorithm writeback, defaults, failures and manual compatibility. Scoped Python forms and post-conversion source checks use explicit native selected writers; legacy native owner-wide temporal attachments are preserved. Both meta re-aggregation APIs use one retained-source bulk update. Local source 1c7a905e passes 1,868 native / 5,333 packaged Python / 341 examples; verified final matrix 49135668200 passes all 21 qualification jobs / 19 wheels with source rebuilding and publication skipped. Exit: `ordinary-mutation-closeout-2026-12-13.md`. Broader planned/custom/alternate facade work remains in 09.4b.2/30.1, and retry receipts in 10.4.
 - [x] **09.4a — Fallible publishing constructors.** Native `try_add_node`/`try_add_nodes` use checked publication, retain one bulk delta, consume no IDs on rejection and treat count zero as a no-op. The later native migration retires infallible node insertion and switches ordinary native defaults; explicit manual factories remain. See `native-default-migration-2026-10-26.md`.
 - [ ] **09.4b — Partial: ordinary mutation default migration.** Route remaining public Rust/Python mutations, pooled/meta operations and algorithm/table writeback through checked operation boundaries; preserve compound/bulk atomicity and propagate publication failures. Owner already authorized switching defaults.
 - [x] **09.4b.1 — Ordinary Python automatic publication and native policy.** Python `Graph()` defaults to checked publication; explicit `manual=True` preserves deferred compatibility. Native publishing policy/routes cover node/edge creation with properties, scalar/bulk/column setters, kinds, identity/upserts, removals/cascades and staged base graph copying. Prepared execution avoids recursive publication. Active imports and owned graph factories return clean publishing graphs; meta creation publishes required fields together and logical compact-text classification works. See `automatic-publication-2026-10-23.md` for evidence and scope.

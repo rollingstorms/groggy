@@ -1,7 +1,8 @@
 # Ordinary mutation migration — 2026-12-13
 
-Status: implementation and finite caller mapping complete; final qualification
-is running. Do not credit a major-row closure until the recorded gates pass.
+Status: **09.4 complete**. Implementation, finite supported caller mapping and
+final-source local/artifact/platform qualification pass. Master: **224 checked /
+44 open / 268 stable rows; 33 release-scope / 11 deferred**. No new rows or deferrals.
 This is the existing **09.4** milestone. Broader **09.4b / 09.4b.2 / 30.1**
 execution/facade obligations remain separate.
 
@@ -60,7 +61,11 @@ is retained as historical Python evidence only; it does not qualify the failed
 native contract on 2f50746b.
 
 Fresh [final-source matrix 49135668200](https://github.com/rollingstorms/groggy/actions/runs/49135668200)
-targets **1c7a905e** and is still running at this update. No publication.
+targets **1c7a905e** and now passes all **21 qualification jobs / 19 wheels**,
+including source rebuilding and native gates. Its [downloaded/validated receipt](../benchmarks/ordinary-mutation-ci-qualification-2026-12-13.json)
+compares all **506 production sources** with local qualification. Only Linux
+CPython 3.12 runs the complete maintained Python/docs suite; other wheels run
+ownership/application smoke checks. Publication was skipped.
 
 Previous production f544c375 platform run
 [48334252377](https://github.com/rollingstorms/groggy/actions/runs/48334252377)

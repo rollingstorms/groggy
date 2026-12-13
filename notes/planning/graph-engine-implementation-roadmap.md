@@ -14,8 +14,8 @@ The stages describe related work, with Graphiti-specific integration and retriev
 
 ## Current execution direction — 2026-12-13
 
-The owner requested progress through major milestones. **07.4, 07.3, 08.3 and
-17.1 and 17.2 are complete** within their documented exits. First-class provenance now has
+The owner requested progress through major milestones. **07.4, 07.3, 08.3,
+17.1, 17.2 and 09.4 are complete** within their documented exits. First-class provenance now has
 persistent source-qualified fact identity, exact version references, many-to-many
 lookups and atomic source/meta/content acceptance. See the
 [17.1 finite exit](atomic-evidence-exit-2026-12-09.md). [17.2 lifecycle behavior](evidence-lifecycle-exit-2026-12-09.md) is now qualified
@@ -24,11 +24,11 @@ through existing explicit typed property/reference deltas. The finite
 locally qualified at 1c7a905e: 1,868 native / 5,333 packaged Python tests /
 341 examples. Its [closeout](ordinary-mutation-closeout-2026-12-13.md) records
 source-safe scoped setters, preserved native owner-wide writeback and atomic
-retained-source meta re-aggregation. Final-source platform qualification remains
-pending before checking off this major row. The existing benchmark-regression
+retained-source meta re-aggregation. Final-source platform qualification passes all 21 required jobs / 19 wheels;
+**09.4 is checked off** within this finite supported ordinary-mutation scope. The existing benchmark-regression
 case under 32.3 has a [bounded investigation and timer review](algorithm-regression-investigation-2026-12-13.md).
 
-The current inventory is **223 checked / 45 open**, including **34 release-scope
+The current inventory is **224 checked / 44 open**, including **33 release-scope
 rows and 11 deferred**. Additional widths, branch-specific schemas, broader
 broadcasting and service deployment remain deferred; no new master rows or
 unrequested deferrals. Execution, numerical, storage and scale parents retain

@@ -1,6 +1,7 @@
 # 09.4 — Ordinary mutation migration finite exit inventory
 
-Status: **open**. This inventory narrows the existing 09.4 obligation; it adds no
+Status: **complete for the finite 09.4 exit**, qualified on December 13 in
+[the closeout](ordinary-mutation-closeout-2026-12-13.md). This inventory narrows the existing 09.4 obligation; it adds no
 master rows and does not conflate ordinary mutation defaults with all custom,
 streaming or alternate-plan builder work. 17.1/17.2 are closed in their own exits.
 
@@ -38,7 +39,7 @@ files are unchanged. Native sparse/typed/default/manual continuation fixtures ar
 `tests/native_import_defaults.rs`. New acceptance clocks do not claim retained
 history recovery. This is the owner's already approved A03 default migration.
 
-## Finite remaining exit
+## Finite exit — completed 2026-12-13
 
 1. Complete the public caller map for the composition/writeback row above,
    including specialized selections, accessors and legacy inplace algorithm
@@ -52,8 +53,8 @@ history recovery. This is the owner's already approved A03 default migration.
    09.4 closure. Do not check off wider 09.4b.2/30.1 custom/alternate execution scope
    merely because an ordinary mutation closes.
 
-Optional graph-scoped request IDs remain approved, unimplemented work under
-09.4/10.4's publication/recovery scope; they do not retrospectively invalidate
+Optional graph-scoped request IDs remain approved, unimplemented new work under
+10.4's publication/recovery scope; they do not retrospectively invalidate
 already qualified one-acceptance mutation semantics. Keep their atomic receipt,
 conflicting-payload and recovery/retention requirements explicit. No service
 concurrency is reintroduced; its owner-approved deferral remains.

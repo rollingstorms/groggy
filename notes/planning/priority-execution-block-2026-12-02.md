@@ -1,6 +1,6 @@
 # Priority execution block — 2026-12-02
 
-## Ordinary mutation finite exit — 2026-12-13
+## Ordinary mutation milestone closed — 2026-12-13
 
 [Implementation and local qualification](ordinary-mutation-closeout-2026-12-13.md)
 are complete at **1c7a905e**: **1,868 native / 5,333 packaged Python / 341 examples**,
@@ -11,10 +11,12 @@ bound setters recheck their source after decoding; meta re-aggregation uses one
 retained-source bulk update through both wrappers.
 
 Final-source [platform matrix 49135668200](https://github.com/rollingstorms/groggy/actions/runs/49135668200)
-is running. **09.4 remains unchecked until that evidence passes**; no wider
-09.4b.2/30.1 facade or storage retry obligation is closed by implication. The
+passes all **21 qualification jobs / 19 wheels**, source rebuilding and native
+gates, with publication skipped ([verified receipt](../benchmarks/ordinary-mutation-ci-qualification-2026-12-13.json)).
+**09.4 is closed**; no wider 09.4b.2/30.1 facade or storage retry obligation closes
+by implication. The
 previous f544c375 source now has a [verified completed matrix](../benchmarks/ordinary-mutation-ci-qualification-2026-12-09.json).
-Current master remains **223 checked / 45 open / 34 release-scope / 11 deferred**.
+Current master: **224 checked / 44 open / 33 release-scope / 11 deferred**.
 The existing **32.3** benchmark-regression todo now has a
 [bounded next investigation and timer audit](algorithm-regression-investigation-2026-12-13.md),
 not a new stable row or a claimed throughput repair.
@@ -202,7 +204,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. 07.3, 07.4, 08.3, 17.1 and 17.2 are now closed. 09.4 now has a completed [ordinary mutation caller inventory](ordinary-mutation-exit-inventory-2026-12-09.md) and local qualification; its final-source platform gate remains.
+1. Work on **one named existing row at a time**. 07.3, 07.4, 08.3, 17.1, 17.2 and 09.4 are now closed. The next bounded case is the existing [32.3 benchmark-regression investigation](algorithm-regression-investigation-2026-12-13.md).
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -234,10 +236,11 @@ change; the expanded release scope is unchanged.
 Completed subsequent targets: **17.1** source-qualified identity/atomic evidence and
 **17.2** explicit correction/withdrawal. Their finite exits are
 [17.1](atomic-evidence-exit-2026-12-09.md) and
-[17.2](evidence-lifecycle-exit-2026-12-09.md). Current inventory: **223 checked /
-45 open; 34 release-scope / 11 deferred**. **09.4** has its bounded
-public ordinary-mutation map, native default repairs and composition/writeback
-qualification complete locally; final-source matrix 49135668200 remains the gate. The existing wider
+[17.2](evidence-lifecycle-exit-2026-12-09.md). Current inventory: **224 checked /
+44 open; 33 release-scope / 11 deferred**. **09.4** now closes with its bounded
+public ordinary-mutation map, native defaults/composition/writeback repairs and
+all final-source local/platform gates passing. The next bounded case is the
+existing **32.3** benchmark-regression investigation. The existing wider
 09.4b.2/30.1 execution obligations remain distinct; no parent closes by implication.
 
 These are closure targets, not estimated one-slice completions. If a target needs
