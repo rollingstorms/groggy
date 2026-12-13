@@ -995,5 +995,11 @@
     ],
     "100000:200000": "new extended fixture; both version orders use the identical hash"
   },
-  "historical_contract_boundary": "Historical to_subgraph/from_core_subgraph returns a live membership selection, without current immutable capture. held_capture in historical phase controls retains that live selection object, not an immutable historical pin. Fixture values/topology never mutate during computation, so reference-result comparison remains valid; ownership/immutability guarantees are not equivalent across versions."
+  "historical_contract_boundary": "Historical to_subgraph/from_core_subgraph returns a live membership selection, without current immutable capture. held_capture in historical phase controls retains that live selection object, not an immutable historical pin. Fixture values/topology never mutate during computation, so reference-result comparison remains valid; ownership/immutability guarantees are not equivalent across versions.",
+  "comparison_environment_dependency_versions": {
+    "numpy": "2.0.2",
+    "scipy": "1.13.1",
+    "networkx": "3.2.1"
+  },
+  "dependency_inspection_boundary": "Inspected after timing using the same unchanged CPython 3.9 environment; no packages were installed or updated during builds/measurements. Raw children record direct comparison-library versions; these supporting dependency versions are environment inspection, not per-child import receipts."
 }

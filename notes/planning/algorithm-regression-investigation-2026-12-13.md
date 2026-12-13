@@ -38,7 +38,7 @@ December 9 samples as measurements of later changes.
    `return_profile=True` exposes Python/FFI/pipeline timers and PageRank counters;
    counters can overlap and must not simply be added as exclusive time. Use native
    workload controls where needed to distinguish kernels from API overhead.
-4. Fix demonstrated avoidable work through existing authorities. Preserve exact
+4. Fix demonstrated avoidable work through existing authorities. Preserve documented
    result checks, immutable prior views, selected topology, time/history semantics,
    one acceptance for writes and error/rollback behavior. Record a measured
    trade-off if an unavoidable contract cost remains; do not disable guarantees
@@ -139,7 +139,9 @@ lock graph.
 
 Both orders use the same maintained harness, seed 42, exact fixture hashes,
 NetworkX version, one warmup and five samples per artifact. Every canonical result
-matches the reference before timing. The order was historical/before/after, then
+matches the reference before timing: component partitions match exactly, and
+PageRank uses the maintained per-score bound `1e-8 + 1e-3 * max(abs(actual), abs(reference))`.
+The same numerical test applies to all artifacts. The order was historical/before/after, then
 reversed, with separate process imports. Explicit OMP/OpenBLAS/vecLib/Rayon thread
 environment values were all one. These environment settings do not prove a
 particular dependency obeys them. No local builds/tests ran during measurements.

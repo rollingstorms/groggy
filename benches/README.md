@@ -59,7 +59,7 @@ and distinguish a fresh capture from reuse. They do not measure process RSS.
 
 [Findings, source/artifact provenance and remaining costs](../notes/planning/algorithm-regression-investigation-2026-12-13.md)
 record rebuilt historical, current-before and current-after artifacts in both
-orders, with all raw samples retained. Exact-result checks pass at 1k/2k, 10k/20k
+orders, with all raw samples retained. Reference-result checks pass at 1k/2k, 10k/20k
 and 100k/200k nodes/edges. Repairs share validated full captures, avoid repeated
 full-result membership validation and remove discarded unweighted pair maps.
 
