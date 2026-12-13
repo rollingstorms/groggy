@@ -85,3 +85,31 @@ def test_outside_assignment_never_accepts_a_selected_prefix(
     assert not graph.has_uncommitted_changes()
     read = graph.get_node_attr if domain == "nodes" else graph.get_edge_attr
     assert all(read(id, "x") is None for id in ids)
+
+
+@pytest.mark.parametrize("manual", [False, True])
+@pytest.mark.parametrize("domain", ["nodes", "edges"])
+@pytest.mark.parametrize("form", ["mapping", "column"])
+def test_source_is_rechecked_after_python_id_conversion(manual, domain, form):
+    graph, _ = fixture(manual)
+    selected = graph.induced_subgraph([0, 1])
+    before = graph.current_state_id
+
+    class ChangingId:
+        def __index__(self):
+            graph.set_node_attr(2, "callback", 1)
+            return 0
+
+    id = ChangingId()
+    data = {id: 7} if form == "mapping" else {"nodes": [id], "values": [7]}
+    with pytest.raises(ValueError):
+        getattr(selected, "set_node_attrs" if domain == "nodes" else "set_edge_attrs")(
+            {"x": data}
+        )
+    # The caller's conversion is a separate explicit write, not something the
+    # rejected selection update can roll back. Only that write may remain.
+    assert graph.current_state_id == before + int(not manual)
+    assert graph.get_node_attr(2, "callback") == 1
+    read = graph.get_node_attr if domain == "nodes" else graph.get_edge_attr
+    assert read(0, "x") is None
+    assert graph.has_uncommitted_changes() is manual

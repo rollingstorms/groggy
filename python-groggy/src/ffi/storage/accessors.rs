@@ -4,13 +4,13 @@
 
 use groggy::storage::array::BaseArray; // Modern array types
 use groggy::storage::table::Table; // Add Table trait for select method
-use groggy::{AttrValue, EdgeId, NodeId};
+use groggy::{AttrName, AttrValue, EdgeId, NodeId};
 use pyo3::exceptions::{
     PyAttributeError, PyIndexError, PyKeyError, PyRuntimeError, PyTypeError, PyValueError,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PySlice};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 // Import utils for conversion functions
 use crate::ffi::utils::{
@@ -1237,7 +1237,11 @@ impl PyNodesAccessor {
 
     /// Set attributes for multiple nodes (bulk operation) - internal method callable from Rust
     /// Supports the same formats as the main graph: node-centric, column-centric, etc.
-    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+    pub(crate) fn parse_attrs_internal(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(NodeId, AttrValue)>>> {
         use crate::ffi::api::graph_attributes::PyGraphAttrMut;
 
         if attrs_dict.is_empty() {
@@ -1289,9 +1293,13 @@ impl PyNodesAccessor {
             }
         }
 
-        let mut handler = PyGraphAttrMut::new(self.graph.clone());
+        PyGraphAttrMut::new(self.graph.clone()).parse_node_attrs(py, attrs_dict_ref)
+    }
+
+    /// Decode once, then validate membership and publish through the native scope.
+    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+        let attrs = self.parse_attrs_internal(py, attrs_dict)?;
         if let Some(ids) = &self.constrained_nodes {
-            let attrs = handler.parse_node_attrs(py, attrs_dict_ref)?;
             // Marshal an execution-only membership scope. Its ID is never retained
             // or exposed; native SubgraphOperations owns all domain/write checks.
             let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
@@ -1302,9 +1310,12 @@ impl PyNodesAccessor {
                 0,
             );
             use groggy::traits::SubgraphOperations;
-            scope.set_node_attrs(attrs).map_err(graph_error_to_py_err)
+            scope.set_selected_node_attrs(attrs).map_err(graph_error_to_py_err)
         } else {
-            handler.set_node_attrs(py, attrs_dict_ref)
+            self.graph
+                .borrow_mut()
+                .set_node_attrs(attrs)
+                .map_err(graph_error_to_py_err)
         }
     }
 
@@ -2458,7 +2469,11 @@ impl PyEdgesAccessor {
 
 impl PyEdgesAccessor {
     /// Set attributes for multiple edges (bulk operation) - internal method callable from Rust
-    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+    pub(crate) fn parse_attrs_internal(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(EdgeId, AttrValue)>>> {
         use crate::ffi::api::graph_attributes::PyGraphAttrMut;
 
         if attrs_dict.is_empty() {
@@ -2467,9 +2482,13 @@ impl PyEdgesAccessor {
             ));
         }
 
-        let mut handler = PyGraphAttrMut::new(self.graph.clone());
+        PyGraphAttrMut::new(self.graph.clone()).parse_edge_attrs(py, attrs_dict)
+    }
+
+    /// Decode once, then delegate selected write validation and acceptance to Rust.
+    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+        let attrs = self.parse_attrs_internal(py, attrs_dict)?;
         if let Some(ids) = &self.constrained_edges {
-            let attrs = handler.parse_edge_attrs(py, attrs_dict)?;
             let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
                 self.graph.clone(),
                 HashSet::new(),
@@ -2478,9 +2497,12 @@ impl PyEdgesAccessor {
                 0,
             );
             use groggy::traits::SubgraphOperations;
-            scope.set_edge_attrs(attrs).map_err(graph_error_to_py_err)
+            scope.set_selected_edge_attrs(attrs).map_err(graph_error_to_py_err)
         } else {
-            handler.set_edge_attrs(py, attrs_dict)
+            self.graph
+                .borrow_mut()
+                .set_edge_attrs(attrs)
+                .map_err(graph_error_to_py_err)
         }
     }
 

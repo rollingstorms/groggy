@@ -65,3 +65,9 @@ The added valid-input work is a membership hash lookup per read, plus an active
 membership check before returning a staged value. It creates no snapshot or
 mutation work. Explicit owner access remains separate from selected reads. Wider
 ownership/topology migration remains on the original roadmap.
+
+Explicit `SubgraphOperations::set_selected_node_attrs` and
+`set_selected_edge_attrs` are now available when a native caller wants constrained
+writeback. Python's scoped setters delegate to these boundaries after decoding;
+the owner-wide legacy attachment contract above remains unchanged. See
+[checked subgraph writes](subgraph-writes.md).

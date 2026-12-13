@@ -788,9 +788,52 @@ pub trait SubgraphOperations: GraphEntity {
 
     // === BULK ATTRIBUTE OPERATIONS (OPTIMIZED) ===
 
+    /// Set node attributes only within this selection's exact membership.
+    /// Unlike explicit live owner-wide writeback, this is a constrained mutation.
+    fn set_selected_node_attrs(
+        &self,
+        attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        // Frozen setters already validate both membership and their source pin.
+        if self.frozen_view().is_none()
+            && attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !self.node_set().contains(id))
+        {
+            self.graph_ref()
+                .borrow()
+                .validate_node_attrs(&attrs_values, None)?;
+            return Err(GraphError::InvalidInput(
+                "Write target is outside the bound selection".into(),
+            ));
+        }
+        self.set_node_attrs(attrs_values)
+    }
+
+    /// Set edge attributes within the exact edge domain, including parallel identities.
+    fn set_selected_edge_attrs(
+        &self,
+        attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        if self.frozen_view().is_none()
+            && attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !self.edge_set().contains(id))
+        {
+            self.graph_ref()
+                .borrow()
+                .validate_edge_attrs(&attrs_values, None)?;
+            return Err(GraphError::InvalidInput(
+                "Write target is outside the bound selection".into(),
+            ));
+        }
+        self.set_edge_attrs(attrs_values)
+    }
+
     /// Set node attributes in bulk using the owner's whole-input validation.
-    /// Out-of-selection, inactive, unknown and duplicate targets reject the entire
-    /// operation. Live execution scopes and frozen selections use the same domain.
+    /// Inactive, unknown and duplicate targets reject the entire operation.
     ///
     /// # Arguments
     /// * `attrs_values` - HashMap mapping attribute names to vectors of (NodeId, AttrValue) pairs
@@ -801,18 +844,16 @@ pub trait SubgraphOperations: GraphEntity {
         &self,
         attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
     ) -> GraphResult<()> {
-        if attrs_values
-            .values()
-            .flatten()
-            .any(|(id, _)| !self.node_set().contains(id))
-        {
-            // Preserve whole-input liveness/duplicate diagnostics on rejected input.
-            self.graph_ref()
-                .borrow()
-                .validate_node_attrs(&attrs_values, None)?;
-            return Err(GraphError::InvalidInput(
-                "Write target is outside the bound selection".into(),
-            ));
+        if let Some(view) = self.frozen_view() {
+            if attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !view.contains_node(*id))
+            {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
         }
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
@@ -829,17 +870,12 @@ pub trait SubgraphOperations: GraphEntity {
         attr_name: AttrName,
         node_values: Vec<(NodeId, AttrValue)>,
     ) -> GraphResult<()> {
-        if node_values
-            .iter()
-            .any(|(id, _)| !self.node_set().contains(id))
-        {
-            self.graph_ref().borrow().validate_node_attrs(
-                &HashMap::from([(attr_name.clone(), node_values.clone())]),
-                None,
-            )?;
-            return Err(GraphError::InvalidInput(
-                "Write target is outside the bound selection".into(),
-            ));
+        if let Some(view) = self.frozen_view() {
+            if node_values.iter().any(|(id, _)| !view.contains_node(*id)) {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
         }
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
@@ -860,17 +896,16 @@ pub trait SubgraphOperations: GraphEntity {
         &self,
         attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
     ) -> GraphResult<()> {
-        if attrs_values
-            .values()
-            .flatten()
-            .any(|(id, _)| !self.edge_set().contains(id))
-        {
-            self.graph_ref()
-                .borrow()
-                .validate_edge_attrs(&attrs_values, None)?;
-            return Err(GraphError::InvalidInput(
-                "Write target is outside the bound selection".into(),
-            ));
+        if let Some(view) = self.frozen_view() {
+            if attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !view.contains_edge(*id))
+            {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
         }
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();

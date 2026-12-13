@@ -4,15 +4,19 @@ Ownership update: [default selections are immutable](default-immutable-views.md)
 The earlier live-scope details below apply to explicit native execution scopes
 and `graph.connected_view()`; default bound writes require a matching source.
 
-Native `SubgraphOperations::set_node_attrs` and `set_node_attr_column` pass the
-complete supplied assignments to the owning graph's validator. Targets must also
-belong to the selection's exact node or edge membership, for both frozen reads
-and explicit live execution scopes. An excluded parallel edge remains outside
-the edge domain even when both endpoints are selected. Out-of-selection, inactive,
-unknown and duplicate targets reject the entire call. Original row positions
-remain in the error; no active row is written when another row is invalid.
-The subgraph layer no longer silently filters out inactive targets. Native
-algorithm map/column attachment uses these same entry points.
+Native `SubgraphOperations::set_node_attrs` and `set_node_attr_column` retain
+the established owner-wide active-ID contract for explicit live execution scopes.
+Historical diff attachments deliberately use that contract, even with an empty
+invocation selection. Frozen setters additionally enforce their original source
+and exact selected membership.
+
+The explicit native `set_selected_node_attrs` / `set_selected_edge_attrs` methods
+always constrain assignments to the selection. Python's constrained setters use
+these methods after decoding input; an excluded parallel edge remains outside
+the edge domain even when both endpoints are selected. Inactive, unknown and
+duplicate owner targets reject the complete operation with existing diagnostics.
+No active row is written when another row is invalid, and no input is silently
+filtered.
 
 The native `Subgraph::set_edge_attribute_bulk` helper also sends one complete
 edge column to the graph coordinator. On a publishing graph, a successful bulk
@@ -27,7 +31,9 @@ is also the existing column-format spelling for edge IDs. A scoped failure is a
 `ValueError`; malformed inputs keep the shared bulk parser's diagnostics.
 Frozen `.nodes`/`.edges` are immutable readers; use explicit subgraph write methods.
 Explicit connected accessors retain their selected identities and follow owner
-values. A stale selection is not an instruction to update only its surviving
+values. Bound setters revalidate the original source after Python input conversion,
+which can itself run user code. If that code changes the graph, the stale setter
+rejects; the caller's separate callback mutation is not rolled back. A stale selection is not an instruction to update only its surviving
 members. Choose a fresh selection explicitly when that is the intended update.
 
 ```python

@@ -81,19 +81,15 @@ fn mixed_outside_targets_reject_before_any_selected_or_owner_write() {
                 let writes = vec![(0, AttrValue::Int(7)), (2, AttrValue::Int(9))];
                 assert!(
                     scope
-                        .set_node_attrs(HashMap::from([("x".into(), writes.clone())]))
+                        .set_selected_node_attrs(HashMap::from([("x".into(), writes.clone())]))
                         .is_err(),
                     "node map escaped kind={kind}, manual={manual}, frozen={frozen}"
-                );
-                assert!(
-                    scope.set_node_attr_column("x".into(), writes).is_err(),
-                    "node column escaped kind={kind}, manual={manual}, frozen={frozen}"
                 );
                 // Edge 1 is a parallel edge with both endpoints inside the node set,
                 // but it is not part of this selection's edge identity domain.
                 assert!(
                     scope
-                        .set_edge_attrs(HashMap::from([(
+                        .set_selected_edge_attrs(HashMap::from([(
                             "x".into(),
                             vec![(0, AttrValue::Int(3)), (1, AttrValue::Int(5))]
                         )]))
@@ -127,11 +123,11 @@ fn selected_bulk_writes_accept_once_or_remain_explicit_manual_work() {
                     let values = vec![(0, AttrValue::Int(7)), (1, AttrValue::Int(9))];
                     match route {
                         0 => scope
-                            .set_node_attrs(HashMap::from([("x".into(), values)]))
+                            .set_selected_node_attrs(HashMap::from([("x".into(), values)]))
                             .unwrap(),
                         1 => scope.set_node_attr_column("x".into(), values).unwrap(),
                         _ => scope
-                            .set_edge_attrs(HashMap::from([(
+                            .set_selected_edge_attrs(HashMap::from([(
                                 "x".into(),
                                 vec![(0, AttrValue::Int(3))],
                             )]))

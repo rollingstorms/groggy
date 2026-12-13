@@ -926,28 +926,28 @@ impl PySubgraph {
 
     /// Set multiple node attributes (bulk operation) - delegates to accessor
     fn set_node_attrs(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        let scope = self
-            .inner
-            .execution_scope(true)
-            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
-        PyNodesAccessor {
-            graph: scope.graph(),
-            constrained_nodes: Some(scope.node_ids()),
+        let attrs = PyNodesAccessor {
+            graph: self.inner.graph(),
+            constrained_nodes: None,
         }
-        .set_attrs_internal(py, attrs_dict)
+        .parse_attrs_internal(py, attrs_dict)?;
+        // Python conversion may invoke user code. Check the original capture at
+        // the native write boundary after every input has been decoded.
+        self.inner
+            .set_selected_node_attrs(attrs)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     /// Publish an explicit checked bulk edge update; this read stays unchanged.
     fn set_edge_attrs(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        let scope = self
-            .inner
-            .execution_scope(true)
-            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
-        PyEdgesAccessor {
-            graph: scope.graph(),
-            constrained_edges: Some(scope.edge_ids()),
+        let attrs = PyEdgesAccessor {
+            graph: self.inner.graph(),
+            constrained_edges: None,
         }
-        .set_attrs_internal(py, attrs_dict)
+        .parse_attrs_internal(py, attrs_dict)?;
+        self.inner
+            .set_selected_edge_attrs(attrs)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     // === MISSING GRAPH METRICS ===
