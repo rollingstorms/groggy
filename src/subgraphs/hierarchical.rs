@@ -189,19 +189,23 @@ impl MetaNode {
     /// Expand this meta-node back into its contained subgraph
     pub fn expand_to_subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
         if let Some(subgraph_id) = self.contained_subgraph_id {
-            let (nodes, edges, subgraph_type) = {
-                let graph = self.graph_ref.borrow();
-                let x = graph.pool().get_subgraph(subgraph_id)?;
-                x
-            };
-
-            // Create appropriate subgraph type
+            let view = self
+                .graph_ref
+                .borrow()
+                .pool()
+                .retained_groups()
+                .get(&subgraph_id)
+                .map(|group| group.view.clone())
+                .ok_or_else(|| {
+                    GraphError::InvalidInput(format!(
+                    "Group {subgraph_id} has no frozen source revision; pin an explicit source view"
+                ))
+                })?;
             let subgraph: Box<dyn SubgraphOperations> =
-                Box::new(crate::subgraphs::subgraph::Subgraph::new(
+                Box::new(crate::subgraphs::Subgraph::from_frozen_view(
                     self.graph_ref.clone(),
-                    nodes,
-                    edges,
-                    subgraph_type,
+                    view,
+                    "expanded_meta_node".into(),
                 ));
 
             Ok(Some(subgraph))
@@ -305,22 +309,26 @@ impl MetaNode {
         agg_functions: HashMap<AttrName, AggregationFunction>,
     ) -> GraphResult<()> {
         if let Some(subgraph) = self.expand_to_subgraph()? {
-            // Get all attributes from nodes in the contained subgraph
+            let mut nodes: Vec<_> = subgraph.node_set().iter().copied().collect();
+            nodes.sort_unstable();
+            let mut attrs = HashMap::with_capacity(agg_functions.len());
+            // Read the retained revision and prepare every result before touching
+            // the owner. First/last use ascending source identity, like composition.
             for (attr_name, agg_func) in agg_functions {
-                let mut values = Vec::new();
-
-                for &node_id in subgraph.node_set() {
+                let mut values = Vec::with_capacity(nodes.len());
+                for &node_id in &nodes {
                     if let Some(value) = subgraph.get_node_attribute(node_id, &attr_name)? {
                         values.push(value);
                     }
                 }
-
                 if !values.is_empty() {
-                    let aggregated_value = agg_func.aggregate(&values)?;
-                    let mut graph = self.graph_ref.borrow_mut();
-                    graph.set_node_attr(self.node_id, attr_name, aggregated_value)?;
+                    attrs.insert(
+                        attr_name,
+                        vec![(self.node_id, agg_func.aggregate(&values)?)],
+                    );
                 }
             }
+            self.graph_ref.borrow_mut().set_node_attrs(attrs)?;
         }
         Ok(())
     }

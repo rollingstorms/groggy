@@ -483,37 +483,7 @@ impl PyMetaNodeOld {
     /// Get the contained subgraph as a PySubgraph
     #[getter]
     fn subgraph(&self, py: Python) -> PyResult<Option<PyObject>> {
-        use crate::ffi::subgraphs::subgraph::PySubgraph;
-        use groggy::subgraphs::Subgraph;
-
-        if let Some(subgraph_id) = self.inner.contained_subgraph_id() {
-            // Get the graph reference
-            let graph_ref = self.inner.graph_ref();
-
-            // Reconstruct the subgraph from stored data
-            let (nodes, edges, subgraph_type) = {
-                let graph = graph_ref.borrow();
-                let result = match graph.pool().get_subgraph(subgraph_id) {
-                    Ok(data) => data,
-                    Err(e) => {
-                        return Err(PyValueError::new_err(format!(
-                            "Failed to get subgraph data: {}",
-                            e
-                        )))
-                    }
-                };
-                result
-            };
-
-            // Create new Subgraph with the stored nodes and edges
-            let subgraph = Subgraph::new(graph_ref.clone(), nodes, edges, subgraph_type);
-
-            // Wrap in PySubgraph
-            let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
-            Ok(Some(Py::new(py, py_subgraph)?.to_object(py)))
-        } else {
-            Ok(None)
-        }
+        self.expand(py)
     }
 
     /// Expand this meta-node back into its contained subgraph
