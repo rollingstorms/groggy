@@ -195,6 +195,17 @@ that count changes no runtime or capability claim. Publication is not requested.
 
 ## Cost attribution
 
+The historical `to_subgraph` copied membership and wrapped a **live selection**;
+its `PySubgraph::from_core_subgraph` did not freeze or capture read state. Current
+calls promise an immutable read capture. The unchanged read-only fixtures make
+algorithm results comparable, but the versions do not promise identical snapshot
+ownership semantics. In particular, the historical `held_capture` control holds
+a live selection object, not a historical immutable pin; it produces little
+lifetime effect. This source difference and the current held-input controls
+support attributing much of the additional public-call work to the stronger
+snapshot boundary, rather than a slower PageRank iteration kernel. Snapshot
+correctness is retained; the next optimization targets its implementation cost.
+
 The separate profiled controls isolate an unchanged full input held outside the
 measurement from a fresh capture per call. Their public-apply duration excludes
 Python score/partition normalization, validation and destruction; it must not be
@@ -262,3 +273,16 @@ coverage, full native/packaged/platform gates, and the same historical/before/
 after fixtures plus allocation controls. Measure first traversal as well as the
 no-traversal algorithm path so moving work is visible. This stays within existing
 32.3; no new checkbox or performance budget is introduced.
+
+
+## Keep the parent exit finite
+
+32.3 should not remain open just because a larger workload can always be imagined.
+Reuse the already completed numerical-corpus evidence rather than restart numerical
+implementation. The concrete graph-side remainder is the captured-index repair
+above, including first-traversal behavior, plus requested-allocation/peak controls
+for representative complete graph-kernel calls (the allocation receipt here covers
+scope preparation only). Review these alongside the maintained vector/dense/sparse
+corpus for a finite analytics closure. Budget selection belongs to 32.1; billion-scale
+ingest/history aspirations remain 32.2. They must not silently become an expanding
+completion bar for this bounded investigation or every analytics optimization.
