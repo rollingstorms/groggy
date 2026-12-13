@@ -983,5 +983,16 @@
     "/tmp/groggy-regression-history-root-build.log": "be6e3ce53f44bd44a5870e946c2607d7ffbce346ff0a1a13a16679e29353b9e8",
     "/tmp/groggy-regression-after-build.log": "0d358e8472d7e3dc7c5ff5e3be2f6743eda9c6f340165beb0588a2755eb91cbc"
   },
-  "build_boundary": "Historical checkout clean; no production source edits. Same compiler and Python interpreter, separate wheel directories and imports; historical rebuild reused current FFI target cache but never installed historical artifact. Historical retained wheel built from root pyproject (0.5.2); first nested-project metadata wheel (0.5.1) excluded. Cargo locks are generated/ignored inputs recorded by hash, not a reproduction of October locks."
+  "build_boundary": "Historical checkout clean; no production source edits. Same compiler and Python interpreter, separate wheel directories and imports; historical rebuild reused current FFI target cache but never installed historical artifact. Historical retained wheel built from root pyproject (0.5.2); first nested-project metadata wheel (0.5.1) excluded. Cargo locks are generated/ignored inputs recorded by hash, not a reproduction of October locks.",
+  "original_fixture_hash_matches": {
+    "receipts": [
+      "benches/results/algorithm-comparison-2026-10-27.json",
+      "benches/results/algorithm-comparison-2026-12-09.json"
+    ],
+    "matching_fixtures": [
+      "1000:2000",
+      "10000:20000"
+    ],
+    "100000:200000": "new extended fixture; both version orders use the identical hash"
+  }
 }

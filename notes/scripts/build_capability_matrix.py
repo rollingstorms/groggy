@@ -315,7 +315,9 @@ def render(data, rows, export_count, receipt):
         "",
         "These counts cover the recorded runtime and bounded tests, not all promised domains. "
         "Production latency/memory/scale and full external-engine parity remain open. "
-        "The pending provisional-entity retained-history, schema-history and deployment-budget questions are not answered by this matrix.",
+        "Owner-approved value/schema and provenance exits are recorded in the linked contracts; "
+        "branch-specific schemas, additional numeric widths, broader broadcasting and service deployment remain deferred. "
+        "Remaining execution domains and workload budgets stay explicit in the checklist.",
         "",
         "Current open requirements, including deferred work, remain explicit in "
         + reference(
