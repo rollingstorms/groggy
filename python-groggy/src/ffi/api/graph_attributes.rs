@@ -177,13 +177,7 @@ impl PyGraphAttrMut {
     }
 
     pub fn set_node_attrs(&mut self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        // Convert any format to standardized internal format
-        let standardized_attrs =
-            self.normalize_attrs_format(py, attrs_dict, true, |values, positions| {
-                self.graph
-                    .borrow()
-                    .validate_node_attrs(values, Some(positions))
-            })?;
+        let standardized_attrs = self.parse_node_attrs(py, attrs_dict)?;
         self.graph
             .borrow_mut()
             .set_node_attrs(standardized_attrs)
@@ -205,17 +199,37 @@ impl PyGraphAttrMut {
     }
 
     pub fn set_edge_attrs(&mut self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        // Convert any format to standardized internal format
-        let standardized_attrs =
-            self.normalize_attrs_format(py, attrs_dict, false, |values, positions| {
-                self.graph
-                    .borrow()
-                    .validate_edge_attrs(values, Some(positions))
-            })?;
+        let standardized_attrs = self.parse_edge_attrs(py, attrs_dict)?;
         self.graph
             .borrow_mut()
             .set_edge_attrs(standardized_attrs)
             .map_err(graph_error_to_py_err)
+    }
+
+    /// Decode supported Python forms once; the native caller owns write validation.
+    pub(crate) fn parse_node_attrs(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(NodeId, AttrValue)>>> {
+        self.normalize_attrs_format(py, attrs_dict, true, |values, positions| {
+            self.graph
+                .borrow()
+                .validate_node_attrs(values, Some(positions))
+        })
+    }
+
+    /// Edge counterpart, retaining the shared parser's malformed-input diagnostics.
+    pub(crate) fn parse_edge_attrs(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(EdgeId, AttrValue)>>> {
+        self.normalize_attrs_format(py, attrs_dict, false, |values, positions| {
+            self.graph
+                .borrow()
+                .validate_edge_attrs(values, Some(positions))
+        })
     }
 
     // === FORMAT DETECTION AND NORMALIZATION ===

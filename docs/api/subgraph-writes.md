@@ -5,7 +5,10 @@ The earlier live-scope details below apply to explicit native execution scopes
 and `graph.connected_view()`; default bound writes require a matching source.
 
 Native `SubgraphOperations::set_node_attrs` and `set_node_attr_column` pass the
-complete supplied assignments to the owning graph's validator. Inactive,
+complete supplied assignments to the owning graph's validator. Targets must also
+belong to the selection's exact node or edge membership, for both frozen reads
+and explicit live execution scopes. An excluded parallel edge remains outside
+the edge domain even when both endpoints are selected. Out-of-selection, inactive,
 unknown and duplicate targets reject the entire call. Original row positions
 remain in the error; no active row is written when another row is invalid.
 The subgraph layer no longer silently filters out inactive targets. Native
@@ -17,9 +20,14 @@ node or edge operation accepts one version. Valid empty writes remain no-ops.
 On a manual graph, successful ordinary setters retain the existing deferred
 publication behavior. Rejected writes do not publish or change pending data.
 
-Python subgraph/accessor bulk setters already validate their explicit targets;
-these native changes align algorithm/convenience paths with that rejection
-behavior. A stale selection is not an instruction to update only its surviving
+Python subgraph/accessor bulk setters decode supported ID/value dictionaries
+and column dictionaries (`{"nodes": ids, "values": values}`) before delegating
+membership and publication checks to the same native operation. The `nodes` key
+is also the existing column-format spelling for edge IDs. A scoped failure is a
+`ValueError`; malformed inputs keep the shared bulk parser's diagnostics.
+Frozen `.nodes`/`.edges` are immutable readers; use explicit subgraph write methods.
+Explicit connected accessors retain their selected identities and follow owner
+values. A stale selection is not an instruction to update only its surviving
 members. Choose a fresh selection explicitly when that is the intended update.
 
 ```python

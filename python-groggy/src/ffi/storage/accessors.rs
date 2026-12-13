@@ -1289,35 +1289,23 @@ impl PyNodesAccessor {
             }
         }
 
-        // Create a mutable graph attributes handler
-        let mut attr_handler = PyGraphAttrMut::new(self.graph.clone());
-
-        // If this accessor is constrained to specific nodes, we need to validate
-        if let Some(ref constrained_nodes) = self.constrained_nodes {
-            // Validate that all node IDs in attrs_dict are in our constrained set
-            let constrained_set: std::collections::HashSet<NodeId> =
-                constrained_nodes.iter().copied().collect();
-
-            for (attr_name_py, node_values_py) in attrs_dict_ref.iter() {
-                let _attr_name: String = attr_name_py.extract()?;
-
-                // Handle different formats - for now assume node-centric format
-                if let Ok(node_dict) = node_values_py.extract::<&pyo3::types::PyDict>() {
-                    for (node_py, _value_py) in node_dict.iter() {
-                        let node_id: NodeId = node_py.extract()?;
-                        if !constrained_set.contains(&node_id) {
-                            return Err(pyo3::exceptions::PyPermissionError::new_err(format!(
-                                "Cannot set attribute for node {} - not in this subgraph/view",
-                                node_id
-                            )));
-                        }
-                    }
-                }
-            }
+        let mut handler = PyGraphAttrMut::new(self.graph.clone());
+        if let Some(ids) = &self.constrained_nodes {
+            let attrs = handler.parse_node_attrs(py, attrs_dict_ref)?;
+            // Marshal an execution-only membership scope. Its ID is never retained
+            // or exposed; native SubgraphOperations owns all domain/write checks.
+            let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
+                self.graph.clone(),
+                ids.iter().copied().collect(),
+                HashSet::new(),
+                "accessor_write".into(),
+                0,
+            );
+            use groggy::traits::SubgraphOperations;
+            scope.set_node_attrs(attrs).map_err(graph_error_to_py_err)
+        } else {
+            handler.set_node_attrs(py, attrs_dict_ref)
         }
-
-        // Delegate to the graph attributes handler (it has the smart format detection)
-        attr_handler.set_node_attrs(py, attrs_dict_ref)
     }
 
     /// Apply auto-slicing to remove columns that are all NaN/None for the given node set
@@ -2479,32 +2467,21 @@ impl PyEdgesAccessor {
             ));
         }
 
-        // Create a mutable graph attributes handler
-        let mut attr_handler = PyGraphAttrMut::new(self.graph.clone());
-
-        // If this accessor is constrained to specific edges, validate
-        if let Some(ref constrained_edges) = self.constrained_edges {
-            let constrained_set: std::collections::HashSet<EdgeId> =
-                constrained_edges.iter().copied().collect();
-
-            for (attr_name_py, edge_values_py) in attrs_dict.iter() {
-                let _attr_name: String = attr_name_py.extract()?;
-
-                if let Ok(edge_dict) = edge_values_py.extract::<&pyo3::types::PyDict>() {
-                    for (edge_py, _value_py) in edge_dict.iter() {
-                        let edge_id: EdgeId = edge_py.extract()?;
-                        if !constrained_set.contains(&edge_id) {
-                            return Err(pyo3::exceptions::PyPermissionError::new_err(format!(
-                                "Cannot set attribute for edge {} - not in this subgraph/view",
-                                edge_id
-                            )));
-                        }
-                    }
-                }
-            }
+        let mut handler = PyGraphAttrMut::new(self.graph.clone());
+        if let Some(ids) = &self.constrained_edges {
+            let attrs = handler.parse_edge_attrs(py, attrs_dict)?;
+            let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
+                self.graph.clone(),
+                HashSet::new(),
+                ids.iter().copied().collect(),
+                "accessor_write".into(),
+                0,
+            );
+            use groggy::traits::SubgraphOperations;
+            scope.set_edge_attrs(attrs).map_err(graph_error_to_py_err)
+        } else {
+            handler.set_edge_attrs(py, attrs_dict)
         }
-
-        attr_handler.set_edge_attrs(py, attrs_dict)
     }
 
     /// Get filtered edge IDs based on entity_type attribute
