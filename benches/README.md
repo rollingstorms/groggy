@@ -30,6 +30,31 @@ select a small fixture, for example `--sizes 100:200 --algorithms betweenness`.
 Output is written only with `--output`; overwriting requires explicit `--force`.
 The script can be invoked by absolute path from another directory as well.
 
+### Isolated historical/before/after comparisons
+
+[algorithm_artifact_run.py](algorithm_artifact_run.py) runs the maintained PageRank
+and connected-components comparison against a separately unpacked wheel without
+installing it. It asserts package/extension import locations and records the
+extension hash, declared runtime source, current harness hash/revision, CPU/load
+and explicit thread environment. Build provenance must be established separately;
+`--source` is a declaration, not an inference from a binary. Use fresh output paths.
+
+```sh
+python -m zipfile -e /path/to/groggy.whl /tmp/groggy-artifact
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 RAYON_NUM_THREADS=1 \
+  python benches/algorithm_artifact_run.py --artifact /tmp/groggy-artifact \
+  --source FULL_SOURCE_SHA --phases --output /tmp/groggy-isolated.json
+```
+
+`--phases` adds separate profiled public-call controls, including reuse of a held
+unchanged full input. These follow the canonical timed comparisons; their timing
+boundary differs, and nested counters must not be added as exclusive durations.
+Alternate artifact order and stop local builds/tests before measurement. Record
+background load rather than stopping unrelated user applications. Requested native
+allocations can be measured separately with `cargo bench --bench full_scope_preparation`;
+its same-binary former/current preparation controls include allocator instrumentation
+and distinguish a fresh capture from reuse. They do not measure process RSS.
+
 ### Current run: December 9, 2026
 
 [Full JSON report](results/algorithm-comparison-2026-12-09.json): freshly built
