@@ -453,3 +453,7 @@ harness = false
 [[bench]]
 name = "table_viz_validation"
 harness = false
+
+[[bench]]
+name = "full_scope_preparation"
+harness = false

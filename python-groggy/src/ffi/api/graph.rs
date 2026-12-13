@@ -3459,22 +3459,9 @@ impl PyGraph {
     /// Create a full-graph subgraph view efficiently (for apply method)
     /// This is used by Graph.apply() to avoid __getattr__ delegation overhead
     pub fn to_subgraph(&self) -> PyResult<crate::ffi::subgraphs::subgraph::PySubgraph> {
-        let graph_ref = self.inner.borrow();
-        // OPTIMIZATION: Use _set() methods to clone HashSets directly (avoids Vec intermediate)
-        let all_nodes = graph_ref.node_ids_set();
-        let all_edges = graph_ref.edge_ids_set();
-        drop(graph_ref);
-
-        // OPTIMIZATION: Use reserved ID 0 for apply views (avoids atomic counter overhead)
-        let concrete_subgraph = groggy::subgraphs::Subgraph::new_with_simple_id(
-            self.inner.clone(),
-            all_nodes,
-            all_edges,
-            "full_graph_view".to_string(),
-            0, // Reserved ID for apply views
-        );
-
-        crate::ffi::subgraphs::subgraph::PySubgraph::from_core_subgraph(concrete_subgraph)
+        let scope = groggy::subgraphs::Subgraph::full_view(self.inner.clone())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        crate::ffi::subgraphs::subgraph::PySubgraph::from_core_subgraph(scope)
     }
 }
 

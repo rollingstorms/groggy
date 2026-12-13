@@ -28,11 +28,20 @@ impl Subgraph {
     pub fn freeze(mut self) -> GraphResult<Self> {
         if self.frozen.is_none() {
             let root = self.graph.borrow().view()?;
-            self.frozen = Some(crate::GraphView::from_shared_membership(
-                root.read_state().clone(),
-                self.nodes.clone(),
-                self.edges.clone(),
-            )?);
+            let (nodes, edges) = root.shared_membership();
+            self.frozen = Some(
+                if Arc::ptr_eq(&nodes, &self.nodes) && Arc::ptr_eq(&edges, &self.edges) {
+                    // Pointer identity proves the full membership of this validated
+                    // current capture; avoid rescanning it when wrapping a result.
+                    root
+                } else {
+                    crate::GraphView::from_shared_membership(
+                        root.read_state().clone(),
+                        self.nodes.clone(),
+                        self.edges.clone(),
+                    )?
+                },
+            );
         }
         Ok(self)
     }
@@ -46,6 +55,28 @@ impl Subgraph {
         view: crate::GraphView,
         name: String,
     ) -> Self {
+        Self::bind_frozen_view(graph, view, name, Self::generate_simple_id())
+    }
+
+    /// Capture the full current owner using shared, already validated membership.
+    /// Uses the reserved execution ID zero without publishing or retaining a cache pin.
+    /// Unpublished manual values are readable; later writes still require valid provenance.
+    pub fn full_view(graph: Arc<OwnerCell<Graph>>) -> GraphResult<Self> {
+        let view = graph.borrow().view()?;
+        Ok(Self::bind_frozen_view(
+            graph,
+            view,
+            "full_graph_view".into(),
+            0,
+        ))
+    }
+
+    fn bind_frozen_view(
+        graph: Arc<OwnerCell<Graph>>,
+        view: crate::GraphView,
+        name: String,
+        id: SubgraphId,
+    ) -> Self {
         let (nodes, edges) = view.shared_membership();
         Self {
             graph,
@@ -53,7 +84,7 @@ impl Subgraph {
             nodes,
             edges,
             subgraph_type: name,
-            subgraph_id: Self::generate_simple_id(),
+            subgraph_id: id,
             component_cache: Arc::new(OwnerCell::new(ComponentCacheStore::default())),
             ordered_nodes_cache: Arc::new(OnceLock::new()),
             ordered_edges_cache: Arc::new(OnceLock::new()),
@@ -84,6 +115,74 @@ impl Subgraph {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_scope_shares_validated_membership_and_keeps_weak_cache_lifetime() {
+        use crate::traits::{GraphEntity, SubgraphOperations};
+        let owner = Arc::new(OwnerCell::new(Graph::new()));
+        owner
+            .borrow_mut()
+            .add_nodes_with_attrs(vec![
+                HashMap::from([("value".into(), AttrValue::Int(7))]),
+                HashMap::from([("value".into(), AttrValue::Int(8))]),
+            ])
+            .unwrap();
+        owner
+            .borrow_mut()
+            .add_edges(&[(0, 1), (0, 1), (1, 1)])
+            .unwrap();
+        let head = owner.borrow().current_state_id();
+        let root = owner.borrow().view().unwrap();
+        let (nodes, edges) = root.shared_membership();
+        let first = Subgraph::full_view(owner.clone()).unwrap();
+        assert_eq!(first.entity_id(), crate::types::EntityId::Subgraph(0));
+        assert_eq!(first.subgraph_type(), "full_graph_view");
+        assert!(Arc::ptr_eq(&nodes, &first.nodes));
+        assert!(Arc::ptr_eq(&edges, &first.edges));
+        assert!(root
+            .read_state()
+            .shares_capture(first.frozen_view().unwrap().read_state()));
+        assert_eq!(owner.borrow().current_state_id(), head);
+        let roundtrip = first.execution_scope(false).unwrap().freeze().unwrap();
+        assert!(root
+            .read_state()
+            .shares_capture(roundtrip.frozen_view().unwrap().read_state()));
+        drop(roundtrip);
+        owner
+            .borrow_mut()
+            .set_node_attr(0, "value".into(), AttrValue::Int(9))
+            .unwrap();
+        let next = Subgraph::full_view(owner.clone()).unwrap();
+        assert_eq!(
+            first.get_node_attribute(0, &"value".into()).unwrap(),
+            Some(AttrValue::Int(7))
+        );
+        assert_eq!(
+            next.get_node_attribute(0, &"value".into()).unwrap(),
+            Some(AttrValue::Int(9))
+        );
+        assert!(!first
+            .frozen_view()
+            .unwrap()
+            .read_state()
+            .shares_capture(next.frozen_view().unwrap().read_state()));
+        drop((root, first, next));
+        assert!(owner.borrow().space().cached_default_capture().is_none());
+    }
+
+    #[test]
+    fn full_scope_rejects_invalid_current_topology_before_returning_a_capture() {
+        let mut graph = Graph::new_manual();
+        graph.add_nodes(2).unwrap();
+        graph.add_edge(0, 1).unwrap();
+        graph.space_mut().deactivate_node(1);
+        let owner = Arc::new(OwnerCell::new(graph));
+        assert!(Subgraph::full_view(owner.clone()).is_err());
+        owner.borrow_mut().space_mut().activate_node(1);
+        let view = Subgraph::full_view(owner).unwrap();
+        assert_eq!(view.node_count(), 2);
+        assert_eq!(view.edge_count(), 1);
+    }
 
     fn selected() -> (Arc<OwnerCell<Graph>>, Subgraph, NodeId, NodeId, EdgeId) {
         let owner = Arc::new(OwnerCell::new(Graph::new()));
