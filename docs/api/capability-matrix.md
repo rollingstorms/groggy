@@ -4,7 +4,7 @@ Reviewed 2026-12-09 against runtime `f544c37597ca8056cd8c78b8ff6fc4516e30b9ac`.
 
 This is a feature-family map of the public library and original roadmap. It classifies **all 105 declared Python exports and all 268 stable checklist rows**. Nested methods, detailed domains and compatibility aliases are specified by the linked contracts; this is not a new method-count completion claim.
 
-**223 checked / 45 open checklist rows.** Rows overlap. A verified bounded feature does not close its broader parent, promise every backend/domain, or imply production readiness.
+**224 checked / 44 open checklist rows.** Rows overlap. A verified bounded feature does not close its broader parent, promise every backend/domain, or imply production readiness.
 
 ## How to read support
 
