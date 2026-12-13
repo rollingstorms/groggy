@@ -26,7 +26,7 @@ locally qualified at 1c7a905e: 1,868 native / 5,333 packaged Python tests /
 source-safe scoped setters, preserved native owner-wide writeback and atomic
 retained-source meta re-aggregation. Final-source platform qualification passes all 21 required jobs / 19 wheels;
 **09.4 is checked off** within this finite supported ordinary-mutation scope. The existing benchmark-regression
-case under 32.3 now has a [completed bounded investigation, repairs and controlled receipts](algorithm-regression-investigation-2026-12-13.md). Source a68d0aad passes 1,872 native / 5,338 packaged Python tests / 341 examples. Shared immutable full captures and unweighted validation reduce observed public call time about 18–27% through 100k/200k under recorded external load; remaining cold capture and broader analytics budgets keep 32.3 open. Fresh platform qualification is tracked separately.
+case under 32.3 now has a [completed bounded investigation, repairs and controlled receipts](algorithm-regression-investigation-2026-12-13.md). Source a68d0aad passes 1,872 native / 5,338 packaged Python tests / 341 examples. Shared immutable full captures and unweighted validation reduce observed public call time about 18–27% through 100k/200k under recorded external load; remaining cold capture and broader analytics budgets keep 32.3 open. Fresh platform qualification passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication is skipped.
 
 The current inventory is **224 checked / 44 open**, including **33 release-scope
 rows and 11 deferred**. Additional widths, branch-specific schemas, broader

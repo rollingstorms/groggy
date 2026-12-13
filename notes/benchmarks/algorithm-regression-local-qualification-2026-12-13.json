@@ -69,6 +69,7 @@
     "/tmp/groggy-unweighted-validation-focused.log": "c95971dd936b756ff1863bdcedf6d13fe03f25724577f5c37506381999e3167b",
     "/tmp/groggy-regression-final-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
-  "platform_boundary": "Run 49166383931 targets a464813e, production-equivalent to a68d0aad; completion tracked separately. Initial run 49166206216 stopped at stale generated checklist counts, was cancelled and is not credited. No publication. Ignored dependency locks are recorded, not claimed equal to CI-generated locks.",
-  "remaining_boundary": "Bounded benchmark-regression investigation complete; cold capture, broader analytics budgets/distributions and parent 32.3 remain open. Master 224 checked/44 open; no new rows or deferrals."
+  "platform_boundary": "Completed run 49166383931 targets a464813e, production-equivalent to a68d0aad: all 21 required jobs / 19 wheels pass, source rebuilding and native gates pass, publication skipped. Downloaded receipts and full CI log are validated against local qualification; all 506 source files match, and the downloaded source distribution also matches all 506 production files. Initial run 49166206216 stopped at stale generated checklist counts, was cancelled and is not credited. Ignored dependency locks are recorded, not claimed equal to CI-generated locks.",
+  "remaining_boundary": "Bounded benchmark-regression investigation complete; cold capture, broader analytics budgets/distributions and parent 32.3 remain open. Master 224 checked/44 open; no new rows or deferrals.",
+  "platform_qualification_receipt": "notes/benchmarks/algorithm-regression-ci-qualification-2026-12-13.json"
 }

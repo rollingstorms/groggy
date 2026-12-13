@@ -26,7 +26,7 @@ Historical/before/after measurements in both orders pass reference-result checks
 100k nodes / 200k edges; observed call-time reductions are about **18–27%**.
 [Findings and remaining cold-capture cost](algorithm-regression-investigation-2026-12-13.md).
 The parent stays open: broad analytics budgets/distributions are not complete.
-Fresh platform matrix 49166383931 is tracked separately; no new master rows.
+[Verified platform matrix](../benchmarks/algorithm-regression-ci-qualification-2026-12-13.json) passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication skipped. No new master rows.
 
 Earlier qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,

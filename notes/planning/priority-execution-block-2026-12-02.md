@@ -15,8 +15,11 @@ fresh-capture cost is explicitly open, not hidden by held-view timings.
 Local source a68d0aad: **1,872 native / 5,338 packaged Python / 341 examples**,
 strict Clippy/fmt/serial recovery, **506 production / 63 packaged-file** matches.
 Fresh production-equivalent [platform matrix 49166383931](https://github.com/rollingstorms/groggy/actions/runs/49166383931)
-is tracked separately. The first dispatch was superseded after regenerating the
-stale 09.4 checklist count in the capability publication; no runtime changes there.
+passes all **21 qualification jobs / 19 wheels**, source rebuilding and native
+gates; publication skipped. [Downloaded and validated receipts](../benchmarks/algorithm-regression-ci-qualification-2026-12-13.json)
+match all 506 production sources, also verified in the downloaded source archive.
+The first dispatch was superseded after regenerating the stale 09.4 checklist
+count in the capability publication; no runtime changes there.
 Main README unchanged. **224 checked / 44 open / 33 release-scope / 11 deferred**;
 32.3 remains open. No new stable rows or deferrals.
 

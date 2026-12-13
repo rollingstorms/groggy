@@ -190,7 +190,13 @@ Production fingerprint:
 [wheel receipt](../benchmarks/algorithm-regression-wheel-qualification-2026-12-13.json).
 
 Fresh [platform matrix 49166383931](https://github.com/rollingstorms/groggy/actions/runs/49166383931)
-targets production-equivalent **a464813e**; completion is tracked separately.
+targets production-equivalent **a464813e** and passes all **21 required jobs /
+19 wheels**, including native gates and source rebuilding; publication is skipped.
+The [downloaded/validated receipt](../benchmarks/algorithm-regression-ci-qualification-2026-12-13.json)
+compares all 506 production sources with local qualification. The downloaded source
+distribution also matches all 506 files. Linux CPython 3.12 runs the full maintained
+Python/docs gate; other wheels run ownership/application checks, and source rebuilding
+runs smoke. These platform gates do not supply throughput measurements.
 The initial a68d0aad run stopped at an existing generated capability count mismatch
 from the earlier 09.4 closeout, was cancelled, and is not credited. Regenerating
 that count changes no runtime or capability claim. Publication is not requested.
