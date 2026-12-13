@@ -76,8 +76,9 @@ as final-source evidence for this slice's changed Rust and FFI code.
 
 ## Open boundaries
 
-The benchmark-regression investigation remains a separate open todo in Remember
-(entry 130), with a [bounded plan and source/timer review](algorithm-regression-investigation-2026-12-13.md).
+The benchmark-regression investigation was open at this closeout; the subsequent
+[bounded investigation and repairs](algorithm-regression-investigation-2026-12-13.md)
+now complete Remember todo 130 while retaining broader 32.3 scale work.
 This slice establishes write correctness, not a throughput repair.
 Timing results remain outside the main README at the owner's request.
 

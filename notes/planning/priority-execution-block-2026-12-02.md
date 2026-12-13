@@ -1,5 +1,34 @@
 # Priority execution block — 2026-12-02
 
+## Benchmark-regression investigation completed — 2026-12-13
+
+The existing **32.3 / Remember 130** bounded investigation now has
+[repairs, exact-source local gates and controlled receipts](algorithm-regression-investigation-2026-12-13.md).
+Commits **6f64597f / a68d0aad** share validated immutable full input/output captures
+and replace discarded PageRank/components weight maps with selected-read validation.
+Historical/before/after artifacts, both orders, identical seeded fixtures and
+reference checks show about **18–27% less public call time** across 1k/10k/100k
+nodes; raw phase records and allocation controls are retained. External machine
+load continued. Cold current calls remain slower than rebuilt historical; the
+fresh-capture cost is explicitly open, not hidden by held-view timings.
+
+Local source a68d0aad: **1,872 native / 5,338 packaged Python / 341 examples**,
+strict Clippy/fmt/serial recovery, **506 production / 63 packaged-file** matches.
+Fresh production-equivalent [platform matrix 49166383931](https://github.com/rollingstorms/groggy/actions/runs/49166383931)
+is tracked separately. The first dispatch was superseded after regenerating the
+stale 09.4 checklist count in the capability publication; no runtime changes there.
+Main README unchanged. **224 checked / 44 open / 33 release-scope / 11 deferred**;
+32.3 remains open. No new stable rows or deferrals.
+
+Next finite priority remains **32.3 cold captured-read indexes**: measure and
+remove eager neighbor/incident-index construction from captures whose consumer
+never requests those indexes, while retaining upfront topology validation and
+shared immutable read semantics. The investigation specifies its finite parity,
+first-traversal and allocation/timing exit. This is a measured repair candidate,
+not a new roadmap row or a promise to remove all snapshot cost. Existing **10.4
+optional durable retry receipts** (A16.2) and the **29.3 Count/Null mismatch**
+(Remember 133) remain separate queued work.
+
 ## Ordinary mutation milestone closed — 2026-12-13
 
 [Implementation and local qualification](ordinary-mutation-closeout-2026-12-13.md)

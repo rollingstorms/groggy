@@ -55,7 +55,32 @@ allocations can be measured separately with `cargo bench --bench full_scope_prep
 its same-binary former/current preparation controls include allocator instrumentation
 and distinguish a fresh capture from reuse. They do not measure process RSS.
 
-### Current run: December 9, 2026
+### Regression investigation: December 13, 2026
+
+[Findings, source/artifact provenance and remaining costs](../notes/planning/algorithm-regression-investigation-2026-12-13.md)
+record rebuilt historical, current-before and current-after artifacts in both
+orders, with all raw samples retained. Exact-result checks pass at 1k/2k, 10k/20k
+and 100k/200k nodes/edges. Repairs share validated full captures, avoid repeated
+full-result membership validation and remove discarded unweighted pair maps.
+
+Observed current-before → after public-call median milliseconds:
+
+| Nodes / edges | PageRank | Connected components |
+| --- | ---: | ---: |
+| 1k / 2k | 2.400 → 1.774 | 1.916 → 1.415 |
+| 10k / 20k | 27.912 → 21.735 | 22.166 → 16.234 |
+| 100k / 200k | 386.630 → 318.971 | 338.764 → 265.885 |
+
+Ten pooled samples per cell; sustained external machine load, explicit thread
+environment values one, no local builds/tests during timing. Cold calls remain
+slower than historical; PageRank kernel time is nearly unchanged at 10k/20k.
+Capture reuse is a separate diagnostic control. Requested scope-preparation
+allocations at 10k/20k with an unchanged capture held drop 885,103 → 175 bytes;
+that does not describe cold snapshots or whole-process memory. These observations
+are not quiet-machine budgets or general speed guarantees. The main README
+continues to link here without result headlines.
+
+### Earlier run: December 9, 2026
 
 [Full JSON report](results/algorithm-comparison-2026-12-09.json): freshly built
 Groggy **0.6.0**, NetworkX **3.2.1**, igraph **0.11.9**, NetworKit **11.0.1**;
