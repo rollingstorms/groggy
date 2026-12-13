@@ -75,3 +75,13 @@ The benchmark-regression investigation remains a separate open todo in Remember
 (entry 130), with a [bounded plan and source/timer review](algorithm-regression-investigation-2026-12-13.md).
 This slice establishes write correctness, not a throughput repair.
 Timing results remain outside the main README at the owner's request.
+
+### Existing reduction mismatch retained under 29.3
+
+A bounded follow-up reproduced `AggregationFunction::Count` returning **2** for
+one explicit Null and one integer, although the enum documents counting non-null
+values. This is an existing numerical contract mismatch, not a publication defect:
+re-aggregation preserves the reducer's current behavior and still accepts once.
+Reconcile the definition with shared count/null contracts and add focused parity
+coverage under **29.3**. This finding does not add a row or silently change the
+ordinary-mutation exit into a general numerical audit.
