@@ -85,3 +85,47 @@ accounted for; do not reclassify their explicit unsupported/rejected behavior as
 silently successful mutation. The remaining composition/writeback public caller
 map still governs the 09.4 exit; broader reader and planned API scope stays in its
 existing rows.
+
+## Final composition/writeback caller map — 2026-12-13
+
+The finite ordinary-Graph caller review is complete. The review repaired scoped Python column-form decoding, late source validation
+and meta re-aggregation (formerly unimplemented through the modern trait/Python
+wrapper, or attribute-by-attribute against live values through the older wrapper).
+An initial hypothesis that live native owner-wide writeback was a bug was rejected
+by the existing contract and full-suite regression. That authority remains for
+historical diff attachments. Explicit selected-write siblings enforce membership
+for constrained callers without altering native owner-wide behavior. Scoped Python
+inputs share decoding and native selected validation, including the existing
+column form; bound sources are rechecked after user-controlled decoding.
+Both meta-node wrappers use one retained-source preparation and one bulk update.
+
+| Remaining public family reviewed | Shared native authority / retained evidence |
+| --- | --- |
+| Base, filtered, component and neighborhood selection setters; scalar replication and selected node columns | Explicit `set_selected_node_attrs/set_selected_edge_attrs` -> existing ordinary setters; frozen setters validate source and membership, while live legacy writeback remains owner-wide. `tests/selected_mutation_scope.rs` covers all four wrappers, live/frozen and automatic/manual; existing inactive/duplicate diagnostics remain. Convenience setters only build columns. |
+| Python selection setters and constrained node/edge accessor `set_attrs`; root/column/handle setters | Shared `PyGraphAttrMut` decoding -> native selected bulk operation (or unconstrained Graph setter). `test_selected_mutation_scope.py`, `test_accessor_column_publication.py`, `test_selected_property_scope.py`, `test_bulk_attr_validation.py`. Frozen `.nodes/.edges` remain immutable readers; connected compatibility accessors are explicit. |
+| Single/collection composition; collapse/extract/contract, presets, legacy hierarchy collapse and specialized wrapper facades | `MetaNodePlan::{execute_configured,execute_many}` / shared composition preparation -> `Graph::apply_meta_composition(s)`. Existing `compound_composition.rs`, atomic collapse/composer/specialized tests cover one acceptance, rejection, retained inputs and manual policy. Preview/planning and expansion are reads. |
+| Meta-node re-aggregation, modern string and older typed APIs | `MetaNodeOperations::re_aggregate` parses functions and delegates to the typed retained-source bulk updater. `meta_reaggregation.rs` / `test_meta_reaggregation.py` cover one update, manual pending preservation, no-op inputs, invalid output rejection and source values after later subnode edits. Legacy expansion also uses the retained revision, and its FFI getter delegates instead of reconstructing a live group. |
+| Explicit mapped GraphTable writes and retained-source BaseTable/GraphTable writes | `GraphTable::update_graph` -> checked GraphBatch; `update_source_graph/update_source_durable` -> checked view batch, source pin and schema/journal coordinator. Existing `table_writeback`, `table_source_pins`, pinned-view and durable writeback suites qualify identity, duplicate joins, stale/foreign/dirty inputs, mixed columns and failure. Explicit checked batches publish independently of ordinary manual setter staging. |
+| Table/graph materialization and copies | Existing shared columnar preparation -> destination graph checked import/copy. `graph_copy`, selected-copy, table-materialization and import suites. Owned conversion creates a separate graph; source graphs receive no delta. |
+| Legacy BFS/DFS/shortest-path `inplace` | Owned checked results -> one ordinary node-column setter. `test_direct_traversal_inplace.py`, `test_direct_traversal_limits.py`, path-output/scalar closeout and captured traversal fixtures. Non-inplace and absent-path results are reads; semantic failures propagate before writes. |
+| Supported algorithm persistence, builder attachment and source-table execution | Canonical Context/StepScope executor -> staged property/topology effects -> one memory/durable acceptance. Existing atomic pipeline/classic kernel/loop/foreach/owned-output fixtures remain authoritative; unsupported custom/alternate execution is not silently certified. |
+
+This review closes mapping of existing **supported ordinary Graph mutation**
+callers. It does not implement every planned collection or execution facade:
+the generic eager `ArrayIterator` graph transforms still contain demonstrative
+stubs (including `collapse` returning an empty unit array); lazy unsupported
+transforms explicitly reject at collection. Those are named remaining facade
+work under **09.4b.2 / 30.1 / AR7.8**, not a claim of complete collection support.
+Optional request-ID receipts remain approved, unimplemented new publication/
+recovery work in **10.4**; existing ordinary mutations already have one-acceptance
+semantics without retry deduplication. No new row or deferral is introduced.
+
+Final qualification and the 09.4 checkbox decision follow in
+[the December 13 closeout](ordinary-mutation-closeout-2026-12-13.md).
+
+The older `python-groggy/src/ffi/storage/views.rs` NodeView/EdgeView update
+loops are dormant FFI helpers: their module class registration is disabled and
+their `create_*_view_internal` constructors have no production callers. They are
+not the curated live entity handles or immutable view entities. Their incomplete
+migration/retirement remains broader 09.4b.2/AR7.11 work, not evidence of a current
+Python Graph bulk-update route.

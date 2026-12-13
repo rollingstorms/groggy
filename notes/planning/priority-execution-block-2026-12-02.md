@@ -1,5 +1,24 @@
 # Priority execution block — 2026-12-02
 
+## Ordinary mutation finite exit — 2026-12-13
+
+[Implementation and local qualification](ordinary-mutation-closeout-2026-12-13.md)
+are complete at **1c7a905e**: **1,868 native / 5,333 packaged Python / 341 examples**,
+strict Clippy/formatting/serial recovery and all **506 source / 63 packaged-file**
+comparisons. The finite supported caller review is complete. Explicit selected
+writers preserve the native owner-wide historical writeback contract; Python
+bound setters recheck their source after decoding; meta re-aggregation uses one
+retained-source bulk update through both wrappers.
+
+Final-source [platform matrix 49135668200](https://github.com/rollingstorms/groggy/actions/runs/49135668200)
+is running. **09.4 remains unchecked until that evidence passes**; no wider
+09.4b.2/30.1 facade or storage retry obligation is closed by implication. The
+previous f544c375 source now has a [verified completed matrix](../benchmarks/ordinary-mutation-ci-qualification-2026-12-09.json).
+Current master remains **223 checked / 45 open / 34 release-scope / 11 deferred**.
+The existing **32.3** benchmark-regression todo now has a
+[bounded next investigation and timer audit](algorithm-regression-investigation-2026-12-13.md),
+not a new stable row or a claimed throughput repair.
+
 ## Ordinary mutation repairs qualified — 2026-12-09
 
 Native active imports now publish by default, with an explicit manual loader.
@@ -183,7 +202,7 @@ change; the expanded release scope is unchanged.
 
 ### Execution rules
 
-1. Work on **one named existing row at a time**. 07.3, 07.4, 08.3, 17.1 and 17.2 are now closed. Next bounded work: the [09.4 ordinary mutation exit inventory](ordinary-mutation-exit-inventory-2026-12-09.md).
+1. Work on **one named existing row at a time**. 07.3, 07.4, 08.3, 17.1 and 17.2 are now closed. 09.4 now has a completed [ordinary mutation caller inventory](ordinary-mutation-exit-inventory-2026-12-09.md) and local qualification; its final-source platform gate remains.
    Related parent rows may close only when their own full exits are demonstrated.
 2. Start with a bounded inventory of remaining cases and existing evidence.
    Reuse completed work; do not reimplement history, views or storage foundations.
@@ -216,9 +235,9 @@ Completed subsequent targets: **17.1** source-qualified identity/atomic evidence
 **17.2** explicit correction/withdrawal. Their finite exits are
 [17.1](atomic-evidence-exit-2026-12-09.md) and
 [17.2](evidence-lifecycle-exit-2026-12-09.md). Current inventory: **223 checked /
-45 open; 34 release-scope / 11 deferred**. Next is **09.4**: finish the bounded
-public ordinary-mutation map, qualify the native active-import default repair,
-and assess its remaining composition/writeback callers. The existing wider
+45 open; 34 release-scope / 11 deferred**. **09.4** has its bounded
+public ordinary-mutation map, native default repairs and composition/writeback
+qualification complete locally; final-source matrix 49135668200 remains the gate. The existing wider
 09.4b.2/30.1 execution obligations remain distinct; no parent closes by implication.
 
 These are closure targets, not estimated one-slice completions. If a target needs

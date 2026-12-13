@@ -1,0 +1,56 @@
+{
+  "runtime": "1c7a905e0658998f9415b4a9a43cfa1531ae86e7",
+  "date": "2026-12-13",
+  "scope": "09.4 finite supported ordinary Graph mutation migration: shared explicit selected-write domains preserve established native live owner-wide temporal writeback; scoped Python dictionary/column forms normalize before native validation, and bound sources are revalidated after Python conversions; modern/legacy meta reaggregation prepares all outputs from retained sources and uses one bulk update. Wider custom/alternate/eager iterator and retry receipt work stays explicit.",
+  "production_source_file_count": 506,
+  "production_source_tree_sha256": "4417a96a77307e19fac119ee9d5e58a5d899db927d52a4304efaf5794898932c",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1868,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 273,
+    "doctests_passed": 10,
+    "count_boundary": "Passed total includes doctests; serial crash recovery is an additional separately run ignored test.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5333,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 341,
+    "focused_passed": 93,
+    "packaged_python_source_files_match": 63,
+    "changed_python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "d042f7cb0b6a7f4916bda87148af65744984cdad49d9e18f03540348311b7a90",
+    "qualification_receipt": "notes/benchmarks/ordinary-mutation-wheel-qualification-2026-12-13.json"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "62607364a609357e388facebc8d6384adaf15f3d32955fb8db9d103b74a17494",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "cargo_input_archive_boundary": "Tracked manifests unchanged; ignored local locks are recorded, not claimed equal to CI-generated locks.",
+  "gate_log_sha256": {
+    "/tmp/groggy-selection-final-native-all.log": "9d900e63c5b0805de0c0d56216befb5d16d11c2e18cb34996fe0d405e98ba1ae",
+    "/tmp/groggy-selection-final-clippy.log": "5f8312c1c3b3bae2b21720bea6852347c0fd4636fb581df94bee102d27e41f2d",
+    "/tmp/groggy-selection-final-serial.log": "ea85a9c1e3d3c4e6cb9631955eb1652f6cf9780953a4735d318b7a6ec24c2978",
+    "/tmp/groggy-selection-final-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-selection-final-develop.log": "52a691cb592b75d7901a49b08a265fd13dfec018027fab3147ad95b4f5e8e9ec",
+    "/tmp/groggy-selection-final-wheel-build.log": "b87c12f41165bd7e0dc528eaac845ea2fb8362769484d96db05ee6ef8aa93884",
+    "/tmp/groggy-selection-final-wheel-gates.log": "08f774d3742b7fef94dcfd33b204e54c253228d0144495508435d9d5e83bcdd4",
+    "/tmp/groggy-selection-final-python-focused.log": "f168c24242aca4a2496713b21bc6965ac26cbbae0f029d7767a39b69e6bddfbb",
+    "/tmp/groggy-selection-final-focused-native.log": "b59b807710615dca45139d71655ef56c780b4fa668e9dd66ded6a460eb614785"
+  },
+  "platform_boundary": "Final-source run 49135668200 targets 1c7a905e; its completion is separate. Intermediate 49134476577 exposed the preserved native owner-wide writeback contract and was cancelled/superseded, not credited. Initial 49134384992 was dispatched before an SSH push failure was resolved and cancelled as obsolete. No publication.",
+  "remaining_boundary": "Finite ordinary caller migration implemented; complete release qualification, broader 09.4b/09.4b.2/30.1 execution and eager iterator facades, optional request-ID receipts in storage lifecycle and the benchmark-regression investigation remain explicit. No new master rows or deferrals."
+}

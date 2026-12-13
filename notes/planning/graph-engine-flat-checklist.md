@@ -17,14 +17,25 @@ including ten doctests / **53 ignored**, strict Clippy/fmt; fresh unpacked wheel
 **5,257 Python / one skipped / 339 examples**, **506 production / 63 packaged-file**
 matches. [Fresh platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
 is separate and predates the nine lifecycle fixtures/example. No publication.
-Next bounded target: the finite **09.4 ordinary mutation migration** exit inventory.
+Current bounded target: final-source platform qualification for **09.4 ordinary
+mutation migration**. Its supported caller map and local gates are complete.
 
 Latest qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
 strict Clippy/fmt/serial recovery and **506 source / 63 packaged-file** matches.
 [Slice and finite remaining 09.4 exit](ordinary-mutation-slice-2026-12-09.md).
-The provenance source's 21-job/19-wheel platform gate passed; this newer source has
-its own [pending platform run](https://github.com/rollingstorms/groggy/actions/runs/48334252377).
+Its [21-job / 19-wheel platform gate now passes](../benchmarks/ordinary-mutation-ci-qualification-2026-12-09.json).
+The newer December 13 source has a separate gate below.
+
+**09.4 local implementation complete — 2026-12-13:** source **1c7a905e** passes
+**1,868 native / 5,333 packaged Python / 341 examples**, strict Clippy/formatting,
+serial recovery and **506 production / 63 packaged-file** comparisons. Scoped
+Python column forms and post-conversion source checks share native selected
+writers; existing native owner-wide temporal writeback is preserved. Meta-node
+re-aggregation now uses one retained-source bulk update through both wrappers.
+The finite caller map is complete. [Closeout](ordinary-mutation-closeout-2026-12-13.md);
+[final-source matrix](https://github.com/rollingstorms/groggy/actions/runs/49135668200)
+is still running, so the major checkbox remains open at this update.
 
 **07.3, 07.4 and 08.3 remain closed.** [Owner decisions](release-scope-decisions-2026-12-08.md)
 retain deferred widths, branch schemas, service deployment and broadcasting.
@@ -54,7 +65,7 @@ open; this finishes concrete components without adding stable rows.
 Historical milestone commentary has moved to the ledger; every stable row and
 its current checkbox/detail below is retained unchanged by this cleanup.
 
-Updated 2026-12-08 on `groggy-roadmap-2026-10-20`.
+Updated 2026-12-13 on `groggy-roadmap-2026-10-20`.
 
 One flat list of concrete work, using the stable item numbers from the
 [roadmap](graph-engine-implementation-roadmap.md). Suffixes divide an item into
@@ -82,7 +93,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-09): 07.4, 07.3, 08.3, 17.1 and 17.2 complete; 09.4 ordinary mutation migration is next.** Follow the
+**Active closure order (2026-12-09): 07.4, 07.3, 08.3, 17.1 and 17.2 complete; 09.4 ordinary mutation migration awaits its final-source platform gate.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -162,7 +173,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **09.1 — Mixed atomic input batches.** GraphBatch validates insertion, updates, and removal together before allocation and publishes one in-memory state on acceptance.
 - [x] **09.2 — Checked writer and change clocks.** Rust/Python checked direct/bulk writes use batches, expected-state checks, typed deltas, engine-recorded batch time, batch effective-time defaults, and per-change overrides.
 - [x] **09.3 — Durable checked publication.** Journal sync precedes memory publication; schema and managed identity changes participate; injected write/sync/rollback/publication failures have coverage.
-- [ ] **09.4 — Partial: finish mutation migration.** Migrate ordinary Graph mutations to checked automatic publication now (A03.1); commit denotes an explicit checkpoint. Include pooled/meta writes, visible failures and compatibility fixtures. Native active imports and accessor column assignments are repaired/qualified in `ordinary-mutation-slice-2026-12-09.md`. Remaining finite composition/writeback caller map: `ordinary-mutation-exit-inventory-2026-12-09.md`.
+- [ ] **09.4 — Implemented; final platform qualification pending.** Ordinary Graph mutations publish checked deltas automatically (A03.1); commit is an explicit checkpoint. The finite caller map covers creation/removal/properties/identity, pooled/meta writes, composition/table/algorithm writeback, defaults, failures and manual compatibility. Scoped Python forms and post-conversion source checks use explicit native selected writers; legacy native owner-wide temporal attachments are preserved. Both meta re-aggregation APIs use one retained-source bulk update. Local source 1c7a905e passes 1,868 native / 5,333 packaged Python / 341 examples; final matrix 49135668200 is still running. Exit: `ordinary-mutation-closeout-2026-12-13.md`. Broader planned/custom/alternate facade work remains in 09.4b.2/30.1, and retry receipts in 10.4.
 - [x] **09.4a — Fallible publishing constructors.** Native `try_add_node`/`try_add_nodes` use checked publication, retain one bulk delta, consume no IDs on rejection and treat count zero as a no-op. The later native migration retires infallible node insertion and switches ordinary native defaults; explicit manual factories remain. See `native-default-migration-2026-10-26.md`.
 - [ ] **09.4b — Partial: ordinary mutation default migration.** Route remaining public Rust/Python mutations, pooled/meta operations and algorithm/table writeback through checked operation boundaries; preserve compound/bulk atomicity and propagate publication failures. Owner already authorized switching defaults.
 - [x] **09.4b.1 — Ordinary Python automatic publication and native policy.** Python `Graph()` defaults to checked publication; explicit `manual=True` preserves deferred compatibility. Native publishing policy/routes cover node/edge creation with properties, scalar/bulk/column setters, kinds, identity/upserts, removals/cascades and staged base graph copying. Prepared execution avoids recursive publication. Active imports and owned graph factories return clean publishing graphs; meta creation publishes required fields together and logical compact-text classification works. See `automatic-publication-2026-10-23.md` for evidence and scope.
@@ -337,7 +348,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [ ] **31.4 — Open: extend failure injection.** Cover secondary indexes, pooled/meta writes, checkpoints/compaction/migrations, concurrent conflicts, and later adapter/driver workflows.
 - [ ] **32.1 — Partial: representative benchmark corpus.** Existing bounded debug profiles are evidence for their fixtures only. Define sizes, degree distributions, property payloads, history depth, latency targets, and memory budgets. Initial A02/A15 warm journal-opening wall/CPU baseline: `notes/benchmarks/journal-open-development-2026-10-22.md`; no production budget chosen.
 - [ ] **32.2 — Partial: ingestion/query/history scale.** Measure bulk writes, indexed lookups, temporal reconstruction, neighborhoods, recovery, and retained-state growth, including million/billion-scale goals where feasible. A complete directed-ring workflow now passes at 1k/100k/1m nodes and edges with bulk acceptance, explicit indexed/scanned pages, bounded neighborhoods, effective correction/reconstruction and full retained archive recovery (`core-workflow-scale-2026-10-28.md`). Archive framing now uses one compact owned buffer and releases its detached document before full restore validation, with measured save gains and explicitly mixed whole-process RSS results (`single-buffer-archives-2026-10-28.md`). Native collection projection repairs the measured 100-group throughput regression without new retained caches (`bulk-captured-projection-2026-11-11.md`). The allocation-instrumented 100k fixture now isolates per-phase requested peaks and removes 400,009 disposable read-index allocations per save/recovery, without reducing their peak requested bytes (`priority-memory-2026-11-14.md`). Million-fixture archive save/recovery and process memory remain concrete bottlenecks; deeper/wider histories, degree/payload variety and billion-scale goals remain open.
-- [ ] **32.3 — Open: analytics scale.** Measure vector/dense/sparse operations and graph kernels with repeatable allocation/memory/time reports; optimize measured bottlenecks. Embeddings do not replace all retained text or remove memory budgeting. Expired weak pending-capture authority now reclaims metadata/capacity with amortized work while preserving live earlier table authority (`capture-authority-churn-2026-11-15.md`). Pending graph captures now skip copying accepted values shadowed by staged assignments; matched node/edge vector fixtures retain exact unchanged-case allocation counts and reduce replacement-case allocation volume (`pending-value-copying-2026-11-16.md`). Detached singleton foreach now reuses exact-source geometry with weak cache keys and complete dirty-target validation; bounded requested-allocation and packaged public-call controls are in `durable-topology-cache-2026-12-02.md`. This does not certify production budgets or close the parent.
+- [ ] **32.3 — Open: analytics scale.** Measure vector/dense/sparse operations and graph kernels with repeatable allocation/memory/time reports; optimize measured bottlenecks. Embeddings do not replace all retained text or remove memory budgeting. Expired weak pending-capture authority now reclaims metadata/capacity with amortized work while preserving live earlier table authority (`capture-authority-churn-2026-11-15.md`). Pending graph captures now skip copying accepted values shadowed by staged assignments; matched node/edge vector fixtures retain exact unchanged-case allocation counts and reduce replacement-case allocation volume (`pending-value-copying-2026-11-16.md`). Detached singleton foreach now reuses exact-source geometry with weak cache keys and complete dirty-target validation; bounded requested-allocation and packaged public-call controls are in `durable-topology-cache-2026-12-02.md`. This does not certify production budgets or close the parent. The observed public PageRank/components slowdown has a bounded existing-row investigation in `algorithm-regression-investigation-2026-12-13.md` (Remember todo 130); controlled version comparison and cost attribution remain open.
 - [ ] **32.4 — Deferred: retrieval benchmarks.** Measure lexical/vector/hybrid relevance and latency after those features exist; no zero-latency guarantee is assumed.
 - [x] **33.1 — Supported backup/restore.** Verified synced full-journal backup and recovery exist for the documented inline checked-write storage domain.
 - [ ] **33.2 — Partial: integrity and operational visibility.** Add complete integrity scans, actionable metrics/errors, storage/version checks, and documented size/recovery/concurrent-writer limits. The fixed twelve-entry current-property reader family now rejects corrupt value indices consistently, preserving existing liveness/null/absence policies (`current-property-reads-2026-10-25.md`); broader scans/consumers remain open. Explicit retained-memory/schema check_integrity now verifies every retained state, including nonheads, with structured counts and contextual errors (`retained-integrity-2026-10-26.md`). Physical `DurableGraph.verify_storage` now shares the recovery parser, reads actual bytes without repairing tails, and checks full retained transitions/current schema (`storage-verification-2026-10-26.md`). Eligible current GraphSpace topology caches now verify captured columns, membership, neighbor rows and complete CSR incidence against authoritative active topology without rebuilding cold/stale caches; corruption, poisoned locks and detached lifetimes are covered (`current-topology-integrity-2026-10-27.md`). Secondary indexes, other cache families and wider service diagnostics retain their original scope.
