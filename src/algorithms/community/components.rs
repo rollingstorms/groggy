@@ -866,7 +866,9 @@ impl Algorithm for ConnectedComponents {
         if ctx.is_cancelled() {
             return Err(anyhow!("connected components cancelled"));
         }
-        crate::algorithms::pathfinding::utils::checked_dijkstra_weights(ctx, subgraph, None)?;
+        // This algorithm is unweighted. Validate the selected domain without
+        // allocating a pair-weight map whose values would immediately be discarded.
+        subgraph.validate_selected_read()?;
         if subgraph.node_set().len() >= u32::MAX as usize {
             return Err(anyhow!(
                 "connected components requires fewer than u32::MAX nodes"

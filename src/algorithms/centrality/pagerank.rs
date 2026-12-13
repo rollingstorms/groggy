@@ -370,7 +370,9 @@ impl Algorithm for PageRank {
         if ctx.is_cancelled() {
             return Err(anyhow!("pagerank cancelled"));
         }
-        crate::algorithms::pathfinding::utils::checked_dijkstra_weights(ctx, subgraph, None)?;
+        // This algorithm is unweighted. Validate the selected domain without
+        // allocating a pair-weight map whose values would immediately be discarded.
+        subgraph.validate_selected_read()?;
 
         // === PHASE 1: Collect Nodes ===
         let collect_start = Instant::now();
