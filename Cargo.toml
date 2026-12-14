@@ -457,3 +457,7 @@ harness = false
 [[bench]]
 name = "full_scope_preparation"
 harness = false
+
+[[bench]]
+name = "captured_read_kernels"
+harness = false
