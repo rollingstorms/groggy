@@ -30,7 +30,7 @@ native graph-kernel allocations pass, with public-call observations about 31–4
 shorter across 1k/10k/100k fixtures under load. First-use costs and slower bare warm
 row lookups remain explicit. [Closeout and receipts](captured-read-indexes-2026-12-13.md).
 No new rows or deferrals. Representative budgets remain 32.1; ingest/history and
-larger scale targets remain 32.2. Next finite priority: **10.4 optional durable retry receipts**.
+larger scale targets remain 32.2. **10.4 optional durable retry receipts are implemented** at `0a0ca70f`; [finite exit and qualification](durable-request-receipts-2026-12-13.md). Broader storage lifecycle, migration and recovery-memory work remain in that existing parent.
 
 Earlier qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
@@ -106,7 +106,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-13): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4 and 32.3 complete; next finite priority is 10.4 optional durable request-ID receipts.** Follow the
+**Active closure order (2026-12-13): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4 and 32.3 complete; 10.4 optional durable request-ID receipts are complete within the documented batch surface; its broader lifecycle obligations remain open.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -114,7 +114,7 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **33**
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **32**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
@@ -124,7 +124,7 @@ currently open release rows; it does not reopen completed work or add new rows.
 | Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
 | Closed | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Finite source identity, atomic creation and explicit lifecycle exits are qualified; external integration remains deferred. |
 | 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.3, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
-| 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 32.3, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
+| 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
 | Deferred | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Deferred beyond 0.6.0 by the owner on 2026-12-08; existing embedded guards remain required. |
 | 8 | Synchronize release documentation with qualified behavior. | 34.2 | Keep source/artifact/platform evidence scoped and preserve workbook answers and deferred original-vision work. |
 
@@ -239,7 +239,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **10.1 — Recoverable checked journal.** Versioned checksummed CBOR preserves supported inline checked writes, IDs/reservations, schema/configuration, branches, typed history, and original clocks; restart/corruption/truncation/subprocess tests exist.
 - [x] **10.2 — Verified full-journal backup.** Sync and verify a temporary backup, publish without overwriting, and restore through ordinary recovery. Active graph export remains a separate narrower format.
 - [x] **10.3 — Persist all retained contents.** Complete versioned binary graph archives and existing-graph journal initialization preserve raw column positions/values, inactive allocations and identity reservations, all retained history/branches/clocks/checkpoints/configuration, and legacy/frozen nested source scopes. Dirty/inconsistent input and corruption reject; continued writes, schema, reopen and backup are verified. Active JSON export remains separate. See `retained-archive-import-2026-10-26.md`; bounded recovery, physical compaction and migrations remain 10.4.
-- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15. Owner-approved A16.2 work (2026-12-08), not yet implemented: optional graph-scoped request IDs, identical-payload replay of the original result, conflicting reuse rejection, and atomic recovery/retention semantics; see `release-scope-decisions-2026-12-08.md`.
+- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15. Owner-approved A16.2 optional request receipts are implemented for durable `apply_batch` and its Python writer: exact typed-payload replay returns original results without publication, conflicting reuse rejects, the same synced frame recovers effects and result, and checkpoints/compaction/backup retain keys until explicit `forget_request`. No graph/history pins or automatic expiry; graph-only exports do not copy durable metadata. Failure injection, real older-reader compatibility, bulk/chunked baselines and bounded overhead have a [finite exit](durable-request-receipts-2026-12-13.md). This completes that component, not the broader lifecycle parent.
 - [x] **11.1 — Typed recorded property states.** Historical recorded snapshots resolve typed node/edge values and typed before/after changes instead of placeholder representations.
 - [x] **11.2 — Complete property history.** Explicit node/edge unsets span scalar/bulk/mixed checked operations, optional typed old/new deltas, schema validation, recorded/effective reconstruction and durable replay. Absence remains distinct from Null, clocks/ties remain exact, pending scalar/bulk sequences coalesce correctly, and old views/all typed representations/frozen references remain readable. Existing assignment-only hashes and older journal records remain compatible. Exit: `property-history-exit-review-2026-10-26.md`; value-byte diffs are a separate encoding concern.
 - [x] **12.1 — Recorded state switching foundations.** Preserve direction, ID allocation, retained membership/endpoints, and backing column references through branch switches/reset; reject missing referents.

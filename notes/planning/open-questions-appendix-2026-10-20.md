@@ -688,6 +688,8 @@ Suggested: optional graph-scoped request key with payload checking and replay of
 
 Decision (2026-12-08): Confirmed: optional graph-scoped request IDs; identical retries return the original result and reuse with different contents rejects. Implementation, payload identity and retention/recovery details remain work under 09.4 / 10.4; this answer does not claim availability.
 
+Implementation (2026-12-13): available on durable mixed `apply_batch` and its writer at `0a0ca70f`. Canonical versioned typed payloads, same-frame result recovery, conflicting reuse rejection, checkpoint/compaction/backup retention and explicit `forget_request` are qualified. Graph-only exports and other mutation entry points have distinct boundaries. [API](../../docs/api/durable-request-receipts.md) / [finite exit and receipts](durable-request-receipts-2026-12-13.md). The broader 10.4 parent remains partial; the owner decision itself is unchanged.
+
 Notes / conditions: ____________________
 
 Code / record context:

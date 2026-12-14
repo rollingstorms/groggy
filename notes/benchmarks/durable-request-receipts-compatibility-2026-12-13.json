@@ -1,0 +1,21 @@
+{
+  "old_runtime": "4c2a7de599236e116026f045e832a69b121a5f9d",
+  "new_runtime": "0a0ca70ffb8539a521ce5a94ecd7b26e02100dff",
+  "old_artifact": "/tmp/groggy-deferred-index-artifacts/after",
+  "new_extension_sha256": "15ab6663c928d0bba44b020baed9f1e8edec90218add00d4da047dc9ea9c5f15",
+  "checks": [
+    {
+      "mode": "create",
+      "extension_sha256": "227b5bdc94257a61a4ccb2b2c09a5f0b884e77a986fa73f281e6d890eb4fc187"
+    },
+    {
+      "mode": "reject",
+      "extension_sha256": "227b5bdc94257a61a4ccb2b2c09a5f0b884e77a986fa73f281e6d890eb4fc187"
+    },
+    {
+      "mode": "read",
+      "extension_sha256": "227b5bdc94257a61a4ccb2b2c09a5f0b884e77a986fa73f281e6d890eb4fc187"
+    }
+  ],
+  "boundary": "Real qualified pre-receipt artifact via isolated subprocess imports, not a simulated legacy codec. New reader opens its journal; old reader rejects receipt-bearing records without changing bytes; after explicit forget/checkpoint it reads the receipt-free retained baseline. Native unkeyed and graph data format remain compatible. Not a forward-compatibility promise for unknown future formats."
+}

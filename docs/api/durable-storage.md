@@ -22,6 +22,8 @@ with DurableGraph.open("example.ggj") as graph:
 
 Both `create` and `open` take path-like objects. Creation never overwrites a file. One OS file lock excludes a second writer/open handle; close the store or leave its context manager to release it. This is an embedded single-writer API. Multi-client coordination remains future work.
 
+Optional [durable batch request receipts](durable-request-receipts.md) return the original result on an identical keyed retry. Their retention, explicit forgetting and payload costs are separate from graph history.
+
 ## Acceptance and failure contract
 
 1. Parse and validate the complete proposed mutation, expected head, managed identities, installed schema and any additional session schema.

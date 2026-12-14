@@ -1862,3 +1862,17 @@ memory/durable owners. Source e43cb8fb passes the complete local gates recorded 
 17.1 without closing it or adding rows. Continuing identity, exact supported-version
 links, combined source-retention acceptance and their complete recovery exit remain
 in [the finite provenance inventory](provenance-exit-inventory-2026-12-08.md).
+
+
+## Optional durable request receipts — 2026-12-13
+
+Existing 10.4 / approved A16.2 now supports graph-scoped request IDs on durable
+mixed `apply_batch` and its writer. Same typed payload returns the original IDs
+and state without a new write; conflicting reuse rejects. One synced frame owns
+effects and receipt recovery. Explicit forgetting ends the retry guarantee;
+checkpoints/compaction/backup retain receipts without graph-history pins.
+[Finite exit, compatibility and cost boundaries](durable-request-receipts-2026-12-13.md).
+No new checklist rows or deferrals: **225 checked / 43 open**, with 32 release-scope
+rows and 11 deferred. Broader 10.4 memory, migration and platform failure obligations
+remain open; optional receipt completion does not claim universal retry semantics
+for other mutation entry points.

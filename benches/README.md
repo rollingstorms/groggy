@@ -212,3 +212,15 @@ be expensive; choose the workload being investigated.
 The previous `notes/development/benchmark_algorithms_comparison.py` CLI forwards
 to the maintained top-level script. New comparisons and links should use
 `benches/algorithm_comparison.py`.
+
+
+## Optional durable receipt overhead
+
+Run `python benches/durable_request_receipts.py --output /tmp/receipts.json` on the
+in-tree release build after local builds/tests finish. The paired 1k/10k-node ring
+fixtures compare ordinary and keyed mixed batches, checkpoint size, explicitly
+forgotten checkpoint size and original-result retry time. Three repeats alternate
+execution order; fixture construction is excluded. This measures public-call/file
+costs, not RSS or a universal throughput budget.
+[Recorded receipt](results/durable-request-receipts-2026-12-13.json) and
+[interpretation](../notes/planning/durable-request-receipts-2026-12-13.md).

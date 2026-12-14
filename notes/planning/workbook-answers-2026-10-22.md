@@ -1326,3 +1326,13 @@ must preserve identity through explicit renames and distinguish independent owne
 namespaces. Reserved identity aliases, frozen property names and source revision
 IDs have different roles. No automatic recorded_by, read publication, permanent
 audit pins or implicit retention policy is added.
+
+
+## 2026-12-13 — A16.2 implementation
+
+The December 8 accepted optional durable request-key decision is implemented for
+mixed `apply_batch` and its Python writer. Identical typed retries return the
+original result; conflicting reuse rejects; same-frame recovery and explicit key
+forgetting are qualified. [Finite exit](durable-request-receipts-2026-12-13.md)
+records exact identity, retained-byte costs, backup/export boundaries and evidence.
+Broader 10.4 remains partial; this introduces no owner policy change or new row.

@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCS = ['docs/api/meta-reaggregation.md',
+DOCS = ['docs/api/durable-request-receipts.md',
+        'docs/api/meta-reaggregation.md',
         'docs/api/accessor-column-writes.md',
         'docs/api/evidence-lifecycle.md',
         'docs/api/atomic-evidence.md',

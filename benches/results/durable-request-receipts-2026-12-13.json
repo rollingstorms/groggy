@@ -1,0 +1,202 @@
+{
+  "source": "0a0ca70ffb8539a521ce5a94ecd7b26e02100dff",
+  "script_sha256": "477b2eaea30dcaa7e26d4129e5697d217763f3faf69f8ca35314a20a37367afc",
+  "extension_sha256": "15ab6663c928d0bba44b020baed9f1e8edec90218add00d4da047dc9ea9c5f15",
+  "extension": "/Users/michaelroth/Documents/Code/groggy/python-groggy/python/groggy/_groggy.cpython-39-darwin.so",
+  "python": "3.9.6",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "package_version": "0.6.0",
+  "load_before": [
+    56.81396484375,
+    52.95361328125,
+    55.51611328125
+  ],
+  "load_after": [
+    56.81396484375,
+    52.95361328125,
+    55.51611328125
+  ],
+  "scope": "Same-binary optional feature controls, 1k/10k-node undirected rings, one integer property/node, three repeats with alternating keyed/plain order. First public call includes parse/preparation/fsync/acceptance/results; excludes fixture and assertions. Retry includes typed identity re-encoding and original result copy, not re-execution. Whole journal/checkpoint sizes include graph/history/schema/receipt data; no RSS or allocation-volume claim. External CPU/system activity continued; no local builds/tests during timing. Not a storage budget or universal latency guarantee.",
+  "cases": [
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 0,
+      "keyed": false,
+      "first_seconds": 0.024829042000000023,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137103,
+      "checkpoint_bytes": 251895,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 0,
+      "keyed": true,
+      "first_seconds": 0.012760915999999956,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137120,
+      "checkpoint_bytes": 307462,
+      "forgotten_checkpoint_bytes": 251895,
+      "retry_samples_seconds": [
+        0.0022416670000000583,
+        0.0020730830000000866,
+        0.0020248339999999754,
+        0.002728457999999989,
+        0.0020942500000000752
+      ]
+    },
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 1,
+      "keyed": true,
+      "first_seconds": 0.014726874999999917,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137120,
+      "checkpoint_bytes": 307462,
+      "forgotten_checkpoint_bytes": 251895,
+      "retry_samples_seconds": [
+        0.001866334000000025,
+        0.0018006250000000001,
+        0.0018050830000000406,
+        0.0018594160000000581,
+        0.0018019999999999703
+      ]
+    },
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 1,
+      "keyed": false,
+      "first_seconds": 0.012385665999999906,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137103,
+      "checkpoint_bytes": 251891,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 2,
+      "keyed": false,
+      "first_seconds": 0.010607334000000024,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137103,
+      "checkpoint_bytes": 251891,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 1000,
+      "edges": 1000,
+      "repeat": 2,
+      "keyed": true,
+      "first_seconds": 0.012471416999999985,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 137120,
+      "checkpoint_bytes": 307458,
+      "forgotten_checkpoint_bytes": 251891,
+      "retry_samples_seconds": [
+        0.0020645000000000246,
+        0.0022379999999999622,
+        0.01151750000000007,
+        0.001936792000000076,
+        0.0018542919999999796
+      ]
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 0,
+      "keyed": false,
+      "first_seconds": 0.0878822090000001,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388103,
+      "checkpoint_bytes": 2555887,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 0,
+      "keyed": true,
+      "first_seconds": 0.09662425000000008,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388120,
+      "checkpoint_bytes": 3124460,
+      "forgotten_checkpoint_bytes": 2555891,
+      "retry_samples_seconds": [
+        0.035175166000000146,
+        0.02016962500000008,
+        0.038317374999999876,
+        0.023526041999999858,
+        0.030179541999999948
+      ]
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 1,
+      "keyed": true,
+      "first_seconds": 0.08888616700000007,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388120,
+      "checkpoint_bytes": 3124456,
+      "forgotten_checkpoint_bytes": 2555887,
+      "retry_samples_seconds": [
+        0.02038758400000007,
+        0.02991316700000013,
+        0.022718542000000008,
+        0.03839483300000013,
+        0.03143483399999991
+      ]
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 1,
+      "keyed": false,
+      "first_seconds": 0.0678968339999999,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388103,
+      "checkpoint_bytes": 2555895,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 2,
+      "keyed": false,
+      "first_seconds": 0.0648277079999997,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388103,
+      "checkpoint_bytes": 2555883,
+      "forgotten_checkpoint_bytes": null,
+      "retry_samples_seconds": []
+    },
+    {
+      "nodes": 10000,
+      "edges": 10000,
+      "repeat": 2,
+      "keyed": true,
+      "first_seconds": 0.06972608400000002,
+      "initial_bytes": 694,
+      "batch_frame_bytes": 1388120,
+      "checkpoint_bytes": 3124464,
+      "forgotten_checkpoint_bytes": 2555895,
+      "retry_samples_seconds": [
+        0.031879875,
+        0.023744291999999945,
+        0.04116537499999984,
+        0.021318500000000018,
+        0.03237270800000003
+      ]
+    }
+  ]
+}
