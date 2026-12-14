@@ -73,7 +73,7 @@
     "/tmp/groggy-matrix-pool-final-focused.log": "665d0158fdf99191ab3f0e3b23f1e19a68686d38eb747c57b688a0b4603de9fa",
     "/tmp/groggy-matrix-pool-final-foundation-example.log": "e8e0068f0208251af4f94c23b05ee6b7c66f62eb959415c980b4c5bbcec41dae"
   },
-  "platform_boundary": "Final run 49351813896 targets fixture 2e5d77cc with production bytes identical to ed269b08; status is pending until its separate final receipt is validated. Earlier runs 49348231090 (rounded-bucket defect) and 49349316752 (test-only Clippy spelling) were superseded/cancelled, not credited. Array-only source 8efe96f4 separately passes 21 required jobs/19 wheels. CI resolves dependency locks independently.",
+  "platform_boundary": "Final production-equivalent run 49351813896 passes all21 required jobs/19 wheels, native gates and source rebuilding; publication skipped. Actual downloaded source archive matches all507 production files. See matrix-pool-ci-qualification-2026-12-14.json. Earlier runs49348231090 and49349316752 were superseded/cancelled, not credited. CI resolves dependency locks independently.",
   "remaining_boundary": "29.4 pool component only: generic/typed singleton identity, actual-capacity reuse, balanced outstanding accounting across clear and rejected oversize inputs. Existing explicit same-pool return protocol; caches excluded and counters are not RSS. GraphMatrix allocator/backend dispatch unchanged. Matrix provided-method/domain parent, decomposition and throughput remain open; master 226 checked/42 open/31 release-scope/11 deferred.",
   "test_fixture_commit": "2e5d77cce9d20cb1a8ba90a41ac139d67b6ac621"
 }

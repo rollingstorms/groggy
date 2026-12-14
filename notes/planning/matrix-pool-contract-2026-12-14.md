@@ -59,8 +59,10 @@ source/configuration and gate-log hashes are retained in the
 No wheel installation or new dependency was needed for the packaged checks.
 
 [Final platform run 49351813896](https://github.com/rollingstorms/groggy/actions/runs/49351813896)
-targets fixture 2e5d77cc, production-equivalent to ed269b08, and remains **pending**
-until its separate final receipt is validated. Earlier ad8c251e local gates/run
+targets fixture 2e5d77cc, production-equivalent to ed269b08, and passes **all 21 required jobs / 19 wheel combinations**, native gates and
+source rebuilding; publication skipped. The [validated receipt](../benchmarks/matrix-pool-ci-qualification-2026-12-14.json)
+also records an exact comparison of all 507 production files with the actual
+downloaded source archive. Earlier ad8c251e local gates/run
 49348231090 were superseded/cancelled for the rounded-bucket defect. Run
 49349316752 was superseded for the test-only lint fix. Neither cancelled run is
 credited as complete platform qualification. The preceding array-only 8efe96f4

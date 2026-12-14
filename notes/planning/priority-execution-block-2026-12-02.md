@@ -26,7 +26,8 @@ cache/stat changes. Final ed269b08 / fixture 2e5d77cc passes **1,902 native /
 5,373 packaged Python / 343 maintained examples**, strict Clippy/fmt/serial
 recovery and 507 source/63 packaged-file comparisons. Five focused native tests
 pass again. [Platform run 49351813896](https://github.com/rollingstorms/groggy/actions/runs/49351813896)
-is pending, not credited as complete. [Contract and qualification](matrix-pool-contract-2026-12-14.md).
+passes all **21 required jobs / 19 wheels**; the downloaded archive matches all
+507 production files. [Contract and qualification](matrix-pool-contract-2026-12-14.md).
 The broader parent remains open; this is not another stable checklist row.
 
 **Next finite numerical priority: 29.4 matrix operations.** Reuse completed
