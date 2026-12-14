@@ -245,3 +245,15 @@ and [interpretation](../notes/planning/array-summary-exit-2026-12-14.md) retain 
 accuracy/allocation/time trade-off: the exact summary avoids the projected input
 allocation but is slower than the former naive sum. Requested bytes are not RSS;
 this is not a universal speed claim or an additional release performance budget.
+
+
+## Native matrix collection stacking
+
+`cargo bench --bench matrix_collections` compares bulk MatrixArray stacking with
+repeated correct native concatenation, using dense/CSR 32×32 inputs at 1/10/100
+matrices. Seven observations per algorithm alternate order; output shape, storage,
+values and checksum match. [Raw observations](results/matrix-collections-2026-12-14.json)
+and [interpretation](../notes/planning/matrix-collections-closeout-2026-12-14.md)
+record requested allocations/time, excluding fixture construction/checks/drop.
+This measures native output construction, not Python/GIL cost, RSS or a speedup
+over the former invalid placeholder.

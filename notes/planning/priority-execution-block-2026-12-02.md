@@ -1,5 +1,29 @@
 # Priority execution block — 2026-12-02
 
+## Native matrix collections implemented — 2026-12-14
+
+Existing 29.4 now has [actual native collection numerical execution](matrix-collections-closeout-2026-12-14.md)
+at **6c92fc55 / f1177e66 / 9717f404**. Stack uses all inputs and preserves all-CSR storage;
+Hadamard products, actual eigen/mean and named unary operations replace proxy/no-op
+outputs. The owner approved owned pairwise Pearson matrices with undefined NaNs;
+the shared native kernel now computes them. Native coordinate captures back both
+collection tables and individual streaming tables, preserving f64 and checked i64
+coordinates. Callback errors propagate; graph interpretation explicitly rejects.
+
+Ten focused native and nineteen focused Python cases pass; fresh unpacked wheel:
+**5,385 Python / 344 maintained examples**. **1,912 native / 53 ignored** (ten doctests), strict Clippy/fmt, separate serial
+recovery and **508 production / 63 packaged-file** matches pass. Six matched native
+stack controls / 84 observations retain time/allocation trade-offs in the closeout. [Final platform run 49409954434](https://github.com/rollingstorms/groggy/actions/runs/49409954434)
+is separate and pending, not assumed passed. Earlier 49404488833 was superseded
+when the owner approved the correlation contract. Matched native stack controls
+compare correct repeated concatenation, not the old invalid placeholder.
+
+**Next finite 29.4 exit:** direct GraphMatrix/UnifiedMatrix native/Python spellings,
+logical-layout/storage/domain reconciliation using the existing numerical suites.
+No new stable row or deferral; **226 checked / 42 open / 31 release-scope / 11 deferred**.
+Broader 29.4 remains open. Decomposition and throughput retain separate rows.
+
+
 ## Major array-operator milestone closed — 2026-12-14
 
 **29.3 is complete** within the [finite existing method/type/shape exit](array-summary-exit-2026-12-14.md).

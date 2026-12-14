@@ -1913,3 +1913,16 @@ before cache/stat changes. [Contract and qualification](matrix-pool-contract-202
 GraphMatrix's ordinary allocator/backend selection is unchanged. 29.4 remains
 open for the finite complete provided-method/domain map; no new stable row or
 deferral. Pool counters are explicit checkout accounting, not RSS.
+
+
+### 29.4 matrix collections — 2026-12-14
+
+Registered collection numerical placeholders now use authoritative native stack,
+Hadamard, real symmetric spectra, named transforms and metadata kernels. The owner
+approved an owned pairwise element Pearson matrix with undefined NaNs; it replaces
+the old scalar dimension proxy. Shared coordinate capture preserves f64 values
+and checked i64 positions through collection and streaming tables; callback errors
+propagate and missing graph interpretation explicitly rejects. [Implementation,
+qualification and remaining finite exit](matrix-collections-closeout-2026-12-14.md).
+Broader 29.4 remains open for direct-matrix alias/domain reconciliation; no new
+stable row or feature deferral. Current inventory remains 226 checked / 42 open.

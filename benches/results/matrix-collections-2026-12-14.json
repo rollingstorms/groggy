@@ -1,0 +1,672 @@
+{
+  "runtime": "f1177e665f0a0f3911cbd8f90a6985c474c3cb26",
+  "started_at": "2026-12-14T22:31:20.827822+00:00",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "load_before": [
+    110.01513671875,
+    104.2275390625,
+    109.08349609375
+  ],
+  "harness_sha256": "169091051382de85184f0e26c0e79cf3177e341ee1f2bc591bfb8ea3e00ec64c",
+  "binary_sha256": "2d0e6a032627eaa0fa27cc1fc33f715bdafa6d505eb7a1c0066ace2afa75165d",
+  "finished_at": "2026-12-14T22:31:21.863961+00:00",
+  "load_after": [
+    110.01513671875,
+    104.2275390625,
+    109.08349609375
+  ],
+  "measurements": {
+    "cases": [
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 1,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 6.708e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 7.291e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 5.042e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 5.291e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 5.125e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 4.917e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 4.833e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 4.916e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 6.667e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 4.791e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 4.792e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 4.792e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 74,
+            "checksum": 47991.0,
+            "requested_bytes": 26942,
+            "seconds": 4.709e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 73,
+            "checksum": 47991.0,
+            "requested_bytes": 18750,
+            "seconds": 4.542e-06
+          }
+        ],
+        "sparse": false
+      },
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 10,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 3.1041e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.000217333
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.00020375
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 3.3958e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 3.025e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.000449292
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.000450041
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 6.8375e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 6.7708e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.000448834
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.000444958
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 7.2667e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 83,
+            "checksum": 482340.0,
+            "requested_bytes": 248126,
+            "seconds": 6.8417e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 748,
+            "checksum": 482340.0,
+            "requested_bytes": 1367148,
+            "seconds": 0.0004475
+          }
+        ],
+        "sparse": false
+      },
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 100,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000367042
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.017704375
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.016121166
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000315
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000275959
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.016414417
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.015915875
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.0002855
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000285125
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.015697584
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.015869667
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000281292
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 173,
+            "checksum": 4911879.0,
+            "requested_bytes": 2459966,
+            "seconds": 0.000295333
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 7498,
+            "checksum": 4911879.0,
+            "requested_bytes": 124337208,
+            "seconds": 0.014484416
+          }
+        ],
+        "sparse": false
+      },
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 1,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.625e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 3.917e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.208e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 1.2916e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.417e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.25e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.166e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.375e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.291e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.208e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.166e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.334e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.333e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 72,
+            "checksum": 273.0,
+            "requested_bytes": 3054,
+            "seconds": 2.167e-06
+          }
+        ],
+        "sparse": true
+      },
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 10,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 6.459e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.3125e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.2417e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.25e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.083e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.0834e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.0792e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.125e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.084e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.075e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.0542e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.084e-06
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 2929.0,
+            "requested_bytes": 9966,
+            "seconds": 5.042e-06
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 888,
+            "checksum": 2929.0,
+            "requested_bytes": 143596,
+            "seconds": 5.075e-05
+          }
+        ],
+        "sparse": true
+      },
+      {
+        "input_shape": [
+          32,
+          32
+        ],
+        "matrices": 100,
+        "samples": [
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 4.2208e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002226791
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.0022135
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.35e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.35e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002214625
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002220792
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.3542e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.35e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002214333
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002216041
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.3541e-05
+          },
+          {
+            "algorithm": "bulk",
+            "allocation_calls": 72,
+            "checksum": 28824.0,
+            "requested_bytes": 79086,
+            "seconds": 3.3583e-05
+          },
+          {
+            "algorithm": "repeated",
+            "allocation_calls": 9915,
+            "checksum": 28824.0,
+            "requested_bytes": 11555544,
+            "seconds": 0.002217833
+          }
+        ],
+        "sparse": true
+      }
+    ],
+    "scope": "Same-binary bulk native MatrixArray.stack versus repeated correct native concatenate. Seven observations per algorithm, alternating order; owned output/metadata construction timed, fixture/warmup/checks/drop excluded. Requested allocation calls/bytes are not RSS or peak memory. No Python/GIL or universal speed claim; former placeholder returned one input and is not a valid baseline."
+  }
+}
