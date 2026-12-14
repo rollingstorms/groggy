@@ -1,0 +1,76 @@
+{
+  "runtime": "51e84d7f9fa43263882a2ac83977dd56c6af96d4",
+  "production_source_file_count": 507,
+  "production_source_tree_sha256": "fe83c018a4cf7f5aab2cedf8d575ab56de5b22fa108f2d425822d8f2f429f7f3",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "a3a540422b37bec62d1ff8a66eac3d61d6d1c153ea7cb948b251d795ed765c3d",
+  "date": "2026-12-14",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1891,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 275,
+    "doctests_passed": 10,
+    "count_boundary": "Total includes doctests; serial process recovery is additional.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5364,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 343,
+    "focused_passed": 37,
+    "packaged_python_source_files_match": 63,
+    "python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "a3a540422b37bec62d1ff8a66eac3d61d6d1c153ea7cb948b251d795ed765c3d",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-t0ooun1h/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "1be4766cb9d598e7d4ee23d9a54c66665a5c28e84c867dd6155896dcc6ba59b4",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-array-contract-final-native-all.log": "ef642d11631f63b1c88fc607472d73e81da19eff7cdc8b4a5be33430dbe1552a",
+    "/tmp/groggy-array-contract-final-clippy.log": "77f9a6a2a19ac02668300892a515e10bb4aeed5825305cf0ec3a123321a94ba3",
+    "/tmp/groggy-array-contract-final-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-array-contract-final-recovery.log": "f9265bf47feae0842e4c3ee60f828fdf2e1956e6ebd66f334ed12f0419a2b761",
+    "/tmp/groggy-array-contract-qualified-worker-build.log": "cd5107fb9b1e7b8c47a4f4f0c5555307225deca9ca9bdb1e9180852af8e862fa",
+    "/tmp/groggy-array-contract-final-wheel-build.log": "bc9fa27ba5cf41dcbc874731c8b02ab6ccda3366fde3cbef9df44a086b52612b",
+    "/tmp/groggy-array-contract-final-wheel-check.log": "b88f05dcd8e22f9a8d37d1ee1fd402a40f4c002e95a80be3b42e8680ee4dc5d1",
+    "/tmp/groggy-array-contract-final-python-focused.log": "fdc0674c6366638a6958febc0258d89afbecf3a18ce20eadf0e3d7a681e29ac9"
+  },
+  "platform_boundary": "Final run 49284190214 targets exact source 51e84d7f and passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication skipped. Downloaded receipts/log validate against all 507 production files, independently byte-compared in the downloaded source distribution. Linux CPython 3.12 runs full maintained Python/docs; other wheels run ownership/application checks, and source rebuilding runs smoke. Superseded intermediate runs 49283142763/49283692955 were cancelled and are not credited. CI resolves dependency locks independently.",
+  "remaining_boundary": "Existing 29.3 Count/Null todo, native Boolean shape errors and typed unique-count equality repaired. Broader array/operator/domain, matrix, decomposition and performance requirements remain open. Master 225 checked / 43 open, 32 release-scope / 11 deferred. Only the borrowed non-null count kernel is allocation-free; distinct counts materialize native unique results and retain existing GIL behavior.",
+  "platform_qualification_receipt": "notes/benchmarks/array-count-shape-ci-qualification-2026-12-14.json"
+}

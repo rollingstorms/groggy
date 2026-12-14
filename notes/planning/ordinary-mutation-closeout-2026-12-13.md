@@ -91,3 +91,10 @@ re-aggregation preserves the reducer's current behavior and still accepts once.
 Reconcile the definition with shared count/null contracts and add focused parity
 coverage under **29.3**. This finding does not add a row or silently change the
 ordinary-mutation exit into a general numerical audit.
+
+
+Resolved 2026-12-14: the queued Count/Null mismatch is repaired through the shared
+non-null value-count kernel, with empty/all-null identities, retained meta sources,
+absence, publication and historical/recovery regressions.
+[Qualified count/shape slice](array-count-shape-contracts-2026-12-14.md). This
+resolution changes no ordinary-mutation milestone boundary or checklist inventory.

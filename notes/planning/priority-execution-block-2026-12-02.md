@@ -1,5 +1,28 @@
 # Priority execution block — 2026-12-02
 
+## Array correctness continuation — 2026-12-14
+
+The preceding **10.4 optional request-receipt component is complete** with
+[exact-source local/platform qualification](durable-request-receipts-2026-12-13.md).
+Its broader storage lifecycle row remains partial.
+
+The next queued **29.3 / Remember 133** Count/Null issue is repaired, together with
+native Boolean shape rejection and typed unique-count equality. See the
+[finite slice and qualification](array-count-shape-contracts-2026-12-14.md).
+Each repair has a separate implementation commit; no new stable row or deferral.
+The broader 29.3 operator/domain exit remains open; whole numerical/performance
+parents are not closed by a count/shape repair. Master remains **225 checked / 43
+open; 32 release-scope / 11 deferred**.
+
+Next finite milestone: reconcile **29.3's current native/Python array operator and
+reduction inventory** against completed 29.7–29.63 slices. Map each provided family
+to its exact dtype/shape, empty/null/IEEE/error, output and columnar-ownership
+contract and existing regressions. Repair or explicitly reject only uncovered
+promised domains, then close that finite row when its exit is evidenced. This is
+not NumPy syntax/broadcast parity, a new feature list, or another open-ended
+review of already qualified count kernels. Matrix/decomposition, GIL/throughput
+and production-budget requirements keep their separate existing rows.
+
 ## Analytics corpus milestone closed — 2026-12-13
 
 **32.3 is complete** within the [qualified finite corpus](captured-read-indexes-2026-12-13.md):

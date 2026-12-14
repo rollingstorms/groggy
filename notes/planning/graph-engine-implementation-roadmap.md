@@ -1876,3 +1876,16 @@ No new checklist rows or deferrals: **225 checked / 43 open**, with 32 release-s
 rows and 11 deferred. Broader 10.4 memory, migration and platform failure obligations
 remain open; optional receipt completion does not claim universal retry semantics
 for other mutation entry points.
+
+
+## Array count/shape correctness — 2026-12-14
+
+Existing 29.3 now uses shared native non-null value counts for scalar/meta, array
+and table-collection reductions. Explicit Nulls no longer count as observations;
+entirely absent meta properties retain their established no-output behavior.
+Native Boolean `&`/`|` now produce checked errors for mismatched lengths, and typed
+`nunique()` delegates to native unique equality instead of Python representations.
+[Finite slice, API correction and qualification](array-count-shape-contracts-2026-12-14.md).
+The queued Count/Null todo is completed; prior accepted counters remain readable
+in immutable/history/recovered states. No new master row or deferment; broader
+29.3/29.4/29.5/29.6/29.26 exits remain open.

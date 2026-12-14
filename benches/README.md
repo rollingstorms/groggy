@@ -224,3 +224,16 @@ execution order; fixture construction is excluded. This measures public-call/fil
 costs, not RSS or a universal throughput budget.
 [Recorded receipt](results/durable-request-receipts-2026-12-13.json) and
 [interpretation](../notes/planning/durable-request-receipts-2026-12-13.md).
+
+
+## Non-null value-count controls
+
+`cargo bench --bench non_null_count` checks identical array/scalar count outcomes
+and System allocation calls/requested bytes over 0/1/1k/100k/1m slots, with all-null,
+one-in-three-null and fully present text columns. Seven observations follow warmup;
+fixture construction is excluded. This counts non-null values without numeric
+coercion. Distinct counts, Boolean true-counts and whole meta/table publication
+have separate boundaries. The prior incorrect meta count used O(1) list length;
+these controls make no before/after speedup or RSS claim.
+[Recorded observations](results/non-null-count-2026-12-14.json) and
+[interpretation/qualification](../notes/planning/array-count-shape-contracts-2026-12-14.md).

@@ -45,12 +45,15 @@ retain their established IEEE propagation and empty-input policies.
 
 ## Cross-table reductions
 
-TableArray sum, mean and standard deviation use the checked column reducers over
-borrowed chunk iterators. No concatenated value buffer or per-column intermediate
-sum is required. Integer cancellation is retained across chunk boundaries.
-Missing/empty chunks contribute no cells; no-cell sum is zero, while mean/std
-require their documented sample counts. Nulls are skipped and nonnumeric cells
-still fail. Existing group-key identity and row structure stay intact.
+Native TableArray collection sum/mean/extrema use checked column reducers over
+borrowed chunk iterators, without concatenating value buffers or per-column
+intermediate sums. Integer cancellation is retained across chunks. Nulls,
+nonnumeric observations and group keys follow the
+[table-collection contract](table-collection-reductions.md): requested all-null or
+empty numeric/boolean groups return Null, while count/unique-count return zero.
+An empty collection returns zero rows. Results retain group identity and shape.
+Ragged numeric arrays have separate standard-deviation and empty/IEEE conventions;
+see [ArrayArray reductions](arrayarray-reductions.md).
 
 Ordinary Python property floats now default to f64; explicit legacy f32 values
 remain readable with their original precision. See [floating defaults](float64-defaults.md)

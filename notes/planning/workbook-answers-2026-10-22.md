@@ -1336,3 +1336,15 @@ original result; conflicting reuse rejects; same-frame recovery and explicit key
 forgetting are qualified. [Finite exit](durable-request-receipts-2026-12-13.md)
 records exact identity, retained-byte costs, backup/export boundaries and evidence.
 Broader 10.4 remains partial; this introduces no owner policy change or new row.
+
+
+## 2026-12-14 — Existing array count and shape contracts
+
+The existing non-null Count promise is repaired, without changing the owner's
+null-versus-absence or immutable-source decisions. Explicit re-aggregation writes
+all-null zero counts together, leaves entirely absent properties without outputs,
+and preserves prior accepted counters in history. Native Boolean mask operators
+now reject unequal lengths through checked results, and typed distinct counts
+share native unique equality. [Slice and qualification](array-count-shape-contracts-2026-12-14.md).
+Broader broadcasting remains deferred; these are implementation corrections, not
+new owner answers or checklist rows.
