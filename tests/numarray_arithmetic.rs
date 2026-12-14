@@ -73,3 +73,20 @@ fn checked_conversions_comparisons_unique_and_matrix_casts_are_explicit() {
         .is_err());
     assert!(NumArray::new(vec![1e308, 1e308]).norm().is_finite());
 }
+
+#[test]
+fn scalar_division_validates_zero_divisors_even_for_empty_vectors() {
+    use groggy::storage::array::numeric_arithmetic::divide_scalar;
+    for divisor in [0.0, -0.0] {
+        assert!(divide_scalar::<f64>(&[], NumericInput::Float(divisor), false).is_err());
+        assert!(divide_scalar::<i64>(&[], NumericInput::Float(divisor), false).is_err());
+        assert!(
+            divide_scalar::<f64>(&[], NumericInput::Float(divisor), true)
+                .unwrap()
+                .is_empty()
+        );
+    }
+    assert!(divide_scalar::<f64>(&[], NumericInput::Float(2.0), false)
+        .unwrap()
+        .is_empty());
+}

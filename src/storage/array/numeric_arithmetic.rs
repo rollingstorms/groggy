@@ -175,6 +175,9 @@ pub fn divide_scalar<T: NumericType>(
     reverse: bool,
 ) -> GraphResult<NumArray<f64>> {
     let scalar = scalar.as_f64();
+    if !reverse && scalar == 0.0 {
+        return Err(invalid("Vector division by zero"));
+    }
     let values = values
         .iter()
         .map(|&v| {

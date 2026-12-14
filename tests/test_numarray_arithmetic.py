@@ -55,3 +55,15 @@ def test_ieee_comparisons_membership_unique_and_float_ranges():
     assert len(values)==3 and math.isnan(values[0]) and math.copysign(1,values[1])<0
     assert NumArray([1e308,1e308]).norm()==pytest.approx(math.hypot(1e308,1e308))
     assert NumArray([1e308,1.,-1e308]).dot(NumArray([1.,1.,1.]))==1.
+
+
+@pytest.mark.parametrize("dtype", ["int32", "int64", "float32", "float64", "bool"])
+def test_explicit_zero_scalar_divisor_rejects_even_for_empty_arrays(dtype):
+    from groggy import NumArray
+
+    empty = NumArray([], dtype=dtype)
+    for zero in [0, 0.0, -0.0]:
+        with pytest.raises(ValueError, match="zero"):
+            empty / zero
+        assert (zero / empty).to_list() == []
+    assert (empty / 2).to_list() == []
