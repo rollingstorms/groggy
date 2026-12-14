@@ -84,3 +84,40 @@ fn ieee_inputs_propagate_nan_and_infinite_extrema_without_false_sentinels() {
         assert_eq!(summary["max"].to_bits(), zero.to_bits());
     }
 }
+
+#[test]
+fn native_property_summary_and_distinct_values_preserve_logical_identity_and_null_policy() {
+    use groggy::storage::array::BaseArray as Column;
+    let values = vec![
+        V::Null,
+        V::Int(2),
+        V::Int(2),
+        V::Bool(false),
+        V::Text("".into()),
+        V::Null,
+    ];
+    let array = Column::new(values.clone());
+    let summary = array.metadata_summary();
+    assert_eq!(
+        (
+            summary.count,
+            summary.non_null,
+            summary.null,
+            summary.unique
+        ),
+        (6, 4, 2, 4)
+    );
+    let expected = vec![V::Null, V::Int(2), V::Bool(false), V::Text("".into())];
+    assert_eq!(array.unique_values().unwrap(), expected);
+    assert_eq!(
+        BaseArray::from_attr_values(values.clone()).unique().data(),
+        &expected
+    );
+    assert_eq!(array.data(), &values);
+    assert_eq!(array.nunique(), 3);
+    let empty = Column::new(vec![]).metadata_summary();
+    assert_eq!(
+        (empty.count, empty.non_null, empty.null, empty.unique),
+        (0, 0, 0, 0)
+    );
+}

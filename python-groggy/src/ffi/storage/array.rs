@@ -183,39 +183,20 @@ impl PyBaseArray {
         }
     }
 
-    fn unique(&self) -> Self {
-        let mut unique_values: Vec<RustAttrValue> = Vec::new();
-        let mut seen: std::collections::HashSet<RustAttrValue> = std::collections::HashSet::new();
-
-        for value in self.inner.iter() {
-            if seen.insert(value.clone()) {
-                unique_values.push(value.clone());
-            }
-        }
-
-        PyBaseArray {
-            inner: BaseArray::new(unique_values),
-        }
+    fn unique(&self, py: Python) -> PyResult<Self> {
+        let values = py.allow_threads(|| self.inner.unique_values())
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        Ok(Self { inner: BaseArray::new(values) })
     }
 
     fn describe(&self, py: Python) -> PyResult<PyObject> {
-        // Basic descriptive statistics
-        let count = self.inner.len();
-        let non_null_count = self
-            .inner
-            .iter()
-            .filter(|v| !matches!(v, RustAttrValue::Null))
-            .count();
-        let null_count = count - non_null_count;
-        let unique_count = self.unique().inner.len();
-
+        let summary = py.allow_threads(|| self.inner.metadata_summary());
         let dict = PyDict::new(py);
-        dict.set_item("count", count)?;
-        dict.set_item("non_null", non_null_count)?;
-        dict.set_item("null", null_count)?;
-        dict.set_item("unique", unique_count)?;
+        dict.set_item("count", summary.count)?;
+        dict.set_item("non_null", summary.non_null)?;
+        dict.set_item("null", summary.null)?;
+        dict.set_item("unique", summary.unique)?;
         dict.set_item("dtype", self.dtype())?;
-
         Ok(dict.into())
     }
 

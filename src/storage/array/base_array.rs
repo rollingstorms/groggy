@@ -4,6 +4,19 @@ use crate::types::AttrValue;
 use crate::viz::VizModule;
 use std::sync::Arc;
 
+/// Property metadata counts. Distinct count includes Null; non-null count does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PropertyArraySummary {
+    /// All observed cells, including Null.
+    pub count: usize,
+    /// Cells containing a non-null value of any type.
+    pub non_null: usize,
+    /// Explicit Null cells.
+    pub null: usize,
+    /// Distinct properties under AttrValue equality/hash, including Null.
+    pub unique: usize,
+}
+
 /// BaseArray provides fundamental array operations for all array types.
 /// This is the foundation that all specialized arrays delegate to for basic functionality.
 #[derive(Debug, Clone)]
@@ -376,19 +389,35 @@ impl BaseArray<AttrValue> {
         (node_ids, valid_indices)
     }
 
-    /// Get unique values in the array
-    pub fn unique_values(&self) -> Result<Vec<AttrValue>, crate::errors::GraphError> {
-        use std::collections::HashSet;
-        let mut seen = HashSet::new();
-        let mut unique_vals = Vec::new();
-
+    /// Metadata-only summary; preserve logical property equality and Null presence.
+    pub fn metadata_summary(&self) -> PropertyArraySummary {
+        let mut seen = std::collections::HashSet::new();
+        let mut null = 0;
         for value in self.inner.iter() {
-            if seen.insert(value.clone()) {
-                unique_vals.push(value.clone());
-            }
+            null += usize::from(matches!(value, AttrValue::Null));
+            seen.insert(value);
         }
+        PropertyArraySummary {
+            count: self.len(),
+            non_null: self.len() - null,
+            null,
+            unique: seen.len(),
+        }
+    }
 
-        Ok(unique_vals)
+    /// First-occurrence properties; borrowed set keys avoid cloning inputs twice.
+    pub(crate) fn distinct_values(&self) -> Vec<AttrValue> {
+        let mut seen = std::collections::HashSet::new();
+        self.inner
+            .iter()
+            .filter(|value| seen.insert(*value))
+            .cloned()
+            .collect()
+    }
+
+    /// Get distinct properties, including Null, preserving their first occurrences.
+    pub fn unique_values(&self) -> Result<Vec<AttrValue>, crate::errors::GraphError> {
+        Ok(self.distinct_values())
     }
 
     /// Create BaseArray from EdgeIds (specialized for edges table)

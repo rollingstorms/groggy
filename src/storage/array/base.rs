@@ -265,16 +265,7 @@ impl BaseArray {
 
     /// Get unique values in the array
     pub fn unique(&self) -> BaseArray {
-        let mut seen = std::collections::HashSet::new();
-        let unique_data: Vec<AttrValue> = self
-            .values
-            .data()
-            .iter()
-            .filter(|item| seen.insert((*item).clone()))
-            .cloned()
-            .collect();
-
-        BaseArray::new(unique_data, self.dtype)
+        BaseArray::new(self.values.distinct_values(), self.dtype)
     }
 
     /// Count occurrences of each value
