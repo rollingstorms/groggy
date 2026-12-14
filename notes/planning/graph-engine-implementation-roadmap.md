@@ -1889,3 +1889,17 @@ Native Boolean `&`/`|` now produce checked errors for mismatched lengths, and ty
 The queued Count/Null todo is completed; prior accepted counters remain readable
 in immutable/history/recovered states. No new master row or deferment; broader
 29.3/29.4/29.5/29.6/29.26 exits remain open.
+
+
+## Current array-operator exit — 2026-12-14
+
+**29.3 is complete** within the finite existing operator/type/shape contract.
+Legacy native numeric describe now includes compact integers and retains integer
+cancellation/finite means through shared exact accumulation. Native property
+metadata/unique replace the two duplicated FFI loops and release the GIL; their
+metadata/null/identity outputs stay distinct from numeric summaries. Empty typed
+arrays reject explicit zero scalar divisors. [Provided-method reconciliation and
+qualification](array-summary-exit-2026-12-14.md) records the accuracy/time/allocation
+trade-off without claiming general acceleration. Master: **226 checked / 42 open**,
+**31 release-scope / 11 deferred**, with no added stable rows or deferrals. Broad
+AR5, matrix 29.4, decomposition 29.5 and performance 29.6/29.26 remain open.

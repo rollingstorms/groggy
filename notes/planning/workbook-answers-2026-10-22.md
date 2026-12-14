@@ -1348,3 +1348,15 @@ now reject unequal lengths through checked results, and typed distinct counts
 share native unique equality. [Slice and qualification](array-count-shape-contracts-2026-12-14.md).
 Broader broadcasting remains deferred; these are implementation corrections, not
 new owner answers or checklist rows.
+
+
+## 2026-12-14 — Finite array-operator implementation exit
+
+**29.3 is complete** within accepted current dtypes/shapes. The final legacy
+numeric-summary blocker and empty scalar-zero validation are repaired. Property
+metadata/unique now use shared native authority and detached owned reads, without
+changing property identity or making Python metadata describe a numeric summary.
+[Reconciliation, source-qualified gates and measured trade-offs](array-summary-exit-2026-12-14.md).
+This records implementation completion, not a new owner answer. Broader
+broadcasting/additional widths remain deferred; matrix/decomposition/throughput
+and broad AR5 remain separate existing obligations. No new rows or deferrals.

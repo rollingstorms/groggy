@@ -1,5 +1,29 @@
 # Priority execution block — 2026-12-02
 
+## Major array-operator milestone closed — 2026-12-14
+
+**29.3 is complete** within the [finite existing method/type/shape exit](array-summary-exit-2026-12-14.md).
+Legacy numeric describe now shares exact accumulation, includes compact integers
+and has explicit IEEE behavior. Property metadata/unique delegate to detached
+native reads; explicit empty scalar-zero division rejects. All provided array
+spellings are reconciled to existing kernels/domain suites. The exact summary
+avoids projected input allocation but is slower in matched controls; preserve
+that trade-off in existing performance work.
+
+Source **8efe96f4** passes **1,897 native / 5,373 packaged Python / 343 maintained
+examples**, plus the new foundation example separately, strict Clippy/formatting,
+serial recovery and **507 production / 63 packaged-file** matches. Exact-source
+platform run **49344562873** and its final validated receipt are in the closeout.
+Master: **226 checked / 42 open / 31 release-scope / 11 deferred**; no new stable
+rows or deferrals. Concrete AR5 metadata/unique loops are consolidated; broad AR5
+remains open. This supersedes the following historical next-describe instruction.
+
+**Next finite numerical priority: 29.4 matrix operations.** Reuse completed
+CSR/factor/solve/indexing/backend-ownership evidence and reconcile actual provided
+methods/domains before changing implementation. Keep 29.5 promised decomposition
+work and 29.6/29.26 throughput separate. Avoid reopening finished numerical slices.
+
+
 ## Array correctness continuation — 2026-12-14
 
 The preceding **10.4 optional request-receipt component is complete** with

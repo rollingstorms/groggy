@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "51e84d7f9fa43263882a2ac83977dd56c6af96d4",
+  "reviewed_runtime": "8efe96f48cc7d9fc1180610db9e88cee16632b0a",
   "updated": "2026-12-14",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/array-count-shape-local-qualification-2026-12-14.json",
+  "local_receipt": "notes/benchmarks/array-summary-local-qualification-2026-12-14.json",
   "features": [
     {
       "id": "graph-model",
@@ -1733,7 +1733,9 @@
           "src/storage/array/reductions.rs",
           "src/storage/array/bool_array.rs",
           "src/subgraphs/hierarchical.rs",
-          "src/storage/array/base.rs"
+          "src/storage/array/base.rs",
+          "src/storage/array/base_array.rs",
+          "src/storage/array/numeric_arithmetic.rs"
         ]
       },
       "python": {
@@ -1745,7 +1747,7 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Groggy semantics rather than NumPy API parity; null/empty/nonfinite/dtype domains differ by documented operation. Remaining promised routines and broad throughput certification stay open. Value counts share a borrowed non-null kernel; all-null/empty values yield zero, while absent meta properties produce no output. Native Boolean owned/borrowed operators return checked results and reject unequal lengths. Typed distinct counts use native unique equality (signed zeros/NaNs coalesce), materialize native unique values and retain existing GIL behavior; no constant-memory or broad throughput promise. The older native metadata-adapter numeric describe still omits compact integers and loses integer cancellation; Python BaseArray.describe is a separate metadata summary. The finite inventory records this remaining 29.3 blocker.",
+      "limits": "Groggy semantics rather than NumPy API parity; null/empty/nonfinite/dtype domains differ by documented operation. Finite current-array 29.3 is reconciled; matrix/decomposition/throughput and graph/FFI parents retain their scope. Non-null counts share a borrowed kernel; all-null/empty yield zero, absent meta properties produce no output. Native Boolean owned/borrowed operators reject unequal lengths. Typed distinct counts share native unique equality (signed zeros/NaNs coalesce), materialize native unique values and retain existing GIL behavior. Legacy native numeric describe now includes compact integers, retains cancellation and finite means through shared exact accumulation, with explicit IEEE outputs; it remains distinct from checked logical sums and Python metadata summaries. Property metadata/unique delegate to detached native reads preserving property equality/null/first-occurrence policy. Empty typed arrays reject explicit forward zero scalar divisors. Matched legacy-summary controls avoid the projected input allocation but are slower than naive summation; no general performance guarantee. Broader broadcasting/additional widths remain deferred.",
       "evidence": {
         "contracts": [
           "docs/api/array-numeric-foundation.md",
@@ -1753,19 +1755,22 @@
           "docs/api/numarray-reductions.md",
           "docs/api/array-reductions.md",
           "docs/api/meta-reaggregation.md",
-          "notes/planning/array-operator-exit-inventory-2026-12-14.md"
+          "notes/planning/array-operator-exit-inventory-2026-12-14.md",
+          "notes/planning/array-summary-exit-2026-12-14.md"
         ],
         "native_tests": [
           "tests/numarray_reductions.rs",
           "tests/meta_reaggregation.rs",
           "tests/boolean_shape_contract.rs",
-          "tests/numarray_arithmetic.rs"
+          "tests/numarray_arithmetic.rs",
+          "tests/legacy_numeric_summary.rs"
         ],
         "python_tests": [
           "tests/test_numarray_arithmetic.py",
           "tests/test_numarray_reductions.py",
           "tests/test_count_null_contract.py",
-          "tests/test_meta_reaggregation.py"
+          "tests/test_meta_reaggregation.py",
+          "tests/test_property_array_summary.py"
         ]
       },
       "python_exports": [

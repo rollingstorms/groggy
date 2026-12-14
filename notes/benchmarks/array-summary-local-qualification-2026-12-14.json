@@ -1,0 +1,77 @@
+{
+  "runtime": "8efe96f48cc7d9fc1180610db9e88cee16632b0a",
+  "production_source_file_count": 507,
+  "production_source_tree_sha256": "71cefc79665711936364dc6f9060cd08aae0216246380279ea7b1971915f9e54",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "99710c2d884fde93de4bfb14ae765a5caea2001ebe27aa188a22944d3df704a8",
+  "date": "2026-12-14",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1897,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 276,
+    "doctests_passed": 10,
+    "count_boundary": "Total includes doctests; serial process recovery is additional.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5373,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 343,
+    "focused_passed": 108,
+    "packaged_python_source_files_match": 63,
+    "python_38_syntax": "passed",
+    "scoped_black_isort": "passed",
+    "additional_touched_documentation_examples": 1,
+    "additional_example_path": "docs/api/array-numeric-foundation.md"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "99710c2d884fde93de4bfb14ae765a5caea2001ebe27aa188a22944d3df704a8",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-jsw6yz_e/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "1be4766cb9d598e7d4ee23d9a54c66665a5c28e84c867dd6155896dcc6ba59b4",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-summary-final-native-all.log": "cf7158c7a0311626eb0058b86061e8f55ab82cd7f506ed9740f3ad6f2fec0231",
+    "/tmp/groggy-summary-final-clippy.log": "a9f720bfc66ca1b6154751e2ae736bda89d562c13eb2b9e7561b6705b718de54",
+    "/tmp/groggy-summary-final-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-summary-final-recovery.log": "0652540fb2aa2a347ccc7ab61b57b062abb0a2d7abc031b2179ed952ba9b830d",
+    "/tmp/groggy-summary-worker-build.log": "e858be63b81f82397187b16ab64bcc4da3fab1bfa236f9d821674e8ce1832906",
+    "/tmp/groggy-summary-wheel-build.log": "ac43690fc686e33727dba45ec8f2b79391467574c2caef282aec6bf30240ef55",
+    "/tmp/groggy-summary-wheel-check.log": "ed3393ee70e76aa34247c1e226644d41e384ad3ade0466ff9221c86a31e0be39",
+    "/tmp/groggy-summary-python-focused.log": "28866b506b1f2728d0463c70889f0c409ae1bbe00dc9c4b78054c58a42382df6"
+  },
+  "platform_boundary": "Run 49344562873 targets exact source 8efe96f4; final status is recorded separately. CI resolves dependency locks independently.",
+  "remaining_boundary": "Finite provided array arithmetic, reductions, comparison, selection and conversion contracts reconciled for 29.3. Broader broadcasting remains owner-deferred; matrix, decomposition, performance and other graph/FFI parents retain their separate scope. Native summary avoids a projected input allocation; its returned map allocates and accuracy has measured timing trade-offs. Property metadata/unique are detached native reads."
+}

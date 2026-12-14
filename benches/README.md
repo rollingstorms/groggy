@@ -237,3 +237,11 @@ have separate boundaries. The prior incorrect meta count used O(1) list length;
 these controls make no before/after speedup or RSS claim.
 [Recorded observations](results/non-null-count-2026-12-14.json) and
 [interpretation/qualification](../notes/planning/array-count-shape-contracts-2026-12-14.md).
+
+The same harness now also runs matched former/current native numeric-summary
+controls for 0/1k/100k/1m integer and fractional values (seven samples each), with
+identical output assertions on these fixtures. [Raw summary/count observations](results/native-array-summary-2026-12-14.json)
+and [interpretation](../notes/planning/array-summary-exit-2026-12-14.md) retain the
+accuracy/allocation/time trade-off: the exact summary avoids the projected input
+allocation but is slower than the former naive sum. Requested bytes are not RSS;
+this is not a universal speed claim or an additional release performance budget.
