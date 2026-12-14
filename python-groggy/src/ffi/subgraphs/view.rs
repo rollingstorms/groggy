@@ -217,20 +217,25 @@ impl PyGraphView {
     fn adjacency_list(&self, py: Python<'_>) -> PyResult<std::collections::BTreeMap<NodeId, Vec<NodeId>>> {
         py.allow_threads(|| self.inner.adjacency_list()).map_err(graph_error_to_py_err)
     }
-    fn neighbors(&self, id: NodeId) -> PyResult<Vec<NodeId>> {
-        self.inner.neighbors(id).map_err(graph_error_to_py_err)
+    fn neighbors(&self, py: Python<'_>, id: NodeId) -> PyResult<Vec<NodeId>> {
+        py.allow_threads(|| self.inner.neighbors(id))
+            .map_err(graph_error_to_py_err)
     }
-    fn incident_edges(&self, id: NodeId) -> PyResult<Vec<EdgeId>> {
-        self.inner.incident_edges(id).map_err(graph_error_to_py_err)
+    fn incident_edges(&self, py: Python<'_>, id: NodeId) -> PyResult<Vec<EdgeId>> {
+        py.allow_threads(|| self.inner.incident_edges(id))
+            .map_err(graph_error_to_py_err)
     }
-    fn degree(&self, id: NodeId) -> PyResult<usize> {
-        self.inner.degree(id).map_err(graph_error_to_py_err)
+    fn degree(&self, py: Python<'_>, id: NodeId) -> PyResult<usize> {
+        py.allow_threads(|| self.inner.degree(id))
+            .map_err(graph_error_to_py_err)
     }
-    fn out_degree(&self, id: NodeId) -> PyResult<usize> {
-        self.inner.out_degree(id).map_err(graph_error_to_py_err)
+    fn out_degree(&self, py: Python<'_>, id: NodeId) -> PyResult<usize> {
+        py.allow_threads(|| self.inner.out_degree(id))
+            .map_err(graph_error_to_py_err)
     }
-    fn in_degree(&self, id: NodeId) -> PyResult<usize> {
-        self.inner.in_degree(id).map_err(graph_error_to_py_err)
+    fn in_degree(&self, py: Python<'_>, id: NodeId) -> PyResult<usize> {
+        py.allow_threads(|| self.inner.in_degree(id))
+            .map_err(graph_error_to_py_err)
     }
     /// Uniform induced node sample sharing this immutable capture.
     #[pyo3(signature=(k, *, seed=None))]
