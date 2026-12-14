@@ -6684,9 +6684,9 @@ class MatrixArray:
         """
         ...
 
-    def correlation_matrix(self) -> Any:
+    def correlation_matrix(self) -> GraphMatrix:
         """
-        Reserved element-correlation API; raises NotImplementedError until its contract is settled.
+        Owned pairwise Pearson matrix for equally shaped sources; undefined entries are NaN.
         """
         ...
 

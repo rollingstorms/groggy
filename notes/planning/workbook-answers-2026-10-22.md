@@ -1370,3 +1370,15 @@ before cache/stat changes. [Contract, source-qualified local gates and pending
 platform boundary](matrix-pool-contract-2026-12-14.md). GraphMatrix allocator/backend
 selection is unchanged; this adds no owner policy or stable row. Broad 29.4 remains
 open for its provided-method/domain exit; array 29.3 remains closed.
+
+
+## 2026-12-14 — MatrixArray correlation result
+
+**Owner accepted:** `MatrixArray.correlation_matrix()` returns an owned matrix of
+pairwise Pearson correlations over flattened, equally shaped source matrices;
+undefined correlations are NaN. It replaces the old scalar dimension proxy.
+Collection order determines both axes. The implementation shares the existing
+native Pearson kernel, rejects mismatched shapes, retains the established CSR
+implicit expansion limit and explicitly rejects unsupported tracked correlation.
+This settles a contract within existing 29.4, without adding a stable row or
+feature deferral. [Collection API](../../docs/api/matrix-collections.md).

@@ -198,6 +198,57 @@ impl MatrixArray {
     pub fn mean_eigenvalue(&self) -> GraphResult<f64> {
         Ok(NumArray::new(self.eigenvalues()?).mean().unwrap_or(0.0))
     }
+    /// Pairwise Pearson correlations of equally shaped flattened matrices.
+    /// Undefined correlations are NaN; tracked inputs reject explicitly.
+    pub fn correlation_matrix(&self) -> GraphResult<GraphMatrix> {
+        let count = self.len();
+        let shape = self.matrices.first().map(GraphMatrix::shape);
+        for matrix in &self.matrices {
+            if matrix.requires_grad_enabled() {
+                return Err(GraphError::InvalidInput(
+                    "MatrixArray.correlation_matrix does not support tracked matrices".into(),
+                ));
+            }
+            if Some(matrix.shape()) != shape {
+                return Err(GraphError::InvalidInput(
+                    "Correlation matrices must have equal source shapes".into(),
+                ));
+            }
+            if matrix.is_sparse() {
+                let (rows, cols) = matrix.shape();
+                crate::storage::matrix::resource_policy::implicit_dense(
+                    rows,
+                    cols,
+                    "Matrix collection correlation input",
+                )
+                .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+            }
+        }
+        let arrays = self
+            .matrices
+            .iter()
+            .map(|matrix| matrix.logical_values().map(NumArray::new))
+            .collect::<GraphResult<Vec<_>>>()?;
+        let cells = count
+            .checked_mul(count)
+            .ok_or_else(|| GraphError::InvalidInput("Correlation output size overflow".into()))?;
+        let mut values = reserved::<f64>(cells)?;
+        values.resize(cells, f64::NAN);
+        for row in 0..count {
+            for col in row..count {
+                let value = arrays[row].correlate(&arrays[col]).unwrap_or(f64::NAN);
+                values[row * count + col] = value;
+                values[col * count + row] = value;
+            }
+        }
+        let mut result = GraphMatrix::from_row_major_data(values, count, count, None)?;
+        let labels = (0..count)
+            .map(|i| format!("matrix_{i}"))
+            .collect::<Vec<_>>();
+        result.column_names = labels.clone();
+        result.row_labels = Some(labels);
+        Ok(result)
+    }
     /// Apply a named existing unary matrix operation, rejecting unknown names.
     pub fn transform(&self, operation: &str) -> GraphResult<Self> {
         let operation: fn(&GraphMatrix) -> GraphResult<GraphMatrix> = match operation {

@@ -99,9 +99,13 @@ impl PyMatrixArray {
     fn dimension_stats(&self, py: Python<'_>) -> PyResult<PyObject> {
         summary(py, self.inner.dimension_stats(), false)
     }
-    /// Pairwise element-correlation return contract is not yet settled.
-    fn correlation_matrix(&self) -> PyResult<Option<f64>> {
-        Err(PyNotImplementedError::new_err("MatrixArray element correlation is not implemented; dimension proxies are not correlations"))
+    /// Owned pairwise Pearson matrix; undefined correlations are NaN.
+    fn correlation_matrix(&self, py: Python<'_>) -> PyResult<PyGraphMatrix> {
+        computation::run_many(py, &self.inputs(), |m| {
+            MatrixArray::new(m).correlation_matrix()
+        })
+        .map(wrap)
+        .map_err(error)
     }
     fn stats_summary(&self, py: Python<'_>) -> PyResult<PyObject> {
         summary(py, self.inner.size_stats().map_err(error)?, true)

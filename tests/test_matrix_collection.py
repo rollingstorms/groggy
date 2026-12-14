@@ -92,7 +92,7 @@ def test_collection_metadata_empty_errors_and_unsupported_graph_interpretation()
     assert source[-1].shape == (1, 2)
     with pytest.raises(IndexError):
         source[-(2**63)]
-    for name in ["subgraphs", "correlation_matrix"]:
+    for name in ["subgraphs"]:
         with pytest.raises(NotImplementedError):
             getattr(source, name)()
     empty = MatrixArray([])
@@ -135,3 +135,29 @@ def test_coordinate_tables_include_zeros_preserve_float64_and_match_streaming(sp
         assert tables[0][name].to_list() == direct[name].to_list() == cells
     assert tables[1]["value"] == 8  # Existing singleton-table scalar access.
     assert len(MatrixArray([]).table()) == 0
+
+
+@pytest.mark.parametrize("sparse", [False, True])
+def test_pairwise_correlations_use_element_data_and_preserve_undefined_values(sparse):
+    data = [
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        np.array([[2.0, 4.0], [6.0, 8.0]]),
+        np.array([[4.0, 3.0], [2.0, 1.0]]),
+        np.ones((2, 2)),
+    ]
+    inputs = [matrix(cells) for cells in data]
+    if sparse:
+        inputs = [m.to_csr() for m in inputs]
+    output = MatrixArray(inputs).correlation_matrix()
+    with np.errstate(all="ignore"):
+        expected = np.corrcoef([cells.ravel() for cells in data])
+    assert output.shape == (4, 4)
+    assert np.allclose(values(output), expected, atol=1e-15, rtol=1e-15, equal_nan=True)
+    inputs[0].set(0, 0, 99.0)
+    assert output.get(0, 1) == pytest.approx(1.0)
+    assert MatrixArray([]).correlation_matrix().shape == (0, 0)
+    assert np.isnan(MatrixArray([matrix([[1.0]])]).correlation_matrix().get(0, 0))
+    with pytest.raises(ValueError, match="equal source shapes"):
+        MatrixArray([matrix([[1.0, 2.0]]), matrix([[1.0], [2.0]])]).correlation_matrix()
+    with pytest.raises(ValueError, match="tracked"):
+        MatrixArray([matrix([[1.0, 2.0]]).requires_grad_(True)]).correlation_matrix()

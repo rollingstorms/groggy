@@ -164,3 +164,59 @@ fn coordinate_capture_rejects_malformed_storage_instead_of_substituting_nulls() 
     let table = data.into_table().unwrap();
     assert_eq!(table.nrows(), 2);
 }
+
+#[test]
+fn pairwise_correlations_are_symmetric_and_use_positions_not_shape_proxies() {
+    let input = MatrixArray::new(vec![
+        matrix(vec![1., 2.], 1, 2),
+        matrix(vec![2., 1.], 1, 2),
+        matrix(vec![5., 5.], 1, 2),
+    ]);
+    let result = input.correlation_matrix().unwrap();
+    assert_eq!(result.shape(), (3, 3));
+    for (row, col, expected) in [(0, 0, 1.), (0, 1, -1.), (1, 0, -1.)] {
+        assert!((result.get(row, col).unwrap() - expected).abs() <= 2. * f64::EPSILON);
+    }
+    assert!(result.get(2, 2).unwrap().is_nan());
+    assert!(result.get(0, 2).unwrap().is_nan());
+    assert_eq!(
+        result.row_labels().unwrap(),
+        ["matrix_0", "matrix_1", "matrix_2"]
+    );
+    assert_eq!(result.column_names(), result.row_labels().unwrap());
+    assert_eq!(
+        MatrixArray::new(vec![])
+            .correlation_matrix()
+            .unwrap()
+            .shape(),
+        (0, 0)
+    );
+    assert!(
+        MatrixArray::new(vec![matrix(vec![1., 2.], 1, 2), matrix(vec![1., 2.], 2, 1)])
+            .correlation_matrix()
+            .is_err()
+    );
+}
+#[test]
+fn undefined_correlations_and_sparse_expansion_have_explicit_domains() {
+    for cells in [vec![1.], vec![f64::NAN], vec![f64::INFINITY]] {
+        assert!(MatrixArray::new(vec![matrix(cells, 1, 1)])
+            .correlation_matrix()
+            .unwrap()
+            .get(0, 0)
+            .unwrap()
+            .is_nan());
+    }
+    let empty = MatrixArray::new(vec![matrix(vec![], 0, 2), matrix(vec![], 0, 2)])
+        .correlation_matrix()
+        .unwrap();
+    assert!(empty.to_vec().unwrap().iter().all(|x| x.is_nan()));
+    assert!(
+        MatrixArray::new(vec![matrix(vec![1., 2.], 1, 2).requires_grad(true)])
+            .correlation_matrix()
+            .is_err()
+    );
+    let rows = GraphMatrix::<f64>::IMPLICIT_DENSE_ELEMENT_LIMIT / 512 + 1;
+    let wide = GraphMatrix::from_csr(rows, 512, vec![], vec![], vec![0; rows + 1]).unwrap();
+    assert!(MatrixArray::new(vec![wide]).correlation_matrix().is_err());
+}

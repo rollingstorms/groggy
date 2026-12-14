@@ -50,12 +50,17 @@ collection. Those outputs were placeholders, not valid numerical behavior.
 Callback exceptions were also silently discarded. The corrected methods perform
 actual native computation and report unsupported domains explicitly.
 
-`correlation_matrix()` currently raises `NotImplementedError`, replacing a scalar
-computed from matrix dimensions. Its pairwise element-correlation result contract
-is awaiting the owner's answer; it is not silently replaced by another scalar.
-`subgraphs()` also raises `NotImplementedError`: numerical values alone do not
-specify graph identity, relation direction or interpretation. These remaining
-contracts stay in the existing roadmap; no extra stable checklist row is added.
+`correlation_matrix()` now returns an owned pairwise Pearson matrix, replacing the
+former scalar dimension proxy. Source shapes must match exactly; cells are compared
+in logical row-major order. Output axes follow collection order, labeled
+`matrix_0`, `matrix_1`, etc. Undefined correlations (constant, insufficient or
+nonfinite observations) are NaN, including diagonal entries. No matrices yield a
+0×0 result. Sparse inputs follow the existing implicit dense-input budget before
+flattening; explicit dense conversion opts into larger work. Tracked correlation
+inputs reject because no correlation derivative binding is provided.
+`subgraphs()` raises `NotImplementedError`: numerical values alone do not
+specify graph identity, relation direction or interpretation. That graph-interpretation contract stays in the existing roadmap; no extra stable
+checklist row is added.
 
 ```python
 from groggy import GraphMatrix
@@ -72,4 +77,7 @@ spectra = MatrixArray([GraphMatrix.from_data([[10., 0.], [0., 6.]]),
                        GraphMatrix.from_data([[2.]])])
 assert spectra.iter().eigen() == [10., 6., 2.]
 assert spectra.mean_eigenvalue() == 6.
+correlations = MatrixArray([left, left]).correlation_matrix()
+assert correlations.shape == (2, 2)
+assert abs(correlations.get(0, 1) - 1.) < 1e-12
 ```
