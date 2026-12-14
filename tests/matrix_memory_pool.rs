@@ -43,7 +43,7 @@ fn reuse_and_clear_preserve_actual_outstanding_bytes() {
     let pool = AdvancedMemoryPool::<i64>::new();
     let mut first = pool.allocate(128).unwrap();
     first.as_slice_mut().fill(7);
-    let bytes = first.as_slice().len() * std::mem::size_of::<i64>();
+    let bytes = std::mem::size_of_val(first.as_slice());
     assert_eq!(pool.stats().current_usage_bytes, bytes);
     pool.deallocate(first);
     assert_eq!(pool.stats().current_usage_bytes, 0);
