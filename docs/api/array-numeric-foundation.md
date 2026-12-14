@@ -52,3 +52,35 @@ length match; there is no implicit scalar broadcasting for these mask operations
 non-null values, while typed `NumArray.count()` counts its present elements.
 Python's typed Boolean NumArray retains its documented numeric semiring and
 count-length semantics. These methods retain their distinct input contracts.
+
+
+## Numeric summaries and property metadata
+
+The older native `storage::array::base::BaseArray.describe()` remains a numeric
+summary with f64 `count/sum/mean/min/max` fields. It skips nonnumeric properties
+(including Boolean values), includes compact integers, and returns an empty map
+when there are no numeric observations. Shared exact accumulation retains integer
+residuals and divides before final rounding for the mean, so a finite mean can
+survive an overflowing sum. Numeric NaNs now propagate to sum/mean/extrema instead
+of producing false extrema sentinels; infinities retain IEEE behavior. This
+infallible summary is distinct from checked logical sum/mean errors, and its
+f64 output can represent sums outside the i64 property range.
+
+Python `BaseArray.describe()` remains metadata-only. Its `count/non_null/null/unique`
+fields come from native `metadata_summary()`; `unique` includes Null while
+`nunique()` excludes it. Logical property equality/hash and first occurrences are
+preserved, rather than imposing typed numeric unique equivalence. The existing
+`dtype()` accessor supplies the metadata dtype field. Property summary and unique
+preparation run outside the GIL over immutable owned values; conversion to Python
+occurs after reacquiring it. Existing native property-array unique APIs share the
+same core implementation.
+
+```python
+from groggy import BaseArray
+
+array = BaseArray([1, None, 1])
+assert array.describe() == {"count": 3, "non_null": 2, "null": 1,
+                            "unique": 2, "dtype": array.dtype()}
+assert array.unique().to_list() == [1, None]
+assert array.nunique() == 1
+```

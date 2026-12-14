@@ -18,7 +18,7 @@ def test_property_summary_fields_and_unique_first_occurrences(values, counts, un
     summary = array.describe()
     assert set(summary) == {"count", "non_null", "null", "unique", "dtype"}
     assert tuple(summary[k] for k in ["count", "non_null", "null", "unique"]) == counts
-    assert summary["dtype"] == array.dtype
+    assert summary["dtype"] == array.dtype()
     assert array.unique().to_list() == unique
     assert array.to_list() == values
 

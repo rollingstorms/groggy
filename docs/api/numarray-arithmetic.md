@@ -14,7 +14,9 @@ must be exact, while floating scalar conversion can round to the output dtype.
 Integer overflow raises an error before returning any output; sources stay
 unchanged. Bool add/multiply use the existing OR/AND numeric semiring.
 
-True division returns float64 and rejects any zero divisor. Integer operands
+True division returns float64 and rejects any zero divisor. An explicit zero
+scalar divisor rejects even on an empty array; an empty array has no element
+divisors, so a scalar numerator divided by an empty array still returns empty. Integer operands
 are converted to f64 for that explicitly floating output, with ordinary rounding.
 Dots preserve the array dtype: finite f64 products accumulate exactly before
 rounding, integer products/subtotals use checked i128 and final range checks,
