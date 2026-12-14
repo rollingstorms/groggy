@@ -52,7 +52,8 @@ Missing/empty chunks contribute no cells; no-cell sum is zero, while mean/std
 require their documented sample counts. Nulls are skipped and nonnumeric cells
 still fail. Existing group-key identity and row structure stay intact.
 
-Ordinary Python property float inference has not switched yet. Use the explicit
-constructors above for f64 input until consumer migration 07.3a.2 is complete.
-Profile/display, legacy algorithm persistence/weight access and vector/text/CSV
-consumers remain part of the default-migration gate.
+Ordinary Python property floats now default to f64; explicit legacy f32 values
+remain readable with their original precision. See [floating defaults](float64-defaults.md)
+for constructors and conversion policy. Wider numeric types remain separately
+deferred; current defaults do not imply broader broadcasting or universal numerical
+precision guarantees.

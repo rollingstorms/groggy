@@ -461,3 +461,7 @@ harness = false
 [[bench]]
 name = "captured_read_kernels"
 harness = false
+
+[[bench]]
+name = "non_null_count"
+harness = false

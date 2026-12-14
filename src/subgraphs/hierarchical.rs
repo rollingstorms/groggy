@@ -30,7 +30,7 @@ pub enum AggregationFunction {
     Max,
     /// Take minimum value
     Min,
-    /// Count non-null values
+    /// Count non-null values of any type; empty/all-null input yields zero.
     Count,
     /// Take first encountered value
     First,
@@ -81,16 +81,17 @@ impl fmt::Display for AggregationFunction {
 impl AggregationFunction {
     /// Apply aggregation function to a list of attribute values
     pub fn aggregate(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        if values.is_empty() {
-            return Ok(AttrValue::Null);
-        }
-
         match self {
+            AggregationFunction::Count => i64::try_from(
+                crate::storage::array::reductions::count_non_null(values.iter()),
+            )
+            .map(AttrValue::Int)
+            .map_err(|_| GraphError::InvalidInput("Non-null count exceeds i64".into())),
+            _ if values.is_empty() => Ok(AttrValue::Null),
             AggregationFunction::Sum => self.aggregate_sum(values),
             AggregationFunction::Mean => self.aggregate_mean(values),
             AggregationFunction::Max => self.aggregate_max(values),
             AggregationFunction::Min => self.aggregate_min(values),
-            AggregationFunction::Count => Ok(AttrValue::Int(values.len() as i64)),
             AggregationFunction::First => Ok(values[0].clone()),
             AggregationFunction::Last => Ok(values[values.len() - 1].clone()),
             AggregationFunction::Concat(separator) => self.aggregate_concat(values, separator),

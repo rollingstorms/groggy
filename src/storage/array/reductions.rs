@@ -2,6 +2,13 @@
 use crate::{AttrValue, GraphError, GraphResult};
 use std::cmp::Ordering;
 
+/// Count logical observations without numeric coercion or materializing a column.
+pub(crate) fn count_non_null<'a>(values: impl Iterator<Item = &'a AttrValue>) -> usize {
+    values
+        .filter(|value| !matches!(value, AttrValue::Null))
+        .count()
+}
+
 #[derive(Clone, Copy)]
 enum Number {
     Integer(i64),

@@ -142,3 +142,229 @@ fn empty_or_absent_aggregation_outputs_do_not_publish() {
         assert!(!owner.borrow().has_uncommitted_changes());
     }
 }
+
+#[test]
+fn value_count_uses_non_null_observations_in_both_array_adapters_and_tables() {
+    use groggy::storage::{
+        array::{base::BaseArray as ColumnArray, BaseArray},
+        table::{BaseTable, Table, TableArray},
+    };
+    for values in [
+        vec![],
+        vec![V::Null, V::Null],
+        vec![V::Null, V::Int(3)],
+        vec![
+            V::Bool(false),
+            V::Text(String::new()),
+            V::IntVec(vec![]),
+            V::SmallInt(0),
+            V::Float64(f64::NAN),
+            V::Float(f32::INFINITY),
+            V::Null,
+        ],
+    ] {
+        let expected = values.iter().filter(|v| !matches!(v, V::Null)).count();
+        assert_eq!(BaseArray::new(values.clone()).count(), expected);
+        assert_eq!(
+            ColumnArray::from_attr_values(values.clone()).count(),
+            expected
+        );
+        assert_eq!(
+            AggregationFunction::Count.aggregate(&values).unwrap(),
+            V::Int(expected as i64)
+        );
+        let table = BaseTable::with_column_order(
+            HashMap::from([("x".into(), BaseArray::new(values))]),
+            vec!["x".into()],
+        )
+        .unwrap();
+        let counts = TableArray::from_tables(vec![table]).count().unwrap();
+        assert_eq!(
+            counts.column("x").unwrap().data(),
+            &vec![V::Int(expected as i64)]
+        );
+    }
+    // The empty identity correction is specific to Count.
+    assert_eq!(AggregationFunction::First.aggregate(&[]).unwrap(), V::Null);
+    assert_eq!(AggregationFunction::Sum.aggregate(&[]).unwrap(), V::Null);
+}
+
+fn nullable_fixture(manual: bool) -> (Arc<OwnerCell<Graph>>, usize) {
+    let mut graph = if manual {
+        Graph::new_manual()
+    } else {
+        Graph::new()
+    };
+    graph
+        .add_nodes_with_attrs(vec![
+            HashMap::from([("value".into(), V::Null), ("all_null".into(), V::Null)]),
+            HashMap::from([("value".into(), V::Int(3)), ("all_null".into(), V::Null)]),
+            HashMap::new(),
+        ])
+        .unwrap();
+    graph
+        .commit("nullable source".into(), "test".into())
+        .unwrap();
+    let owner = Arc::new(OwnerCell::new(graph));
+    let nodes = HashSet::from([0, 1, 2]);
+    let source = Subgraph::new(
+        owner.clone(),
+        nodes.clone(),
+        HashSet::new(),
+        "nullable".into(),
+    )
+    .freeze()
+    .unwrap();
+    let meta = MetaNodePlan::new(nodes, HashSet::new())
+        .add_to_graph(&source)
+        .unwrap()
+        .id();
+    owner
+        .borrow_mut()
+        .commit("meta".into(), "test".into())
+        .unwrap();
+    (owner, meta)
+}
+
+#[test]
+fn nullable_reaggregation_preserves_retained_source_and_atomic_publication_on_both_wrappers() {
+    use groggy::traits::MetaNodeOperations;
+    for manual in [false, true] {
+        for typed in [false, true] {
+            let (owner, id) = nullable_fixture(manual);
+            owner
+                .borrow_mut()
+                .set_node_attr(0, "value".into(), V::Int(100))
+                .unwrap();
+            owner
+                .borrow_mut()
+                .commit("later source edit".into(), "test".into())
+                .unwrap();
+            let before = owner.borrow().current_state_id();
+            let prior = owner.borrow().read_view().unwrap();
+            if typed {
+                MetaNode::new(id, owner.clone())
+                    .unwrap()
+                    .re_aggregate(HashMap::from([
+                        ("value".into(), AggregationFunction::Count),
+                        ("all_null".into(), AggregationFunction::Count),
+                        ("absent".into(), AggregationFunction::Count),
+                    ]))
+                    .unwrap();
+            } else {
+                groggy::entities::MetaNode::new(id, owner.clone())
+                    .unwrap()
+                    .re_aggregate(HashMap::from([
+                        ("value".into(), "count".into()),
+                        ("all_null".into(), "count".into()),
+                        ("absent".into(), "count".into()),
+                    ]))
+                    .unwrap();
+            }
+            assert_eq!(
+                owner.borrow().current_state_id(),
+                before + u64::from(!manual)
+            );
+            assert_eq!(owner.borrow().has_uncommitted_changes(), manual);
+            for (name, expected) in [
+                ("value", Some(V::Int(1))),
+                ("all_null", Some(V::Int(0))),
+                ("absent", None),
+            ] {
+                assert_eq!(
+                    owner.borrow().get_node_attr(id, &name.into()).unwrap(),
+                    expected
+                );
+                assert_eq!(prior.node_attr(id, &name.into()).unwrap(), None);
+            }
+            if manual {
+                owner
+                    .borrow_mut()
+                    .commit("count".into(), "test".into())
+                    .unwrap();
+            }
+            assert_eq!(owner.borrow().current_state_id(), before + 1);
+            let restored = owner.borrow().prepare_archive().unwrap().restore().unwrap();
+            assert_eq!(
+                restored.get_node_attr(id, &"value".into()).unwrap(),
+                Some(V::Int(1))
+            );
+            assert_eq!(
+                restored.get_node_attr(id, &"all_null".into()).unwrap(),
+                Some(V::Int(0))
+            );
+        }
+    }
+}
+
+#[test]
+fn composition_counts_selected_nodes_and_edge_row_count_retains_its_separate_contract() {
+    use groggy::traits::{subgraph_operations::EdgeAggregationFunction, SubgraphOperations};
+    let (owner, _) = nullable_fixture(false);
+    let nodes = HashSet::from([0, 1, 2]);
+    let source = Subgraph::new(owner.clone(), nodes.clone(), HashSet::new(), "rows".into())
+        .freeze()
+        .unwrap();
+    assert_eq!(
+        source
+            .aggregate_attribute_with_defaults("value", "count", &HashMap::new())
+            .unwrap(),
+        V::Int(3)
+    );
+    let meta = MetaNodePlan::new(nodes, HashSet::new())
+        .with_node_agg("size".into(), "count".into(), None)
+        .add_to_graph(&source)
+        .unwrap();
+    assert_eq!(
+        owner
+            .borrow()
+            .get_node_attr(meta.id(), &"size".into())
+            .unwrap(),
+        Some(V::Int(3))
+    );
+    assert_eq!(
+        EdgeAggregationFunction::Count
+            .aggregate(&[V::Null, V::Int(3)])
+            .unwrap(),
+        V::Int(2)
+    );
+}
+
+#[test]
+fn corrected_count_results_survive_journal_reopen_and_backup() {
+    let (owner, id) = nullable_fixture(false);
+    MetaNode::new(id, owner.clone())
+        .unwrap()
+        .re_aggregate(HashMap::from([
+            ("value".into(), AggregationFunction::Count),
+            ("all_null".into(), AggregationFunction::Count),
+        ]))
+        .unwrap();
+    let head = owner.borrow().current_state_id();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("counts.ggj");
+    let backup = folder.path().join("counts-backup.ggj");
+    let mut store = groggy::DurableGraph::create_from_graph(&path, &owner.borrow(), None).unwrap();
+    store.backup(&backup).unwrap();
+    drop(store);
+    for file in [&path, &backup] {
+        let reopened = groggy::DurableGraph::open(file).unwrap();
+        assert_eq!(reopened.graph().unwrap().current_state_id(), head);
+        assert_eq!(
+            reopened
+                .graph()
+                .unwrap()
+                .get_node_attr(id, &"value".into())
+                .unwrap(),
+            Some(V::Int(1))
+        );
+        assert_eq!(
+            reopened
+                .graph()
+                .unwrap()
+                .get_node_attr(id, &"all_null".into())
+                .unwrap(),
+            Some(V::Int(0))
+        );
+    }
+}

@@ -15,25 +15,27 @@ BaseArray([-(2**63), 2**63 - 1]).median()       # -0.5
 
 ## Input and output contract
 
-- Accept logical `Int(i64)`, `SmallInt(i32)`, and finite `Float(f32)` values.
+- Accept logical `Int(i64)`, `SmallInt(i32)`, and finite `Float(f32)` / `Float64(f64)` values.
   Skip nulls. Reject booleans, text, collections, other nonnumeric values, NaN
   and infinities explicitly, with the offending input index.
 - Empty/all-null input errors for all five reductions. A singleton supports
   sum/mean/median; variance and standard deviation require two non-null values.
 - Integer-only sums return `Int(i64)`. Accumulate in checked i128 so an intermediate
   i64 overflow may cancel later; reject only if the final sum exceeds i64 range.
-- Sums containing any float retain the existing `Float(f32)` output type, with
-  compensated f64 accumulation and checked finite narrowing. A result that rounds
-  to infinity errors. This repair does not widen the property type implicitly.
+- Sums containing any float return `Float64(f64)`, with compensated accumulation
+  and exact-accumulator fallback on intermediate overflow. A final nonfinite sum
+  errors. Integer-only sums retain the checked i64 output above.
 - Mean, median, variance and standard deviation return f64. Variance uses the
   existing **sample** denominator `N-1`; standard deviation is its square root.
   These statistics can succeed even when the sum cannot fit its i64/f32 output.
 - Source values/order are unchanged. No graph mutation or historical delta is
   produced by a reduction.
 
-Python floating inputs are stored as f32 by the established property conversion;
-reference calculations must use those stored values, rather than assume f64 input
-precision survives conversion. Integer precision remains i64 through conversion.
+Ordinary Python floats default to f64; explicit legacy f32 values remain f32 and
+cannot regain precision already lost. Reference calculations must use the stored
+values. See [floating defaults](float64-defaults.md) and
+[f64 numerical results](float64-numerical-results.md). Integer precision remains
+i64 through conversion.
 
 ## Numerical behavior
 
@@ -46,8 +48,8 @@ For variance, subtract an actual input origin **before** converting integer
 differences to f64. Use compensated centered means and a second squared-deviation
 pass. Mixed integer/float offsets include integer conversion residuals. This
 preserves small variations that would disappear if large i64 inputs were first
-rounded individually to f64. The scalar input domain is i64/f32; this is not a
-claim about arbitrary f64 matrices or NumArray kernels.
+rounded individually to f64. These are logical property-column contracts;
+NumArray and matrix kernels retain their own documented domains.
 
 Median sorts a copied numeric sequence using exact integer/mixed numeric order,
 with signed floating zeros equivalent to integer zero. Even integer medians add
@@ -89,3 +91,14 @@ while sharing exact numeric order and finite validation. Mixed incompatible lega
 domains reject. Selection is a read-only linear scan with constant scratch space.
 Native permutation/boundary/type/domain fixtures and rebuilt Python references
 cover the repair; no min/max performance claim is added.
+
+
+## Value counts
+
+`BaseArray.count()` counts non-null observations of any type and returns zero for
+empty/all-null input. False, zero, empty text/vectors and nonfinite numbers each
+remain present observations. The native scalar aggregation and table collection
+value counts share the allocation-free borrowed-input count kernel.
+Meta-node re-aggregation counts retained property values with this same policy;
+composition's selected-node count remains a separate row count. See
+[meta-node re-aggregation](meta-reaggregation.md) for absence and publication rules.

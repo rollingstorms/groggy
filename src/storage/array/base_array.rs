@@ -763,10 +763,7 @@ impl BaseArray<AttrValue> {
 
     /// Count non-null values in the array
     pub fn count(&self) -> usize {
-        self.inner
-            .iter()
-            .filter(|val| !matches!(val, AttrValue::Null))
-            .count()
+        super::reductions::count_non_null(self.inner.iter())
     }
 
     /// Count unique non-null values in the array

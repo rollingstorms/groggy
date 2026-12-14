@@ -32,10 +32,10 @@ impl Reduction {
         }
     }
     fn apply<'a>(self, values: impl Iterator<Item = &'a V> + Clone) -> GraphResult<V> {
-        let values = values.filter(|v| !matches!(v, V::Null));
         if self == Self::Count {
-            return count(values.count());
+            return count(reductions::count_non_null(values));
         }
+        let values = values.filter(|v| !matches!(v, V::Null));
         if self == Self::Nunique {
             return count(values.collect::<HashSet<_>>().len());
         }
