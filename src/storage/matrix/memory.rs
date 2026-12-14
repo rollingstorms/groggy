@@ -3,7 +3,7 @@
 
 use crate::storage::matrix::numeric_type::NumericType;
 use std::alloc::{alloc, alloc_zeroed, dealloc, Layout};
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::ptr::NonNull;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -408,43 +408,51 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
         }
     }
 
-    /// Allocate a buffer with the given number of elements
+    /// Allocate a zero-initialized buffer with at least the requested capacity.
+    /// Invalid sizes reject before changing cache contents or usage statistics.
     pub fn allocate(&self, size: usize) -> MemoryResult<AlignedBuffer<T>> {
-        self.total_allocations.fetch_add(1, Ordering::Relaxed);
+        let aligned_size = size
+            .checked_add(SIMD_ALIGNMENT - 1)
+            .map(|size| size & !(SIMD_ALIGNMENT - 1))
+            .ok_or(MemoryError::InvalidSize)?;
+        let bucket_size = aligned_size
+            .checked_next_power_of_two()
+            .ok_or(MemoryError::InvalidSize)?;
+        let bytes = aligned_size
+            .max(1)
+            .checked_mul(std::mem::size_of::<T>())
+            .ok_or(MemoryError::InvalidSize)?;
+        Layout::from_size_align(bytes, get_simd_alignment::<T>())
+            .map_err(|_| MemoryError::InvalidSize)?;
 
-        let aligned_size = align_to_simd_boundary(size);
-        let bucket_size = self.get_bucket_size(aligned_size);
-
-        // Try to reuse from appropriate bucket
-        if let Some(mut buffer) = self.try_reuse_from_bucket(bucket_size) {
-            self.cache_hits.fetch_add(1, Ordering::Relaxed);
-
-            // Zero out the reused buffer
+        let buffer = if let Some(mut buffer) = self.try_reuse_from_bucket(bucket_size) {
+            // A larger cached bucket may satisfy this request. Account for its
+            // actual capacity, not the smaller requested size.
             buffer.as_slice_mut().fill(T::zero());
-            return Ok(buffer);
-        }
-
-        // Allocate new buffer
-        let buffer = AlignedBuffer::new(aligned_size)?;
-
-        // Update statistics
-        let new_usage = self
-            .current_usage
-            .fetch_add(aligned_size * std::mem::size_of::<T>(), Ordering::Relaxed)
-            + aligned_size * std::mem::size_of::<T>();
-
-        // Update peak usage
+            self.cache_hits.fetch_add(1, Ordering::Relaxed);
+            buffer
+        } else {
+            AlignedBuffer::new(aligned_size)?
+        };
+        self.total_allocations.fetch_add(1, Ordering::Relaxed);
+        let new_usage = self.current_usage.fetch_add(
+            buffer.capacity * std::mem::size_of::<T>(),
+            Ordering::Relaxed,
+        ) + buffer.capacity * std::mem::size_of::<T>();
         self.peak_usage.fetch_max(new_usage, Ordering::Relaxed);
-
         Ok(buffer)
     }
 
-    /// Return a buffer to the pool for reuse
+    /// Return a buffer allocated by this same pool for reuse.
+    /// Checked-out bytes are released; cached bytes are not live-usage statistics.
     pub fn deallocate(&self, buffer: AlignedBuffer<T>) {
         let size = buffer.capacity * std::mem::size_of::<T>();
         self.current_usage.fetch_sub(size, Ordering::Relaxed);
 
-        let bucket_size = self.get_bucket_size(buffer.capacity);
+        // All capacities returned by allocate have a representable bucket.
+        let Some(bucket_size) = buffer.capacity.checked_next_power_of_two() else {
+            return;
+        };
 
         // Return to appropriate bucket if it's not too large
         if bucket_size <= 1024 * 1024 {
@@ -468,18 +476,6 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
         layout: MatrixLayout,
     ) -> MemoryResult<SharedBuffer<T>> {
         SharedBuffer::new(shape, layout)
-    }
-
-    /// Get bucket size (next power of 2)
-    fn get_bucket_size(&self, size: usize) -> usize {
-        if size <= 1 {
-            return 1;
-        }
-        let mut bucket_size = 1;
-        while bucket_size < size {
-            bucket_size <<= 1;
-        }
-        bucket_size
     }
 
     /// Try to reuse a buffer from the appropriate bucket
@@ -514,15 +510,13 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
         // This could pre-allocate commonly used buffer sizes
     }
 
-    /// Clear the pool and free all cached buffers
+    /// Free cached buffers, preserving statistics for outstanding allocations.
     pub fn clear(&self) {
         let mut buckets = self.size_buckets.lock().unwrap();
         buckets.clear();
 
         let mut large_blocks = self.large_blocks.lock().unwrap();
         large_blocks.clear();
-
-        self.current_usage.store(0, Ordering::Relaxed);
     }
 
     /// Get memory usage statistics
@@ -558,41 +552,54 @@ pub struct MemoryPoolStats {
     pub cache_hit_rate: f64,
 }
 
-/// Global memory pool instance
-static GLOBAL_MEMORY_POOL_F64: std::sync::OnceLock<AdvancedMemoryPool<f64>> =
-    std::sync::OnceLock::new();
-static GLOBAL_MEMORY_POOL_F32: std::sync::OnceLock<AdvancedMemoryPool<f32>> =
-    std::sync::OnceLock::new();
-static GLOBAL_MEMORY_POOL_I64: std::sync::OnceLock<AdvancedMemoryPool<i64>> =
-    std::sync::OnceLock::new();
-static GLOBAL_MEMORY_POOL_I32: std::sync::OnceLock<AdvancedMemoryPool<i32>> =
+// One process-lifetime instance per concrete NumericType, including externally
+// implemented types. The private registry only erases references, never buffers;
+// downcasting uses the same TypeId that selected the entry.
+type ErasedPool = &'static (dyn Any + Send + Sync);
+static GLOBAL_MEMORY_POOLS: std::sync::OnceLock<Mutex<HashMap<TypeId, ErasedPool>>> =
     std::sync::OnceLock::new();
 
-/// Get the global memory pool for a specific type
+/// Get the process-lifetime pool for a concrete numeric type.
+/// Repeated and concurrent calls share one pool; typed helpers are aliases.
+/// Clear cached buffers explicitly with `AdvancedMemoryPool::clear`.
 pub fn get_memory_pool<T: NumericType>() -> &'static AdvancedMemoryPool<T> {
-    // This is a simplified implementation - in practice we'd use trait objects
-    // or a more sophisticated type system
-    panic!("Generic memory pool access not implemented - use specific type pools")
+    let mut pools = GLOBAL_MEMORY_POOLS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(pool) = pools
+        .get(&TypeId::of::<T>())
+        .and_then(|pool| (*pool).downcast_ref::<AdvancedMemoryPool<T>>())
+    {
+        return pool;
+    }
+    let pool = Box::leak(Box::new(AdvancedMemoryPool::<T>::new()));
+    pools.insert(TypeId::of::<T>(), pool);
+    pool
 }
 
-/// Get the global f64 memory pool
+/// Get the global f64 memory pool.
 pub fn get_f64_memory_pool() -> &'static AdvancedMemoryPool<f64> {
-    GLOBAL_MEMORY_POOL_F64.get_or_init(AdvancedMemoryPool::new)
+    static POOL: std::sync::OnceLock<&'static AdvancedMemoryPool<f64>> = std::sync::OnceLock::new();
+    POOL.get_or_init(get_memory_pool)
 }
 
-/// Get the global f32 memory pool
+/// Get the global f32 memory pool.
 pub fn get_f32_memory_pool() -> &'static AdvancedMemoryPool<f32> {
-    GLOBAL_MEMORY_POOL_F32.get_or_init(AdvancedMemoryPool::new)
+    static POOL: std::sync::OnceLock<&'static AdvancedMemoryPool<f32>> = std::sync::OnceLock::new();
+    POOL.get_or_init(get_memory_pool)
 }
 
-/// Get the global i64 memory pool
+/// Get the global i64 memory pool.
 pub fn get_i64_memory_pool() -> &'static AdvancedMemoryPool<i64> {
-    GLOBAL_MEMORY_POOL_I64.get_or_init(AdvancedMemoryPool::new)
+    static POOL: std::sync::OnceLock<&'static AdvancedMemoryPool<i64>> = std::sync::OnceLock::new();
+    POOL.get_or_init(get_memory_pool)
 }
 
-/// Get the global i32 memory pool
+/// Get the global i32 memory pool.
 pub fn get_i32_memory_pool() -> &'static AdvancedMemoryPool<i32> {
-    GLOBAL_MEMORY_POOL_I32.get_or_init(AdvancedMemoryPool::new)
+    static POOL: std::sync::OnceLock<&'static AdvancedMemoryPool<i32>> = std::sync::OnceLock::new();
+    POOL.get_or_init(get_memory_pool)
 }
 
 #[cfg(test)]

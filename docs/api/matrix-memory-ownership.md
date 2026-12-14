@@ -63,3 +63,22 @@ Snapshot copying and explicit refresh are measured separately from live guard
 access in `numerical_completion --backend-views`. These have different ownership
 semantics; comparing their timings does not establish a speedup or a universal
 numerical throughput budget.
+
+## Explicit native memory pools
+
+`memory::get_memory_pool<T>()` returns one process-lifetime pool for each concrete
+`NumericType`, including bool/i128 and external implementations. The existing
+f64/f32/i64/i32 helpers name those same instances and retain a cached warm lookup.
+Registry initialization is synchronized; no unsafe type reinterpretation is used.
+These helpers do not change GraphMatrix's existing allocation/backend selection.
+
+`AdvancedMemoryPool.allocate(n)` returns a zero-initialized capacity of at least
+`n` elements. Oversized alignment/bucket/layout requests reject before modifying
+caches or statistics. Return a buffer to the **same pool** with `deallocate`.
+Statistics count successful requests and actual checked-out capacity bytes,
+including a larger cached buffer reused for a smaller request. Cached bytes are
+excluded. `clear()` frees caches while preserving outstanding usage and historical
+peak/counters; returning an outstanding buffer afterwards remains valid. This is
+an explicit return protocol, not automatic accounting when callers drop a buffer
+without returning it. Pool counters are not RSS/allocator-wide telemetry and
+concurrent `stats()` fields are independent atomic observations.
