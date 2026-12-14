@@ -26,6 +26,9 @@ values to f64, including mixed integer/float scalar limits. IEEE NaN is unordere
 equality and ordered comparisons are false; not-equal is true. Membership uses
 actual numeric equality. Unique retains dtype and first-occurrence values,
 coalescing signed zeros and NaNs instead of parsing Python repr strings.
+`nunique()` returns the length of that same native unique result, so signed zeros,
+NaNs and wide integers follow exactly the same equality policy. It does not count
+Python object representations.
 
 Existing dtype constructors and to_type(dtype) retain nearest-integer rounding
 with ties away from zero; out-of-range/nonfinite integer conversion and finite

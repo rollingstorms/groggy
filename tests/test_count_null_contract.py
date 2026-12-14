@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from groggy import BaseArray, BaseTable, DurableGraph, Graph
+from groggy import BaseArray, BaseTable, DurableGraph, Graph, NumArray
 
 
 @pytest.mark.parametrize(
@@ -94,3 +94,25 @@ def test_corrected_meta_results_recover_in_durable_baseline_and_backup(tmp_path)
             historical = store.snapshot_at_commit(legacy_head)
             assert historical.node_attr(meta.id, "value").value == 2
             assert historical.node_attr(meta.id, "all_null").value == 2
+
+
+@pytest.mark.parametrize(
+    "dtype, values, expected",
+    [
+        ("float32", [-0.0, 0.0], 1),
+        ("float64", [-0.0, 0.0], 1),
+        ("float32", [float("nan"), float("nan"), -0.0, 0.0, 2.0], 3),
+        ("float64", [float("nan"), float("nan"), -0.0, 0.0, 2.0], 3),
+        ("float32", [], 0),
+        ("float64", [], 0),
+        ("int32", [1, 1, 0, -1], 3),
+        ("int64", [2**63 - 1, 2**63 - 2, 2**63 - 1], 2),
+        ("bool", [False, False, True], 2),
+    ],
+)
+def test_typed_unique_count_shares_native_value_equality(dtype, values, expected):
+    array = NumArray(values, dtype=dtype)
+    unique = array.unique()
+    assert array.nunique() == len(unique) == expected
+    assert unique.dtype == dtype
+    assert array.count() == len(values)

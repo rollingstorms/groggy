@@ -996,21 +996,9 @@ impl PyNumArray {
         PyNumArray::new_bool(bool_values)
     }
 
-    /// Count unique values
-    fn nunique(&self) -> usize {
-        // Convert to string representation for uniqueness check
-        use std::collections::HashSet;
-        let mut unique = HashSet::new();
-
-        for i in 0..self.inner.len() {
-            Python::with_gil(|py| {
-                if let Some(val) = self.inner.get_element(i, py) {
-                    unique.insert(format!("{:?}", val));
-                }
-            });
-        }
-
-        unique.len()
+    /// Count values using the same native equality policy as unique().
+    fn nunique(&self) -> PyResult<usize> {
+        Ok(self.unique()?.inner.len())
     }
 
     /// Get unique values as a new NumArray
