@@ -76,6 +76,39 @@ impl crate::storage::numeric::reductions::Scalar for Number {
     }
 }
 
+/// Legacy numeric summary: skip nonnumeric properties, retain integer residuals,
+/// and preserve its infallible f64/IEEE output rather than logical reduction errors.
+pub(crate) fn numeric_summary(values: &[AttrValue]) -> std::collections::HashMap<String, f64> {
+    let mut numbers = values.iter().filter_map(Number::from_attr);
+    let Some(first) = numbers.next() else {
+        return std::collections::HashMap::new();
+    };
+    let mut total = crate::storage::numeric::dot_product::Dot::new();
+    let (mut minimum, mut maximum) = (first, first);
+    let mut count = 0usize;
+    let mut nan = false;
+    for number in std::iter::once(first).chain(numbers) {
+        count += 1;
+        let (hi, lo) = number.parts();
+        nan |= hi.is_nan();
+        total.add(hi, 1.0);
+        total.add(lo, 1.0);
+        if number.cmp(minimum).is_lt() {
+            minimum = number;
+        }
+        if number.cmp(maximum).is_gt() {
+            maximum = number;
+        }
+    }
+    std::collections::HashMap::from([
+        ("count".into(), count as f64),
+        ("sum".into(), total.clone().total()),
+        ("mean".into(), total.total_divided_by(count)),
+        ("min".into(), if nan { f64::NAN } else { minimum.parts().0 }),
+        ("max".into(), if nan { f64::NAN } else { maximum.parts().0 }),
+    ])
+}
+
 #[derive(Clone)]
 struct ValidatedNumbers<I> {
     values: I,

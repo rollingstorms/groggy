@@ -316,43 +316,11 @@ impl BaseArray {
         self.values.nunique()
     }
 
-    /// Calculate basic statistics for numeric data
+    /// Summarize numeric observations, skipping other properties and preserving
+    /// the legacy f64 map output. Empty/no-numeric input returns an empty map;
+    /// NaNs propagate and infinities follow IEEE arithmetic.
     pub fn describe(&self) -> std::collections::HashMap<String, f64> {
-        let mut stats = std::collections::HashMap::new();
-
-        // Convert to numbers where possible
-        let numbers: Vec<f64> = self
-            .values
-            .data()
-            .iter()
-            .filter_map(|val| match val {
-                AttrValue::Int(i) => Some(*i as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                AttrValue::Float64(f) => Some(*f),
-                _ => None,
-            })
-            .collect();
-
-        if numbers.is_empty() {
-            return stats;
-        }
-
-        let count = numbers.len() as f64;
-        let sum: f64 = numbers.iter().sum();
-        let mean = sum / count;
-
-        stats.insert("count".to_string(), count);
-        stats.insert("sum".to_string(), sum);
-        stats.insert("mean".to_string(), mean);
-
-        if !numbers.is_empty() {
-            let min = numbers.iter().fold(f64::INFINITY, |a, &b| a.min(b));
-            let max = numbers.iter().fold(f64::NEG_INFINITY, |a, &b| a.max(b));
-            stats.insert("min".to_string(), min);
-            stats.insert("max".to_string(), max);
-        }
-
-        stats
+        super::reductions::numeric_summary(self.values.data())
     }
 
     /// Check if values in this array are in a provided set (pandas-style isin)
