@@ -24,6 +24,7 @@ pub struct StorageVerificationPlan {
     state: StateId,
     sequence: u64,
     schema_revision: u64,
+    requests: RequestReceipts,
 }
 /// Verification result retaining the source lock until consumed/dropped.
 pub struct StorageVerificationOutcome {
@@ -79,6 +80,7 @@ impl DurableGraph {
             state: self.graph.current_state_id(),
             sequence: self.next_sequence,
             schema_revision: self.schema_revision,
+            requests: self.requests.clone(),
         };
         self.poisoned = true;
         Ok(plan)
@@ -138,6 +140,7 @@ impl StorageVerificationPlan {
             || decoded.sequence != self.sequence
             || decoded.graph.current_state_id() != self.state
             || decoded.schema_revision != self.schema_revision
+            || decoded.requests != self.requests
         {
             return Err(invalid(
                 "verified journal metadata differs from the captured owner",

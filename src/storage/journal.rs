@@ -4,7 +4,10 @@
 mod baseline;
 mod checkpoint;
 mod merge;
+mod receipts;
 mod restore;
+pub use receipts::BatchRequest;
+use receipts::{RequestReceipt, RequestReceipts};
 mod verification;
 pub use checkpoint::StorageCheckpointReport;
 pub use verification::{
@@ -201,6 +204,12 @@ enum Record {
         schema: Option<GraphSchema>,
         #[serde(default)]
         schema_revision: u64,
+        #[serde(
+            default,
+            skip_serializing_if = "BTreeMap::is_empty",
+            deserialize_with = "receipts::deserialize_catalog"
+        )]
+        requests: RequestReceipts,
     },
     Init {
         config: GraphConfig,
@@ -211,7 +220,12 @@ enum Record {
     QualifySource {
         source_id: crate::SourceId,
     },
+    ForgetRequest {
+        id: String,
+    },
     Batch {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        request_id: Option<String>,
         expected_state: StateId,
         batch: Box<StoredBatch>,
         metadata: PublicationMetadata,
@@ -295,6 +309,7 @@ pub struct DurableGraph {
     schema: Option<GraphSchema>,
     schema_revision: u64,
     next_sequence: u64,
+    requests: RequestReceipts,
     poisoned: bool,
     recovered_tail_bytes: u64,
     #[cfg(test)]
@@ -381,6 +396,7 @@ impl DurableGraph {
                 archive: Box::new(archive),
                 schema,
                 schema_revision: 0,
+                requests: BTreeMap::new(),
             },
         )
     }
@@ -419,6 +435,7 @@ impl DurableGraph {
             schema: schema.clone(),
             schema_revision: 0,
             next_sequence: 0,
+            requests: BTreeMap::new(),
             poisoned: false,
             recovered_tail_bytes: 0,
             #[cfg(test)]
@@ -460,6 +477,7 @@ impl DurableGraph {
             graph,
             schema,
             schema_revision,
+            requests,
             sequence,
             length,
             position,
@@ -479,6 +497,7 @@ impl DurableGraph {
             schema,
             schema_revision,
             next_sequence: sequence,
+            requests,
             poisoned: false,
             recovered_tail_bytes,
             #[cfg(test)]
@@ -556,6 +575,7 @@ impl DurableGraph {
         graph: &mut Graph,
         schema: &mut Option<GraphSchema>,
         revision: &mut u64,
+        requests: &mut RequestReceipts,
         record: Record,
     ) -> GraphResult<()> {
         match record {
@@ -565,7 +585,13 @@ impl DurableGraph {
                 }
                 graph.install_source_identity(Some(source_id));
             }
+            Record::ForgetRequest { id } => {
+                if requests.remove(&id).is_none() {
+                    return Err(invalid("unknown forgotten request"));
+                }
+            }
             Record::Batch {
+                request_id,
                 expected_state,
                 mut batch,
                 metadata,
@@ -573,6 +599,21 @@ impl DurableGraph {
                 author,
                 additional_schema,
             } => {
+                let request = request_id
+                    .map(|id| {
+                        receipts::validate_key(&id)?;
+                        if requests.contains_key(&id) {
+                            return Err(invalid("duplicate request execution"));
+                        }
+                        let payload = receipts::payload(
+                            &batch,
+                            &message,
+                            &author,
+                            additional_schema.as_ref(),
+                        )?;
+                        Ok((id, payload))
+                    })
+                    .transpose()?;
                 if !batch.sources.is_empty() {
                     if batch
                         .sources
@@ -610,7 +651,10 @@ impl DurableGraph {
                 )?;
                 install_meta_kinds(&mut prepared, first_node, &meta_nodes)?;
                 graph.restore_publication_clock(&mut prepared, metadata)?;
-                graph.execute_publication(prepared, message, author)?;
+                let result = graph.execute_publication(prepared, message, author)?;
+                if let Some((id, payload)) = request {
+                    requests.insert(id, RequestReceipt { payload, result });
+                }
             }
             Record::Merge {
                 resolved,
@@ -1026,7 +1070,7 @@ impl DurableGraph {
         install_meta_kinds(&mut prepared, first, &[0])?;
         let result = self.execute_prepared_batch_with_sources(
             prepared,
-            (stored, groups),
+            (stored, groups, None),
             expected_state,
             "create_evidence".into(),
             "groggy".into(),
@@ -1126,7 +1170,7 @@ impl DurableGraph {
     ) -> GraphResult<BatchResult> {
         self.execute_prepared_batch_with_sources(
             prepared,
-            (stored, Vec::new()),
+            (stored, Vec::new(), None),
             expected_state,
             message,
             author,
@@ -1139,13 +1183,14 @@ impl DurableGraph {
         staged: (
             StoredBatch,
             Vec<crate::storage::pool::PreparedStoredSubgraph>,
+            Option<(String, Vec<u8>)>,
         ),
         expected_state: StateId,
         message: String,
         author: String,
         additional_schema: Option<&GraphSchema>,
     ) -> GraphResult<BatchResult> {
-        let (stored, sources) = staged;
+        let (stored, sources, request) = staged;
         let allowed = (!sources.is_empty()).then(|| {
             sources
                 .iter()
@@ -1164,6 +1209,7 @@ impl DurableGraph {
                 .filter(|value| !matches!(value, crate::AttrValue::SubgraphRef(id) if allowed.as_ref().is_some_and(|ids| ids.contains(id)))),
         )?;
         self.append(Record::Batch {
+            request_id: request.as_ref().map(|(id, _)| id.clone()),
             expected_state,
             batch: Box::new(stored),
             metadata: prepared.metadata.clone(),
@@ -1175,7 +1221,18 @@ impl DurableGraph {
             self.graph.pool_mut().install_stored_subgraph(source);
         }
         match self.graph.execute_publication(prepared, message, author) {
-            Ok(result) => Ok(result),
+            Ok(result) => {
+                if let Some((id, payload)) = request {
+                    self.requests.insert(
+                        id,
+                        RequestReceipt {
+                            payload,
+                            result: result.clone(),
+                        },
+                    );
+                }
+                Ok(result)
+            }
             Err(error) => {
                 self.poisoned = true;
                 Err(io_error(
@@ -1665,6 +1722,7 @@ mod tests {
             .metadata;
         (
             Record::Batch {
+                request_id: None,
                 expected_state: 0,
                 batch: Box::new(StoredBatch::encode(&batch).unwrap()),
                 metadata: metadata.clone(),
@@ -2128,6 +2186,7 @@ struct RecoveredJournal {
     graph: Graph,
     schema: Option<GraphSchema>,
     schema_revision: u64,
+    requests: RequestReceipts,
     sequence: u64,
     length: u64,
     position: u64,
@@ -2148,6 +2207,7 @@ fn read_journal(file: &mut File, path: &Path) -> GraphResult<RecoveredJournal> {
     let mut graph = None;
     let mut schema = None;
     let mut schema_revision = 0;
+    let mut requests = BTreeMap::new();
     while position < length {
         let remaining = length - position;
         if remaining < HEADER_SIZE as u64 {
@@ -2222,14 +2282,17 @@ fn read_journal(file: &mut File, path: &Path) -> GraphResult<RecoveredJournal> {
                 archive,
                 schema: policy,
                 schema_revision: stored_revision,
+                requests: stored_requests,
             } if graph.is_none() && sequence == 0 => {
                 let candidate = archive.restore()?;
                 if let Some(schema) = &policy {
                     candidate.check_schema_policy(schema)?;
                 }
+                receipts::validate_catalog(&stored_requests, &candidate)?;
                 graph = Some(candidate);
                 schema = policy;
                 schema_revision = stored_revision;
+                requests = stored_requests;
             }
             Record::Init { .. } | Record::InitArchive { .. } => {
                 return Err(invalid("duplicate initialization"))
@@ -2238,7 +2301,13 @@ fn read_journal(file: &mut File, path: &Path) -> GraphResult<RecoveredJournal> {
                 let graph = graph
                     .as_mut()
                     .ok_or_else(|| invalid("missing initialization"))?;
-                DurableGraph::replay(graph, &mut schema, &mut schema_revision, record)?;
+                DurableGraph::replay(
+                    graph,
+                    &mut schema,
+                    &mut schema_revision,
+                    &mut requests,
+                    record,
+                )?;
             }
         }
         sequence = sequence
@@ -2251,6 +2320,7 @@ fn read_journal(file: &mut File, path: &Path) -> GraphResult<RecoveredJournal> {
         graph,
         schema,
         schema_revision,
+        requests,
         sequence,
         length,
         position,
@@ -2567,6 +2637,7 @@ mod atomic_evidence_tests {
             stored.sources[last].1 = serde_json::from_value(value).unwrap();
             store
                 .append(Record::Batch {
+                    request_id: None,
                     expected_state: 0,
                     batch: Box::new(stored),
                     metadata: prepared.metadata,

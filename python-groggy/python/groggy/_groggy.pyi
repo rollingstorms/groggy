@@ -3375,7 +3375,11 @@ class DurableGraph:
     def allocated_entity_for_external_id(self, *args, **kwargs) -> Optional[Tuple[str, int]]:
         ...
 
-    def apply_batch(self, batch: Any, expected_state: int, message: str, author: str, *, schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+    def forget_request(self, request_id: str, expected_state: int) -> bool:
+        """Explicitly end a durable request key's replay guarantee."""
+        ...
+
+    def apply_batch(self, batch: Any, expected_state: int, message: str, author: str, *, schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None, request_id: Optional[str] = None) -> Dict[str, Any]:
         ...
 
     def checkout_branch(self, *args, **kwargs) -> None:

@@ -42,11 +42,13 @@ class GraphWriter:
             schema=self._schema, expected_coordinate=coordinate
         )
 
-    def apply_batch(self, batch, message="write"):
+    def apply_batch(self, batch, message="write", *, request_id=None):
+        """Accept one batch; durable owners optionally retain a retry receipt."""
         coordinate = self._coordinate
+        request = {} if request_id is None else {"request_id": request_id}
         result = self._graph.apply_batch(
             batch, coordinate.state_id, message, self._author, schema=self._schema,
-            expected_coordinate=coordinate
+            expected_coordinate=coordinate, **request
         )
         self._coordinate = coordinate._advance(result["state_id"])
         return result

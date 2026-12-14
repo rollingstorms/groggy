@@ -55,7 +55,8 @@ pub struct GraphBatch {
     pub change_times: Vec<(BatchChangeRef, TimestampMicros)>,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BatchResult {
     pub state_id: StateId,
     pub added_nodes: Vec<NodeId>,

@@ -58,6 +58,33 @@ impl Graph {
         Ok(())
     }
 
+    /// Validate stored result IDs against monotonic high-waters, including pruned states.
+    pub(crate) fn validate_issued_batch_result(
+        &self,
+        result: &crate::BatchResult,
+    ) -> GraphResult<()> {
+        let counts = self.pool.borrow().statistics();
+        if result.state_id >= self.history.next_state_id()
+            || result.added_nodes.iter().any(|&id| id >= counts.node_count)
+            || result.added_edges.iter().any(|&id| id >= counts.edge_count)
+        {
+            return Err(GraphError::InvalidInput(
+                "Batch result references unissued IDs".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Validate owner incarnation for a receipt read without requiring its old head/branch.
+    pub fn validate_write_coordinate_owner(&self, coordinate: &WriteCoordinate) -> GraphResult<()> {
+        if !Arc::ptr_eq(&coordinate.binding.owner, self.history.identity()) {
+            return Err(GraphError::InvalidInput(
+                "Foreign write coordinate: owner changed; refresh the writer".into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Reject foreign owners and branch switches even when both heads share an ID.
     /// Validation is only valid for the current exclusive operation, never a lease.
     pub fn validate_write_coordinate(&self, coordinate: &WriteCoordinate) -> GraphResult<()> {

@@ -189,6 +189,7 @@ impl DurableGraph {
             archive: Box::new(self.graph.archive_document()?),
             schema: self.schema.clone(),
             schema_revision: self.schema_revision,
+            requests: self.requests.clone(),
         };
         let source = self
             .file
@@ -410,7 +411,11 @@ impl StorageCheckpointPlan {
         #[cfg(test)]
         self.inject(CheckpointFailure::AfterSync)?;
         let verified = DurableGraph::open(temporary.path())?;
-        if verified.graph.current_state_id() != self.report.selected_state
+        let Record::InitArchive { requests, .. } = &self.record else {
+            return Err(invalid("checkpoint requires an archive baseline"));
+        };
+        if verified.requests != *requests
+            || verified.graph.current_state_id() != self.report.selected_state
             || verified.schema_revision != self.schema_revision
             || verified.next_sequence != 1
             || verified.recovered_tail_bytes != 0

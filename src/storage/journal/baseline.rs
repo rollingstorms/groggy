@@ -222,6 +222,7 @@ mod tests {
             archive: Box::new(graph.archive_document().unwrap()),
             schema: None,
             schema_revision: 7,
+            requests: BTreeMap::new(),
         }
     }
     fn encoded(record: &Record, chunk: usize) -> Vec<u8> {

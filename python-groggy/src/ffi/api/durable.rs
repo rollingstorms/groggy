@@ -443,7 +443,7 @@ impl PyDurableGraph {
             .map_err(graph_error_to_py_err)
     }
 
-    #[pyo3(signature=(batch,expected_state,message,author,*,schema=None, expected_coordinate=None))]
+    #[pyo3(signature=(batch,expected_state,message,author,*,schema=None, expected_coordinate=None, request_id=None))]
     fn apply_batch(
         &mut self,
         py: Python,
@@ -453,22 +453,32 @@ impl PyDurableGraph {
         author: String,
         schema: Option<&PyDict>,
         expected_coordinate: Option<PyRef<'_, super::write_coordinate::PyWriteCoordinate>>,
+        request_id: Option<&str>,
     ) -> PyResult<PyObject> {
         let batch = parse_batch(batch)?;
         let schema = schema.map(parse_schema).transpose()?;
-        super::write_coordinate::validate(
-            self.core()?.graph().map_err(graph_error_to_py_err)?,
-            expected_coordinate.as_deref(),
-        )?;
-        let result = self
-            .core_mut()?
-            .apply_batch_with_schema(batch, expected_state, message, author, schema.as_ref())
-            .map_err(graph_error_to_py_err)?;
+        let result = if let Some(id) = request_id {
+            self.core_mut()?.apply_batch_request(batch, expected_state, message, author,
+                groggy::storage::journal::BatchRequest {
+                    id, coordinate: expected_coordinate.as_ref().map(|c| &c.inner),
+                    schema: schema.as_ref(),
+                })
+        } else {
+            super::write_coordinate::validate(
+                self.core()?.graph().map_err(graph_error_to_py_err)?,
+                expected_coordinate.as_deref(),
+            )?;
+            self.core_mut()?.apply_batch_with_schema(batch, expected_state, message, author, schema.as_ref())
+        }.map_err(graph_error_to_py_err)?;
         let output = PyDict::new(py);
         output.set_item("state_id", result.state_id)?;
         output.set_item("added_nodes", result.added_nodes)?;
         output.set_item("added_edges", result.added_edges)?;
         Ok(output.to_object(py))
+    }
+    /// Explicitly end a request key's retry guarantee; history remains unchanged.
+    fn forget_request(&mut self, request_id: &str, expected_state: StateId) -> PyResult<bool> {
+        self.core_mut()?.forget_request(request_id, expected_state).map_err(graph_error_to_py_err)
     }
     /// Retain a frozen source revision; preparation runs without the GIL.
     #[pyo3(signature=(source, kind="group"))]
