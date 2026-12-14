@@ -40,7 +40,8 @@ Heavy untracked collection operations capture owned numerical inputs, compute an
 prepare result data outside the GIL, then create Python/table owners on the caller
 thread. Input capture and output reconstruction have allocation/copy costs. These
 are owned results, with no graph mutation/publication or live writeback authority.
-The chaining wrapper is non-consuming; `collect()` returns its owned matrix values.
+The chaining wrapper is non-consuming; shared read receivers allow an iterator
+to be its own multiplication operand. `collect()` returns its owned matrix values.
 
 ## Intentional corrections and open contracts
 

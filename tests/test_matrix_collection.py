@@ -49,6 +49,7 @@ def test_collection_products_and_transforms_use_values_without_consuming_sources
     output = left.multiply(right).collect()
     assert values(output[0]).tolist() == [[2, 0], [0, 12]]
     assert values(left.collect()[0]).tolist() == [[1, 2], [3, 4]]
+    assert values(left.multiply(left).collect()[0]).tolist() == [[1, 4], [9, 16]]
     assert values(left.transform("transpose").collect()[0]).tolist() == [[1, 3], [2, 4]]
     square = MatrixArray([matrix([[4, 9]])]).iter()
     assert values(square.transform("sqrt").collect()[0]).tolist() == [[2, 3]]

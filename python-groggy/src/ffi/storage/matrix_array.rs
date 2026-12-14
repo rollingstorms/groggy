@@ -180,7 +180,7 @@ impl PyMatrixArrayIterator {
 #[pymethods]
 impl PyMatrixArrayIterator {
     /// Pairwise elementwise multiplication; neither source is consumed.
-    fn multiply(&mut self, py: Python<'_>, other: &Self) -> PyResult<Self> {
+    fn multiply(&self, py: Python<'_>, other: &Self) -> PyResult<Self> {
         let count = self.inner.len();
         let inputs = self
             .inner
@@ -196,12 +196,12 @@ impl PyMatrixArrayIterator {
         .map_err(error)
     }
     /// Flatten real symmetric eigenvalues, descending within each matrix.
-    fn eigen(&mut self, py: Python<'_>) -> PyResult<Vec<f64>> {
+    fn eigen(&self, py: Python<'_>) -> PyResult<Vec<f64>> {
         let inputs = self.inner.as_slice().iter().collect::<Vec<_>>();
         computation::run_many(py, &inputs, |m| MatrixArray::new(m).eigenvalues()).map_err(error)
     }
     /// Apply a supported native unary operation; unknown operations reject.
-    fn transform(&mut self, py: Python<'_>, operation: String) -> PyResult<Self> {
+    fn transform(&self, py: Python<'_>, operation: String) -> PyResult<Self> {
         let inputs = self.inner.as_slice().iter().collect::<Vec<_>>();
         computation::run_many(py, &inputs, move |m| {
             MatrixArray::new(m).transform(&operation)
@@ -209,10 +209,10 @@ impl PyMatrixArrayIterator {
         .map(|inner| Self { inner })
         .map_err(error)
     }
-    fn filter(&mut self, py: Python<'_>, predicate: &PyAny) -> PyResult<Self> {
+    fn filter(&self, py: Python<'_>, predicate: &PyAny) -> PyResult<Self> {
         filter(py, &self.inner, predicate).map(|inner| Self { inner })
     }
-    fn collect(&mut self) -> PyMatrixArray {
+    fn collect(&self) -> PyMatrixArray {
         PyMatrixArray::from_core(self.inner.clone())
     }
     fn __len__(&self) -> usize {
