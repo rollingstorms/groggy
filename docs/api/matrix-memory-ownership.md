@@ -76,7 +76,8 @@ These helpers do not change GraphMatrix's existing allocation/backend selection.
 `n` elements. Oversized alignment/bucket/layout requests reject before modifying
 caches or statistics. Return a buffer to the **same pool** with `deallocate`.
 Statistics count successful requests and actual checked-out capacity bytes,
-including a larger cached buffer reused for a smaller request. Cached bytes are
+including a larger cached buffer reused for a smaller request. Rounded bucket
+keys alone never authorize reusing a buffer smaller than the request. Cached bytes are
 excluded. `clear()` frees caches while preserving outstanding usage and historical
 peak/counters; returning an outstanding buffer afterwards remains valid. This is
 an explicit return protocol, not automatic accounting when callers drop a buffer

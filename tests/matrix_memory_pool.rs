@@ -102,3 +102,20 @@ fn concurrent_pool_returns_balance_live_usage() {
     assert!(pool.stats().cache_hits > 0);
     assert!(pool.stats().peak_usage_bytes > 0);
 }
+
+#[test]
+fn rounded_bucket_keys_do_not_allow_undersized_cached_buffers() {
+    let pool = AdvancedMemoryPool::<i64>::new();
+    let small = pool.allocate(129).unwrap();
+    assert_eq!(small.as_slice().len(), 192);
+    pool.deallocate(small);
+    // 192 and 256 share rounded bucket key 256, but 192 cannot hold 193 values.
+    let large = pool.allocate(193).unwrap();
+    assert!(large.as_slice().len() >= 193);
+    assert_eq!(pool.stats().cache_hits, 0);
+    assert_eq!(pool.stats().current_usage_bytes, large.as_slice().len() * 8);
+    pool.deallocate(large);
+    pool.deallocate(pool.allocate(129).unwrap());
+    assert_eq!(pool.stats().cache_hits, 1);
+    assert_eq!(pool.stats().current_usage_bytes, 0);
+}

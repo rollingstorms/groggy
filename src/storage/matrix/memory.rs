@@ -425,7 +425,8 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
         Layout::from_size_align(bytes, get_simd_alignment::<T>())
             .map_err(|_| MemoryError::InvalidSize)?;
 
-        let buffer = if let Some(mut buffer) = self.try_reuse_from_bucket(bucket_size) {
+        let buffer = if let Some(mut buffer) = self.try_reuse_from_bucket(bucket_size, aligned_size)
+        {
             // A larger cached bucket may satisfy this request. Account for its
             // actual capacity, not the smaller requested size.
             buffer.as_slice_mut().fill(T::zero());
@@ -479,11 +480,22 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
     }
 
     /// Try to reuse a buffer from the appropriate bucket
-    fn try_reuse_from_bucket(&self, bucket_size: usize) -> Option<AlignedBuffer<T>> {
+    fn try_reuse_from_bucket(
+        &self,
+        bucket_size: usize,
+        minimum_capacity: usize,
+    ) -> Option<AlignedBuffer<T>> {
         let mut buckets = self.size_buckets.lock().unwrap();
 
         if let Some(bucket) = buckets.get_mut(&bucket_size) {
-            return bucket.pop();
+            // Bucket keys are rounded up, while stored capacities need not be
+            // powers of two. A matching key alone does not prove sufficient size.
+            if let Some(index) = bucket
+                .iter()
+                .rposition(|buffer| buffer.capacity >= minimum_capacity)
+            {
+                return Some(bucket.swap_remove(index));
+            }
         }
 
         // Try larger buckets if available - collect keys first to avoid borrow conflicts
@@ -495,8 +507,11 @@ impl<T: NumericType> AdvancedMemoryPool<T> {
 
         for size in keys {
             if let Some(bucket) = buckets.get_mut(&size) {
-                if let Some(buffer) = bucket.pop() {
-                    return Some(buffer);
+                if let Some(index) = bucket
+                    .iter()
+                    .rposition(|buffer| buffer.capacity >= minimum_capacity)
+                {
+                    return Some(bucket.swap_remove(index));
                 }
             }
         }
