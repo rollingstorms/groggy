@@ -68,10 +68,15 @@ Final runtime **8efe96f48cc7d9fc1180610db9e88cee16632b0a** passes:
 [Local receipt](../benchmarks/array-summary-local-qualification-2026-12-14.json) ·
 [wheel receipt](../benchmarks/array-summary-wheel-qualification-2026-12-14.json).
 The [exact-source platform run](https://github.com/rollingstorms/groggy/actions/runs/49344562873)
-is recorded separately in the final CI receipt; local passes alone are not a
-claim that every platform wheel runs the maintained full suite. Linux 3.12 runs
-that suite, other wheel combinations run ownership/application checks, and the
-source distribution is rebuilt and smoke-qualified. Publication is skipped.
+passes **all 21 required jobs / 19 wheel combinations**, native gates and source
+rebuilding; publication was skipped. Its [validated CI receipt](../benchmarks/array-summary-ci-qualification-2026-12-14.json)
+compares the pinned source/configuration and downloaded qualification reports.
+The actual downloaded source archive also matches all **507 production files**
+by exact root-prefixed paths. CI resolves ignored dependency locks independently;
+identical dependency resolution is not claimed. Linux 3.12 runs the maintained
+full Python/docs suite; other wheel combinations run ownership/application checks,
+and the extracted source distribution is rebuilt and smoke-qualified. These
+results qualify 8efe96f4, not the newer matrix-pool production changes.
 
 ## Matched time/allocation observations
 

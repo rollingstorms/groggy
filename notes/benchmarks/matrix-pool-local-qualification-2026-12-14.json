@@ -1,0 +1,79 @@
+{
+  "runtime": "ed269b08ab242cc1e4ef6eeaae4b38c3525cbae5",
+  "production_source_file_count": 507,
+  "production_source_tree_sha256": "9629404954febe6853a7ebb7ac751bd88d39dcb9eb042af3388eec0c0f3c30c4",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "5adbe7e2dc174f287ad2a5e38efb4d3e0c13337668cdd42ea1d612eb20187707",
+  "date": "2026-12-14",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1902,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 277,
+    "doctests_passed": 10,
+    "count_boundary": "Total includes doctests; serial process recovery is additional.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed",
+    "focused_memory_pool_passed": 5
+  },
+  "python": {
+    "maintained_passed": 5373,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 343,
+    "packaged_python_source_files_match": 63,
+    "python_38_syntax": "passed",
+    "scoped_black_isort": "passed",
+    "additional_touched_documentation_examples": 1,
+    "additional_example_path": "docs/api/array-numeric-foundation.md"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "5adbe7e2dc174f287ad2a5e38efb4d3e0c13337668cdd42ea1d612eb20187707",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-wmo47sad/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "1be4766cb9d598e7d4ee23d9a54c66665a5c28e84c867dd6155896dcc6ba59b4",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-matrix-pool-final-native-all.log": "f785f409dd9eb496bd3beea16d7ca9101f93a711f5d298da97b8861df536ccb0",
+    "/tmp/groggy-matrix-pool-final-clippy.log": "9245822b0a314d8e24f956bf4b26a30231e5294a22581eb84424b37a9e99a44b",
+    "/tmp/groggy-matrix-pool-final-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-matrix-pool-final-recovery.log": "7aecd5f52971f6f8bca3ecf0fec5527e8e59976a2fb563dd67293644c600973f",
+    "/tmp/groggy-matrix-pool-final-worker-build.log": "8e155e2d0b8a1cf074de95e3de3c829761df52490bb4845839e565516f06e731",
+    "/tmp/groggy-matrix-pool-final-wheel-build.log": "2458236b3cfca99325708d37776ab2ad82a537cc2d4601d117623bc9b0f2a681",
+    "/tmp/groggy-matrix-pool-final-wheel-check.log": "b7a54eaed6203426eaf5b9d0269a448e66d9517222c31710b92cadbd950b2e31",
+    "/tmp/groggy-matrix-pool-final-focused.log": "665d0158fdf99191ab3f0e3b23f1e19a68686d38eb747c57b688a0b4603de9fa",
+    "/tmp/groggy-matrix-pool-final-foundation-example.log": "e8e0068f0208251af4f94c23b05ee6b7c66f62eb959415c980b4c5bbcec41dae"
+  },
+  "platform_boundary": "Final run 49351813896 targets fixture 2e5d77cc with production bytes identical to ed269b08; status is pending until its separate final receipt is validated. Earlier runs 49348231090 (rounded-bucket defect) and 49349316752 (test-only Clippy spelling) were superseded/cancelled, not credited. Array-only source 8efe96f4 separately passes 21 required jobs/19 wheels. CI resolves dependency locks independently.",
+  "remaining_boundary": "29.4 pool component only: generic/typed singleton identity, actual-capacity reuse, balanced outstanding accounting across clear and rejected oversize inputs. Existing explicit same-pool return protocol; caches excluded and counters are not RSS. GraphMatrix allocator/backend dispatch unchanged. Matrix provided-method/domain parent, decomposition and throughput remain open; master 226 checked/42 open/31 release-scope/11 deferred.",
+  "test_fixture_commit": "2e5d77cce9d20cb1a8ba90a41ac139d67b6ac621"
+}

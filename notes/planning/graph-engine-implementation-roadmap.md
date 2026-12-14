@@ -1903,3 +1903,13 @@ qualification](array-summary-exit-2026-12-14.md) records the accuracy/time/alloc
 trade-off without claiming general acceleration. Master: **226 checked / 42 open**,
 **31 release-scope / 11 deferred**, with no added stable rows or deferrals. Broad
 AR5, matrix 29.4, decomposition 29.5 and performance 29.6/29.26 remain open.
+
+
+### 29.4 native memory-pool component — 2026-12-14
+
+Generic pool access shares concrete typed instances instead of always panicking;
+reuse/clear preserve actual outstanding bytes and invalid size arithmetic rejects
+before cache/stat changes. [Contract and qualification](matrix-pool-contract-2026-12-14.md).
+GraphMatrix's ordinary allocator/backend selection is unchanged. 29.4 remains
+open for the finite complete provided-method/domain map; no new stable row or
+deferral. Pool counters are explicit checkout accounting, not RSS.

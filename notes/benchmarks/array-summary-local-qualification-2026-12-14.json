@@ -72,6 +72,6 @@
     "/tmp/groggy-summary-wheel-check.log": "ed3393ee70e76aa34247c1e226644d41e384ad3ade0466ff9221c86a31e0be39",
     "/tmp/groggy-summary-python-focused.log": "28866b506b1f2728d0463c70889f0c409ae1bbe00dc9c4b78054c58a42382df6"
   },
-  "platform_boundary": "Run 49344562873 targets exact source 8efe96f4; final status is recorded separately. CI resolves dependency locks independently.",
+  "platform_boundary": "Exact-source run 49344562873 passes all 21 required jobs/19 wheels, native gates and source rebuilding; publish skipped. See array-summary-ci-qualification-2026-12-14.json, including downloaded sdist comparison for all 507 production files. CI resolves dependency locks independently. This qualifies 8efe96f4, not newer matrix-pool source changes.",
   "remaining_boundary": "Finite provided array arithmetic, reductions, comparison, selection and conversion contracts reconciled for 29.3. Broader broadcasting remains owner-deferred; matrix, decomposition, performance and other graph/FFI parents retain their separate scope. Native summary avoids a projected input allocation; its returned map allocates and accuracy has measured timing trade-offs. Property metadata/unique are detached native reads."
 }

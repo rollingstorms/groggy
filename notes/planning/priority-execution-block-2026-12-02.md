@@ -13,10 +13,21 @@ that trade-off in existing performance work.
 Source **8efe96f4** passes **1,897 native / 5,373 packaged Python / 343 maintained
 examples**, plus the new foundation example separately, strict Clippy/formatting,
 serial recovery and **507 production / 63 packaged-file** matches. Exact-source
-platform run **49344562873** and its final validated receipt are in the closeout.
+platform run **49344562873** passes **21 required jobs / 19 wheels**; the
+downloaded source archive matches all 507 production files. [Validated receipt](../benchmarks/array-summary-ci-qualification-2026-12-14.json).
 Master: **226 checked / 42 open / 31 release-scope / 11 deferred**; no new stable
 rows or deferrals. Concrete AR5 metadata/unique loops are consolidated; broad AR5
 remains open. This supersedes the following historical next-describe instruction.
+
+**29.4 component implemented at ad8c251e / ed269b08:** generic native memory-pool access no
+longer always panics, reused actual capacity is counted, clear preserves outstanding
+allocations, rounded bucket reuse checks actual capacity, and oversized requests reject before
+cache/stat changes. Final ed269b08 / fixture 2e5d77cc passes **1,902 native /
+5,373 packaged Python / 343 maintained examples**, strict Clippy/fmt/serial
+recovery and 507 source/63 packaged-file comparisons. Five focused native tests
+pass again. [Platform run 49351813896](https://github.com/rollingstorms/groggy/actions/runs/49351813896)
+is pending, not credited as complete. [Contract and qualification](matrix-pool-contract-2026-12-14.md).
+The broader parent remains open; this is not another stable checklist row.
 
 **Next finite numerical priority: 29.4 matrix operations.** Reuse completed
 CSR/factor/solve/indexing/backend-ownership evidence and reconcile actual provided

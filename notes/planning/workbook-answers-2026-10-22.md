@@ -1360,3 +1360,13 @@ changing property identity or making Python metadata describe a numeric summary.
 This records implementation completion, not a new owner answer. Broader
 broadcasting/additional widths remain deferred; matrix/decomposition/throughput
 and broad AR5 remain separate existing obligations. No new rows or deferrals.
+
+
+## 2026-12-14 — Native matrix-pool implementation correction
+
+Existing 29.4 now has shared generic/typed pool instances, checked actual-capacity
+reuse, balanced explicit checkout counters across clear and invalid-size rejection
+before cache/stat changes. [Contract, source-qualified local gates and pending
+platform boundary](matrix-pool-contract-2026-12-14.md). GraphMatrix allocator/backend
+selection is unchanged; this adds no owner policy or stable row. Broad 29.4 remains
+open for its provided-method/domain exit; array 29.3 remains closed.
