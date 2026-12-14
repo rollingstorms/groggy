@@ -6648,7 +6648,7 @@ class MatrixArray:
         """
         ...
 
-    def __getitem__(self, key: Any) -> Any:
+    def __getitem__(self, index: int) -> GraphMatrix:
         """
         Return self[key].
         """
@@ -6660,7 +6660,7 @@ class MatrixArray:
         """
         ...
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, matrices: List[GraphMatrix]) -> None:
         """
         Initialize self.  See help(type(self)) for accurate signature.
         """
@@ -6684,85 +6684,85 @@ class MatrixArray:
         """
         ...
 
-    def correlation_matrix(self, *args, **kwargs) -> Any:
+    def correlation_matrix(self) -> Any:
         """
-        Calculate correlation between matrix elements (simplified)
+        Reserved element-correlation API; raises NotImplementedError until its contract is settled.
         """
         ...
 
-    def dimension_stats(self, *args, **kwargs) -> Any:
+    def dimension_stats(self) -> Dict[str, Union[int, float, None]]:
         """
         Calculate statistics on matrix dimensions
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, predicate: Any) -> MatrixArray:
         """
         Filter matrices using a Python predicate function
         """
         ...
 
-    def filter_by_size(self, *args, **kwargs) -> Any:
+    def filter_by_size(self, min_size: int) -> MatrixArray:
         """
         Filter matrices by minimum size
         """
         ...
 
-    def first(self, *args, **kwargs) -> Any:
+    def first(self) -> Optional[GraphMatrix]:
         """
         Get the first GraphMatrix
         """
         ...
 
-    def is_empty(self, *args, **kwargs) -> Any:
+    def is_empty(self) -> bool:
         """
         Check if the array is empty
         """
         ...
 
-    def iter(self, *args, **kwargs) -> Any:
+    def iter(self) -> MatrixArrayIterator:
         """
         Create an iterator for method chaining
         """
         ...
 
-    def last(self, *args, **kwargs) -> Any:
+    def last(self) -> Optional[GraphMatrix]:
         """
         Get the last GraphMatrix
         """
         ...
 
-    def mean_eigenvalue(self, *args, **kwargs) -> Any:
+    def mean_eigenvalue(self) -> float:
         """
         Calculate mean eigenvalue across all matrices
         """
         ...
 
-    def stack(self, *args, **kwargs) -> Any:
+    def stack(self) -> GraphMatrix:
         """
         Stack matrices vertically (concatenate rows)
         """
         ...
 
-    def stats_summary(self, *args, **kwargs) -> Any:
+    def stats_summary(self) -> Dict[str, Union[int, float, None]]:
         """
         Get summary statistics for all matrices in the array
         """
         ...
 
-    def subgraphs(self, *args, **kwargs) -> Any:
+    def subgraphs(self) -> SubgraphArray:
         """
-        Extract subgraphs from matrices (placeholder implementation)
-        """
-        ...
-
-    def table(self, *args, **kwargs) -> Any:
-        """
-        Convert matrices to tables (edge lists)
+        Raises NotImplementedError: matrix values do not define graph identity.
         """
         ...
 
-    def to_list(self, *args, **kwargs) -> Any:
+    def table(self) -> TableArray:
+        """
+        Owned coordinate tables (row, column, value), including zeros.
+        """
+        ...
+
+    def to_list(self) -> List[GraphMatrix]:
         """
         Convert to Python list
         """
@@ -6809,33 +6809,33 @@ class MatrixArrayIterator:
         """
         ...
 
-    def collect(self, *args, **kwargs) -> Any:
+    def collect(self) -> MatrixArray:
         """
         Collect the iterator back into a MatrixArray
         """
         ...
 
-    def eigen(self, *args, **kwargs) -> Any:
+    def eigen(self) -> List[float]:
         """
-        Extract eigenvalues from each matrix and return as StatsArray (conceptual)
+        Actual symmetric real eigenvalues in collection order, descending per matrix.
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, predicate: Any) -> MatrixArrayIterator:
         """
         Filter matrices using a Python predicate function
         """
         ...
 
-    def multiply(self, *args, **kwargs) -> Any:
+    def multiply(self, other: MatrixArrayIterator) -> MatrixArrayIterator:
         """
         Apply element-wise multiplication to each matrix with another iterator
         """
         ...
 
-    def transform(self, *args, **kwargs) -> Any:
+    def transform(self, operation: str) -> MatrixArrayIterator:
         """
-        Apply a mathematical transformation to each matrix
+        Apply a supported native unary operation; unknown names reject.
         """
         ...
 

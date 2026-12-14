@@ -1410,55 +1410,11 @@ impl PyGraphMatrix {
     /// - 'row': row index
     /// - 'column': column index  
     /// - 'value': the matrix value at that position
-    fn to_table_for_streaming(&self) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
-        use groggy::storage::table::BaseTable;
-        use groggy::types::AttrValue;
-        use std::collections::HashMap;
-
-        let (rows, cols) = self.shape();
-        let mut columns = HashMap::new();
-
-        // Prepare data vectors
-        let mut row_indices = Vec::new();
-        let mut col_indices = Vec::new();
-        let mut values = Vec::new();
-
-        // Flatten the matrix into table format (row, column, value)
-        for row in 0..rows {
-            for col in 0..cols {
-                row_indices.push(AttrValue::SmallInt(row as i32));
-                col_indices.push(AttrValue::SmallInt(col as i32));
-
-                // Get the value from the matrix
-                match self.inner.get(row, col) {
-                    Some(f64_value) => values.push(AttrValue::Float64(f64_value)),
-                    None => values.push(AttrValue::Null),
-                }
-            }
-        }
-
-        // Create columns for the table
-        columns.insert(
-            "row".to_string(),
-            groggy::storage::array::BaseArray::new(row_indices),
-        );
-        columns.insert(
-            "column".to_string(),
-            groggy::storage::array::BaseArray::new(col_indices),
-        );
-        columns.insert(
-            "value".to_string(),
-            groggy::storage::array::BaseArray::new(values),
-        );
-
-        // Create the BaseTable
-        let base_table = BaseTable::from_columns(columns).map_err(|e| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to create table: {}", e))
-        })?;
-
-        Ok(crate::ffi::storage::table::PyBaseTable::from_table(
-            base_table,
-        ))
+    fn to_table_for_streaming(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
+        self.to_table(py)
     }
 
     // === MATRIX INTEGRATION METHODS (Week 7-8: Matrix Integration) ===
@@ -2261,12 +2217,13 @@ impl PyGraphMatrix {
         Self { inner: matrix }
     }
 
-    /// Convert matrix to table representation (placeholder implementation)
-    pub fn to_table(&self, _py: Python) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
-        // TODO: Implement proper matrix-to-table conversion
-        // This would typically convert a matrix to a tabular format
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Matrix to table conversion not yet implemented.",
-        ))
+    /// Convert all logical cells through the canonical native coordinate capture.
+    pub fn to_table(&self, py: Python<'_>) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
+        let data = computation::run(py, [&self.inner], |[matrix]| matrix.coordinate_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let table = data
+            .into_table()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::table::PyBaseTable::from_table(table))
     }
 }

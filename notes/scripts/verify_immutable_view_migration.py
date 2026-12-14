@@ -149,6 +149,7 @@ DOCS = ['docs/api/durable-request-receipts.md',
  'docs/api/view-node-sampling.md',
  'docs/api/view-adjacency-export.md',
  'docs/api/connected-matrix-scope.md',
+ 'docs/api/matrix-collections.md',
  'docs/api/selected-graph-copy.md',
  'docs/api/view-visualization.md',
  'docs/api/default-immutable-views.md']

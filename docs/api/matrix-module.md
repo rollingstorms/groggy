@@ -28,3 +28,10 @@ before and after the move. Shared array/scalar foundation work follows in AR7.3.
 Native aligned buffers retain guarded live access and explicit owned backend read
 snapshots; see [numerical memory ownership](matrix-memory-ownership.md) for the
 safety correction, refresh/writeback behavior and custom numeric initialization.
+
+
+Owned f64 matrix collections now share native numerical authority under
+`matrix::collection`; see [matrix collections](matrix-collections.md) for actual
+stack/product/eigen/transform behavior, coordinate tables and explicit open
+conversion contracts. Collection worker preparation uses the same owned numerical
+transfer boundary as individual matrix calls.

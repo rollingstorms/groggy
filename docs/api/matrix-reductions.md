@@ -28,17 +28,19 @@ NaN; empty dispersion is zero for these matrix APIs. column_means returns f64 wi
 the same mean kernel. Axis statistics retain T and its established from_f64 conversion
 (including integer truncation); no NumPy-style promotion is introduced.
 
-Native global reduction materializes checked logical values in O(cells) scratch.
-Axis reductions use O(reduced-axis length) scratch plus output, replacing the former
-separate Welford implementation. This correctness consolidation changes allocation
-behavior. Profile fixtures in benches/matrix_reductions_before/after_2026-10-21.json
+Dense logical scans currently materialize O(cells) scratch; dense column axes
+also prepare a per-column vector. CSR reductions use stored values and full
+logical counts; column reductions build one CSR transpose without dense expansion.
+These correctness/storage contracts do not imply allocation-free reduction. The
+historical profile fixtures in benches/matrix_reductions_before/after_2026-10-21.json
 use the existing matrix_statistics_profile.py with 128x96 dev f64 input. They measure
 std axes and whole-process RSS only, not all reductions or per-operation allocations.
 No production throughput or allocation improvement is claimed.
 
-Remaining: lower-level MatrixStats/UnifiedMatrix/neural reductions, arbitrary-precision
-mixed arithmetic, wider result dtypes/storage, parallel/SIMD/GIL work and release-scale
-performance. Custom NumericType conversion/ordering behavior remains its own contract.
+Lower MatrixStats/UnifiedMatrix routes have their own checked adapters and
+[statistical contracts](matrix-statistics.md). Arbitrary-precision mixed arithmetic,
+wider result dtypes/storage, broader parallel/SIMD/GIL work and release-scale
+performance remain separate. Custom NumericType conversion/ordering behavior remains its own contract.
 
 Evidence: tests/matrix_reductions.rs and tests/test_matrix_reductions.py cover global/
 axis/column agreement, checked integer overflow/cancellation/high-offset differences,

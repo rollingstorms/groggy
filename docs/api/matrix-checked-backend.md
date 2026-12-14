@@ -28,8 +28,10 @@ so this does not promise an exact triple-product GEMM result across unlimited
 intermediate range. Range/overflow errors preserve caller outputs. External
 BLAS/NumPy backends remain unavailable stubs; no acceleration is claimed.
 
-Current UnifiedMatrix sparse arithmetic may materialize dense buffers; optimized
-sparse output paths are the next completion-pass task. Reference speed, copying,
+Canonical CSR add/subtract/Hadamard/product paths now retain sparse outputs.
+Mixed storage and non-zero-image/nonfinite cases keep their documented explicit
+materialization and resource-policy boundaries; sparse iterative solvers and
+universal sparse numerical support are not inferred. Reference speed, copying,
 allocations and release throughput remain explicit performance work. Native
 fixtures cover physical layouts, cancellation, integer limits, CSR consumers,
 invalid metadata and raw slice/type safety. Rebuilt Python regressions exercise

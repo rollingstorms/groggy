@@ -5,6 +5,8 @@
 
 #[path = "arithmetic_autodiff.rs"]
 mod arithmetic_autodiff;
+#[path = "collection.rs"]
+pub mod collection;
 #[path = "factor_autodiff.rs"]
 mod factor_autodiff;
 #[path = "graph_construction.rs"]
