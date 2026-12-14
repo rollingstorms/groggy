@@ -60,7 +60,7 @@ mod binary_payload {
                 Ok(bytes)
             }
         }
-        deserializer.deserialize_bytes(Bytes)
+        deserializer.deserialize_byte_buf(Bytes)
     }
 }
 
@@ -530,5 +530,52 @@ mod catalog_validation_tests {
         catalog.get_mut("key").unwrap().result.state_id = 1;
         catalog.get_mut("key").unwrap().result.added_nodes = vec![99];
         assert!(validate_catalog(&catalog, &graph).is_err());
+    }
+}
+
+#[cfg(test)]
+mod bulk_receipt_tests {
+    use super::*;
+    #[cfg(unix)]
+    #[test]
+    fn checkpoint_reopens_receipt_payload_larger_than_decoder_scratch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("bulk.ggj");
+        let mut store = DurableGraph::create(&path, GraphConfig::new(), None).unwrap();
+        let mut batch = GraphBatch {
+            add_nodes: 1000,
+            ..Default::default()
+        };
+        batch.node_attrs.insert(
+            "text".into(),
+            (0..1000)
+                .map(|i| {
+                    (
+                        crate::BatchNodeRef::Added(i),
+                        crate::AttrValue::Text("payload".repeat(20)),
+                    )
+                })
+                .collect(),
+        );
+        let result = store
+            .apply_batch_request(
+                batch.clone(),
+                0,
+                "m".into(),
+                "a".into(),
+                BatchRequest::new("bulk"),
+            )
+            .unwrap();
+        assert!(store.requests["bulk"].payload.len() > 65536);
+        store.checkpoint_storage(result.state_id).unwrap();
+        drop(store);
+        let mut store = DurableGraph::open(&path).unwrap();
+        assert_eq!(
+            store
+                .apply_batch_request(batch, 0, "m".into(), "a".into(), BatchRequest::new("bulk"))
+                .unwrap(),
+            result
+        );
+        store.verify_storage().unwrap();
     }
 }
