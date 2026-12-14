@@ -465,3 +465,7 @@ harness = false
 [[bench]]
 name = "non_null_count"
 harness = false
+
+[[bench]]
+name = "matrix_collections"
+harness = false
