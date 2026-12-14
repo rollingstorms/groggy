@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "a68d0aad50ce9237d499b0df3c8f72edfdfbf588",
+  "reviewed_runtime": "4c2a7de599236e116026f045e832a69b121a5f9d",
   "updated": "2026-12-13",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/algorithm-regression-local-qualification-2026-12-13.json",
+  "local_receipt": "notes/benchmarks/captured-read-indexes-local-qualification-2026-12-13.json",
   "features": [
     {
       "id": "graph-model",
@@ -453,22 +453,25 @@
         ]
       },
       "persistence": "Read pins retain their state across owner mutation; transferring a graph/history is explicit rather than serializing a borrowed handle.",
-      "limits": "Execution/connected live scopes remain explicit. Allocation identity is not liveness; matching numeric IDs do not confer write authority. Full algorithm inputs and matching full returned scopes share already validated immutable membership; current-cache ownership stays weak. This does not make cold capture constant-time.",
+      "limits": "Execution/connected live scopes remain explicit. Allocation identity is not liveness; matching numeric IDs do not confer write authority. Full algorithm inputs and matching full returned scopes share already validated immutable membership; current-cache ownership stays weak. This does not make cold capture constant-time. Captured neighbor/incident indexes initialize independently on first use after eager topology validation; clones/concurrent reads share one index per immutable payload. First traversal builds requested rows, with documented warm synchronization overhead. These internal derived rows do not change explicit user property-index lifecycle.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/owned-snapshots.md",
-          "docs/api/graph-copy.md"
+          "docs/api/graph-copy.md",
+          "notes/planning/captured-read-indexes-2026-12-13.md"
         ],
         "native_tests": [
           "tests/immutable_graph_view.rs",
           "tests/view_materialization.rs",
-          "src/subgraphs/subgraph/binding.rs"
+          "src/subgraphs/subgraph/binding.rs",
+          "src/state/read_state.rs"
         ],
         "python_tests": [
           "tests/test_default_immutable_views.py",
           "tests/test_view_materialization.py",
-          "tests/test_full_scope_preparation.py"
+          "tests/test_full_scope_preparation.py",
+          "tests/test_deferred_read_indexes.py"
         ]
       },
       "python_exports": [
@@ -1152,7 +1155,8 @@
         ],
         "native_tests": [],
         "python_tests": [
-          "tests/test_python_owner_lifetime.py"
+          "tests/test_python_owner_lifetime.py",
+          "tests/test_deferred_read_indexes.py"
         ]
       },
       "python_exports": []
@@ -2142,7 +2146,8 @@
         "contracts": [
           "docs/api/core-release-workflow.md",
           "docs/api/release-qualification.md",
-          "notes/planning/algorithm-regression-investigation-2026-12-13.md"
+          "notes/planning/algorithm-regression-investigation-2026-12-13.md",
+          "notes/planning/captured-read-indexes-2026-12-13.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",

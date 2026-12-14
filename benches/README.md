@@ -55,6 +55,32 @@ allocations can be measured separately with `cargo bench --bench full_scope_prep
 its same-binary former/current preparation controls include allocator instrumentation
 and distinguish a fresh capture from reuse. They do not measure process RSS.
 
+### Captured-read repair and analytics closeout: December 13, 2026
+
+[Qualified corpus and full trade-offs](../notes/planning/captured-read-indexes-2026-12-13.md)
+complete checklist **32.3** within its finite measurement scope. Source **4c2a7de5**
+passes local/native/packaged checks and all **21 release qualification jobs / 19
+wheels**. The existing 55-case numerical corpus is rerun (385 finite checksum
+matches), alongside nine native capture/read/kernel phase families at three sizes.
+
+Observed public PageRank calls took about **31–38% less time** and components
+**39–46% less time** than the previous qualified source on 1k/10k/100k synthetic
+fixtures, in both artifact orders under recorded external load. At 10k/20k,
+capture-only requested allocation volume is **11.79 → 7.14 MB**; complete consuming
+native kernels also use less requested volume and peak. These are decimal MB of
+requested Rust allocations, not RSS or a whole-process memory budget.
+
+First index construction moves to its consumer. Repeated bare-row lookups remain
+allocation-free but pay measured synchronization overhead; the 1k capture-plus-both
+traversal case measured about 6% longer, while that combined case improved at 10k
+and 100k. All raw samples and unfavorable results are retained. Current historical
+comparisons also retain the old live-selection versus new immutable-capture
+contract boundary. These observations are not universal speed guarantees.
+
+Native controls: `cargo bench --bench captured_read_kernels`. Public artifact
+commands use the isolated runner above; numerical commands reuse the maintained
+corpus below. The main README contains no new timing headlines.
+
 ### Regression investigation: December 13, 2026
 
 [Findings, source/artifact provenance and remaining costs](../notes/planning/algorithm-regression-investigation-2026-12-13.md)
@@ -155,6 +181,7 @@ APIs. They do not require another graph library.
 
 | Workload | Command | What it measures / result context |
 | --- | --- | --- |
+| Captured-read and complete native kernels | `cargo bench --bench captured_read_kernels` | Capture, first/repeated indexes, full traversals and complete consuming PageRank/components calls; [matched timing/allocation/peak controls and qualification](../notes/planning/captured-read-indexes-2026-12-13.md). |
 | Dense/sparse/vector numerical corpus | `GROGGY_NUMERICAL_PROFILE=/tmp/groggy-numerical.json cargo bench --bench numerical_completion` | Operation timing and requested Rust allocations. [Recorded 55-case analysis](../notes/planning/priority-numerical-2026-11-14.md). |
 | Graph application workflow | `cargo bench --bench core_workflow_scale -- 10000` | Bulk ingest, indexed/scanned pages, neighborhoods, temporal reads and archive recovery. [Recorded 1k/100k/1m fixtures](../notes/planning/core-workflow-scale-2026-10-28.md). |
 | Workflow allocations | `cargo bench --bench core_workflow_allocations -- 10000` | Per-phase requested allocations/peaks for the same workflow; these are not process RSS. |

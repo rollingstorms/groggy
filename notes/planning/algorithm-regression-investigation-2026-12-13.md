@@ -1,6 +1,9 @@
 # Algorithm execution regression — bounded investigation
 
-Status: **bounded investigation completed**, existing **32.3** (analytics scale) remains open. Remember todo **130** records this investigation, not the whole parent.
+Status: **bounded investigation completed**, Remember todo **130** complete.
+The subsequent [captured-index/corpus closeout](captured-read-indexes-2026-12-13.md)
+now completes the finite **32.3** analytics baseline. Remaining-work statements below
+record the earlier a68d0aad checkpoint, not a reopening of the completed milestone.
 This records the known December 9 finding; it adds no master row, release policy
 or performance budget. Main README timing summaries remain omitted by owner request.
 

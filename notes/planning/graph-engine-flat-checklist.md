@@ -1,11 +1,13 @@
 # Groggy implementation checklist
 
-**Current inventory: 224 checked / 44 open / 268 stable rows.**
-**0.6.0 target: 33 open rows in scope; 11 rows deferred, including service work.**
+**Current inventory: 225 checked / 43 open / 268 stable rows.**
+**0.6.0 target: 32 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeout: **09.4 ordinary mutation migration**, with its
+Latest major-row closeout: **32.3 analytics timing/allocation corpus**, with its
+[qualified finite exit](captured-read-indexes-2026-12-13.md). Previous closeout:
+**09.4 ordinary mutation migration**, with its
 [qualified finite exit](ordinary-mutation-closeout-2026-12-13.md). Earlier major
 closeouts: **17.1 first-class provenance and 17.2 evidence correction/withdrawal**. Source-qualified identity, exact supporting versions and
 atomic initial evidence creation have a [17.1 exit](atomic-evidence-exit-2026-12-09.md).
@@ -19,14 +21,16 @@ including ten doctests / **53 ignored**, strict Clippy/fmt; fresh unpacked wheel
 matches. [Fresh platform qualification](https://github.com/rollingstorms/groggy/actions/runs/48329212521)
 is separate and predates the nine lifecycle fixtures/example. No publication.
 **09.4 is now closed** with its supported caller map and final-source gates.
-The bounded **32.3 benchmark-regression investigation is complete** at a68d0aad:
-shared validated full captures and unweighted validation repairs pass **1,872 native /
-5,338 packaged Python / 341 examples** plus strict lint/formatting and serial recovery.
-Historical/before/after measurements in both orders pass reference-result checks through
-100k nodes / 200k edges; observed call-time reductions are about **18–27%**.
-[Findings and remaining cold-capture cost](algorithm-regression-investigation-2026-12-13.md).
-The parent stays open: broad analytics budgets/distributions are not complete.
-[Verified platform matrix](../benchmarks/algorithm-regression-ci-qualification-2026-12-13.json) passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication skipped. No new master rows.
+**32.3 is now closed** at **4c2a7de5** within its finite analytics corpus:
+**1,875 native / 5,342 packaged Python / 341 examples**, strict Clippy/formatting,
+serial recovery and **21 qualification jobs / 19 wheels**. Captured neighbor and
+incident indexes now initialize independently after eager topology validation;
+first-use Python reads release the GIL. The 55-case numerical corpus and complete
+native graph-kernel allocations pass, with public-call observations about 31–46%
+shorter across 1k/10k/100k fixtures under load. First-use costs and slower bare warm
+row lookups remain explicit. [Closeout and receipts](captured-read-indexes-2026-12-13.md).
+No new rows or deferrals. Representative budgets remain 32.1; ingest/history and
+larger scale targets remain 32.2. Next finite priority: **10.4 optional durable retry receipts**.
 
 Earlier qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
@@ -102,7 +106,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-09): 07.4, 07.3, 08.3, 17.1 and 17.2 and 09.4 complete; the next bounded case is the existing 32.3 benchmark-regression investigation.** Follow the
+**Active closure order (2026-12-13): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4 and 32.3 complete; next finite priority is 10.4 optional durable request-ID receipts.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -357,7 +361,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [ ] **31.4 — Open: extend failure injection.** Cover secondary indexes, pooled/meta writes, checkpoints/compaction/migrations, concurrent conflicts, and later adapter/driver workflows.
 - [ ] **32.1 — Partial: representative benchmark corpus.** Existing bounded debug profiles are evidence for their fixtures only. Define sizes, degree distributions, property payloads, history depth, latency targets, and memory budgets. Initial A02/A15 warm journal-opening wall/CPU baseline: `notes/benchmarks/journal-open-development-2026-10-22.md`; no production budget chosen.
 - [ ] **32.2 — Partial: ingestion/query/history scale.** Measure bulk writes, indexed lookups, temporal reconstruction, neighborhoods, recovery, and retained-state growth, including million/billion-scale goals where feasible. A complete directed-ring workflow now passes at 1k/100k/1m nodes and edges with bulk acceptance, explicit indexed/scanned pages, bounded neighborhoods, effective correction/reconstruction and full retained archive recovery (`core-workflow-scale-2026-10-28.md`). Archive framing now uses one compact owned buffer and releases its detached document before full restore validation, with measured save gains and explicitly mixed whole-process RSS results (`single-buffer-archives-2026-10-28.md`). Native collection projection repairs the measured 100-group throughput regression without new retained caches (`bulk-captured-projection-2026-11-11.md`). The allocation-instrumented 100k fixture now isolates per-phase requested peaks and removes 400,009 disposable read-index allocations per save/recovery, without reducing their peak requested bytes (`priority-memory-2026-11-14.md`). Million-fixture archive save/recovery and process memory remain concrete bottlenecks; deeper/wider histories, degree/payload variety and billion-scale goals remain open.
-- [ ] **32.3 — Partial: analytics scale.** Measure vector/dense/sparse operations and graph kernels with repeatable allocation/memory/time reports; optimize measured bottlenecks. Embeddings do not replace all retained text or remove memory budgeting. Expired weak pending-capture authority now reclaims metadata/capacity with amortized work while preserving live earlier table authority (`capture-authority-churn-2026-11-15.md`). Pending graph captures now skip copying accepted values shadowed by staged assignments; matched node/edge vector fixtures retain exact unchanged-case allocation counts and reduce replacement-case allocation volume (`pending-value-copying-2026-11-16.md`). Detached singleton foreach now reuses exact-source geometry with weak cache keys and complete dirty-target validation; bounded requested-allocation and packaged public-call controls are in `durable-topology-cache-2026-12-02.md`. This does not certify production budgets or close the parent. The bounded public PageRank/components regression investigation is complete at a68d0aad (`algorithm-regression-investigation-2026-12-13.md`, Remember todo 130): controlled isolated historical/before/after artifacts, two orders, reference-result checks through 100k/200k, named phase controls and same-binary allocation evidence. Shared full captures/result freezing and unweighted validation repairs reduce observed public call time about 18–27%. Cold immutable capture/materialization, quiet-machine budgets and broader workload/numerical domains remain open; no full-parent completion is claimed.
+- [x] **32.3 — Bounded analytics timing/allocation corpus.** The maintained 55-case vector/dense/sparse/logical numerical corpus is rerun at 4c2a7de5 (385 finite checksum/shape matches to its prior reference), including million-element vectors and 100k-square sparse-native operations. Nine captured-read/native-kernel phase families at 1k/10k/100k nodes cover cold capture, first/repeated neighbor/incident reads, full traversals and complete consuming PageRank/components calls with outputs. Matched before/after native allocation volume/peaks and instrumented times, two-order isolated public reference comparisons and all raw samples are retained in `captured-read-indexes-2026-12-13.md`. Shared lazy topology indexes preserve eager membership/endpoint rejection and exact captured topology; worker-enabled immutable Python reads preserve owner independence. Observed public calls take about 31–46% less time under recorded external load; warm bare-row synchronization costs and the small 1k full-traversal timing increase are explicitly retained. Full native/packaged/platform gates pass. This closes the finite analytics measurement/optimization milestone, not a universal speed, RSS, production budget or billion-scale promise; 32.1 and 32.2 retain those separate obligations. Earlier bounded cache/pending-copy controls and the a68d0aad regression investigation remain recorded in their existing notes; no feature or larger-scale goal is retired.
 - [ ] **32.4 — Deferred: retrieval benchmarks.** Measure lexical/vector/hybrid relevance and latency after those features exist; no zero-latency guarantee is assumed.
 - [x] **33.1 — Supported backup/restore.** Verified synced full-journal backup and recovery exist for the documented inline checked-write storage domain.
 - [ ] **33.2 — Partial: integrity and operational visibility.** Add complete integrity scans, actionable metrics/errors, storage/version checks, and documented size/recovery/concurrent-writer limits. The fixed twelve-entry current-property reader family now rejects corrupt value indices consistently, preserving existing liveness/null/absence policies (`current-property-reads-2026-10-25.md`); broader scans/consumers remain open. Explicit retained-memory/schema check_integrity now verifies every retained state, including nonheads, with structured counts and contextual errors (`retained-integrity-2026-10-26.md`). Physical `DurableGraph.verify_storage` now shares the recovery parser, reads actual bytes without repairing tails, and checks full retained transitions/current schema (`storage-verification-2026-10-26.md`). Eligible current GraphSpace topology caches now verify captured columns, membership, neighbor rows and complete CSR incidence against authoritative active topology without rebuilding cold/stale caches; corruption, poisoned locks and detached lifetimes are covered (`current-topology-integrity-2026-10-27.md`). Secondary indexes, other cache families and wider service diagnostics retain their original scope.

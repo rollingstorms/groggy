@@ -136,3 +136,19 @@ propagate instead of silently dropping entries. Caller callbacks keep their own
 side effects; this is error propagation, not callback rollback. The component-neighborhood convenience method now returns actual captured
 one-hop results; see [specialized selections](specialized-selections.md).
 Generic eager marker iterators retain separate unfinished pipeline work.
+
+
+## Derived topology rows
+
+Captured state validates active membership and edge endpoints before it is
+returned. Its neighbor and incident indexes are internal derived data, built
+independently on first use and shared by copies of the same captured payload.
+Property and endpoint reads can avoid that preparation. Logical values, topology
+and source identity remain immutable; index preparation records no graph delta.
+User-created property indexes keep their explicit build/rebuild lifecycle.
+
+The explicit `GraphView` neighbor, incident and degree adapters release the GIL
+during native reads, including first-use preparation. First traversal therefore
+has a preparation cost; repeated bare native row reads have measured synchronization
+overhead. See the [captured-read corpus](../../notes/planning/captured-read-indexes-2026-12-13.md)
+for combined capture/traversal controls, allocation peaks and the bounded trade-offs.

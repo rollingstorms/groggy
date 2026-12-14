@@ -15,24 +15,25 @@ The stages describe related work, with Graphiti-specific integration and retriev
 ## Current execution direction — 2026-12-13
 
 The owner requested progress through major milestones. **07.4, 07.3, 08.3,
-17.1, 17.2 and 09.4 are complete** within their documented exits. First-class provenance now has
-persistent source-qualified fact identity, exact version references, many-to-many
-lookups and atomic source/meta/content acceptance. See the
-[17.1 finite exit](atomic-evidence-exit-2026-12-09.md). [17.2 lifecycle behavior](evidence-lifecycle-exit-2026-12-09.md) is now qualified
-through existing explicit typed property/reference deltas. The finite
-**09.4 ordinary mutation migration** implementation and caller review are now
-locally qualified at 1c7a905e: 1,868 native / 5,333 packaged Python tests /
-341 examples. Its [closeout](ordinary-mutation-closeout-2026-12-13.md) records
-source-safe scoped setters, preserved native owner-wide writeback and atomic
-retained-source meta re-aggregation. Final-source platform qualification passes all 21 required jobs / 19 wheels;
-**09.4 is checked off** within this finite supported ordinary-mutation scope. The existing benchmark-regression
-case under 32.3 now has a [completed bounded investigation, repairs and controlled receipts](algorithm-regression-investigation-2026-12-13.md). Source a68d0aad passes 1,872 native / 5,338 packaged Python tests / 341 examples. Shared immutable full captures and unweighted validation reduce observed public call time about 18–27% through 100k/200k under recorded external load; remaining cold capture and broader analytics budgets keep 32.3 open. Fresh platform qualification passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication is skipped.
+17.1, 17.2, 09.4 and 32.3 are complete** within their documented finite exits.
+The latest [32.3 analytics closeout](captured-read-indexes-2026-12-13.md) at
+**4c2a7de5** combines the existing 55-case numerical corpus with captured-read and
+complete native graph-kernel allocation/timing controls, public reference checks,
+and a measured lazy-index repair. All **1,875 native / 5,342 packaged Python tests /
+341 examples / 21 qualification jobs / 19 wheels** pass; publication is skipped.
+Observed public call reductions about 31–46% apply only to the loaded synthetic
+fixtures; first-use and warm-row costs are explicit. The preceding
+[regression investigation](algorithm-regression-investigation-2026-12-13.md) and
+[09.4 ordinary mutation closeout](ordinary-mutation-closeout-2026-12-13.md) retain
+their exact historical sources and boundaries.
 
-The current inventory is **224 checked / 44 open**, including **33 release-scope
-rows and 11 deferred**. Additional widths, branch-specific schemas, broader
-broadcasting and service deployment remain deferred; no new master rows or
-unrequested deferrals. Execution, numerical, storage and scale parents retain
-their finite obligations. [Owner scope decisions](release-scope-decisions-2026-12-08.md).
+Current inventory: **225 checked / 43 open**, including **32 release-scope and
+11 deferred**. No new rows, unrequested deferrals or retired original features.
+32.1 still owns representative workload/budget choices; 32.2 still owns broader
+ingest/history/recovery scaling. Next finite priority is existing **10.4 optional
+durable request-ID receipts**, already approved under A16.2. Additional widths,
+branch schemas, broad broadcasting and service deployment stay deferred per the
+[owner scope decisions](release-scope-decisions-2026-12-08.md).
 Earlier checkpoints below are historical.
 
 **Schema decision and deferral (2026-12-08, A07.1 / 08.3):** Keep one installed

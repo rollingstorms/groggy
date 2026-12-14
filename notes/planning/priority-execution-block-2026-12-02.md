@@ -1,5 +1,32 @@
 # Priority execution block — 2026-12-02
 
+## Analytics corpus milestone closed — 2026-12-13
+
+**32.3 is complete** within the [qualified finite corpus](captured-read-indexes-2026-12-13.md):
+55 existing numerical cases (385 finite matched checksums), nine captured-read/
+complete-kernel phase families at three sizes, matched requested allocation/peak
+and timing controls, and two-order public reference comparisons. Lazy shared
+neighbor/incident indexes retain eager topology validation; immutable Python
+first reads release the GIL. Loaded fixture public calls take about **31–46% less
+time**; first-use shifts, slower bare warm-row reads and the small 1k combined
+traversal increase are retained. These are not universal speed or memory budgets.
+
+Exact source **4c2a7de5**: **1,875 native / 5,342 packaged Python / 341 examples**,
+strict Clippy/fmt/serial recovery, **506 production / 63 packaged-file** matches,
+and [verified CI](../benchmarks/captured-read-indexes-ci-qualification-2026-12-13.json)
+passes **21 required jobs / 19 wheels**, native gates and source rebuilding, with
+publication skipped. Downloaded source archive also matches all 506 files.
+**225 checked / 43 open / 32 release-scope / 11 deferred**, no new stable rows.
+
+Next finite priority: **10.4 optional durable request-ID receipts** (A16.2 approved).
+Implement canonical typed payload identity, original-result replay for identical
+retries, conflicting-key reuse rejection, and receipt/operation atomicity through
+journal replay, checkpoint/backup and reopen. Use the shared native acceptance
+boundary; Python-only deduplication does not satisfy the durable contract.
+Existing **29.3 Count/Null mismatch** remains Remember 133. Representative budgets
+remain 32.1 and ingest/history/larger-scale targets remain 32.2; measured baseline
+completion does not defer those original goals.
+
 ## Benchmark-regression investigation completed — 2026-12-13
 
 The existing **32.3 / Remember 130** bounded investigation now has

@@ -1,0 +1,1377 @@
+{
+  "cases": [
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture",
+      "repeat": 0,
+      "requested_bytes": 1328108,
+      "seconds": 0.001110875
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_neighbors",
+      "repeat": 0,
+      "requested_bytes": 1328108,
+      "seconds": 0.003247708
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_incident",
+      "repeat": 0,
+      "requested_bytes": 1328108,
+      "seconds": 0.000968375
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_both",
+      "repeat": 0,
+      "requested_bytes": 1328108,
+      "seconds": 0.001028916
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 2.6542e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 1.1584e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 3.6459e-05
+    },
+    {
+      "allocation_calls": 14234,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1176864,
+      "phase": "pagerank",
+      "repeat": 0,
+      "requested_bytes": 2893324,
+      "seconds": 0.002596709
+    },
+    {
+      "allocation_calls": 14129,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1119677,
+      "phase": "components",
+      "repeat": 0,
+      "requested_bytes": 2806600,
+      "seconds": 0.002506708
+    },
+    {
+      "allocation_calls": 14129,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1119677,
+      "phase": "components",
+      "repeat": 1,
+      "requested_bytes": 2806600,
+      "seconds": 0.00234025
+    },
+    {
+      "allocation_calls": 14222,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1128012,
+      "phase": "pagerank",
+      "repeat": 1,
+      "requested_bytes": 2811852,
+      "seconds": 0.002564541
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 4.0375e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 1.2708e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 2.5292e-05
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_both",
+      "repeat": 1,
+      "requested_bytes": 1328108,
+      "seconds": 0.002338583
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_incident",
+      "repeat": 1,
+      "requested_bytes": 1328108,
+      "seconds": 0.000963916
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_neighbors",
+      "repeat": 1,
+      "requested_bytes": 1328108,
+      "seconds": 0.000967542
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture",
+      "repeat": 1,
+      "requested_bytes": 1328108,
+      "seconds": 0.000946542
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture",
+      "repeat": 2,
+      "requested_bytes": 1328108,
+      "seconds": 0.0008195
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_neighbors",
+      "repeat": 2,
+      "requested_bytes": 1328108,
+      "seconds": 0.000870916
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_incident",
+      "repeat": 2,
+      "requested_bytes": 1328108,
+      "seconds": 0.000897083
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_both",
+      "repeat": 2,
+      "requested_bytes": 1328108,
+      "seconds": 0.000943417
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 2.65e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 1.2041e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 3.9042e-05
+    },
+    {
+      "allocation_calls": 14222,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1127700,
+      "phase": "pagerank",
+      "repeat": 2,
+      "requested_bytes": 2811852,
+      "seconds": 0.002552167
+    },
+    {
+      "allocation_calls": 14129,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1119677,
+      "phase": "components",
+      "repeat": 2,
+      "requested_bytes": 2806600,
+      "seconds": 0.002234
+    },
+    {
+      "allocation_calls": 14129,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1119677,
+      "phase": "components",
+      "repeat": 3,
+      "requested_bytes": 2806600,
+      "seconds": 0.002325
+    },
+    {
+      "allocation_calls": 14222,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1128012,
+      "phase": "pagerank",
+      "repeat": 3,
+      "requested_bytes": 2811852,
+      "seconds": 0.002732459
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 3.9875e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 1.1959e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 2.5375e-05
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_both",
+      "repeat": 3,
+      "requested_bytes": 1328108,
+      "seconds": 0.000922833
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_incident",
+      "repeat": 3,
+      "requested_bytes": 1328108,
+      "seconds": 0.000883958
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_neighbors",
+      "repeat": 3,
+      "requested_bytes": 1328108,
+      "seconds": 0.000936375
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture",
+      "repeat": 3,
+      "requested_bytes": 1328108,
+      "seconds": 0.000906375
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture",
+      "repeat": 4,
+      "requested_bytes": 1328108,
+      "seconds": 0.000977125
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_neighbors",
+      "repeat": 4,
+      "requested_bytes": 1328108,
+      "seconds": 0.001088083
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_incident",
+      "repeat": 4,
+      "requested_bytes": 1328108,
+      "seconds": 0.000935875
+    },
+    {
+      "allocation_calls": 7026,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 989088,
+      "phase": "capture_both",
+      "repeat": 4,
+      "requested_bytes": 1328108,
+      "seconds": 0.000881667
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 2.5834e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 1.2167e-05
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 3.6166e-05
+    },
+    {
+      "allocation_calls": 14222,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1127700,
+      "phase": "pagerank",
+      "repeat": 4,
+      "requested_bytes": 2811852,
+      "seconds": 0.002477667
+    },
+    {
+      "allocation_calls": 14129,
+      "edges": 2000,
+      "nodes": 1000,
+      "peak_additional_requested_bytes": 1119677,
+      "phase": "components",
+      "repeat": 4,
+      "requested_bytes": 2806600,
+      "seconds": 0.002356125
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture",
+      "repeat": 0,
+      "requested_bytes": 11793460,
+      "seconds": 0.009280667
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_neighbors",
+      "repeat": 0,
+      "requested_bytes": 11793460,
+      "seconds": 0.008710708
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_incident",
+      "repeat": 0,
+      "requested_bytes": 11793460,
+      "seconds": 0.009101334
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_both",
+      "repeat": 0,
+      "requested_bytes": 11793460,
+      "seconds": 0.01562875
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.000308292
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.000220708
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.000368875
+    },
+    {
+      "allocation_calls": 140216,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10721528,
+      "phase": "pagerank",
+      "repeat": 0,
+      "requested_bytes": 26317918,
+      "seconds": 0.022981375
+    },
+    {
+      "allocation_calls": 140152,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10006101,
+      "phase": "components",
+      "repeat": 0,
+      "requested_bytes": 25186944,
+      "seconds": 0.022559791
+    },
+    {
+      "allocation_calls": 140152,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10006101,
+      "phase": "components",
+      "repeat": 1,
+      "requested_bytes": 25186944,
+      "seconds": 0.021839542
+    },
+    {
+      "allocation_calls": 140210,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10085924,
+      "phase": "pagerank",
+      "repeat": 1,
+      "requested_bytes": 25174878,
+      "seconds": 0.028565917
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.000438542
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.0001435
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.000357125
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_both",
+      "repeat": 1,
+      "requested_bytes": 11793460,
+      "seconds": 0.008797125
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_incident",
+      "repeat": 1,
+      "requested_bytes": 11793460,
+      "seconds": 0.00833525
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_neighbors",
+      "repeat": 1,
+      "requested_bytes": 11793460,
+      "seconds": 0.009273917
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture",
+      "repeat": 1,
+      "requested_bytes": 11793460,
+      "seconds": 0.008425459
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture",
+      "repeat": 2,
+      "requested_bytes": 11793460,
+      "seconds": 0.008280792
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_neighbors",
+      "repeat": 2,
+      "requested_bytes": 11793460,
+      "seconds": 0.008447084
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_incident",
+      "repeat": 2,
+      "requested_bytes": 11793460,
+      "seconds": 0.008567791
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_both",
+      "repeat": 2,
+      "requested_bytes": 11793460,
+      "seconds": 0.009036791
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.000304125
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.000164292
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.000584708
+    },
+    {
+      "allocation_calls": 140210,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10085612,
+      "phase": "pagerank",
+      "repeat": 2,
+      "requested_bytes": 25174878,
+      "seconds": 0.027817334
+    },
+    {
+      "allocation_calls": 140152,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10006101,
+      "phase": "components",
+      "repeat": 2,
+      "requested_bytes": 25186944,
+      "seconds": 0.021570084
+    },
+    {
+      "allocation_calls": 140152,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10006101,
+      "phase": "components",
+      "repeat": 3,
+      "requested_bytes": 25186944,
+      "seconds": 0.02183275
+    },
+    {
+      "allocation_calls": 140210,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10085924,
+      "phase": "pagerank",
+      "repeat": 3,
+      "requested_bytes": 25174878,
+      "seconds": 0.023991166
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.0003685
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.000243167
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.00033475
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_both",
+      "repeat": 3,
+      "requested_bytes": 11793460,
+      "seconds": 0.012862583
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_incident",
+      "repeat": 3,
+      "requested_bytes": 11793460,
+      "seconds": 0.011476958
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_neighbors",
+      "repeat": 3,
+      "requested_bytes": 11793460,
+      "seconds": 0.008979084
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture",
+      "repeat": 3,
+      "requested_bytes": 11793460,
+      "seconds": 0.008708666
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture",
+      "repeat": 4,
+      "requested_bytes": 11793460,
+      "seconds": 0.008519333
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_neighbors",
+      "repeat": 4,
+      "requested_bytes": 11793460,
+      "seconds": 0.0089225
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_incident",
+      "repeat": 4,
+      "requested_bytes": 11793460,
+      "seconds": 0.010096042
+    },
+    {
+      "allocation_calls": 70032,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 8840440,
+      "phase": "capture_both",
+      "repeat": 4,
+      "requested_bytes": 11793460,
+      "seconds": 0.01247375
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.0002895
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.000149
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.0003695
+    },
+    {
+      "allocation_calls": 140210,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10085612,
+      "phase": "pagerank",
+      "repeat": 4,
+      "requested_bytes": 25174878,
+      "seconds": 0.023207583
+    },
+    {
+      "allocation_calls": 140152,
+      "edges": 20000,
+      "nodes": 10000,
+      "peak_additional_requested_bytes": 10006101,
+      "phase": "components",
+      "repeat": 4,
+      "requested_bytes": 25186944,
+      "seconds": 0.020933292
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture",
+      "repeat": 0,
+      "requested_bytes": 106009940,
+      "seconds": 0.168568167
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_neighbors",
+      "repeat": 0,
+      "requested_bytes": 106009940,
+      "seconds": 0.196294209
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_incident",
+      "repeat": 0,
+      "requested_bytes": 106009940,
+      "seconds": 0.196483583
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_both",
+      "repeat": 0,
+      "requested_bytes": 106009940,
+      "seconds": 0.177573167
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.005715166
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.004025042
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 0,
+      "requested_bytes": 0,
+      "seconds": 0.013714459
+    },
+    {
+      "allocation_calls": 1400193,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 96637160,
+      "phase": "pagerank",
+      "repeat": 0,
+      "requested_bytes": 236261814,
+      "seconds": 0.495357
+    },
+    {
+      "allocation_calls": 1400173,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 90727493,
+      "phase": "components",
+      "repeat": 0,
+      "requested_bytes": 227262416,
+      "seconds": 0.459511083
+    },
+    {
+      "allocation_calls": 1400173,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 90727493,
+      "phase": "components",
+      "repeat": 1,
+      "requested_bytes": 227262416,
+      "seconds": 0.451489916
+    },
+    {
+      "allocation_calls": 1400188,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 91527060,
+      "phase": "pagerank",
+      "repeat": 1,
+      "requested_bytes": 227321782,
+      "seconds": 0.448624167
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.013616459
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.002171792
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 1,
+      "requested_bytes": 0,
+      "seconds": 0.004544583
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_both",
+      "repeat": 1,
+      "requested_bytes": 106009940,
+      "seconds": 0.188673958
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_incident",
+      "repeat": 1,
+      "requested_bytes": 106009940,
+      "seconds": 0.171891625
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_neighbors",
+      "repeat": 1,
+      "requested_bytes": 106009940,
+      "seconds": 0.18339925
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture",
+      "repeat": 1,
+      "requested_bytes": 106009940,
+      "seconds": 0.174216334
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture",
+      "repeat": 2,
+      "requested_bytes": 106009940,
+      "seconds": 0.166395708
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_neighbors",
+      "repeat": 2,
+      "requested_bytes": 106009940,
+      "seconds": 0.191203333
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_incident",
+      "repeat": 2,
+      "requested_bytes": 106009940,
+      "seconds": 0.166581958
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_both",
+      "repeat": 2,
+      "requested_bytes": 106009940,
+      "seconds": 0.186015125
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.006335708
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.003657583
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 2,
+      "requested_bytes": 0,
+      "seconds": 0.006851625
+    },
+    {
+      "allocation_calls": 1400188,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 91526748,
+      "phase": "pagerank",
+      "repeat": 2,
+      "requested_bytes": 227321782,
+      "seconds": 0.450978625
+    },
+    {
+      "allocation_calls": 1400173,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 90727493,
+      "phase": "components",
+      "repeat": 2,
+      "requested_bytes": 227262416,
+      "seconds": 0.43136975
+    },
+    {
+      "allocation_calls": 1400173,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 90727493,
+      "phase": "components",
+      "repeat": 3,
+      "requested_bytes": 227262416,
+      "seconds": 0.445913334
+    },
+    {
+      "allocation_calls": 1400188,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 91527060,
+      "phase": "pagerank",
+      "repeat": 3,
+      "requested_bytes": 227321782,
+      "seconds": 0.457991959
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.014096958
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.00217225
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 3,
+      "requested_bytes": 0,
+      "seconds": 0.0058625
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_both",
+      "repeat": 3,
+      "requested_bytes": 106009940,
+      "seconds": 0.189249334
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_incident",
+      "repeat": 3,
+      "requested_bytes": 106009940,
+      "seconds": 0.170151583
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_neighbors",
+      "repeat": 3,
+      "requested_bytes": 106009940,
+      "seconds": 0.182889875
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture",
+      "repeat": 3,
+      "requested_bytes": 106009940,
+      "seconds": 0.165852375
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture",
+      "repeat": 4,
+      "requested_bytes": 106009940,
+      "seconds": 0.18791225
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_neighbors",
+      "repeat": 4,
+      "requested_bytes": 106009940,
+      "seconds": 0.166063792
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_incident",
+      "repeat": 4,
+      "requested_bytes": 106009940,
+      "seconds": 0.177677625
+    },
+    {
+      "allocation_calls": 700038,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 79985256,
+      "phase": "capture_both",
+      "repeat": 4,
+      "requested_bytes": 106009940,
+      "seconds": 0.175199875
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_neighbors",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.004334083
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "first_incident",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.00221975
+    },
+    {
+      "allocation_calls": 0,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 0,
+      "phase": "repeat_both",
+      "repeat": 4,
+      "requested_bytes": 0,
+      "seconds": 0.005809416
+    },
+    {
+      "allocation_calls": 1400188,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 91526748,
+      "phase": "pagerank",
+      "repeat": 4,
+      "requested_bytes": 227321782,
+      "seconds": 0.451632459
+    },
+    {
+      "allocation_calls": 1400173,
+      "edges": 200000,
+      "nodes": 100000,
+      "peak_additional_requested_bytes": 90727493,
+      "phase": "components",
+      "repeat": 4,
+      "requested_bytes": 227262416,
+      "seconds": 0.43279575
+    }
+  ],
+  "scope": "Single-process release allocator controls; two undirected ring/chord components, 2N edge instances, no user properties. Capture phases include current state and optional full traversal. First-index phases exclude capture; repeat_both excludes capture and first uses. Kernels include fresh full capture, Context, native unweighted execution, outputs and frozen continuation; exclude fixture, assertions, destruction and Python/FFI. Allocator instrumentation affects times. Requested allocation/peak bytes are not RSS or allocator overhead; external machine load continues. Five repetitions, alternating phase order; no mutation/publication.",
+  "artifact": "before",
+  "order": "forward",
+  "started_utc": "2026-12-14T01:48:04Z",
+  "load_before": [
+    65.41943359375,
+    72.3125,
+    71.349609375
+  ],
+  "load_after": [
+    65.6904296875,
+    72.03515625,
+    71.2666015625
+  ],
+  "runtime_source_revision": "98d39aeb",
+  "executable_sha256": "d9099f4f00c2d12c2524da297a45e37ac0446e2bbe0358321ef65fd4787c7f70",
+  "benchmark_source_sha256": "734accff5498eaaed1187e1623fa81a7637860376caea07846a4885cad8fbc46",
+  "thread_environment": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "RAYON_NUM_THREADS": "1"
+  }
+}

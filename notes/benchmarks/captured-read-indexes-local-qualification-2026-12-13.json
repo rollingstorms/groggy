@@ -1,0 +1,76 @@
+{
+  "runtime": "4c2a7de599236e116026f045e832a69b121a5f9d",
+  "production_source_file_count": 506,
+  "production_source_tree_sha256": "26623697a4fc630d39d30658c3eb3373b6adb5b280df473287bc02e76a227698",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "1184608b44ba0d6d97af055ca9baa23c5e2aa778832e3c138d8dd0783c67797d",
+  "date": "2026-12-13",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "native": {
+    "passed": 1875,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 274,
+    "doctests_passed": 10,
+    "count_boundary": "Total includes doctests; serial process recovery is additional.",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "serial_checkpoint_recovery": "passed"
+  },
+  "python": {
+    "maintained_passed": 5342,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 341,
+    "focused_passed": 21,
+    "packaged_python_source_files_match": 63,
+    "python_38_syntax": "passed",
+    "scoped_black_isort": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "1184608b44ba0d6d97af055ca9baa23c5e2aa778832e3c138d8dd0783c67797d",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-yva08ehb/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "dc46482070f38e3863c88574365854130c9676e6e176209063484dcf24b6dc0c",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-deferred-index-native-all.log": "3dfde80177c2c1d74bd52ffcb6d0c2b5839d4021636925ccd642654f4b5e7c25",
+    "/tmp/groggy-deferred-index-clippy.log": "c85ea26a21abddc67af4cea985109fc8048fab2d16522db12423fa6671b56e82",
+    "/tmp/groggy-deferred-index-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-deferred-index-recovery.log": "e48c64eafec0e38b1219fc84aed18c2bf7d05241e9bb0272f3ba56c409074ec0",
+    "/tmp/groggy-deferred-index-worker-develop.log": "732b79b2d22edf497f29df3709135cf90630779863da2936422d53b90df166a5",
+    "/tmp/groggy-deferred-index-wheel-build.log": "32d4c41bbac9c1662f33b0c6d65b54266f55bcf1fa61cda026a672f36d478dab",
+    "/tmp/groggy-deferred-index-wheel-check.log": "f46734376e8be617d709eb7c01c8dd9f908b5a4af52d718ccf3a4fa0f5751aab",
+    "/tmp/groggy-deferred-index-python-focused.log": "bdea51565d9356e22eb3ca38d329eef64b8b15db85f746a6ab6594456f14a415"
+  },
+  "platform_boundary": "Final run 49193177831 targets exact source 4c2a7de5 and passes all 21 required jobs / 19 wheels, native gates and source rebuilding; publication skipped. Downloaded receipts and full CI log validate against all 506 production sources, also byte-verified in the downloaded source distribution. Source 65a59cf0 run 49192589828 was superseded/cancelled when first-use immutable-view GIL release was added and is not credited. Ignored dependency locks are independently resolved by CI; equality is not claimed.",
+  "remaining_boundary": "Finite 32.3 analytics timing/allocation corpus complete. Master 225 checked / 43 open, 32 release-scope / 11 deferred. Workload/budget selection remains 32.1; ingest/history/recovery scale remains 32.2. Warm bare-row synchronization overhead, the small 1k combined traversal timing increase and residual cold property materialization are documented; no universal speed or production-memory guarantee.",
+  "platform_qualification_receipt": "notes/benchmarks/captured-read-indexes-ci-qualification-2026-12-13.json"
+}
