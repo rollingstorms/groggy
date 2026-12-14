@@ -5,7 +5,7 @@ use crate::{
 };
 use std::{
     collections::{HashMap, HashSet},
-    sync::{Arc, Weak},
+    sync::{Arc, OnceLock, Weak},
 };
 
 /// Active membership at a captured state; independent of later working-graph edits.
@@ -57,8 +57,60 @@ static EMPTY_ADJACENCY: Adjacency = Adjacency {
 struct ReadData {
     snapshot: GraphSnapshot,
     existence: ExistenceIndex,
-    adjacency: HashMap<NodeId, Adjacency>,
-    incident: HashMap<NodeId, Vec<EdgeId>>,
+    // Derived indexes share this immutable payload's lifetime, but consumers
+    // that only read properties/endpoints need not construct either index.
+    adjacency: OnceLock<HashMap<NodeId, Adjacency>>,
+    incident: OnceLock<HashMap<NodeId, Vec<EdgeId>>>,
+}
+impl ReadData {
+    fn incident(&self) -> &HashMap<NodeId, Vec<EdgeId>> {
+        self.incident.get_or_init(|| {
+            let bound = self
+                .snapshot
+                .edges
+                .len()
+                .saturating_mul(2)
+                .min(self.existence.nodes.len());
+            let mut incident: HashMap<_, Vec<_>> = HashMap::with_capacity(bound);
+            for (&edge, &(source, target)) in &self.snapshot.edges {
+                incident.entry(source).or_default().push(edge);
+                if source != target {
+                    incident.entry(target).or_default().push(edge);
+                }
+            }
+            for edges in incident.values_mut() {
+                edges.sort_unstable();
+            }
+            incident
+        })
+    }
+
+    fn adjacency(&self) -> &HashMap<NodeId, Adjacency> {
+        self.adjacency.get_or_init(|| {
+            let reverse = self.snapshot.graph_type == GraphType::Undirected;
+            let bound = if reverse {
+                self.snapshot.edges.len().saturating_mul(2)
+            } else {
+                self.snapshot.edges.len()
+            }
+            .min(self.existence.nodes.len());
+            let mut adjacency: HashMap<_, Vec<_>> = HashMap::with_capacity(bound);
+            for (&edge, &(source, target)) in &self.snapshot.edges {
+                adjacency.entry(source).or_default().push((target, edge));
+                if reverse && source != target {
+                    adjacency.entry(target).or_default().push((source, edge));
+                }
+            }
+            adjacency
+                .into_iter()
+                .map(|(node, mut pairs)| {
+                    pairs.sort_unstable();
+                    let (neighbors, edges) = pairs.into_iter().unzip();
+                    (node, Adjacency { neighbors, edges })
+                })
+                .collect()
+        })
+    }
 }
 /// A non-owning current-state cache; readers alone determine payload lifetime.
 #[derive(Debug)]
@@ -174,41 +226,10 @@ impl PinnedReadState {
     pub(crate) fn from_snapshot(snapshot: GraphSnapshot) -> GraphResult<Self> {
         let nodes = Self::snapshot_nodes(&snapshot)?;
         let edges = snapshot.edges.keys().copied().collect();
-        // Bound occupied rows by incidences, avoiding dense empty entries and
-        // repeated table growth on connected captures. Saturation is intentional
-        // for the capacity bound; validation below still checks every endpoint.
-        let incident_bound = snapshot.edges.len().saturating_mul(2).min(nodes.len());
-        let adjacency_bound = if snapshot.graph_type == GraphType::Directed {
-            snapshot.edges.len().min(nodes.len())
-        } else {
-            incident_bound
-        };
-        let mut adjacency: HashMap<_, Vec<_>> = HashMap::with_capacity(adjacency_bound);
-        let mut incident: HashMap<_, Vec<_>> = HashMap::with_capacity(incident_bound);
-        for (&edge, &(source, target)) in &snapshot.edges {
+        // Reject malformed topology now, even when no adjacency reader follows.
+        for &(source, target) in snapshot.edges.values() {
             Self::validate_endpoints(&nodes, source, target)?;
-            incident.entry(source).or_default().push(edge);
-            if source != target {
-                incident.entry(target).or_default().push(edge);
-            }
-            adjacency.entry(source).or_default().push((target, edge));
-            if snapshot.graph_type == GraphType::Undirected && source != target {
-                adjacency.entry(target).or_default().push((source, edge));
-            }
         }
-        for neighbors in adjacency.values_mut() {
-            neighbors.sort_unstable();
-        }
-        for edges in incident.values_mut() {
-            edges.sort_unstable();
-        }
-        let adjacency = adjacency
-            .into_iter()
-            .map(|(node, pairs)| {
-                let (neighbors, edges) = pairs.into_iter().unzip();
-                (node, Adjacency { neighbors, edges })
-            })
-            .collect();
         Ok(Self {
             capture: Arc::new(()),
             source_id: None,
@@ -218,8 +239,8 @@ impl PinnedReadState {
             data: Arc::new(ReadData {
                 snapshot,
                 existence: ExistenceIndex::new(nodes, edges),
-                adjacency,
-                incident,
+                adjacency: OnceLock::new(),
+                incident: OnceLock::new(),
             }),
         })
     }
@@ -332,6 +353,7 @@ impl PinnedReadState {
             .cloned()
     }
     /// Sorted neighbor occurrences; parallel edges repeat neighbors, self-loops occur once.
+    /// The shared captured adjacency index is built on its first active-node read.
     pub fn neighbors(&self, id: NodeId) -> Option<&Vec<NodeId>> {
         self.adjacency_row(id).map(|entry| &entry.neighbors)
     }
@@ -340,8 +362,18 @@ impl PinnedReadState {
         self.adjacency_row(id).map(|entry| &entry.edges)
     }
     /// Incident edge instances in stable ID order; loops occur once.
+    /// The shared captured incident index is built independently on first use.
     pub fn incident_edges(&self, id: NodeId) -> Option<&Vec<EdgeId>> {
-        self.data.incident.get(&id).or_else(|| {
+        let index = match self.data.incident.get() {
+            Some(index) => index,
+            None => {
+                if !self.existence().contains_node(id) {
+                    return None;
+                }
+                self.data.incident()
+            }
+        };
+        index.get(&id).or_else(|| {
             self.existence()
                 .contains_node(id)
                 .then_some(&EMPTY_ADJACENCY.edges)
@@ -349,7 +381,16 @@ impl PinnedReadState {
     }
 
     fn adjacency_row(&self, id: NodeId) -> Option<&Adjacency> {
-        self.data.adjacency.get(&id).or_else(|| {
+        let index = match self.data.adjacency.get() {
+            Some(index) => index,
+            None => {
+                if !self.existence().contains_node(id) {
+                    return None;
+                }
+                self.data.adjacency()
+            }
+        };
+        index.get(&id).or_else(|| {
             self.existence()
                 .contains_node(id)
                 .then_some(&EMPTY_ADJACENCY)
@@ -377,5 +418,124 @@ mod validation_only_tests {
             assert_eq!(validation.to_string(), capture.to_string());
         }
         assert!(PinnedReadState::validate_snapshot(&GraphSnapshot::empty(0)).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod deferred_index_tests {
+    use super::*;
+
+    fn fixture(directed: bool) -> PinnedReadState {
+        let mut snapshot = GraphSnapshot::empty_with_type(
+            7,
+            if directed {
+                GraphType::Directed
+            } else {
+                GraphType::Undirected
+            },
+        );
+        snapshot.active_nodes = vec![10, 20, 30, 40];
+        snapshot.edges.extend([
+            (7, (20, 10)),
+            (2, (10, 20)),
+            (9, (10, 20)),
+            (12, (10, 10)),
+            (15, (20, 30)),
+        ]);
+        PinnedReadState::from_snapshot(snapshot).unwrap()
+    }
+
+    #[test]
+    fn derived_indexes_initialize_independently_and_keep_sorted_occurrences() {
+        for directed in [false, true] {
+            let pin = fixture(directed);
+            assert!(pin.data.adjacency.get().is_none());
+            assert!(pin.data.incident.get().is_none());
+            assert!(pin.neighbors(99).is_none());
+            assert!(pin.incident_edges(99).is_none());
+            assert!(pin.node_attr(10, &"absent".into()).is_none());
+            assert_eq!(pin.snapshot().edges.len(), 5);
+            assert!(pin.data.adjacency.get().is_none());
+            assert!(pin.data.incident.get().is_none());
+            let pairs: Vec<_> = pin
+                .neighbors(10)
+                .unwrap()
+                .iter()
+                .copied()
+                .zip(pin.neighbor_edges(10).unwrap().iter().copied())
+                .collect();
+            assert_eq!(
+                pairs,
+                if directed {
+                    vec![(10, 12), (20, 2), (20, 9)]
+                } else {
+                    vec![(10, 12), (20, 2), (20, 7), (20, 9)]
+                }
+            );
+            assert!(pin.data.adjacency.get().is_some());
+            assert!(pin.data.incident.get().is_none());
+            assert_eq!(pin.incident_edges(10).unwrap(), &vec![2, 7, 9, 12]);
+            assert_eq!(pin.incident_edges(30).unwrap(), &vec![15]);
+            assert_eq!(
+                pin.neighbors(30).unwrap(),
+                &if directed { vec![] } else { vec![20] }
+            );
+            assert!(pin.neighbors(40).unwrap().is_empty());
+            assert!(pin.incident_edges(40).unwrap().is_empty());
+            let other = fixture(directed);
+            assert_eq!(other.incident_edges(20).unwrap(), &vec![2, 7, 9, 15]);
+            assert!(other.data.adjacency.get().is_none());
+        }
+    }
+
+    #[test]
+    fn concurrent_first_reads_share_one_index_per_immutable_payload() {
+        let pin = fixture(false);
+        let barrier = std::sync::Barrier::new(8);
+        let addresses = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|_| {
+                    let pin = &pin;
+                    let barrier = &barrier;
+                    scope.spawn(move || {
+                        barrier.wait();
+                        (
+                            pin.neighbors(10).unwrap().as_ptr() as usize,
+                            pin.neighbor_edges(10).unwrap().as_ptr() as usize,
+                            pin.incident_edges(10).unwrap().as_ptr() as usize,
+                        )
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert!(addresses.iter().all(|address| *address == addresses[0]));
+        let cloned = pin.clone();
+        assert!(std::ptr::eq(
+            pin.neighbors(10).unwrap(),
+            cloned.neighbors(10).unwrap()
+        ));
+        let weak = pin.downgrade_data();
+        drop((pin, cloned));
+        assert!(weak.upgrade().is_none());
+    }
+
+    #[test]
+    fn first_index_read_after_owner_mutation_and_drop_uses_retained_topology() {
+        let mut graph = crate::Graph::new();
+        graph.add_nodes(3).unwrap();
+        graph.add_edges(&[(0, 1), (0, 1), (1, 1)]).unwrap();
+        let pin = graph.pin_current_state().unwrap();
+        assert!(pin.data.adjacency.get().is_none());
+        assert!(pin.data.incident.get().is_none());
+        graph.remove_node(1).unwrap();
+        drop(graph);
+        assert_eq!(pin.neighbors(0).unwrap(), &vec![1, 1]);
+        assert_eq!(pin.neighbor_edges(0).unwrap(), &vec![0, 1]);
+        assert_eq!(pin.incident_edges(1).unwrap(), &vec![0, 1, 2]);
+        assert!(pin.neighbors(2).unwrap().is_empty());
     }
 }
