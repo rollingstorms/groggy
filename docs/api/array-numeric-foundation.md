@@ -33,3 +33,22 @@ Existing `matrix::numeric_type`, `advanced_matrix::numeric_type`,
 `array::numeric_arithmetic` scalar exports and `array::numeric_reductions` paths
 remain compatibility imports of the same implementation/types. Native compatibility
 fixtures and the numerical Python/regression/release corpus cover the migration.
+
+## Checked Boolean mask shapes
+
+Native `BoolArray.checked_and` and `checked_or` share one borrowed-input
+truth-table kernel. Both require equal lengths, including zero/zero, and reject
+mismatches before constructing an output mask. Inputs remain unchanged.
+
+Owned and borrowed Rust `&` / `|` operators now return `GraphResult<BoolArray>`;
+handle the result with `?` or an explicit match. For example,
+`let mask = (&left & &right)?;`. Earlier versions silently returned an empty mask
+on mismatches, hiding an invalid domain. This is an intentional native API
+correction for 0.6.0, matching checked matrix operator outputs. Unary `!` still
+returns a Boolean mask of the same length. Applying a mask also requires an exact
+length match; there is no implicit scalar broadcasting for these mask operations.
+
+`BoolArray.count()` counts true entries. Property `BaseArray.count()` counts
+non-null values, while typed `NumArray.count()` counts its present elements.
+Python's typed Boolean NumArray retains its documented numeric semiring and
+count-length semantics. These methods retain their distinct input contracts.
