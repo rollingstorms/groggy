@@ -14,14 +14,16 @@ The broader 29.3 operator/domain exit remains open; whole numerical/performance
 parents are not closed by a count/shape repair. Master remains **225 checked / 43
 open; 32 release-scope / 11 deferred**.
 
-Next finite milestone: reconcile **29.3's current native/Python array operator and
-reduction inventory** against completed 29.7–29.63 slices. Map each provided family
-to its exact dtype/shape, empty/null/IEEE/error, output and columnar-ownership
-contract and existing regressions. Repair or explicitly reject only uncovered
-promised domains, then close that finite row when its exit is evidenced. This is
-not NumPy syntax/broadcast parity, a new feature list, or another open-ended
-review of already qualified count kernels. Matrix/decomposition, GIL/throughput
-and production-budget requirements keep their separate existing rows.
+The [finite current-operator inventory](array-operator-exit-inventory-2026-12-14.md)
+is now written. Next implementation target: **legacy native numeric describe**,
+which reproduces sum=0/count=3 where shared kernels/input give sum=3/count=4.
+Preserve its numeric-summary shape and projection while fixing compact integers
+and cancellation. Reconcile the finite provided operator/domain map against current
+evidence and close 29.3 when its exit passes. Property-array unique/metadata FFI
+loops are separate AR5 consolidation, preserving their distinct null/identity
+policy; correct existing outputs do not alone keep the numerical row open. Do not reopen qualified count kernels or expand to NumPy syntax/broadcast
+parity. Matrix/decomposition, GIL/throughput and budgets retain their existing rows.
+
 
 ## Analytics corpus milestone closed — 2026-12-13
 

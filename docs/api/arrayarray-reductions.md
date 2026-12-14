@@ -21,7 +21,7 @@ native `ArrayArray<T>.count()` counts all elements. Neither meaning changes here
 Large integers still lose precision in explicit numeric_arrays/to_type conversion.
 Typed integer-only statistical groups now retain i128 subtotals/differences until
 f64 output. Mixed integer/float groups still have ordinary f64 working limits;
-output f64 and stored f32 cannot represent every i64 result.
+f64 results still cannot represent every i64 result.
 
 The Python constructor remains empty-only; grouped table or subgraph attribute
 extraction supplies populated containers. This repair does not introduce a new
@@ -29,12 +29,14 @@ constructor, null policy or strict schema.
 
 ## Tables and precision
 
-Native reductions return f64, but BaseTable stores scalar floating AttrValues as
-**f32**. Single/multi-aggregation table results retain that existing storage format.
-Finite f64 results that would narrow to infinity now return an error. Ordinary
-f32 rounding and underflow remain; actual NaN/infinity results remain representable
-IEEE values. This is not lossless f64 table storage. Counts materialized in tables
-also retain the existing floating representation.
+Native reductions and single/multi-aggregation table results retain **f64**.
+The shared materializer stores `Float64` properties, including finite values
+outside f32 range and representable IEEE NaNs/infinities. It no longer narrows
+these outputs to f32. Counts materialized by this ragged adapter retain their
+existing floating result convention; native count vectors remain usize.
+Legacy stored f32 inputs cannot regain lost precision. See
+[f64 numerical results](float64-numerical-results.md) and
+[table collections](table-collection-reductions.md) for their separate domains.
 
 Single and multi-aggregation outputs preserve named keys, reject output names that
 would overwrite keys, and reject duplicate or unknown multi-aggregation requests.
@@ -42,11 +44,10 @@ Multiple functions use one Rust dispatch path; Python only marshals names and er
 Supported names remain mean/sum/min/max/std/count. Source containers stay unchanged.
 
 Evidence: `tests/arrayarray_reductions.rs` covers cancellation, large means, tiny std,
-ragged/empty/NaN input, numeric projection, key identity, narrowing overflow and output
+ragged/empty/NaN input, numeric projection, key identity, f64 output range and output
 collisions. `tests/test_arrayarray_reductions.py` covers grouped extraction, named keys,
-single/multi aggregation, documented f32 output precision and flattening. Storage
-format widening, exact mixed-type arithmetic, general grouped-table implementations,
-GIL release, throughput and query semantics remain open.
+single/multi aggregation, retained f64 output precision and flattening. Broader exact mixed-type
+arithmetic, GIL release, throughput and query semantics remain separate work.
 
 ## Typed grouped integer statistics (29.18)
 
@@ -54,6 +55,7 @@ Single and multi-aggregation use one native typed reduction path, retaining orig
 i64 values until shared kernels finish. The regression cases include [MAX,1,-MAX]
 summing to 1 and [MAX-2,MAX-1,MAX] having sample std 1. Numeric count uses the same
 legacy inclusion rule without constructing a float column. Shared generic table
-materialization preserves named keys and checked f32 narrowing. Empty=0, bool-as-number,
+materialization preserves named keys and f64 results. Empty=0, bool-as-number,
 skipping, IEEE behavior, count return types and output ownership stay unchanged.
-This does not introduce arbitrary-precision mixed arithmetic or wider table storage.
+This does not introduce arbitrary-precision mixed arithmetic; current floating
+table results follow the implemented f64 storage contract.

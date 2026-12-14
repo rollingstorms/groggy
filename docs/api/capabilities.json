@@ -1732,7 +1732,8 @@
           "src/storage/array/mod.rs",
           "src/storage/array/reductions.rs",
           "src/storage/array/bool_array.rs",
-          "src/subgraphs/hierarchical.rs"
+          "src/subgraphs/hierarchical.rs",
+          "src/storage/array/base.rs"
         ]
       },
       "python": {
@@ -1744,14 +1745,15 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Groggy semantics rather than NumPy API parity; null/empty/nonfinite/dtype domains differ by documented operation. Remaining promised routines and broad throughput certification stay open. Value counts share a borrowed non-null kernel; all-null/empty values yield zero, while absent meta properties produce no output. Native Boolean owned/borrowed operators return checked results and reject unequal lengths. Typed distinct counts use native unique equality (signed zeros/NaNs coalesce), materialize native unique values and retain existing GIL behavior; no constant-memory or broad throughput promise.",
+      "limits": "Groggy semantics rather than NumPy API parity; null/empty/nonfinite/dtype domains differ by documented operation. Remaining promised routines and broad throughput certification stay open. Value counts share a borrowed non-null kernel; all-null/empty values yield zero, while absent meta properties produce no output. Native Boolean owned/borrowed operators return checked results and reject unequal lengths. Typed distinct counts use native unique equality (signed zeros/NaNs coalesce), materialize native unique values and retain existing GIL behavior; no constant-memory or broad throughput promise. The older native metadata-adapter numeric describe still omits compact integers and loses integer cancellation; Python BaseArray.describe is a separate metadata summary. The finite inventory records this remaining 29.3 blocker.",
       "evidence": {
         "contracts": [
           "docs/api/array-numeric-foundation.md",
           "docs/api/numarray-arithmetic.md",
           "docs/api/numarray-reductions.md",
           "docs/api/array-reductions.md",
-          "docs/api/meta-reaggregation.md"
+          "docs/api/meta-reaggregation.md",
+          "notes/planning/array-operator-exit-inventory-2026-12-14.md"
         ],
         "native_tests": [
           "tests/numarray_reductions.rs",

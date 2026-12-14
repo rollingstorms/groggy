@@ -127,3 +127,14 @@ downloaded source archive byte-matches all 507 production files. Linux CPython
 3.12 runs the full maintained Python/docs suite; other wheel jobs run
 ownership/application checks, and source rebuilding runs smoke. This is separate
 from the count timing/allocation observations; it is not a performance budget.
+
+
+## Remaining-hour handoff
+
+The [finite 29.3 operator exit map](array-operator-exit-inventory-2026-12-14.md)
+records ten current families, source owners, domain distinctions and existing
+evidence. It reproduces the older native numeric describe's compact-integer /
+cancellation defect and identifies remaining property-summary/unique FFI loops.
+These are concrete remainders under existing rows; no new stable row was added.
+The additional probes are separate from the qualified suite counts. Runtime
+production files remain identical to the fully qualified 51e84d7f revision.

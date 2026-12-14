@@ -1,0 +1,21 @@
+{
+  "runtime": "51e84d7f9fa43263882a2ac83977dd56c6af96d4",
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "native_rlib_sha256": "f556b219456f6a887c89bbf84a14a8a7e9fc6094c70b6b8d83ea1aac53133169",
+  "legacy_describe": {
+    "probe_source": "use groggy::{storage::array::base::BaseArray, AttrValue};\nfn main() {\n    let array = BaseArray::from_attr_values(vec![\n        AttrValue::SmallInt(2), AttrValue::Int(i64::MAX), AttrValue::Int(1),\n        AttrValue::Int(-i64::MAX), AttrValue::Null,\n    ]);\n    println!(\"shared_sum={:?}\", array.sum());\n    let summary = array.describe();\n    println!(\"describe_count={:?}\", summary.get(\"count\"));\n    println!(\"describe_sum={:?}\", summary.get(\"sum\"));\n    println!(\"describe_mean={:?}\", summary.get(\"mean\"));\n    println!(\"logical_non_null_count={:?}\", array.count());\n}\n",
+    "observed": "shared_sum=Ok(Int(3))\ndescribe_count=Some(3.0)\ndescribe_sum=Some(0.0)\ndescribe_mean=Some(0.0)\nlogical_non_null_count=4\n",
+    "expected_summary": {
+      "numeric_count": 4,
+      "sum": 3,
+      "mean": 0.75
+    },
+    "status": "reproduced existing 29.3 defect; not repaired in this slice"
+  },
+  "native_i128": {
+    "probe_source": "use groggy::storage::array::NumArray;\nfn main() {\n    for values in [\n        vec![i128::MAX, 1, -i128::MAX],\n        vec![i128::MIN, i128::MIN + 1],\n        vec![i128::MAX - 2, i128::MAX - 1, i128::MAX],\n    ] {\n        let array = NumArray::new(values.clone());\n        println!(\"{:?}: sum={:?}, mean={:?}, variance={:?}, std={:?}, median={:?}\", values, array.sum(), array.mean(), array.variance(), array.std_dev(), array.median());\n    }\n}\n",
+    "observed": "[170141183460469231731687303715884105727, 1, -170141183460469231731687303715884105727]: sum=1.0, mean=Some(0.3333333333333333), variance=Some(2.894802230932905e76), std=Some(1.7014118346046923e38), median=Some(1.0)\n[-170141183460469231731687303715884105728, -170141183460469231731687303715884105727]: sum=-3.402823669209385e38, mean=Some(-1.7014118346046923e38), variance=Some(0.5), std=Some(0.7071067811865476), median=Some(-1.7014118346046923e38)\n[170141183460469231731687303715884105725, 170141183460469231731687303715884105726, 170141183460469231731687303715884105727]: sum=5.104235503814077e38, mean=Some(1.7014118346046923e38), variance=Some(1.0), std=Some(1.0), median=Some(1.7014118346046923e38)\n",
+    "status": "three diagnostic cancellation/high-offset cases agree; not general i128 certification"
+  },
+  "boundary": "Standalone Rust probes linked to the qualified current native library. These are additional diagnostics, not added to the 1891 native suite count, performance measurements, new numeric widths or production changes."
+}

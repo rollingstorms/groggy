@@ -2,10 +2,13 @@
 
 The native `storage::array::numeric_reductions` module implements sum, mean,
 minimum/maximum, sample variance, standard deviation and median over borrowed
-int32/int64/float32/float64/bool slices. Existing generic NumArray statistical
-methods delegate to those kernels through their established f64 conversion bounds;
-those generic trait bounds have not been redesigned. Typed native callers can use
-the slice kernels directly without converting integers to floats first.
+int32/int64/float32/float64/bool slices. Generic `NumArray<T: NumericType>`
+statistical methods use a shared typed scalar adapter, retaining integer hints
+until the f64 output instead of requiring floating-only operator bounds. Native
+NumericType also includes i128; that does not introduce a Python int128 dtype or
+an i128 property type. Python's current dtype surface remains int32/int64,
+float32/float64 and bool. Typed callers can use the supported slice kernels
+without converting integer observations to floats first.
 
 Python NumArray delegates by dtype to the typed Rust kernels. The bridge no longer
 copies each column into f64 vectors and implements its own statistics. Python now
