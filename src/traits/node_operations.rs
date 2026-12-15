@@ -4,7 +4,7 @@
 //! efficient node storage and algorithms. All node operations delegate to our
 //! optimized GraphPool/GraphSpace/HistoryForest infrastructure.
 
-use crate::errors::GraphResult;
+use crate::errors::{GraphError, GraphResult};
 use crate::query::traversal::TraversalEngine;
 use crate::traits::{GraphEntity, SubgraphOperations};
 use crate::types::{AttrName, AttrValue, NodeId};
@@ -226,25 +226,30 @@ pub trait NodeOperations: GraphEntity {
     /// * `hops` - Number of hops to expand the neighborhood
     ///
     /// # Returns
-    /// NeighborhoodSubgraph containing this node and its k-hop neighbors
+    /// Frozen NeighborhoodSubgraph containing this node and its k-hop neighbors.
+    /// Uses outgoing incidence for directed graphs and both orientations for
+    /// undirected graphs, preserving induced parallel edges and self-loops.
+    /// Missing/inactive centers reject even for zero hops.
     ///
     /// # Performance
     /// Uses existing efficient neighborhood expansion algorithm
     fn neighborhood(&self, hops: usize) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Use existing NeighborhoodSampler for efficient neighborhood expansion (same as EntityNode)
         let binding = self.graph_ref();
-        let mut neighborhood_sampler = crate::subgraphs::neighborhood::NeighborhoodSampler::new();
-        neighborhood_sampler.set_graph_ref(&binding);
-        let graph = binding.borrow_mut();
-        let result = neighborhood_sampler.unified_neighborhood(
-            &graph.pool(),
-            graph.space(),
-            &[self.node_id()],
-            hops,
-        )?;
-
-        // unified_neighborhood already returns a NeighborhoodSubgraph
-        Ok(Box::new(result))
+        let graph = binding.borrow();
+        if !graph.contains_node(self.node_id()) {
+            return Err(GraphError::node_not_found(
+                self.node_id(),
+                "expand node neighborhood",
+            ));
+        }
+        let mut sampler = crate::subgraphs::neighborhood::NeighborhoodSampler::new();
+        sampler.set_graph_ref(&binding);
+        let result =
+            sampler.unified_neighborhood(&graph.pool(), graph.space(), &[self.node_id()], hops)?;
+        drop(graph);
+        // The owner is single-threaded; no callback or mutation can intervene
+        // between traversal and capture. Preserve the specialized wrapper/ID.
+        Ok(Box::new(result.freeze()?))
     }
 
     /// Find shortest paths from this node to multiple targets
@@ -253,39 +258,75 @@ pub trait NodeOperations: GraphEntity {
     /// * `targets` - Slice of target node IDs
     ///
     /// # Returns
-    /// Vector of path subgraphs, one for each reachable target
+    /// Frozen path subgraphs in target order, including repeated reachable targets.
+    /// Current inactive/unknown source or targets reject, even for empty requests.
+    /// One captured source is shared by every result; no graph change is published.
+    ///
+    /// ```
+    /// use groggy::{Graph, AttrValue, entities::Node, traits::NodeOperations};
+    /// # fn main() -> groggy::GraphResult<()> {
+    /// let mut graph = Graph::new();
+    /// let a = graph.add_node()?;
+    /// let b = graph.add_node()?;
+    /// graph.add_edge(a, b)?;
+    /// graph.set_node_attr(b, "score".into(), AttrValue::Int(1))?;
+    /// let owner = graph.into_shared();
+    /// let node = Node::new(a, owner.clone())?;
+    /// let paths = node.shortest_paths(&[b])?;
+    /// owner.borrow_mut().set_node_attr(b, "score".into(), AttrValue::Int(2))?;
+    /// assert_eq!(paths[0].get_node_attribute(b, &"score".into())?, Some(AttrValue::Int(1)));
+    /// # Ok(())
+    /// # }
+    /// ```
     ///
     /// # Performance
     /// Uses existing efficient shortest path algorithm with multiple targets
     fn shortest_paths(&self, targets: &[NodeId]) -> GraphResult<Vec<Box<dyn SubgraphOperations>>> {
         let binding = self.graph_ref();
-        let graph = binding.borrow_mut();
-        let mut paths = Vec::new();
-
+        let graph = binding.borrow();
+        let source = self.node_id();
+        if !graph.contains_node(source) {
+            return Err(GraphError::node_not_found(source, "traverse from start"));
+        }
+        // Validate the entire explicit domain, including unreachable targets.
         for &target in targets {
-            let options = crate::query::traversal::PathFindingOptions::default();
-            // Use TraversalEngine directly
-            let mut traversal_engine = TraversalEngine::new();
-            if let Some(path_result) = traversal_engine.shortest_path(
-                &graph.pool(),
-                graph.space(),
-                self.node_id(),
-                target,
-                options,
-            )? {
-                // TODO: Implement PathSubgraph when needed
-                // For now, create basic Subgraph for path
-                let path_subgraph = crate::subgraphs::subgraph::Subgraph::new(
-                    self.graph_ref(),
-                    path_result.nodes.into_iter().collect(),
-                    path_result.edges.into_iter().collect(),
-                    format!("path_{}_{}", self.node_id(), target),
-                );
-                paths.push(Box::new(path_subgraph) as Box<dyn SubgraphOperations>);
+            if !graph.contains_node(target) {
+                return Err(GraphError::node_not_found(target, "traverse to end"));
             }
         }
-
-        Ok(paths)
+        if targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Keep one immutable capture alive through all result wrapping. The
+        // default-view weak cache shares it; it creates no permanent history pin.
+        let _capture = graph.view()?;
+        let mut engine = TraversalEngine::new();
+        let mut selected = Vec::new();
+        for &target in targets {
+            if let Some(path) = engine.shortest_path(
+                &graph.pool(),
+                graph.space(),
+                source,
+                target,
+                crate::query::traversal::PathFindingOptions::default(),
+            )? {
+                selected.push((target, path));
+            }
+        }
+        drop(graph);
+        selected
+            .into_iter()
+            .map(|(target, path)| {
+                let result = crate::subgraphs::Subgraph::new(
+                    binding.clone(),
+                    path.nodes.into_iter().collect(),
+                    path.edges.into_iter().collect(),
+                    format!("path_{source}_{target}"),
+                )
+                .freeze()?;
+                Ok(Box::new(result) as Box<dyn SubgraphOperations>)
+            })
+            .collect()
     }
 
     /// Get all edges connected to this node

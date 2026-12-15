@@ -9,6 +9,9 @@ use serde_json::json;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::var_os("GROGGY_ENTITY_READ_CONTROLS").is_some() {
+        return entity_read_controls();
+    }
     if std::env::var_os("GROGGY_RAW_CSR_CONTROLS").is_some() {
         return raw_csr_controls();
     }
@@ -221,6 +224,92 @@ fn raw_csr_controls() -> Result<(), Box<dyn std::error::Error>> {
             "boundary":"Setup, capture, independent chain assertions and output drops outside timing. No allocation/RSS or production-scale guarantee.",
             "cases":cases
         }))?
+    );
+    Ok(())
+}
+
+// Both modes perform the same correct immutable helper work. Holding a source
+// view explicitly excludes its initial capture from warm-call time.
+fn entity_read_controls() -> Result<(), Box<dyn std::error::Error>> {
+    use groggy::{
+        entities::Node,
+        traits::{NodeOperations, SubgraphOperations},
+    };
+    let mut cases = Vec::new();
+    for count in [128usize, 2_048] {
+        for attributes in [false, true] {
+            let mut graph = Graph::new_directed_manual();
+            let nodes = graph.add_nodes(count)?;
+            for pair in nodes.windows(2) {
+                graph.add_edge(pair[0], pair[1])?;
+            }
+            if attributes {
+                graph.set_node_attrs(std::collections::HashMap::from([(
+                    "score".into(),
+                    nodes
+                        .iter()
+                        .map(|&id| (id, AttrValue::Float64(id as f64 + 0.25)))
+                        .collect(),
+                )]))?;
+            }
+            let owner = graph.into_shared();
+            let node = Node::new(nodes[0], owner.clone())?;
+            for method in ["neighborhood", "paths"] {
+                let invoke = || -> groggy::GraphResult<Vec<Box<dyn SubgraphOperations>>> {
+                    if method == "neighborhood" {
+                        Ok(vec![node.neighborhood(1)?])
+                    } else {
+                        node.shortest_paths(&[nodes[count / 2], nodes[count - 1], nodes[count - 1]])
+                    }
+                };
+                let verify = |results: &[Box<dyn SubgraphOperations>]| -> groggy::GraphResult<()> {
+                    assert_eq!(results.len(), if method == "neighborhood" { 1 } else { 3 });
+                    for (i, result) in results.iter().enumerate() {
+                        assert!(result.frozen_view().is_some());
+                        let expected = if method == "neighborhood" {
+                            2
+                        } else if i == 0 {
+                            count / 2 + 1
+                        } else {
+                            count
+                        };
+                        assert_eq!(result.node_count(), expected);
+                        assert_eq!(result.edge_count(), expected - 1);
+                        if attributes {
+                            assert_eq!(
+                                result.get_node_attribute(nodes[0], &"score".into())?,
+                                Some(AttrValue::Float64(nodes[0] as f64 + 0.25))
+                            );
+                        }
+                    }
+                    Ok(())
+                };
+                verify(&invoke()?)?;
+                let mut samples = Vec::new();
+                for repeat in 0..7 {
+                    for step in 0..2 {
+                        let retained = (repeat + step) % 2 == 1;
+                        let held = if retained {
+                            Some(owner.borrow().view()?)
+                        } else {
+                            None
+                        };
+                        let start = Instant::now();
+                        let results = invoke()?;
+                        let seconds = start.elapsed().as_secs_f64();
+                        verify(&results)?;
+                        samples.push(json!({"retained_default_view":retained,"seconds":seconds}));
+                        drop(results);
+                        drop(held);
+                    }
+                }
+                cases.push(json!({"nodes":count,"attributes":attributes,"method":method,"samples":samples}));
+            }
+        }
+    }
+    println!(
+        "{}",
+        json!({"scope":"Same correct native immutable NodeOperations helpers, cold capture versus explicitly retained shared default source. Two chain sizes, optional scalar properties, seven samples/mode in alternating order. Fixtures/warmup/validation/output destruction excluded; retained mode also excludes the initial capture. Cold source values/topology must be captured for immutable output. No broken connected-result baseline, allocation/RSS measurement or universal performance claim.","cases":cases})
     );
     Ok(())
 }

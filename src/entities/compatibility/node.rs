@@ -7,8 +7,6 @@
 use crate::api::graph::Graph;
 use crate::errors::GraphResult;
 use crate::ownership::OwnerCell;
-use crate::query::traversal::TraversalEngine;
-use crate::subgraphs::neighborhood::NeighborhoodSampler;
 use crate::traits::{GraphEntity, NodeOperations, SubgraphOperations};
 use crate::types::{AttrName, AttrValue, EdgeId, EntityId, NodeId};
 use std::collections::HashMap;
@@ -197,52 +195,7 @@ impl NodeOperations for EntityNode {
         }
     }
 
-    fn neighborhood(&self, hops: usize) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Use existing NeighborhoodSampler for efficient neighborhood expansion
-        let binding = self.graph_ref();
-        let mut neighborhood_sampler = NeighborhoodSampler::new();
-        neighborhood_sampler.set_graph_ref(&binding);
-        let graph = binding.borrow_mut();
-        let result = neighborhood_sampler.unified_neighborhood(
-            &graph.pool(),
-            graph.space(),
-            &[self.inner.id()],
-            hops,
-        )?;
-
-        // unified_neighborhood already returns a NeighborhoodSubgraph
-        let neighborhood_subgraph = result;
-
-        Ok(Box::new(neighborhood_subgraph))
-    }
-
-    fn shortest_paths(&self, targets: &[NodeId]) -> GraphResult<Vec<Box<dyn SubgraphOperations>>> {
-        let graph = self.inner.graph_handle().borrow_mut();
-        let mut paths = Vec::new();
-        let options = crate::query::traversal::PathFindingOptions::default();
-
-        for &target in targets {
-            // Use TraversalEngine directly
-            let mut traversal_engine = TraversalEngine::new();
-            if let Some(path_result) = traversal_engine.shortest_path(
-                &graph.pool(),
-                graph.space(),
-                self.inner.id(),
-                target,
-                options.clone(),
-            )? {
-                let path_subgraph = crate::subgraphs::subgraph::Subgraph::new(
-                    self.graph_ref(),
-                    path_result.nodes.into_iter().collect(),
-                    path_result.edges.into_iter().collect(),
-                    format!("path_{}_{}", self.inner.id(), target),
-                );
-                paths.push(Box::new(path_subgraph) as Box<dyn SubgraphOperations>);
-            }
-        }
-
-        Ok(paths)
-    }
+    // Traversal adapters share NodeOperations' checked immutable read boundary.
 
     fn incident_edges(&self) -> GraphResult<Vec<EdgeId>> {
         let graph = self.inner.graph_handle().borrow();

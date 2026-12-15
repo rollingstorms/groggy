@@ -294,3 +294,13 @@ included. This measures wall time, without RSS or allocation instrumentation.
 Add `--workflow-only` to measure apply followed by Python list conversion, including
 intermediate matrix destruction. This checks consumer costs when physical result
 layout changes; these workflow times are not exclusive phases to subtract.
+
+## Native entity traversal captures
+
+`GROGGY_ENTITY_READ_CONTROLS=1 cargo bench --bench legacy_path_helpers` measures
+NodeOperations neighborhood and batched-path reads with cold versus explicitly
+retained default captures. Both return the same immutable selections; the warm
+mode excludes its initial capture. Two chain sizes and optional properties retain
+first-use cost and sharing behavior. Fixture/warmup/check/drop costs are excluded;
+this is wall time without allocation/RSS measurement, not a broken-live-result
+baseline or a universal performance guarantee.
