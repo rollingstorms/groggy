@@ -14,7 +14,7 @@ Ten focused native and nineteen focused Python cases pass; fresh unpacked wheel:
 **5,385 Python / 344 maintained examples**. **1,912 native / 53 ignored** (ten doctests), strict Clippy/fmt, separate serial
 recovery and **508 production / 63 packaged-file** matches pass. Six matched native
 stack controls / 84 observations retain time/allocation trade-offs in the closeout. [Final platform run 49409954434](https://github.com/rollingstorms/groggy/actions/runs/49409954434)
-is separate and pending, not assumed passed. Earlier 49404488833 was superseded
+passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches508 production files at9717f404. This qualifies collection source, not subsequent changes. Earlier49404488833 was superseded
 when the owner approved the correlation contract. Matched native stack controls
 compare correct repeated concatenation, not the old invalid placeholder.
 

@@ -87,7 +87,7 @@ and [wheel receipt](../benchmarks/matrix-collections-wheel-qualification-2026-12
 retain source/configuration and gate-log hashes.
 
 The [final platform run](https://github.com/rollingstorms/groggy/actions/runs/49409954434)
-is separate and pending until validated. Earlier run 49404488833/local gates were
+passed **21 required jobs / 19 wheel combinations**, native gates and source rebuild; publication was skipped. The [CI receipt](../benchmarks/matrix-collections-ci-qualification-2026-12-14.json) includes an independently downloaded source archive whose 508 production files match exact candidate 9717f404. Only Linux CPython 3.12 runs the full Python/docs suite; other wheels run smoke checks. CI resolves ignored locks independently. This certifies collection source, not subsequent changes. Earlier run 49404488833/local gates were
 superseded when the owner approved the correlation return contract; they are not
 credited as final-source qualification. The earlier pool-only source has a
 separate successful 21-job/19-wheel receipt, which does not qualify these changes.
