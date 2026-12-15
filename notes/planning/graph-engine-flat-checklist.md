@@ -14,6 +14,11 @@ one weak-cached immutable source serves each path batch. Four reproduced regress
 are repaired, plus handle compatibility and the executable Rust example.
 [Contract, source-qualified gates, costs and remaining scope](entity-traversal-reads-2026-12-15.md).
 
+Exact 61b2edd5 passes **1,929 native /5,456 packaged Python /346 examples**,
+strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
+Downloaded sdist matches509 production files; packaged Python matches63 files.
+The closeout retains receipts and full cold-versus-retained-source measurements.
+
 Master remains **228 checked /40 open /268 stable rows;29 release-scope /11 deferred**.
 This completes the finite node-helper component. Low-level samplers, alternate
 entity conversions and broader reader/liveness/direction certification remain in

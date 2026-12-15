@@ -71,6 +71,7 @@
     "/tmp/groggy-entity-read-focused.log": "b1fe6581fd9a0347a68646146a85b8d159b52428f847dc1bfd2e91afd1145e30",
     "/tmp/groggy-entity-read-focused-doc.log": "b23fd5d733594a1a0ac0654adc42bbe032ec3e1beefd20ee13655b28bafcf5de"
   },
-  "platform_boundary": "Run 49542067453 targets exact candidate61b2edd5; pending until independently validated. CI resolves ignored locks independently. Publication is separate.",
-  "scope": "Existing02.2 canonical/compatibility node traversal adapters validate current source/targets, take shared reads and return frozen selected results. Existing neighborhood metadata/IDs and path kernel/order/duplicates/content IDs remain. Broader liveness/adjacency/other native adapters remain open. All stable268 rows unchanged:228 checked/40 open,29 release-scope/11 deferred."
+  "platform_boundary": "Run49542067453 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches509 production files at exact61b2edd5. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current native entity traversal source, not subsequent runtime changes.",
+  "scope": "Existing02.2 canonical/compatibility node traversal adapters validate current source/targets, take shared reads and return frozen selected results. Existing neighborhood metadata/IDs and path kernel/order/duplicates/content IDs remain. Broader liveness/adjacency/other native adapters remain open. All stable268 rows unchanged:228 checked/40 open,29 release-scope/11 deferred.",
+  "platform_receipt": "notes/benchmarks/entity-traversal-reads-ci-qualification-2026-12-15.json"
 }

@@ -50,11 +50,13 @@ is unchanged; the executable example is a Rust doctest. Three preexisting FFI
 warnings remain.
 
 [Platform run 49542067453](https://github.com/rollingstorms/groggy/actions/runs/49542067453)
-targets this exact runtime and remains in progress: twenty of twenty-one required
-jobs have passed; the remaining macOS Intel Python 3.9 wheel is still building.
-No full-platform completion claim is made yet. Publication is separate and is
-skipped for manual qualification. Earlier runtime evidence is not credited to
-this new source.
+passed **21 required jobs / 19 wheel combinations**, native gates and source
+rebuilding; publication was skipped. The [verified CI receipt](../benchmarks/entity-traversal-reads-ci-qualification-2026-12-15.json)
+includes a downloaded sdist matching **all 509 production files** at 61b2edd5.
+Only Linux CPython 3.12 runs the full Python/docs suite; other wheels run smoke
+checks. CI resolves ignored Cargo locks independently. This qualifies the pinned
+runtime, rather than subsequent source changes. Local capability validation also
+covers the final documentation inventory.
 
 ## Immutable capture costs
 

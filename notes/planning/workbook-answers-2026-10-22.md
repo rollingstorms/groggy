@@ -1433,3 +1433,7 @@ preserved. Compatibility bodies delegate to the shared NodeOperations defaults.
 [Qualification, first-capture costs and remaining scope](entity-traversal-reads-2026-12-15.md).
 This is implementation evidence, not a new owner answer or a new Python surface.
 Master unchanged:228 checked/40 open,29 release-scope/11 deferred.
+Final-source qualification:1,929 native /5,456 packaged Python /346 examples,
+strict Clippy/fmt, serial recovery,21 platform jobs /19 wheels and509 downloaded
+production-source matches. Publication skipped. Full cold/retained costs and
+eight standalone sampler diagnostic counterexamples are saved in the closeout.
