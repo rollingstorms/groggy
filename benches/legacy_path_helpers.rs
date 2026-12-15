@@ -9,6 +9,9 @@ use serde_json::json;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::var_os("GROGGY_PRIMED_NEIGHBORHOOD_CONTROLS").is_some() {
+        return primed_neighborhood_controls();
+    }
     if std::env::var_os("GROGGY_SAMPLER_READ_CONTROLS").is_some() {
         return sampler_read_controls();
     }
@@ -430,6 +433,67 @@ fn sampler_read_controls() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "{}",
         json!({"scope":"Correct frozen Graph neighborhood helpers: standalone/shared owner; cold versus caller-retained default source.32 cases/448 observations,seven per mode alternating. Fixture,warmup,source/result checks and final destruction excluded; retained source acquisition excluded. No broken-output baseline,allocation/RSS/peak or production budget claim.","cases":cases})
+    );
+    Ok(())
+}
+
+fn primed_neighborhood_controls() -> Result<(), Box<dyn std::error::Error>> {
+    use groggy::{entities::Node, traits::NodeOperations};
+    let mut cases = Vec::new();
+    for count in [128usize, 2_048] {
+        for attributes in [false, true] {
+            let mut graph = Graph::new_directed_manual();
+            let nodes = graph.add_nodes(count)?;
+            graph.add_edges(&nodes.windows(2).map(|p| (p[0], p[1])).collect::<Vec<_>>())?;
+            if attributes {
+                graph.set_node_attrs(std::collections::HashMap::from([(
+                    "score".into(),
+                    nodes
+                        .iter()
+                        .map(|&id| (id, AttrValue::Float64(id as f64 + 0.25)))
+                        .collect(),
+                )]))?;
+            }
+            let owner = graph.into_shared();
+            let node = Node::new(nodes[0], owner.clone())?;
+            let mut samples = Vec::new();
+            for repeat in 0..7 {
+                for step in 0..2 {
+                    let primed = (repeat + step) % 2 == 1;
+                    let held = owner.borrow().view()?;
+                    if primed {
+                        let prepared = held.within_hops(
+                            &[nodes[0]],
+                            1,
+                            groggy::query::TraversalDirection::Outgoing,
+                        )?;
+                        assert_eq!(prepared.node_count(), 2);
+                        assert_eq!(prepared.edge_count(), 1);
+                        drop(prepared);
+                    }
+                    let start = Instant::now();
+                    let result = node.neighborhood(1)?;
+                    let seconds = start.elapsed().as_secs_f64();
+                    assert_eq!(result.node_count(), 2);
+                    assert_eq!(result.edge_count(), 1);
+                    assert!(result.frozen_view().is_some());
+                    if attributes {
+                        assert_eq!(
+                            result.get_node_attribute(nodes[0], &"score".into())?,
+                            Some(AttrValue::Float64(nodes[0] as f64 + 0.25))
+                        );
+                    }
+                    samples.push(json!({"primed_source_query":primed,"seconds":seconds}));
+                    drop(result);
+                    drop(held);
+                }
+            }
+            cases.push(json!({"nodes":count,"attributes":attributes,"samples":samples}));
+        }
+    }
+    println!(
+        "{}",
+        json!({"scope":"Same current correct Node neighborhood; both modes hold a default capture outside timing. Primed mode also performs and drops one checked neighborhood query before timing while retaining the source.4 cases/56 observations,seven per mode alternating. Includes first index work in unprimed; does not isolate index allocation from CPU-cache effects. Setup,priming,full checks and final destruction excluded; no allocation/RSS/old-runtime speedup or budget claim.","cases":cases})
     );
     Ok(())
 }
