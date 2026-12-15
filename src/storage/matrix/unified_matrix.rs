@@ -308,6 +308,16 @@ impl<T: NumericType> UnifiedMatrix<T> {
 
     /// Create a matrix from existing data
     pub fn from_data(data: Vec<T>, rows: usize, cols: usize) -> MatrixResult<Self> {
+        Self::from_data_with_layout(data, rows, cols, MatrixLayout::RowMajor)
+    }
+
+    /// Create aligned owned storage from values in the specified physical layout.
+    pub fn from_data_with_layout(
+        data: Vec<T>,
+        rows: usize,
+        cols: usize,
+        layout: MatrixLayout,
+    ) -> MatrixResult<Self> {
         let size = rows.checked_mul(cols).ok_or(MemoryError::InvalidSize)?;
         if data.len() != size {
             return Err(MatrixError::DimensionMismatch {
@@ -317,10 +327,17 @@ impl<T: NumericType> UnifiedMatrix<T> {
         }
 
         let shape = Shape::new(rows, cols);
-        let layout = MatrixLayout::RowMajor;
-        let buffer = SharedBuffer::from_data(data, (rows, cols), layout)?;
-        let strides = Strides::row_major((rows, cols));
+        let strides = match layout {
+            MatrixLayout::RowMajor => Strides::row_major((rows, cols)),
+            MatrixLayout::ColumnMajor => Strides::column_major((rows, cols)),
+            MatrixLayout::Blocked => {
+                return Err(MatrixError::UnsupportedOperation(
+                    "Blocked data layout is not implemented".into(),
+                ))
+            }
+        };
 
+        let buffer = SharedBuffer::from_data(data, (rows, cols), layout)?;
         Ok(Self {
             storage: MatrixStorage::Dense(buffer),
             shape,

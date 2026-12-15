@@ -28,3 +28,13 @@ methods are outside this GIL release slice.
 labels and invalid layouts. `tests/test_matrix_gil.py` checks another Python
 thread's progress during dense product/QR/Cholesky and sparse Cholesky, validates
 results, and checks that tracked Cholesky chains retain their gradients.
+
+
+Callback preparation/result assembly uses a specialized owned numerical-data
+path. `callback_snapshot()` checks the tracked-input policy before capture;
+`into_callback_data()` prepares column-first values on the worker without a
+matrix owner. apply_data/filter_data return owned column-major numerical results,
+with moved labels and no intermediate owner or output snapshot. The caller
+constructs aligned matrix storage once. Arbitrary Python callbacks still execute
+with the GIL; tracked inputs reject before invocation. Existing general numerical
+calls retain their established snapshot/owner path.

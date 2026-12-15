@@ -161,10 +161,28 @@ impl<T: NumericType> GraphMatrix<T> {
         let (_rows, cols) = (shape.rows, shape.cols);
         let column_names = Self::default_column_names(cols)?;
 
+        Self::from_storage_metadata(storage, column_names, None)
+    }
+
+    // Shared initialization for checked owned numerical transfers. Metadata moves
+    // into the owner once; no default labels are allocated only to replace them.
+    fn from_storage_metadata(
+        storage: UnifiedMatrix<T>,
+        column_names: Vec<String>,
+        row_labels: Option<Vec<String>>,
+    ) -> GraphResult<Self> {
+        let shape = storage.shape();
+        if column_names.len() != shape.cols
+            || row_labels.as_ref().is_some_and(|v| v.len() != shape.rows)
+        {
+            return Err(GraphError::InvalidInput(
+                "Matrix labels do not match shape".into(),
+            ));
+        }
         Ok(Self {
             storage,
             column_names,
-            row_labels: None,
+            row_labels,
             requires_grad: false,
             computation_graph: None,
             current_node_id: None,

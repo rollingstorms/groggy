@@ -264,7 +264,10 @@ over the former invalid placeholder.
 payload construction with a correct per-cell control and the native owned-transfer
 round trips used by the Python bridge. The control preserves shape and labels;
 the former broken callback output is not a valid baseline. Eight dense/CSR cases
-include both empty axes and 32×32/512×32 grids, with seven observations per path.
+include both empty axes and 32×32/512×32 grids, with seven observations per path. The direct_wire path adds the current callback
+wire, alongside bulk_payload, correct_per_cell and reconstructed owned_wire controls.
+The reconstructed control shares current native kernels; it is not a byte-identical
+previous release baseline.
 Every output's full values, shape, storage and positional labels are checked.
 
 This isolates native affine callback preparation/construction and requested

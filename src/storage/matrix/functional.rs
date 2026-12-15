@@ -15,81 +15,80 @@ impl GraphMatrix<f64> {
     /// Prepare immutable values and metadata before invoking external callbacks.
     /// Arbitrary callbacks have no derivative contract, so tracked input rejects.
     pub fn callback_data(&self) -> GraphResult<MatrixCallbackData> {
+        self.callback_snapshot()?.into_callback_data()
+    }
+
+    /// Capture checked owned input for callback preparation on a worker thread.
+    pub fn callback_snapshot(&self) -> GraphResult<NumericalMatrixData<f64>> {
         if self.requires_grad_enabled() {
             return Err(GraphError::InvalidInput(
                 "Matrix callbacks do not support tracked matrices; detach explicitly".into(),
             ));
         }
-        let (rows, cols) = self.shape();
-        if self.column_names.len() != cols
-            || self
-                .row_labels
-                .as_ref()
-                .is_some_and(|labels| labels.len() != rows)
-        {
-            return Err(GraphError::InvalidInput(
-                "Callback matrix labels do not match shape".into(),
-            ));
-        }
-        let logical = self.logical_values()?;
-        let mut values = Vec::new();
-        values
-            .try_reserve_exact(logical.len())
-            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
-        for col in 0..cols {
-            for row in 0..rows {
-                values.push(logical[row * cols + col]);
-            }
-        }
-        Ok(MatrixCallbackData {
-            rows,
-            cols,
-            columns: self.column_names.clone(),
-            labels: self.row_labels.clone(),
-            values,
-        })
+        self.numerical_data()
     }
 }
 impl MatrixCallbackData {
+    pub(super) fn from_parts(
+        rows: usize,
+        cols: usize,
+        columns: Vec<String>,
+        labels: Option<Vec<String>>,
+        values: Vec<f64>,
+    ) -> Self {
+        Self {
+            rows,
+            cols,
+            columns,
+            labels,
+            values,
+        }
+    }
     /// Borrow values in column-first order, including every implicit sparse zero.
     pub fn values(&self) -> &[f64] {
         &self.values
     }
     /// Build an owned dense matrix from one callback value per input observation.
     pub fn apply(self, values: Vec<f64>) -> GraphResult<GraphMatrix> {
+        self.apply_data(values)?.into_matrix()
+    }
+    /// Move column-first callback outputs into owned numerical transfer data.
+    pub fn apply_data(self, values: Vec<f64>) -> GraphResult<NumericalMatrixData<f64>> {
         if values.len() != self.values.len() {
             return Err(GraphError::InvalidInput(
                 "Callback output must match every input cell".into(),
             ));
         }
-        let mut logical = Vec::new();
-        logical
-            .try_reserve_exact(values.len())
-            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
-        logical.resize(values.len(), 0.0);
-        for col in 0..self.cols {
-            for row in 0..self.rows {
-                logical[row * self.cols + col] = values[col * self.rows + row];
-            }
-        }
-        let mut result = GraphMatrix::from_row_major_data(logical, self.rows, self.cols, None)?;
-        result.column_names = self.columns;
-        result.row_labels = self.labels;
-        Ok(result)
+        Ok(NumericalMatrixData::callback_result(
+            self.rows,
+            self.cols,
+            self.columns,
+            self.labels,
+            values,
+        ))
     }
     /// Keep selected cells and replace other cells with zero, without changing shape.
     pub fn filter(self, keep: &[bool]) -> GraphResult<GraphMatrix> {
+        self.filter_data(keep)?.into_matrix()
+    }
+    /// Mask captured values in place and move the result through the owned wire.
+    pub fn filter_data(mut self, keep: &[bool]) -> GraphResult<NumericalMatrixData<f64>> {
         if keep.len() != self.values.len() {
             return Err(GraphError::InvalidInput(
                 "Callback mask must match every input cell".into(),
             ));
         }
-        let values = self
-            .values
-            .iter()
-            .zip(keep)
-            .map(|(&value, &keep)| if keep { value } else { 0.0 })
-            .collect();
-        self.apply(values)
+        for (value, &keep) in self.values.iter_mut().zip(keep) {
+            if !keep {
+                *value = 0.0;
+            }
+        }
+        Ok(NumericalMatrixData::callback_result(
+            self.rows,
+            self.cols,
+            self.columns,
+            self.labels,
+            self.values,
+        ))
     }
 }

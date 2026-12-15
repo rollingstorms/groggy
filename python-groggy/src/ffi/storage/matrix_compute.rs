@@ -172,3 +172,5 @@ pub(crate) fn run_owned<R: Output>(
         .map_err(groggy::GraphError::InvalidInput)?;
     R::unpack(wire)
 }
+
+scalar_output!(NumericalMatrixData<f64>);

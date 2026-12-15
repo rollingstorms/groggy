@@ -109,3 +109,30 @@ def test_empty_square_is_symmetric_and_rectangular_matrix_is_not():
     assert GraphMatrix.zeros(0, 0).is_symmetric
     assert GraphMatrix.zeros(0, 0).to_csr().is_symmetric
     assert not GraphMatrix.zeros(0, 2).is_symmetric
+
+
+@pytest.mark.parametrize("sparse", [False, True])
+def test_callback_outputs_compose_with_logical_matrix_readers_after_owner_destruction(
+    sparse,
+):
+    import gc
+
+    a = np.array([[0.0, 2.0, 3.0], [4.0, 0.0, 6.0]])
+    source = matrix(a)
+    if sparse:
+        source = source.to_csr()
+    out = source.apply(lambda value: value + 1)
+    masked = source.filter(lambda value: value != 0)
+    del source
+    gc.collect()
+    expected = a + 1
+    assert out.to_list() == expected.tolist()
+    assert masked.to_list() == a.tolist()
+    assert list(out.flatten()) == expected.ravel().tolist()
+    assert values(out.transpose()).tolist() == expected.T.tolist()
+    assert values(out.multiply(GraphMatrix.identity(3))).tolist() == expected.tolist()
+    assert list(out.sum_axis(0)) == expected.sum(axis=1).tolist()
+    assert list(out.sum_axis(1)) == expected.sum(axis=0).tolist()
+    tracked = out.requires_grad_(True)
+    tracked.elementwise_multiply(tracked).backward()
+    assert np.allclose(values(tracked.grad), 2 * expected)

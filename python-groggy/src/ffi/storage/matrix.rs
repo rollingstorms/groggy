@@ -2029,14 +2029,21 @@ impl PyGraphMatrix {
     /// Apply a Python function to each element of the matrix
     /// Returns: New matrix with function applied element-wise
     fn apply(&self, py: Python, func: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let data = computation::run(py, [&self.inner], |[matrix]| matrix.callback_data())
+        let snapshot = self
+            .inner
+            .callback_snapshot()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let data = computation::run_owned(py, move || snapshot.into_callback_data())
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         let values = data
             .values()
             .iter()
             .map(|&value| func.call1(py, (value,))?.extract::<f64>(py))
             .collect::<PyResult<Vec<_>>>()?;
-        let inner = computation::run_owned(py, move || data.apply(values))
+        let output = computation::run_owned(py, move || data.apply_data(values))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let inner = output
+            .into_matrix()
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         Py::new(py, Self { inner })
     }
@@ -2050,14 +2057,21 @@ impl PyGraphMatrix {
     /// Filter matrix elements based on a condition function
     /// Returns: Matrix with only elements where condition(element) is True, others set to 0
     fn filter(&self, py: Python, condition: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let data = computation::run(py, [&self.inner], |[matrix]| matrix.callback_data())
+        let snapshot = self
+            .inner
+            .callback_snapshot()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let data = computation::run_owned(py, move || snapshot.into_callback_data())
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         let keep = data
             .values()
             .iter()
             .map(|&value| condition.call1(py, (value,))?.extract::<bool>(py))
             .collect::<PyResult<Vec<_>>>()?;
-        let inner = computation::run_owned(py, move || data.filter(&keep))
+        let output = computation::run_owned(py, move || data.filter_data(&keep))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let inner = output
+            .into_matrix()
             .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         Py::new(py, Self { inner })
     }

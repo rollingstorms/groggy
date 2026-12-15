@@ -76,3 +76,92 @@ fn callback_domains_reject_bad_lengths_tracking_labels_and_storage() {
     raw.strides.col_stride = usize::MAX;
     assert!(GraphMatrix::from_storage(raw).callback_data().is_err());
 }
+
+#[test]
+fn callback_wire_moves_values_and_metadata_across_threads_without_an_owner() {
+    for sparse in [false, true] {
+        let mut source = labelled();
+        source
+            .set(0, 0, f64::from_bits(0x7ff8_0000_0000_1234))
+            .unwrap();
+        source.set(1, 1, f64::INFINITY).unwrap();
+        if sparse {
+            source = source.to_csr().unwrap();
+        }
+        let expected: Vec<_> = source
+            .to_vec()
+            .unwrap()
+            .iter()
+            .map(|v| v.to_bits())
+            .collect();
+        let snapshot = source.callback_snapshot().unwrap();
+        source.set(1, 2, 99.).unwrap();
+        drop(source);
+        let result = std::thread::spawn(move || {
+            let data = snapshot.into_callback_data().unwrap();
+            let values = data.values().to_vec();
+            let address = values.as_ptr() as usize;
+            let output = data.apply_data(values).unwrap();
+            let data = output.into_callback_data().unwrap();
+            assert_eq!(data.values().as_ptr() as usize, address);
+            data.filter_data(&[true; 6]).unwrap()
+        })
+        .join()
+        .unwrap()
+        .into_matrix()
+        .unwrap();
+        assert_eq!(
+            result
+                .to_vec()
+                .unwrap()
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(result.column_names(), ["z", "a", "a"]);
+        assert_eq!(result.row_labels().unwrap(), ["first", "last"]);
+        assert!(!result.requires_grad_enabled());
+        assert!(!result.is_sparse());
+    }
+}
+
+#[test]
+fn owned_callback_wire_keeps_empty_axes_and_rejects_wrong_result_lengths() {
+    for (r, c) in [(0, 0), (0, 3), (3, 0)] {
+        for sparse in [false, true] {
+            let a = GraphMatrix::<f64>::zeros(r, c);
+            let a = if sparse { a.to_csr().unwrap() } else { a };
+            let data = a.callback_snapshot().unwrap().into_callback_data().unwrap();
+            assert_eq!(
+                data.apply_data(vec![])
+                    .unwrap()
+                    .into_matrix()
+                    .unwrap()
+                    .shape(),
+                (r, c)
+            );
+            assert!(a.callback_data().unwrap().apply_data(vec![1.]).is_err());
+            assert!(a.callback_data().unwrap().filter_data(&[true]).is_err());
+        }
+    }
+}
+
+#[test]
+fn physical_data_constructor_checks_layout_shape_and_logical_coordinates() {
+    for (layout, values) in [
+        (MatrixLayout::RowMajor, vec![1., 2., 3., 4., 5., 6.]),
+        (MatrixLayout::ColumnMajor, vec![1., 4., 2., 5., 3., 6.]),
+    ] {
+        let a = UnifiedMatrix::from_data_with_layout(values, 2, 3, layout).unwrap();
+        assert_eq!(a.to_vec().unwrap(), [1., 2., 3., 4., 5., 6.]);
+        assert_eq!(a.layout(), layout);
+        assert!(
+            UnifiedMatrix::<f64>::from_data_with_layout(vec![], usize::MAX, 2, layout).is_err()
+        );
+        assert!(UnifiedMatrix::from_data_with_layout(vec![1.], 2, 3, layout).is_err());
+    }
+    assert!(
+        UnifiedMatrix::<f64>::from_data_with_layout(vec![], 0, 0, MatrixLayout::Blocked).is_err()
+    );
+}

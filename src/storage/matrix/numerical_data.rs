@@ -2,7 +2,10 @@
 use super::*;
 #[derive(Debug)]
 enum Storage<T: NumericType> {
-    Dense(Vec<T>),
+    Dense {
+        values: Vec<T>,
+        layout: crate::storage::matrix::MatrixLayout,
+    },
     Csr {
         values: Vec<T>,
         indices: Vec<usize>,
@@ -22,19 +25,18 @@ pub struct NumericalMatrixData<T: NumericType> {
 impl<T: NumericType> NumericalMatrixData<T> {
     /// Rebuild an owned, untracked matrix on the receiving thread.
     pub fn into_matrix(self) -> GraphResult<GraphMatrix<T>> {
-        let mut matrix = match self.storage {
-            Storage::Dense(values) => {
-                GraphMatrix::from_row_major_data(values, self.rows, self.cols, None)?
+        let storage = match self.storage {
+            Storage::Dense { values, layout } => {
+                UnifiedMatrix::from_data_with_layout(values, self.rows, self.cols, layout)
             }
             Storage::Csr {
                 values,
                 indices,
                 pointers,
-            } => GraphMatrix::from_csr(self.rows, self.cols, values, indices, pointers)?,
-        };
-        matrix.column_names = self.columns;
-        matrix.row_labels = self.labels;
-        Ok(matrix)
+            } => UnifiedMatrix::from_csr(self.rows, self.cols, values, indices, pointers),
+        }
+        .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        GraphMatrix::from_storage_metadata(storage, self.columns, self.labels)
     }
 }
 impl<T: NumericType> GraphMatrix<T> {
@@ -63,11 +65,13 @@ impl<T: NumericType> GraphMatrix<T> {
                 pointers: sparse.row_pointers.clone(),
             }
         } else {
-            Storage::Dense(
-                self.storage
+            Storage::Dense {
+                values: self
+                    .storage
                     .to_vec()
                     .map_err(|e| GraphError::InvalidInput(e.to_string()))?,
-            )
+                layout: crate::storage::matrix::MatrixLayout::RowMajor,
+            }
         };
         Ok(NumericalMatrixData {
             rows,
@@ -76,5 +80,77 @@ impl<T: NumericType> GraphMatrix<T> {
             labels: self.row_labels.clone(),
             storage,
         })
+    }
+}
+
+impl NumericalMatrixData<f64> {
+    // Only checked callback payloads construct column-first numerical results.
+    pub(super) fn callback_result(
+        rows: usize,
+        cols: usize,
+        columns: Vec<String>,
+        labels: Option<Vec<String>>,
+        values: Vec<f64>,
+    ) -> Self {
+        Self {
+            rows,
+            cols,
+            columns,
+            labels,
+            storage: Storage::Dense {
+                values,
+                layout: crate::storage::matrix::MatrixLayout::ColumnMajor,
+            },
+        }
+    }
+
+    /// Consume a checked owned snapshot without reconstructing a matrix owner.
+    pub fn into_callback_data(self) -> GraphResult<functional::MatrixCallbackData> {
+        use crate::storage::matrix::MatrixLayout;
+        let count = self
+            .rows
+            .checked_mul(self.cols)
+            .ok_or_else(|| GraphError::InvalidInput("Callback matrix shape overflow".into()))?;
+        let values = match self.storage {
+            Storage::Dense { values, layout }
+                if layout == MatrixLayout::ColumnMajor || self.rows <= 1 || self.cols <= 1 =>
+            {
+                values
+            }
+            storage => {
+                let mut out = Vec::new();
+                out.try_reserve_exact(count)
+                    .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+                match storage {
+                    Storage::Dense { values, .. } => {
+                        for col in 0..self.cols {
+                            for row in 0..self.rows {
+                                out.push(values[row * self.cols + col]);
+                            }
+                        }
+                    }
+                    Storage::Csr {
+                        values,
+                        indices,
+                        pointers,
+                    } => {
+                        out.resize(count, 0.0);
+                        for row in 0..self.rows {
+                            for i in pointers[row]..pointers[row + 1] {
+                                out[indices[i] * self.rows + row] = values[i];
+                            }
+                        }
+                    }
+                }
+                out
+            }
+        };
+        Ok(functional::MatrixCallbackData::from_parts(
+            self.rows,
+            self.cols,
+            self.columns,
+            self.labels,
+            values,
+        ))
     }
 }

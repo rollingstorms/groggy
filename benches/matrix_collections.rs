@@ -133,12 +133,23 @@ fn callback_wire(input: &GraphMatrix) -> groggy::GraphResult<GraphMatrix> {
     let prepared = input.numerical_data()?.into_matrix()?;
     callback_bulk(&prepared)?.numerical_data()?.into_matrix()
 }
+fn callback_direct_wire(input: &GraphMatrix) -> groggy::GraphResult<GraphMatrix> {
+    let data = input.callback_snapshot()?.into_callback_data()?;
+    let values = data.values().iter().map(|v| v + 1.0).collect();
+    data.apply_data(values)?.into_matrix()
+}
 fn callback_cases() -> Result<(), Box<dyn std::error::Error>> {
-    let algorithms = ["bulk_payload", "correct_per_cell", "owned_wire"];
+    let algorithms = [
+        "bulk_payload",
+        "correct_per_cell",
+        "owned_wire",
+        "direct_wire",
+    ];
     let execute = |algorithm: &str, input: &GraphMatrix| match algorithm {
         "bulk_payload" => callback_bulk(input),
         "correct_per_cell" => callback_reference(input),
-        _ => callback_wire(input),
+        "owned_wire" => callback_wire(input),
+        _ => callback_direct_wire(input),
     };
     let mut cases = Vec::new();
     for sparse in [false, true] {
@@ -186,7 +197,7 @@ fn callback_cases() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "{}",
-        json!({"scope":"Same-binary native affine callback controls. Seven observations per algorithm in rotating order; every output's full values, shape, dense storage and duplicate column/row labels checked outside measurement. Correct per-cell reference repairs former shape/metadata loss. bulk_payload measures native callback capture/result construction; owned_wire additionally mirrors native input/output transfers used by the Python bridge, without Python callback calls, GIL or thread scheduling. Input fixtures, warmups, verification and output destruction excluded. Requested allocation bytes/calls are not RSS or peak heap; dense output intentionally includes transformed implicit zeros. No Python speedup or universal performance claim.","cases":cases})
+        json!({"scope":"Same-binary native affine callback controls. Seven observations per algorithm in rotating order; every output's full values, shape, dense storage and duplicate column/row labels checked outside measurement. Correct per-cell reference repairs former shape/metadata loss. bulk_payload measures native callback capture/result construction; owned_wire is the reconstruct-and-capture control using current kernels; direct_wire mirrors the current native input/output transfers used by Python without intermediate owners. Neither includes Python callback calls, GIL or thread scheduling. This is not a byte-identical previous-runtime control. Input fixtures, warmups, verification and output destruction excluded. Requested allocation bytes/calls are not RSS or peak heap; dense output intentionally includes transformed implicit zeros. No Python speedup or universal performance claim.","cases":cases})
     );
     Ok(())
 }

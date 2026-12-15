@@ -11,7 +11,13 @@ zeros. Callback outputs preserve positional column names and row labels, includi
 repeated names and `(0, N)` or `(N, 0)` shapes. Inputs remain unchanged. Callback
 exceptions and invalid result types propagate to the caller.
 
-Rust owns checked value capture and result construction. Python callbacks execute
+Rust owns checked value capture and result construction. Native owned snapshots
+now prepare callback payloads directly, without reconstructing intermediate
+GraphMatrix owners. Callback values and labels move through the result wire;
+filter masks update their captured buffer in place. Dense results can use physical
+column-major storage, preserving all logical row-major readers and conversions.
+Aligned matrix storage is still allocated/copied on the receiving thread; this
+is not a general zero-copy promise. Python callbacks execute
 with the GIL; owned numerical preparation/construction can release it. Arbitrary
 callbacks have no derivative contract, so tracked inputs reject before the first
 callback. Detach explicitly when an untracked result is intended. This does not
