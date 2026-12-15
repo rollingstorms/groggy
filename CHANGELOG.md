@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Matrix callbacks move owned values/labels through native worker payloads,
+  removing temporary matrix reconstruction and output recapture. Filter masks
+  reuse captured values; logical APIs and explicit tracking errors are preserved.
+
 - Matrix apply/map/filter preserve empty dimensions, positional labels and
   column-first callback order; checked native transfers replace silent-zero
   Python list/dictionary/flatten conversions.

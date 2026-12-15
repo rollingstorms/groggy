@@ -1407,3 +1407,16 @@ seeded outputs and supported arithmetic composition meet their finite exit.
 This enforces explicit unsupported behavior; it adds no owner policy, solver
 derivative, stable row or feature deferral. Master 228 checked/40 open,29 release-
 scope/11 deferred. Existing performance rows retain the measured copy-cost target.
+
+
+## 2026-12-14 — Callback worker allocation correction
+
+Implemented the existing 29.6/29.26 copy-cost component: native owned snapshots and
+callback results avoid temporary matrix owners/output recapture, move labels
+without regenerating defaults, use physical column-major output and mask captured
+filter values in place. Public Python contracts remain the same; logical readers
+and gradient composition are checked. Aligned receiver storage and dense input
+snapshot/order buffers still cost copies; this is not universal zero-copy.
+[Exact-source gates, all native and isolated Python/consumer measurements](matrix-callback-wire-2026-12-14.md).
+This is implementation/evidence, not a new owner answer, stable row or feature
+deferral. Counts stay 228 checked/40 open,29 release-scope/11 deferred.

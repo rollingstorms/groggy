@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
+  "reviewed_runtime": "7b8383c43001164ecb5ca29759056c3f3c39767b",
   "updated": "2026-12-14",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/matrix-decomposition-local-qualification-2026-12-14.json",
+  "local_receipt": "notes/benchmarks/matrix-callback-wire-local-qualification-2026-12-14.json",
   "features": [
     {
       "id": "graph-model",
@@ -1817,7 +1817,7 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Finite current29.4 provided numerical methods/domains are reconciled and source-qualified, including native callbacks and checked owned Python conversions. Shape/label/order and empty CSR/symmetry rules are explicit. Canonical valid dense/CSR and listed malformed cases are covered, not all raw public wrapper inventions or all dtype/routine combinations. Collection graph interpretation and Python graph-attribute factory explicitly reject. Decomposition/tracking 29.5 has its own qualified finite exit; throughput 29.6/29.26 and graph/FFI ownership retain separate scope. Callback logical snapshots/dense outputs and owned wire transfers have real costs; no universal speedup, extra broadcasting or new feature deferral is implied.",
+      "limits": "Finite current29.4 provided numerical methods/domains are reconciled and source-qualified, including native callbacks and checked owned Python conversions. Shape/label/order and empty CSR/symmetry rules are explicit. Canonical valid dense/CSR and listed malformed cases are covered, not all raw public wrapper inventions or all dtype/routine combinations. Collection graph interpretation and Python graph-attribute factory explicitly reject. Decomposition/tracking 29.5 has its own qualified finite exit; throughput 29.6/29.26 and graph/FFI ownership retain separate scope. Callback logical snapshots/dense outputs and owned wire transfers have real costs; no universal speedup, extra broadcasting or new feature deferral is implied. Native callback snapshots/results now pass directly through owned worker data; labels move and filters mask captured values in place. Dense physical column-major output preserves logical readers. Aligned receiver copies and dense input snapshot/order buffers remain. Native and isolated Python/consumer performance evidence is bounded; broad throughput/workload/peak-memory gates stay open.",
       "evidence": {
         "contracts": [
           "docs/api/matrix-arithmetic.md",
@@ -1830,7 +1830,8 @@
           "notes/planning/matrix-collections-closeout-2026-12-14.md",
           "docs/api/matrix-functional.md",
           "notes/planning/matrix-direct-closeout-2026-12-14.md",
-          "notes/planning/matrix-direct-exit-inventory-2026-12-14.md"
+          "notes/planning/matrix-direct-exit-inventory-2026-12-14.md",
+          "notes/planning/matrix-callback-wire-2026-12-14.md"
         ],
         "native_tests": [
           "tests/matrix_arithmetic.rs",

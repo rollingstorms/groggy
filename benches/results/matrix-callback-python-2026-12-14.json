@@ -1,0 +1,1229 @@
+{
+  "order": [
+    "old",
+    "new",
+    "new",
+    "old"
+  ],
+  "wheels": {
+    "old": {
+      "runtime": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "463129c6d3bb0d27bd2023f95413f03cdab379623dca361d650f75050d7a0d9c",
+      "extension_sha256": "8161ace01cf5d11e4a84f4486c507852b5ef9d7f9b9ba83cbb26830ab648bcb7"
+    },
+    "new": {
+      "runtime": "7b8383c43001164ecb5ca29759056c3f3c39767b",
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "wheel_sha256": "661e04b4f6667a3e423c66dc493b9a0f54ec0b933307fcc4d1397465dee2735e",
+      "extension_sha256": "f123de504ffb88c2de10a4dcbf8c26fd59f25cfcba076a1f965b0cd30bb583a5"
+    }
+  },
+  "scope": "Counterbalanced ABBA isolated processes, each7 observations/16 cases;448 actual Python callback wall-time observations. Source/build provenance connects declared source to qualified wheel SHA and loaded extension SHA. No wheel installation. Timing includes callbacks/output construction and excludes fixtures/warmup/full validation/destruction. Native fixture labels differ; do not subtract native/Python times. Loaded-machine observations, no universal performance or RSS claim.",
+  "reports": [
+    {
+      "runtime_source_revision": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
+      "runtime_package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-callback-paired-zvdzoa1y/old/groggy/__init__.py",
+      "runtime_extension_sha256": "8161ace01cf5d11e4a84f4486c507852b5ef9d7f9b9ba83cbb26830ab648bcb7",
+      "runner_sha256": "812d2851d39249b10bee04a1543fac55f056accd93e2e49ef869ab8bc5df736f",
+      "runner_git_revision": "a9560c5c80eccd011122cff8e556df79516b70b7",
+      "started_utc": "2026-12-15T04:40:35Z",
+      "finished_utc": "2026-12-15T04:40:35Z",
+      "load_before": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "load_after": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "machine": "macOS-26.3.1-arm64-arm-64bit",
+      "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+      "gil_switch_seconds": 0.005,
+      "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and final output destruction excluded. Optional apply_to_list includes conversion and intermediate matrix destruction, measuring the consumer workflow rather than exclusive phases. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
+      "fixture_metadata": "Default column names/no row labels. Native controls use duplicate names and row labels; these timings are not exclusive phases to subtract from each other.",
+      "workflow_only": false,
+      "cases": [
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            9.291999999994083e-06,
+            9.833000000014636e-06,
+            7.915999999941192e-06,
+            7.583000000033202e-06,
+            7.416999999954044e-06,
+            9.250000000071701e-06,
+            7.666999999988988e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            7.58400000000492e-06,
+            7.999999999896978e-06,
+            8.332999999915991e-06,
+            9.665999999963759e-06,
+            8.4169999999828e-06,
+            7.707999999939652e-06,
+            7.707999999939652e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            1.37499999997015e-06,
+            1.1669999999686098e-06,
+            1.1670000000796321e-06,
+            1.3340000000194863e-06,
+            1.3340000000194863e-06,
+            1.209000000002014e-06,
+            1.1659999999968917e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            1.208000000030296e-06,
+            1.208000000030296e-06,
+            1.208000000030296e-06,
+            1.208000000030296e-06,
+            1.208000000030296e-06,
+            1.209000000002014e-06,
+            1.1659999999968917e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.0001020000000000465,
+            9.999999999998899e-05,
+            9.895799999992683e-05,
+            9.88339999999921e-05,
+            9.412500000005597e-05,
+            9.95419999999525e-05,
+            0.00010108300000000181
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.00010562499999999808,
+            9.999999999998899e-05,
+            0.00010445800000002947,
+            0.00010295799999993083,
+            9.80000000000425e-05,
+            0.00010462499999996933,
+            9.83339999999222e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.00149491700000004,
+            0.0014956250000000004,
+            0.0014635840000000178,
+            0.0014992090000000013,
+            0.0014761249999999393,
+            0.0014972500000000055,
+            0.0014735000000000165
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.0015537499999999094,
+            0.0015498339999999722,
+            0.001491499999999979,
+            0.0015290829999999866,
+            0.001486333999999978,
+            0.0015421249999999498,
+            0.0015273749999999975
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            8.499999999966867e-06,
+            8.625000000095362e-06,
+            8.082999999992069e-06,
+            7.500000000049134e-06,
+            1.2542000000004272e-05,
+            8.4169999999828e-06,
+            7.624999999955584e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            7.834000000039865e-06,
+            7.666999999988988e-06,
+            7.625000000066606e-06,
+            8.000000000008e-06,
+            7.334000000080998e-06,
+            7.2500000000141895e-06,
+            7.292000000047594e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            2.2499999999814335e-06,
+            2.1249999999639613e-06,
+            2.082999999930557e-06,
+            2.0419999999798932e-06,
+            2.040999999897153e-06,
+            2.2090000000307697e-06,
+            2.2079999999480293e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            1.6670000000384988e-06,
+            1.6250000000050946e-06,
+            1.5829999999716904e-06,
+            1.5830000000827127e-06,
+            1.6250000000050946e-06,
+            1.5829999999716904e-06,
+            1.6659999999557584e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            9.670900000002813e-05,
+            9.441599999993056e-05,
+            9.42910000000241e-05,
+            9.520800000006879e-05,
+            9.770800000008517e-05,
+            9.466700000004824e-05,
+            9.754199999989499e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            9.991700000000492e-05,
+            9.816600000001063e-05,
+            9.583300000004513e-05,
+            9.729099999999935e-05,
+            9.466700000004824e-05,
+            9.99160000000332e-05,
+            9.562500000004359e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            0.0014565830000000668,
+            0.0014322909999999744,
+            0.0014367079999999532,
+            0.0014410840000000924,
+            0.0014314169999999349,
+            0.0014441250000000183,
+            0.0013867920000000256
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            0.0014812499999999895,
+            0.0014482499999999288,
+            0.0014406660000000349,
+            0.0014757079999999645,
+            0.0014608339999999664,
+            0.0014750420000000375,
+            0.0014150420000000885
+          ]
+        }
+      ],
+      "artifact_label": "old",
+      "position": 0
+    },
+    {
+      "runtime_source_revision": "7b8383c43001164ecb5ca29759056c3f3c39767b",
+      "runtime_package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-callback-paired-zvdzoa1y/new/groggy/__init__.py",
+      "runtime_extension_sha256": "f123de504ffb88c2de10a4dcbf8c26fd59f25cfcba076a1f965b0cd30bb583a5",
+      "runner_sha256": "812d2851d39249b10bee04a1543fac55f056accd93e2e49ef869ab8bc5df736f",
+      "runner_git_revision": "a9560c5c80eccd011122cff8e556df79516b70b7",
+      "started_utc": "2026-12-15T04:40:36Z",
+      "finished_utc": "2026-12-15T04:40:36Z",
+      "load_before": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "load_after": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "machine": "macOS-26.3.1-arm64-arm-64bit",
+      "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+      "gil_switch_seconds": 0.005,
+      "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and final output destruction excluded. Optional apply_to_list includes conversion and intermediate matrix destruction, measuring the consumer workflow rather than exclusive phases. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
+      "fixture_metadata": "Default column names/no row labels. Native controls use duplicate names and row labels; these timings are not exclusive phases to subtract from each other.",
+      "workflow_only": false,
+      "cases": [
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            5.999999999950489e-06,
+            1.4170000000035543e-06,
+            1.209000000002014e-06,
+            1.5420000000210266e-06,
+            1.2079999999192736e-06,
+            1.0830000000128237e-06,
+            1.0829999999018014e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            1.1659999999968917e-06,
+            1.1249999999352056e-06,
+            1.0830000000128237e-06,
+            1.1249999999352056e-06,
+            1.4580000000652404e-06,
+            3.250000000010189e-06,
+            1.2499999999526779e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            5.840000000256751e-07,
+            4.999999999588667e-07,
+            4.5900000000820285e-07,
+            4.579999999254625e-07,
+            4.1699999997479864e-07,
+            4.1699999997479864e-07,
+            4.580000000364848e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            5.00000000069889e-07,
+            4.580000000364848e-07,
+            4.580000000364848e-07,
+            4.579999999254625e-07,
+            4.1700000008582094e-07,
+            4.1699999997479864e-07,
+            4.5900000000820285e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            9.283300000006989e-05,
+            8.87499999999708e-05,
+            9.137500000000465e-05,
+            8.858400000000266e-05,
+            8.920799999989626e-05,
+            8.883299999995486e-05,
+            9.024999999995842e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            9.19160000000252e-05,
+            9.04170000000093e-05,
+            9.033400000002523e-05,
+            9.07079999999949e-05,
+            8.487499999998427e-05,
+            8.870900000002013e-05,
+            8.491600000004595e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.0014314159999999632,
+            0.001405125000000007,
+            0.0014248749999999921,
+            0.0013947920000000336,
+            0.0014340420000000798,
+            0.001405957999999985,
+            0.0013505000000000322
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.0014464999999999062,
+            0.0014640409999999715,
+            0.0014591250000000056,
+            0.0014372080000000231,
+            0.0014244169999999556,
+            0.0014237919999999793,
+            0.001436459000000001
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            1.37499999997015e-06,
+            1.1669999999686098e-06,
+            1.0420000000621599e-06,
+            1.0830000000128237e-06,
+            1.0000000000287557e-06,
+            1.0409999999794195e-06,
+            1.0830000000128237e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            1.208000000030296e-06,
+            1.0419999999511376e-06,
+            1.0829999999018014e-06,
+            1.125000000046228e-06,
+            1.0839999999845418e-06,
+            1.125000000046228e-06,
+            1.0830000000128237e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            7.919999999161931e-07,
+            7.07999999960407e-07,
+            7.07999999960407e-07,
+            7.090000000431473e-07,
+            7.080000000714293e-07,
+            6.670000000097431e-07,
+            6.249999999763389e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            7.910000000554973e-07,
+            8.329999999778792e-07,
+            6.669999998987208e-07,
+            7.07999999960407e-07,
+            6.670000000097431e-07,
+            7.090000000431473e-07,
+            6.660000000380251e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            8.412499999999046e-05,
+            8.687500000004178e-05,
+            8.470800000004441e-05,
+            8.337499999999665e-05,
+            8.320900000002851e-05,
+            8.008300000006408e-05,
+            7.999999999996898e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            8.50409999999524e-05,
+            8.904199999992812e-05,
+            8.324999999997917e-05,
+            8.458299999991592e-05,
+            8.450000000004287e-05,
+            8.654100000005105e-05,
+            8.491700000001767e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            0.0013323330000000189,
+            0.0013718749999999114,
+            0.001357790999999997,
+            0.0013590419999999215,
+            0.0013581670000000212,
+            0.0013378339999999822,
+            0.0013473750000000395
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            0.001362833999999924,
+            0.0013902090000000866,
+            0.0013135420000000009,
+            0.0013884170000000307,
+            0.001361124999999963,
+            0.0013692499999999885,
+            0.0013599999999999168
+          ]
+        }
+      ],
+      "artifact_label": "new",
+      "position": 1
+    },
+    {
+      "runtime_source_revision": "7b8383c43001164ecb5ca29759056c3f3c39767b",
+      "runtime_package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-callback-paired-zvdzoa1y/new/groggy/__init__.py",
+      "runtime_extension_sha256": "f123de504ffb88c2de10a4dcbf8c26fd59f25cfcba076a1f965b0cd30bb583a5",
+      "runner_sha256": "812d2851d39249b10bee04a1543fac55f056accd93e2e49ef869ab8bc5df736f",
+      "runner_git_revision": "a9560c5c80eccd011122cff8e556df79516b70b7",
+      "started_utc": "2026-12-15T04:40:37Z",
+      "finished_utc": "2026-12-15T04:40:37Z",
+      "load_before": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "load_after": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "machine": "macOS-26.3.1-arm64-arm-64bit",
+      "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+      "gil_switch_seconds": 0.005,
+      "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and final output destruction excluded. Optional apply_to_list includes conversion and intermediate matrix destruction, measuring the consumer workflow rather than exclusive phases. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
+      "fixture_metadata": "Default column names/no row labels. Native controls use duplicate names and row labels; these timings are not exclusive phases to subtract from each other.",
+      "workflow_only": false,
+      "cases": [
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            2.042000000007649e-06,
+            1.2080000000025404e-06,
+            1.1659999999968917e-06,
+            1.1659999999968917e-06,
+            1.332999999992257e-06,
+            1.0840000000122973e-06,
+            1.0830000000128237e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            1.332999999992257e-06,
+            1.1250000000184723e-06,
+            1.2080000000025404e-06,
+            1.000000000001e-06,
+            1.0420000000066487e-06,
+            9.999999999732445e-07,
+            1.000000000001e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            5.839999999979195e-07,
+            5.000000000143778e-07,
+            4.580000000087292e-07,
+            2.500000000016378e-06,
+            5.419999999922709e-07,
+            4.5900000000820285e-07,
+            4.580000000087292e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            4.999999999866223e-07,
+            4.580000000087292e-07,
+            4.580000000087292e-07,
+            5.409999999927972e-07,
+            4.1699999997479864e-07,
+            4.170000000025542e-07,
+            4.580000000087292e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            9.229199999999382e-05,
+            9.125000000001493e-05,
+            8.437499999999765e-05,
+            8.808300000001656e-05,
+            8.445900000000894e-05,
+            8.799999999997699e-05,
+            8.704099999998216e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            8.645800000001147e-05,
+            9.075000000000055e-05,
+            9.12910000000211e-05,
+            8.816600000000063e-05,
+            8.904200000001139e-05,
+            8.983299999998362e-05,
+            8.941600000000882e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.0014257500000000034,
+            0.0013569159999999858,
+            0.0014097919999999653,
+            0.001422415999999982,
+            0.0014341669999999862,
+            0.0014275420000000039,
+            0.0014215839999999758
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.001441666000000008,
+            0.0014463329999999663,
+            0.0014362920000000057,
+            0.0014379999999999948,
+            0.0014514999999999945,
+            0.0014098329999999715,
+            0.001450082999999991
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            1.250000000008189e-06,
+            1.0830000000128237e-06,
+            1.0420000000066487e-06,
+            1.0420000000066487e-06,
+            9.999999999732445e-07,
+            1.0409999999794195e-06,
+            9.999999999732445e-07
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            1.0830000000128237e-06,
+            1.1249999999907168e-06,
+            1.0830000000128237e-06,
+            1.250000000008189e-06,
+            1.0410000000349307e-06,
+            1.0830000000128237e-06,
+            1.0829999999573126e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            9.999999999732445e-07,
+            7.089999999876362e-07,
+            6.670000000097431e-07,
+            6.670000000097431e-07,
+            6.670000000097431e-07,
+            6.659999999825139e-07,
+            7.499999999938112e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            7.080000000159181e-07,
+            6.670000000097431e-07,
+            6.660000000380251e-07,
+            6.250000000318501e-07,
+            6.249999999763389e-07,
+            6.659999999825139e-07,
+            6.66999999954232e-07
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            8.508300000004132e-05,
+            8.612499999999246e-05,
+            8.416699999996835e-05,
+            8.483300000000638e-05,
+            8.508400000001304e-05,
+            8.354200000004752e-05,
+            8.495800000002385e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            8.779199999997545e-05,
+            8.770799999996415e-05,
+            8.404099999997916e-05,
+            8.779199999997545e-05,
+            8.404200000000639e-05,
+            8.808300000001656e-05,
+            8.645800000001147e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            0.0013495420000000369,
+            0.0013582079999999719,
+            0.001363292000000016,
+            0.0013608339999999775,
+            0.0013187080000000018,
+            0.0013659580000000004,
+            0.001367499999999966
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            0.0013739580000000085,
+            0.0013695410000000297,
+            0.0013604580000000088,
+            0.0013795000000000335,
+            0.001361708000000017,
+            0.0013806250000000242,
+            0.0013657919999999768
+          ]
+        }
+      ],
+      "artifact_label": "new",
+      "position": 2
+    },
+    {
+      "runtime_source_revision": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
+      "runtime_package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-callback-paired-zvdzoa1y/old/groggy/__init__.py",
+      "runtime_extension_sha256": "8161ace01cf5d11e4a84f4486c507852b5ef9d7f9b9ba83cbb26830ab648bcb7",
+      "runner_sha256": "812d2851d39249b10bee04a1543fac55f056accd93e2e49ef869ab8bc5df736f",
+      "runner_git_revision": "a9560c5c80eccd011122cff8e556df79516b70b7",
+      "started_utc": "2026-12-15T04:40:37Z",
+      "finished_utc": "2026-12-15T04:40:37Z",
+      "load_before": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "load_after": [
+        43.96337890625,
+        47.2529296875,
+        49.40576171875
+      ],
+      "machine": "macOS-26.3.1-arm64-arm-64bit",
+      "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+      "gil_switch_seconds": 0.005,
+      "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and final output destruction excluded. Optional apply_to_list includes conversion and intermediate matrix destruction, measuring the consumer workflow rather than exclusive phases. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
+      "fixture_metadata": "Default column names/no row labels. Native controls use duplicate names and row labels; these timings are not exclusive phases to subtract from each other.",
+      "workflow_only": false,
+      "cases": [
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            1.1416000000014082e-05,
+            8.459000000016204e-06,
+            7.750000000000812e-06,
+            8.375000000004906e-06,
+            9.333000000000258e-06,
+            8.332999999999258e-06,
+            1.0957999999977597e-05
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            8.292000000020838e-06,
+            8.208999999981259e-06,
+            8.417000000010555e-06,
+            7.999999999980245e-06,
+            7.916999999996177e-06,
+            9.83299999998688e-06,
+            8.124999999997717e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            1.291000000014364e-06,
+            1.1669999999963654e-06,
+            1.2080000000025404e-06,
+            1.1250000000184723e-06,
+            1.250000000008189e-06,
+            1.250000000008189e-06,
+            1.2499999999804334e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            1.2499999999804334e-06,
+            1.250000000008189e-06,
+            1.2080000000025404e-06,
+            1.209000000002014e-06,
+            1.2499999999804334e-06,
+            1.2079999999747848e-06,
+            1.2080000000025404e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.00010179199999998945,
+            9.445799999999172e-05,
+            9.775000000000755e-05,
+            9.779099999998597e-05,
+            9.762499999999008e-05,
+            9.858299999998543e-05,
+            0.000103333000000011
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.00010045799999999772,
+            0.00010045799999999772,
+            0.00010099999999998999,
+            0.00010087500000000027,
+            9.829100000000035e-05,
+            0.000101208999999991,
+            0.00010279099999999097
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "apply",
+          "seconds": [
+            0.0014445000000000152,
+            0.0017801669999999992,
+            0.0015415420000000069,
+            0.0014454159999999772,
+            0.0015027920000000305,
+            0.0015336670000000163,
+            0.0014854160000000172
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": false,
+          "method": "filter",
+          "seconds": [
+            0.0015177080000000065,
+            0.0015494999999999814,
+            0.0015298750000000139,
+            0.0015485000000000082,
+            0.001552208999999971,
+            0.001498667000000009,
+            0.0015512089999999978
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            8.83299999998588e-06,
+            7.917000000023933e-06,
+            7.915999999996703e-06,
+            1.420899999998726e-05,
+            7.458999999987448e-06,
+            7.374999999976151e-06,
+            7.291999999992083e-06
+          ]
+        },
+        {
+          "shape": [
+            0,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            7.416999999954044e-06,
+            7.332999999998258e-06,
+            7.499999999993623e-06,
+            7.375000000031662e-06,
+            7.291999999992083e-06,
+            7.291999999992083e-06,
+            8.000000000008e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            2.7089999999896364e-06,
+            2.1250000000194724e-06,
+            2.0829999999860682e-06,
+            2.1669999999973655e-06,
+            2.2080000000035405e-06,
+            2.2499999999814335e-06,
+            2.3749999999989058e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            0
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            1.7079999999891626e-06,
+            1.7499999999670557e-06,
+            1.6250000000050946e-06,
+            1.6250000000050946e-06,
+            1.6250000000050946e-06,
+            1.6250000000050946e-06,
+            1.6250000000050946e-06
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            9.520800000001328e-05,
+            9.808300000002657e-05,
+            9.583299999998962e-05,
+            9.329099999999535e-05,
+            9.625000000001993e-05,
+            9.575000000000555e-05,
+            9.300000000000974e-05
+          ]
+        },
+        {
+          "shape": [
+            32,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            9.633299999994849e-05,
+            9.770799999997415e-05,
+            9.90409999999664e-05,
+            9.87080000000029e-05,
+            9.654200000003277e-05,
+            9.941699999999054e-05,
+            9.754099999997878e-05
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "apply",
+          "seconds": [
+            0.0014117089999999832,
+            0.0014313750000000125,
+            0.001442792000000026,
+            0.001431332999999979,
+            0.0014369170000000375,
+            0.0014361250000000103,
+            0.0014419999999999988
+          ]
+        },
+        {
+          "shape": [
+            512,
+            32
+          ],
+          "sparse": true,
+          "method": "filter",
+          "seconds": [
+            0.001476166000000001,
+            0.0014526670000000186,
+            0.0014507080000000228,
+            0.0014630409999999983,
+            0.001470083000000011,
+            0.0014290419999999915,
+            0.0014799580000000034
+          ]
+        }
+      ],
+      "artifact_label": "old",
+      "position": 3
+    }
+  ]
+}

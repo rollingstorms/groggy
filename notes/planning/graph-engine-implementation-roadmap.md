@@ -12,6 +12,16 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Latest measured numerical component — 2026-12-14
+
+Existing 29.6/29.26 now has [native callback wire/metadata copy reduction](matrix-callback-wire-2026-12-14.md)
+at 7b8383c4, with 1,924 native/5,456 packaged Python/346 maintained examples, strict
+Clippy/fmt, serial recovery and 509 production/63 packaged-file matches passing.
+Native allocation, real Python callbacks and apply-to-list controls retain all
+cases and remaining costs. Parent performance/workload/peak/SIMD gates remain
+open; reader/pipeline/storage/conformance priorities keep their global order.
+Master 228 checked/40 open,29 release-scope/11 deferred; no new rows or deferrals.
+
 ## Current execution direction — 2026-12-14
 
 **29.3 current arrays, 29.4 current matrix operations and 29.5 current factor/

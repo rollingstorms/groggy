@@ -1,5 +1,18 @@
 # Concrete callback performance follow-up — existing 29.6 / 29.26
 
+## Implemented component — 2026-12-14
+
+Native 7b8383c4 removes intermediate matrix owners/output recapture, moves metadata
+through shared initialization, uses column-major output values directly and masks
+filter buffers in place. CSR input avoids a second full logical grid. Qualified
+native and isolated Python/consumer controls show lower allocation traffic and
+latency on the retained fixtures; [exact gates, all observations and remaining costs](matrix-callback-wire-2026-12-14.md).
+Dense row-major capture still needs snapshot/reorder buffers; aligned owner storage
+still copies. The original candidate list below is retained as historical source
+attribution; its receiver/wire/metadata work is implemented, not still unstarted.
+Broader 29.6/29.26 remains open with no new stable row or feature deferral.
+
+
 This is a finite next optimization target within the existing performance rows,
 not a new stable checklist item or a correctness blocker for 29.4. The
 [qualified callback controls](matrix-direct-closeout-2026-12-14.md) and

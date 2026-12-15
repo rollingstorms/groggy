@@ -1,5 +1,21 @@
 # Priority execution block — 2026-12-02
 
+## Callback transfer cost component completed — 2026-12-14
+
+Existing 29.6/29.26 has [qualified native callback wire elimination](matrix-callback-wire-2026-12-14.md)
+at 7b8383c4: direct owned preparation/result data, moved metadata, one aligned caller
+construction and in-place filter masks. Nine focused native/30 Python cases plus
+full 1,924 native/5,456 packaged Python/346 examples pass, with strict Clippy/fmt,
+serial recovery and 509 production/63 packaged-file matches. Platform run 49463008090 passed 21 required jobs/19 wheels, native gates and source rebuild; publication skipped. Downloaded sdist matches 509 production files at 7b8383c4. Native 224 and Python 672 observations measure actual
+costs; apply-to-list checks the output-layout consumer. About 51%/42% fewer native
+requested bytes at 512×32 versus reconstructed current-owner control; nonempty
+Python callbacks and consumer medians improve on these bounded loaded fixtures.
+
+Master remains 228 checked/40 open,29 release-scope/11 deferred. No new stable rows
+or feature deferrals. Broad performance, budgets and reader/pipeline/storage/
+conformance priorities remain open; the local callback copy component is complete.
+
+
 ## Major decomposition/derivative milestone closed — 2026-12-14
 
 **29.5 is complete** within the [finite current provided contracts](matrix-decomposition-closeout-2026-12-14.md)
