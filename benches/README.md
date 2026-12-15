@@ -290,3 +290,7 @@ connect it to the wheel SHA and separate build receipt. Run old/new artifacts in
 counterbalanced order after builds/tests finish. Fixture creation, validation and
 output destruction are excluded; Python callbacks and output construction are
 included. This measures wall time, without RSS or allocation instrumentation.
+
+Add `--workflow-only` to measure apply followed by Python list conversion, including
+intermediate matrix destruction. This checks consumer costs when physical result
+layout changes; these workflow times are not exclusive phases to subtract.

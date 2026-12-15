@@ -40,13 +40,19 @@ def run(args):
             )
             if sparse:
                 source = source.to_csr()
-            for method in ["apply", "filter"]:
+            for method in (
+                ["apply_to_list"] if args.workflow_only else ["apply", "filter"]
+            ):
+                workflow = method == "apply_to_list"
+                matrix_method = "apply" if workflow else method
                 transform = (
-                    (lambda v: v + 1.0) if method == "apply" else (lambda v: v > 0)
+                    (lambda v: v + 1.0)
+                    if matrix_method == "apply"
+                    else (lambda v: v > 0)
                 )
                 expected = [
                     [
-                        v + 1.0 if method == "apply" else (v if v > 0 else 0.0)
+                        v + 1.0 if matrix_method == "apply" else (v if v > 0 else 0.0)
                         for v in row
                     ]
                     for row in logical
@@ -66,17 +72,23 @@ def run(args):
                     seen.append(value)
                     return transform(value)
 
-                warm = getattr(source, method)(record)
+                warm = getattr(source, matrix_method)(record)
                 verify(warm)
                 assert seen == [logical[r][c] for c in range(cols) for r in range(rows)]
                 del warm
                 samples = []
-                operation = getattr(source, method)
+                operation = getattr(source, matrix_method)
                 for _ in range(args.repeats):
                     start = time.perf_counter()
                     output = operation(transform)
+                    if workflow:
+                        output = output.to_list()
                     seconds = time.perf_counter() - start
-                    verify(output)
+                    if workflow:
+                        assert output == expected
+                        assert source.to_list() == logical
+                    else:
+                        verify(output)
                     samples.append(seconds)
                     del output
                 cases.append(
@@ -106,8 +118,9 @@ def run(args):
         "machine": platform.platform(),
         "python": sys.version,
         "gil_switch_seconds": sys.getswitchinterval(),
-        "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and output destruction excluded. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
+        "scope": "Real public apply/filter wall time including Python callback calls and native/Python output construction. Fixtures, warmup, full-output/order/source checks and final output destruction excluded. Optional apply_to_list includes conversion and intermediate matrix destruction, measuring the consumer workflow rather than exclusive phases. No native allocation, peak-memory or RSS measurement. Source declaration requires independent wheel/build provenance. Run without local builds/tests and record background load; compare isolated artifacts in counterbalanced order.",
         "fixture_metadata": "Default column names/no row labels. Native controls use duplicate names and row labels; these timings are not exclusive phases to subtract from each other.",
+        "workflow_only": args.workflow_only,
         "cases": cases,
     }
 
@@ -118,6 +131,11 @@ def main():
     parser.add_argument("--source", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--repeats", default=7, type=int)
+    parser.add_argument(
+        "--workflow-only",
+        action="store_true",
+        help="Measure apply followed by owned Python list conversion",
+    )
     args = parser.parse_args()
     if not args.artifact.is_dir() or not re.fullmatch(r"[0-9a-f]{40}", args.source):
         parser.error("require an unpacked artifact directory and full source SHA")
