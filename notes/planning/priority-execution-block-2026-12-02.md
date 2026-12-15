@@ -7,7 +7,7 @@ at 815f3400. Native callback shape/labels/order, checked Python conversions,
 symmetry/property consistency and empty CSR validity finish the direct-matrix
 corrections. Full local gates: **1,919 native / 5,413 packaged Python / 345
 examples**, strict Clippy/fmt, serial recovery and 509 production/63 packaged-file
-matches. Cross-platform run 49452876588 is separate until validated. Eight native
+matches. Platform run 49452876588 passed 21 required jobs/19 wheels and source rebuild; publication skipped. Its 509-file downloaded sdist matches 815f3400. Subsequent solver changes retain separate qualification. Eight native
 callback cases/168 observations retain transfer/time/allocation costs.
 
 Master **227 checked / 41 open / 30 release-scope / 11 deferred**; no new rows or
@@ -29,7 +29,7 @@ Ten focused native and nineteen focused Python cases pass; fresh unpacked wheel:
 **5,385 Python / 344 maintained examples**. **1,912 native / 53 ignored** (ten doctests), strict Clippy/fmt, separate serial
 recovery and **508 production / 63 packaged-file** matches pass. Six matched native
 stack controls / 84 observations retain time/allocation trade-offs in the closeout. [Final platform run 49409954434](https://github.com/rollingstorms/groggy/actions/runs/49409954434)
-passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches508 production files at9717f404. This qualifies collection source, not subsequent changes. Earlier49404488833 was superseded
+passed 21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches508 production files at9717f404. This qualifies collection source, not subsequent changes. Earlier49404488833 was superseded
 when the owner approved the correlation contract. Matched native stack controls
 compare correct repeated concatenation, not the old invalid placeholder.
 

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Matrix apply/map/filter preserve empty dimensions, positional labels and
+  column-first callback order; checked native transfers replace silent-zero
+  Python list/dictionary/flatten conversions.
+- Tracked inverse/solve/refined/least-squares inputs now reject unsupported
+  automatic gradients instead of silently returning detached matrices. Explicitly
+  disable tracking for an owned numerical solve; supported factor derivatives
+  and arithmetic tape composition retain their documented domains.
+
 - Checked automatic Python mutation publication, explicit effective-time deltas,
   immutable read defaults, pinned table/query identity and tracked restoration.
 - Retained archives, journal recovery, explicit checkpoints and retention tools,

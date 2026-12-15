@@ -56,7 +56,7 @@ supported current contracts, not all arbitrary malformed public raw structs,
 all type/algorithm combinations or new process-wide allocation guarantees.
 
 [Platform run 49452876588](https://github.com/rollingstorms/groggy/actions/runs/49452876588)
-is pending until separately validated. Collection-only CI at9717f404 qualifies
+passed **21 required jobs / 19 wheel combinations**, native gates and source rebuild; publication was skipped. The [CI receipt](../benchmarks/matrix-direct-ci-qualification-2026-12-14.json) includes an independently downloaded sdist matching all 509 production files at 815f3400. Only Linux CPython 3.12 runs the full Python/docs suite; other wheels run smoke checks. Collection-only CI at9717f404 qualifies
 that older source, not this changed core. CI resolves ignored locks independently;
 publication remains separate. Subsequent solver tracking work also has its own
 source qualification.
