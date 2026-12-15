@@ -137,3 +137,25 @@ Next priority: reconcile the remaining specialized/related-entity read adapters
 against their stated frozen-versus-live contracts, then the existing raw-history
 reader/conformance exit. Reuse existing captured authorities and current suites;
 do not create new stable rows for each counterexample.
+
+### Concrete next adapter inventory
+
+Source inspection narrows the next existing02.2/03.2/AR1/AR7.11 component to
+these four related-entity adapters. This inventory is not a new stable row or
+a claim that all live conversions violate their existing contracts.
+
+| Adapter | Current implementation | Next verification |
+| --- | --- | --- |
+| Subgraph.related_entities | Returns an empty placeholder | Return the selected related nodes through the established read contract |
+| NeighborhoodSubgraph.related_entities | Wraps central IDs as live EntityNode handles | Preserve central-only order/duplicates and verify frozen-versus-live source behavior |
+| ComponentSubgraph.related_entities | Wraps selected node IDs as live EntityNode handles | Verify captured properties after owner edits/deactivation and explicit live behavior |
+| FilteredSubgraph.related_entities | Wraps selected node IDs as live EntityNode handles | Verify captured properties and selected membership after owner changes |
+
+The entry point is src/traits/graph_entity.rs, with implementations in
+src/subgraphs/{subgraph,neighborhood,component,filtered}.rs. Reuse the existing
+GraphViewEntity/read-source machinery rather than duplicating property or topology
+logic. Reproduce the exact contract mismatches first; retain explicit live-handle
+behavior, checked write authority, selected membership and current Python return
+types. Handle standalone snapshots without treating a compatibility graph_ref
+as their data source. Hierarchical/meta adapters remain in the broader subsequent
+reader inventory rather than silently included in this four-adapter exit.
