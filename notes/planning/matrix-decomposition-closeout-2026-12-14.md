@@ -58,7 +58,7 @@ JVP/VJP adjoint, reconstruction and factor-domain suites are part of these full
 gates; Groggy algorithms remain native.
 
 [Platform run 49455675700](https://github.com/rollingstorms/groggy/actions/runs/49455675700)
-is pending until separately validated. Forward-matrix source 815f3400 passed its
+passed **21 required jobs / 19 wheel combinations**, native gates and source rebuild; publication skipped. The [CI receipt](../benchmarks/matrix-decomposition-ci-qualification-2026-12-14.json) includes an independently downloaded sdist matching all 509 production files at 2b6f63fe. Only Linux CPython 3.12 runs the full Python/docs suite; other wheels run smoke checks. Forward-matrix source 815f3400 passed its
 own 21 jobs/19 wheels with a 509-file downloaded sdist; that older gate does not
 qualify changed solver source. CI resolves ignored locks independently and
 publication remains separate.

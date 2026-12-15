@@ -9,7 +9,7 @@ seeded output and supported arithmetic composition routes are reconciled.
 
 Full local gates: **1,921 native /5,454 packaged Python /346 examples**, strict
 Clippy/fmt, serial recovery and 509 production/63 packaged-file matches. Platform
-run 49455675700 remains separate until validated. Master **228 checked /40 open /
+run 49455675700 passed 21 required jobs/19 wheels, native gates and source rebuild; publication skipped. Downloaded sdist matches 509 production files at 2b6f63fe. Master **228 checked /40 open /
 29 release-scope /11 deferred**; no new rows or feature deferrals. Next finite
 performance target: existing 29.6/29.26's measured callback/wire copy/metadata costs.
 
