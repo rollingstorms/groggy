@@ -1480,3 +1480,17 @@ The assistant's planning estimate is 20–35 remaining agent-hours for 0.6.0 (ab
 plus another 30–50 for 0.6.1, moderate-to-low confidence; CI waiting can add elapsed
 time. This supersedes the old broad 80–140 estimate after completed work and scope
 narrowing. It is a forecast, not a new feature guarantee or fixed delivery date.
+
+## 2026-12-15 — Four related-entity adapters implemented
+
+The first named read component in the release split now shares canonical frozen
+entity reads, deterministic selected membership, central-order/duplicate behavior,
+explicit live handles and checked captured scalar writes. Base Subgraph no longer
+returns an empty placeholder. Generic containment checks logical namespaces,
+verified legacy history or exact anonymous captures; compatibility owners grant
+no identity or authority. The optional captured_view Rust trait accessor keeps
+source introspection explicit. [Implementation and qualification](related-entity-reads-2026-12-15.md).
+This is implementation evidence, not a new owner answer, feature deferral or
+full read-gate closeout. Stable 268 states remain 228 checked / 40 open; allocation
+22/6/1/11 is unchanged. Composite-reader failure propagation remains the next
+bounded read obligation before the mutation/execution gate inventory.

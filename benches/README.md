@@ -329,3 +329,16 @@ compares first and repeated queries on the same captured source. Both exclude
 capture; prepared mode also excludes its earlier query/index/cache preparation.
 [All costs and qualification](../notes/planning/neighborhood-sampler-reads-2026-12-15.md)
 keep startup, repeated calls and workload budgets distinct.
+
+## Related-entity compatibility controls
+
+`cargo bench --bench related_entities` measures correct owned canonical handles
+and GraphEntity boxes on128/4096-node captured chains. Both ordering caches are
+warm; construction and value scans include their owned vectors. Capture,fixtures,
+warmup,full checks and final destruction are excluded. This measures compatibility
+boxing/validation/dispatch costs, not an old-empty-result speedup or memory budget.
+
+[Two-size / 28-observation receipt](results/related-entity-reads-2026-12-15.json)
+and [qualification and measured costs](../notes/planning/related-entity-reads-2026-12-15.md)
+record this bounded comparison. Additional complete per-ID/value/source checks
+strengthen the harness outside timing; its hash is separate from production source.

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Native related-entity adapters retain selected snapshot values and recursive
+  scope; base Subgraph now returns its nodes. Captured writes preserve old reads
+  and reject stale/foreign sources. Containment distinguishes fact namespaces,
+  verified local legacy history and anonymous captures.
+
 - Graph and raw neighborhood samplers return captured values/topology, reject all
   invalid seeds before partial batch statistics, and share canonical traversal.
   Shared-owner writes retain checked provenance; raw storage snapshots are read-only.

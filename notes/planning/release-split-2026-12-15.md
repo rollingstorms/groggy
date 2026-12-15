@@ -52,6 +52,12 @@ semantics and explicit live behavior while reconciling frozen sources. The
 [four-adapter inventory](neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
 records the starting behavior; it is not proof that this work is finished.
 
+Implementation update: the [four-adapter component](related-entity-reads-2026-12-15.md)
+is implemented separately from this owner decision. Its original target above
+remains the specification. The wider supported-read gate stays open; composite
+meta/hierarchical failure propagation and the finite supported-caller inventory
+remain. No gate or broad parent is closed just by this component update.
+
 Broader backend parity, exhaustive domain/failure corpora, universal performance
 budgets, billion-node claims and a multi-client service are not new 0.6.0 gates.
 Existing guarantees and known supported-path defects still take precedence.

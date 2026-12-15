@@ -28,6 +28,22 @@ row mapping, gate exits and estimate breakdown. Earlier dated checkpoints below
 retain their historical counts/scope; their 29-row or expanded-release closure
 requirements no longer govern 0.6.0.
 
+## Four related-entity adapters implemented — 2026-12-15
+
+The first named component of the approved 0.6.0 split is implemented: base
+Subgraph returns its selected nodes; component/filtered/neighborhood conversions
+share canonical captured entity reads, preserve explicit live behavior and retain
+checked scalar writes. Source-aware membership rejects foreign integer-ID
+collisions and unqualified-owner inference. Seven baseline failures are repaired;
+ten integration cases and one legacy-history unit control cover the boundary.
+[Implementation, exact-source qualification and remaining gate](related-entity-reads-2026-12-15.md).
+
+Master remains **228 checked / 40 open / 268 rows**, allocated 22/6/1/11. This completes the
+four-adapter component, not the full supported-read gate or its broad parent rows.
+Next bounded review: composite meta/hierarchical reader error propagation; then
+the supported mutation/execution inventory. No new rows, feature deferrals or
+owner-policy changes.
+
 ## Graph neighborhood sampler component completed — 2026-12-15
 
 Existing **02.2 /03.2** now has checked frozen Graph.neighborhood /

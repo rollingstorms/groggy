@@ -34,6 +34,22 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Four related-entity adapters implemented — 2026-12-15
+
+The first named component of the approved 0.6.0 split is implemented: base
+Subgraph returns its selected nodes; component/filtered/neighborhood conversions
+share canonical captured entity reads, preserve explicit live behavior and retain
+checked scalar writes. Source-aware membership rejects foreign integer-ID
+collisions and unqualified-owner inference. Seven baseline failures are repaired;
+ten integration cases and one legacy-history unit control cover the boundary.
+[Implementation, exact-source qualification and remaining gate](related-entity-reads-2026-12-15.md).
+
+Master remains **228 checked / 40 open / 268 rows**, allocated 22/6/1/11. This completes the
+four-adapter component, not the full supported-read gate or its broad parent rows.
+Next bounded review: composite meta/hierarchical reader error propagation; then
+the supported mutation/execution inventory. No new rows, feature deferrals or
+owner-policy changes.
+
 ## Graph neighborhood sampler component completed — 2026-12-15
 
 Existing **02.2 /03.2** now has checked frozen Graph.neighborhood /

@@ -1,5 +1,5 @@
 //! Actual compatibility-handle cost against canonical owned captured handles.
-use groggy::{traits::GraphEntity, AttrValue, Graph};
+use groggy::{traits::GraphEntity, types::EntityId, AttrValue, Graph};
 use serde_json::json;
 use std::{collections::HashMap, time::Instant};
 
@@ -48,7 +48,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         })
                         .sum();
                     assert_eq!(total, expected);
-                    assert!(result.iter().all(|node| node.captured_view().is_some()));
+                    for ((node, value), &id) in result.iter().zip(&values).zip(&nodes) {
+                        assert_eq!(node.entity_id(), EntityId::Node(id));
+                        assert_eq!(*value, Some(AttrValue::Float64(id as f64 + 0.25)));
+                        let captured = node.captured_view().expect("captured bridge source");
+                        assert_eq!(captured.source_id(), view.source_id());
+                        assert_eq!(captured.write_state_id(), view.write_state_id());
+                    }
                     samples.push(json!({"path":"graph_entity_bridge","construction_seconds":construction,"scan_seconds":scan}));
                     drop((result, values));
                 } else {
@@ -67,6 +73,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         })
                         .sum();
                     assert_eq!(total, expected);
+                    for ((node, value), &id) in result.iter().zip(&values).zip(&nodes) {
+                        assert_eq!(node.id(), id);
+                        assert_eq!(*value, Some(AttrValue::Float64(id as f64 + 0.25)));
+                    }
                     samples.push(json!({"path":"canonical_handles","construction_seconds":construction,"scan_seconds":scan}));
                     drop((result, values));
                 }
