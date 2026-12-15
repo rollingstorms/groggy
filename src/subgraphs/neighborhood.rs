@@ -398,7 +398,7 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
 pub struct NeighborhoodSampler {
     /// Performance statistics
     stats: NeighborhoodStats,
-    /// Weak self-reference for constructing subgraphs tied to the live graph
+    /// Optional compatibility/write-owner handle; immutable reads use their capture.
     graph_ref: Option<Weak<OwnerCell<Graph>>>,
 }
 
@@ -410,7 +410,8 @@ impl NeighborhoodSampler {
         }
     }
 
-    /// Attach the owning graph so generated subgraphs can mutate the real graph
+    /// Attach the owner for graph-sourced result adapters.
+    /// Raw pool/space captures remain read-only; a handle alone grants no write authority.
     pub fn set_graph_ref(&mut self, graph_ref: &Arc<OwnerCell<Graph>>) {
         self.graph_ref = Some(Arc::downgrade(graph_ref));
     }

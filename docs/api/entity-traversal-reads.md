@@ -59,7 +59,10 @@ valid/invalid batches reject. Multi retains seed order and duplicates, and every
 result shares one captured source. Directed expansion follows outgoing incidence;
 undirected expansion follows both orientations. Selected edges are induced.
 
-Existing names, specialized IDs and successful-operation statistics remain.
+Existing names, specialized IDs and successful-operation counter structure remain.
+Statistics time prepared traversal/selection work; source capture is outside that
+interval. End-to-end capture costs belong in the benchmark, not a subtraction of
+these counters.
 Single and k=1 share the existing content ID. The legacy k=0 form keeps only its
 center and excludes edges (including loops); unified k=0 retains induced edges
 among all centers. Empty multi returns no results and empty unified returns an
