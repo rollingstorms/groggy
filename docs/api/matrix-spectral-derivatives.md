@@ -18,7 +18,9 @@ value above that relative resolution threshold. Repeated/unresolved values or
 rank loss return explicit errors. These domain rules avoid assigning a unique
 derivative to a nonunique basis; they are numerical policies, not exact-rank
 proofs. Zero-axis shapes are supported. No gradient tape is inherited by these
-explicit calls. Automatic factor-output integration is a separate work item.
+explicit calls. Automatic factor-output integration is implemented through the
+[seeded factor routes](matrix-factor-autodiff.md); those routes retain these
+same spectral restrictions.
 
 Implement normalized in-house eigendecomposition/SVD, gap-based eigenvector
 rotations, rectangular orthogonal-complement terms, and analytic adjoints.
@@ -28,8 +30,10 @@ working/output range failures. Ordinary rounding, underflow and f32 narrowing
 remain possible, and small spectral gaps can amplify forward errors. Results
 own their data and input gradients retain positional source labels.
 
-Kernels use dense O(m²+n²+mn) scratch with full-factor forward decomposition.
-No sparse, blocked, complex-input or throughput guarantee is introduced.
+The thin SVD derivative kernels use the actual economy forward factorization,
+with dense input and thin-factor scratch (mn, mk, nk and k² buffers). Symmetric
+eigen derivatives use square dense factors. Neither route is an iterative sparse
+solver; no blocked, complex-input or throughput guarantee is introduced.
 Tests use independent NumPy decompositions with locally aligned signs, central
 differences and JVP/VJP adjoint identities across square/tall/wide and scaled
 fixtures. NumPy is a test reference only.

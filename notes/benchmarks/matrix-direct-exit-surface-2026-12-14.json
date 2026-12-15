@@ -1,0 +1,1853 @@
+{
+  "runtime": "815f3400cb34dec7c6577504887bf67a6b6b9ee9",
+  "date": "2026-12-14",
+  "scope": "Finite29.4 family inventory, not uniform type/domain certification. Declarations include metadata/helpers and trait/test declarations where noted; spelling counts are not test counts. Rust source is authoritative for availability and errors.",
+  "families": "notes/planning/matrix-direct-exit-inventory-2026-12-14.md",
+  "sources": [
+    {
+      "path": "src/storage/matrix/matrix_core.rs",
+      "sha256": "1074458abf4bf80987e057db6bf9ed049182ccd6984ef133864dbb836b95520a",
+      "declarations": [
+        {
+          "name": "analyze",
+          "line": 59
+        },
+        {
+          "name": "from_csr",
+          "line": 140
+        },
+        {
+          "name": "from_storage",
+          "line": 153
+        },
+        {
+          "name": "try_from_storage",
+          "line": 159
+        },
+        {
+          "name": "try_zeros",
+          "line": 189
+        },
+        {
+          "name": "zeros",
+          "line": 196
+        },
+        {
+          "name": "zeros_with_type",
+          "line": 203
+        },
+        {
+          "name": "try_ones",
+          "line": 213
+        },
+        {
+          "name": "ones",
+          "line": 219
+        },
+        {
+          "name": "is_empty",
+          "line": 226
+        },
+        {
+          "name": "try_eye",
+          "line": 232
+        },
+        {
+          "name": "eye",
+          "line": 238
+        },
+        {
+          "name": "shape",
+          "line": 245
+        },
+        {
+          "name": "from_row_major_data",
+          "line": 251
+        },
+        {
+          "name": "set_column_names",
+          "line": 316
+        },
+        {
+          "name": "column_names",
+          "line": 332
+        },
+        {
+          "name": "row_labels",
+          "line": 337
+        },
+        {
+          "name": "set_row_labels",
+          "line": 342
+        },
+        {
+          "name": "zero_count",
+          "line": 397
+        },
+        {
+          "name": "to_dense_html",
+          "line": 430
+        },
+        {
+          "name": "zeros_f64",
+          "line": 469
+        },
+        {
+          "name": "adjacency_from_edges_f64",
+          "line": 474
+        },
+        {
+          "name": "weighted_adjacency_from_edges_f64",
+          "line": 482
+        },
+        {
+          "name": "from_row_major_data_f64",
+          "line": 490
+        },
+        {
+          "name": "matmul",
+          "line": 503
+        },
+        {
+          "name": "relu",
+          "line": 508
+        },
+        {
+          "name": "gelu",
+          "line": 516
+        },
+        {
+          "name": "sigmoid",
+          "line": 524
+        },
+        {
+          "name": "tanh",
+          "line": 531
+        },
+        {
+          "name": "softmax",
+          "line": 538
+        },
+        {
+          "name": "to_vec",
+          "line": 551
+        },
+        {
+          "name": "leaky_relu",
+          "line": 559
+        },
+        {
+          "name": "elu",
+          "line": 575
+        },
+        {
+          "name": "dropout",
+          "line": 591
+        },
+        {
+          "name": "dropout_seeded",
+          "line": 595
+        },
+        {
+          "name": "conv2d",
+          "line": 622
+        },
+        {
+          "name": "requires_grad",
+          "line": 636
+        },
+        {
+          "name": "backward",
+          "line": 652
+        },
+        {
+          "name": "backward_with_gradient",
+          "line": 671
+        },
+        {
+          "name": "grad",
+          "line": 689
+        },
+        {
+          "name": "zero_grad",
+          "line": 708
+        },
+        {
+          "name": "requires_grad_enabled",
+          "line": 724
+        },
+        {
+          "name": "cast",
+          "line": 729
+        },
+        {
+          "name": "cast_with_policy",
+          "line": 734
+        },
+        {
+          "name": "is_sparse",
+          "line": 753
+        },
+        {
+          "name": "is_square",
+          "line": 761
+        },
+        {
+          "name": "is_numeric",
+          "line": 767
+        },
+        {
+          "name": "is_symmetric",
+          "line": 772
+        },
+        {
+          "name": "dtype",
+          "line": 780
+        },
+        {
+          "name": "identity",
+          "line": 785
+        },
+        {
+          "name": "get",
+          "line": 790
+        },
+        {
+          "name": "set",
+          "line": 795
+        },
+        {
+          "name": "get_checked",
+          "line": 802
+        },
+        {
+          "name": "set_column_names_result",
+          "line": 809
+        },
+        {
+          "name": "get_row",
+          "line": 815
+        },
+        {
+          "name": "get_column",
+          "line": 833
+        },
+        {
+          "name": "get_column_by_name",
+          "line": 851
+        },
+        {
+          "name": "transpose",
+          "line": 860
+        },
+        {
+          "name": "to_csr",
+          "line": 898
+        },
+        {
+          "name": "to_dense",
+          "line": 902
+        },
+        {
+          "name": "multiply",
+          "line": 919
+        },
+        {
+          "name": "subtract",
+          "line": 941
+        },
+        {
+          "name": "elementwise_multiply",
+          "line": 947
+        },
+        {
+          "name": "power",
+          "line": 953
+        },
+        {
+          "name": "power_jvp",
+          "line": 962
+        },
+        {
+          "name": "power_vjp",
+          "line": 966
+        },
+        {
+          "name": "mean_axis",
+          "line": 979
+        },
+        {
+          "name": "std_axis",
+          "line": 983
+        },
+        {
+          "name": "var_axis",
+          "line": 989
+        },
+        {
+          "name": "min_axis",
+          "line": 1016
+        },
+        {
+          "name": "max_axis",
+          "line": 1022
+        },
+        {
+          "name": "materialize",
+          "line": 1029
+        },
+        {
+          "name": "preview",
+          "line": 1043
+        },
+        {
+          "name": "summary_info",
+          "line": 1068
+        },
+        {
+          "name": "dense",
+          "line": 1079
+        },
+        {
+          "name": "to_attribute_array",
+          "line": 1084
+        },
+        {
+          "name": "from_arrays",
+          "line": 1094
+        },
+        {
+          "name": "sum_axis",
+          "line": 1126
+        },
+        {
+          "name": "reshape",
+          "line": 1141
+        },
+        {
+          "name": "sum",
+          "line": 1184
+        },
+        {
+          "name": "mean",
+          "line": 1200
+        },
+        {
+          "name": "min",
+          "line": 1212
+        },
+        {
+          "name": "max",
+          "line": 1230
+        },
+        {
+          "name": "trace",
+          "line": 1250
+        },
+        {
+          "name": "norm",
+          "line": 1275
+        },
+        {
+          "name": "norm_l1",
+          "line": 1284
+        },
+        {
+          "name": "norm_inf",
+          "line": 1297
+        },
+        {
+          "name": "to_laplacian",
+          "line": 1315
+        },
+        {
+          "name": "to_normalized_laplacian",
+          "line": 1338
+        },
+        {
+          "name": "to_normalized_laplacian_standard",
+          "line": 1342
+        },
+        {
+          "name": "is_adjacency_matrix",
+          "line": 1347
+        },
+        {
+          "name": "concatenate",
+          "line": 1365
+        },
+        {
+          "name": "stack",
+          "line": 1404
+        },
+        {
+          "name": "split",
+          "line": 1436
+        },
+        {
+          "name": "determinant",
+          "line": 1481
+        },
+        {
+          "name": "slogdet",
+          "line": 1521
+        },
+        {
+          "name": "inverse",
+          "line": 1540
+        },
+        {
+          "name": "solve",
+          "line": 1567
+        },
+        {
+          "name": "solve_refined",
+          "line": 1617
+        },
+        {
+          "name": "least_squares",
+          "line": 1683
+        },
+        {
+          "name": "svd",
+          "line": 1713
+        },
+        {
+          "name": "qr_decomposition",
+          "line": 1750
+        },
+        {
+          "name": "lu_decomposition",
+          "line": 1832
+        },
+        {
+          "name": "cholesky_decomposition",
+          "line": 1913
+        },
+        {
+          "name": "cholesky_jvp",
+          "line": 1984
+        },
+        {
+          "name": "cholesky_vjp",
+          "line": 1989
+        },
+        {
+          "name": "complex_eigenvalue_decomposition",
+          "line": 2026
+        },
+        {
+          "name": "qr_jvp",
+          "line": 2053
+        },
+        {
+          "name": "qr_vjp",
+          "line": 2068
+        },
+        {
+          "name": "lu_jvp",
+          "line": 2089
+        },
+        {
+          "name": "lu_vjp",
+          "line": 2104
+        },
+        {
+          "name": "eigen_jvp",
+          "line": 2124
+        },
+        {
+          "name": "eigen_vjp",
+          "line": 2139
+        },
+        {
+          "name": "svd_jvp",
+          "line": 2158
+        },
+        {
+          "name": "svd_vjp",
+          "line": 2179
+        },
+        {
+          "name": "eigenvalue_decomposition",
+          "line": 2203
+        },
+        {
+          "name": "rank",
+          "line": 2280
+        },
+        {
+          "name": "rank_with_tolerance",
+          "line": 2293
+        },
+        {
+          "name": "condition_number",
+          "line": 2311
+        },
+        {
+          "name": "tile",
+          "line": 2344
+        },
+        {
+          "name": "repeat",
+          "line": 2360
+        },
+        {
+          "name": "abs",
+          "line": 2401
+        },
+        {
+          "name": "exp",
+          "line": 2407
+        },
+        {
+          "name": "log",
+          "line": 2413
+        },
+        {
+          "name": "sqrt",
+          "line": 2419
+        },
+        {
+          "name": "comparison_mask",
+          "line": 2435
+        },
+        {
+          "name": "select_indices",
+          "line": 2499
+        },
+        {
+          "name": "select_columns",
+          "line": 2503
+        },
+        {
+          "name": "scalar_add",
+          "line": 2607
+        },
+        {
+          "name": "scalar_subtract",
+          "line": 2623
+        },
+        {
+          "name": "scalar_divide",
+          "line": 2639
+        },
+        {
+          "name": "scalar_multiply",
+          "line": 2700
+        },
+        {
+          "name": "add",
+          "line": 2716
+        },
+        {
+          "name": "column_variances",
+          "line": 2722
+        },
+        {
+          "name": "concatenate_columns",
+          "line": 2729
+        },
+        {
+          "name": "column_means",
+          "line": 2748
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/unified_matrix.rs",
+      "sha256": "2dcad6775f0ce0ca2690c6bac9a4d677b249fcddb533e035bbca1d43bebdcaab",
+      "declarations": [
+        {
+          "name": "row_major",
+          "line": 74
+        },
+        {
+          "name": "column_major",
+          "line": 83
+        },
+        {
+          "name": "index",
+          "line": 92
+        },
+        {
+          "name": "new",
+          "line": 105
+        },
+        {
+          "name": "as_tuple",
+          "line": 109
+        },
+        {
+          "name": "total_elements",
+          "line": 113
+        },
+        {
+          "name": "is_square",
+          "line": 117
+        },
+        {
+          "name": "is_vector",
+          "line": 121
+        },
+        {
+          "name": "transpose",
+          "line": 125
+        },
+        {
+          "name": "from_csr",
+          "line": 202
+        },
+        {
+          "name": "new",
+          "line": 221
+        },
+        {
+          "name": "new_with_layout",
+          "line": 226
+        },
+        {
+          "name": "to_csr",
+          "line": 268
+        },
+        {
+          "name": "to_dense",
+          "line": 289
+        },
+        {
+          "name": "from_data",
+          "line": 310
+        },
+        {
+          "name": "identity",
+          "line": 335
+        },
+        {
+          "name": "zeros",
+          "line": 353
+        },
+        {
+          "name": "ones",
+          "line": 359
+        },
+        {
+          "name": "shape",
+          "line": 366
+        },
+        {
+          "name": "rows",
+          "line": 371
+        },
+        {
+          "name": "cols",
+          "line": 376
+        },
+        {
+          "name": "len",
+          "line": 381
+        },
+        {
+          "name": "is_empty",
+          "line": 386
+        },
+        {
+          "name": "layout",
+          "line": 391
+        },
+        {
+          "name": "strides",
+          "line": 396
+        },
+        {
+          "name": "with_backend_hint",
+          "line": 401
+        },
+        {
+          "name": "get",
+          "line": 407
+        },
+        {
+          "name": "set",
+          "line": 448
+        },
+        {
+          "name": "fill",
+          "line": 488
+        },
+        {
+          "name": "matmul",
+          "line": 536
+        },
+        {
+          "name": "add",
+          "line": 669
+        },
+        {
+          "name": "subtract",
+          "line": 676
+        },
+        {
+          "name": "mul",
+          "line": 683
+        },
+        {
+          "name": "scale",
+          "line": 690
+        },
+        {
+          "name": "scalar_multiply",
+          "line": 706
+        },
+        {
+          "name": "sum",
+          "line": 711
+        },
+        {
+          "name": "max",
+          "line": 718
+        },
+        {
+          "name": "min",
+          "line": 736
+        },
+        {
+          "name": "transpose",
+          "line": 754
+        },
+        {
+          "name": "to_vec",
+          "line": 769
+        },
+        {
+          "name": "elementwise_multiply",
+          "line": 817
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/operations.rs",
+      "sha256": "578f79d5e990e3422653f66b17ba026204f3f17bda83c4872b0d634ba098f20b",
+      "declarations": [
+        {
+          "name": "concatenate",
+          "line": 16
+        },
+        {
+          "name": "try_map_into",
+          "line": 73
+        },
+        {
+          "name": "try_map_elementwise",
+          "line": 95
+        },
+        {
+          "name": "reduction_values",
+          "line": 102
+        },
+        {
+          "name": "reduce_axis",
+          "line": 110
+        },
+        {
+          "name": "map_elementwise",
+          "line": 160
+        },
+        {
+          "name": "map_elementwise_inplace",
+          "line": 165
+        },
+        {
+          "name": "zip_map",
+          "line": 170
+        },
+        {
+          "name": "reshape",
+          "line": 175
+        },
+        {
+          "name": "slice",
+          "line": 178
+        },
+        {
+          "name": "map_elementwise",
+          "line": 188
+        },
+        {
+          "name": "map_elementwise_inplace",
+          "line": 195
+        },
+        {
+          "name": "zip_map",
+          "line": 207
+        },
+        {
+          "name": "reshape",
+          "line": 229
+        },
+        {
+          "name": "slice",
+          "line": 247
+        },
+        {
+          "name": "relu",
+          "line": 296
+        },
+        {
+          "name": "relu_inplace",
+          "line": 301
+        },
+        {
+          "name": "sigmoid",
+          "line": 310
+        },
+        {
+          "name": "tanh",
+          "line": 318
+        },
+        {
+          "name": "exp",
+          "line": 331
+        },
+        {
+          "name": "ln",
+          "line": 335
+        },
+        {
+          "name": "sqrt",
+          "line": 339
+        },
+        {
+          "name": "pow",
+          "line": 343
+        },
+        {
+          "name": "abs",
+          "line": 350
+        },
+        {
+          "name": "random",
+          "line": 385
+        },
+        {
+          "name": "constant",
+          "line": 401
+        },
+        {
+          "name": "diag",
+          "line": 412
+        },
+        {
+          "name": "extract_diag",
+          "line": 424
+        },
+        {
+          "name": "eye",
+          "line": 436
+        },
+        {
+          "name": "from_fn",
+          "line": 441
+        },
+        {
+          "name": "mean",
+          "line": 466
+        },
+        {
+          "name": "std",
+          "line": 476
+        },
+        {
+          "name": "row_means",
+          "line": 486
+        },
+        {
+          "name": "col_means",
+          "line": 496
+        },
+        {
+          "name": "frobenius_norm",
+          "line": 506
+        },
+        {
+          "name": "test_relu_activation",
+          "line": 517
+        },
+        {
+          "name": "test_matrix_reshape",
+          "line": 528
+        },
+        {
+          "name": "test_matrix_slice",
+          "line": 538
+        },
+        {
+          "name": "test_matrix_stats",
+          "line": 552
+        },
+        {
+          "name": "test_matrix_utils",
+          "line": 563
+        },
+        {
+          "name": "test_element_wise_functions",
+          "line": 577
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/slicing.rs",
+      "sha256": "8c63ec696b1fc669fcae2114c5c422898571530c5ab47a98e6590ba954463fe2",
+      "declarations": [
+        {
+          "name": "to_slice_index",
+          "line": 37
+        },
+        {
+          "name": "resolve_indices",
+          "line": 56
+        },
+        {
+          "name": "new",
+          "line": 70
+        },
+        {
+          "name": "row",
+          "line": 78
+        },
+        {
+          "name": "column",
+          "line": 83
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/functional.rs",
+      "sha256": "be7b9fe3d6149f83aa55cec9556eee116debb63ad48a882aa93b8f1a1194fdfb",
+      "declarations": [
+        {
+          "name": "callback_data",
+          "line": 17
+        },
+        {
+          "name": "values",
+          "line": 55
+        },
+        {
+          "name": "apply",
+          "line": 59
+        },
+        {
+          "name": "filter",
+          "line": 81
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/collection.rs",
+      "sha256": "19ac0ee5cd3d52c6c8838ac50dadf13a40ad33157e46b02179890788ed3698a2",
+      "declarations": [
+        {
+          "name": "new",
+          "line": 13
+        },
+        {
+          "name": "as_slice",
+          "line": 17
+        },
+        {
+          "name": "len",
+          "line": 21
+        },
+        {
+          "name": "is_empty",
+          "line": 25
+        },
+        {
+          "name": "get",
+          "line": 29
+        },
+        {
+          "name": "select",
+          "line": 40
+        },
+        {
+          "name": "total_elements",
+          "line": 51
+        },
+        {
+          "name": "dimension_stats",
+          "line": 68
+        },
+        {
+          "name": "size_stats",
+          "line": 74
+        },
+        {
+          "name": "filter_by_size",
+          "line": 80
+        },
+        {
+          "name": "stack",
+          "line": 91
+        },
+        {
+          "name": "multiply",
+          "line": 172
+        },
+        {
+          "name": "eigenvalues",
+          "line": 186
+        },
+        {
+          "name": "mean_eigenvalue",
+          "line": 198
+        },
+        {
+          "name": "correlation_matrix",
+          "line": 203
+        },
+        {
+          "name": "transform",
+          "line": 253
+        },
+        {
+          "name": "into_matrices",
+          "line": 277
+        },
+        {
+          "name": "into_table",
+          "line": 296
+        },
+        {
+          "name": "coordinate_data",
+          "line": 303
+        },
+        {
+          "name": "table_data",
+          "line": 349
+        }
+      ]
+    },
+    {
+      "path": "python-groggy/src/ffi/storage/matrix.rs",
+      "sha256": "20f672f73a62e34aad4257d34ee03d63df300ee7b7c7845fb2014bf19a06ec90",
+      "declarations": [
+        {
+          "name": "from_csr",
+          "line": 49
+        },
+        {
+          "name": "to_csr",
+          "line": 63
+        },
+        {
+          "name": "to_dense",
+          "line": 70
+        },
+        {
+          "name": "new",
+          "line": 79
+        },
+        {
+          "name": "row_labels",
+          "line": 115
+        },
+        {
+          "name": "pca_projection",
+          "line": 121
+        },
+        {
+          "name": "is_empty",
+          "line": 129
+        },
+        {
+          "name": "zeros",
+          "line": 135
+        },
+        {
+          "name": "ones",
+          "line": 153
+        },
+        {
+          "name": "identity",
+          "line": 171
+        },
+        {
+          "name": "from_data",
+          "line": 187
+        },
+        {
+          "name": "from_graph_attributes",
+          "line": 195
+        },
+        {
+          "name": "shape",
+          "line": 213
+        },
+        {
+          "name": "dtype",
+          "line": 219
+        },
+        {
+          "name": "columns",
+          "line": 225
+        },
+        {
+          "name": "is_square",
+          "line": 231
+        },
+        {
+          "name": "is_symmetric",
+          "line": 237
+        },
+        {
+          "name": "is_numeric",
+          "line": 243
+        },
+        {
+          "name": "requires_grad",
+          "line": 249
+        },
+        {
+          "name": "grad",
+          "line": 255
+        },
+        {
+          "name": "requires_grad_",
+          "line": 264
+        },
+        {
+          "name": "backward",
+          "line": 270
+        },
+        {
+          "name": "backward_with_gradient",
+          "line": 277
+        },
+        {
+          "name": "zero_grad",
+          "line": 284
+        },
+        {
+          "name": "__getitem__",
+          "line": 301
+        },
+        {
+          "name": "get_cell",
+          "line": 334
+        },
+        {
+          "name": "get",
+          "line": 348
+        },
+        {
+          "name": "set",
+          "line": 362
+        },
+        {
+          "name": "__setitem__",
+          "line": 369
+        },
+        {
+          "name": "get_row",
+          "line": 386
+        },
+        {
+          "name": "get_column_by_name",
+          "line": 405
+        },
+        {
+          "name": "get_column",
+          "line": 418
+        },
+        {
+          "name": "iter_rows",
+          "line": 439
+        },
+        {
+          "name": "iter_columns",
+          "line": 459
+        },
+        {
+          "name": "transpose",
+          "line": 481
+        },
+        {
+          "name": "multiply",
+          "line": 492
+        },
+        {
+          "name": "inverse",
+          "line": 522
+        },
+        {
+          "name": "power",
+          "line": 532
+        },
+        {
+          "name": "reshape",
+          "line": 542
+        },
+        {
+          "name": "elementwise_multiply",
+          "line": 554
+        },
+        {
+          "name": "slogdet",
+          "line": 568
+        },
+        {
+          "name": "determinant",
+          "line": 574
+        },
+        {
+          "name": "trace",
+          "line": 581
+        },
+        {
+          "name": "norm",
+          "line": 588
+        },
+        {
+          "name": "norm_l1",
+          "line": 595
+        },
+        {
+          "name": "norm_inf",
+          "line": 602
+        },
+        {
+          "name": "sum_axis",
+          "line": 611
+        },
+        {
+          "name": "mean_axis",
+          "line": 634
+        },
+        {
+          "name": "std_axis",
+          "line": 657
+        },
+        {
+          "name": "var_axis",
+          "line": 680
+        },
+        {
+          "name": "min_axis",
+          "line": 702
+        },
+        {
+          "name": "max_axis",
+          "line": 725
+        },
+        {
+          "name": "sum",
+          "line": 748
+        },
+        {
+          "name": "mean",
+          "line": 755
+        },
+        {
+          "name": "min",
+          "line": 762
+        },
+        {
+          "name": "max",
+          "line": 769
+        },
+        {
+          "name": "to_pandas",
+          "line": 778
+        },
+        {
+          "name": "__repr__",
+          "line": 820
+        },
+        {
+          "name": "__str__",
+          "line": 901
+        },
+        {
+          "name": "rich_display",
+          "line": 906
+        },
+        {
+          "name": "_repr_html_",
+          "line": 1010
+        },
+        {
+          "name": "dense_html_repr",
+          "line": 1018
+        },
+        {
+          "name": "_get_display_data",
+          "line": 1122
+        },
+        {
+          "name": "__iter__",
+          "line": 1152
+        },
+        {
+          "name": "__matmul__",
+          "line": 1165
+        },
+        {
+          "name": "__mul__",
+          "line": 1177
+        },
+        {
+          "name": "__add__",
+          "line": 1183
+        },
+        {
+          "name": "__sub__",
+          "line": 1199
+        },
+        {
+          "name": "__pow__",
+          "line": 1215
+        },
+        {
+          "name": "__truediv__",
+          "line": 1232
+        },
+        {
+          "name": "__neg__",
+          "line": 1244
+        },
+        {
+          "name": "__abs__",
+          "line": 1254
+        },
+        {
+          "name": "__gt__",
+          "line": 1259
+        },
+        {
+          "name": "__lt__",
+          "line": 1266
+        },
+        {
+          "name": "__ge__",
+          "line": 1273
+        },
+        {
+          "name": "__le__",
+          "line": 1280
+        },
+        {
+          "name": "relu",
+          "line": 1293
+        },
+        {
+          "name": "sigmoid",
+          "line": 1299
+        },
+        {
+          "name": "tanh",
+          "line": 1305
+        },
+        {
+          "name": "softmax",
+          "line": 1312
+        },
+        {
+          "name": "gelu",
+          "line": 1318
+        },
+        {
+          "name": "scalar_multiply",
+          "line": 1323
+        },
+        {
+          "name": "data",
+          "line": 1336
+        },
+        {
+          "name": "preview",
+          "line": 1358
+        },
+        {
+          "name": "is_sparse",
+          "line": 1373
+        },
+        {
+          "name": "summary",
+          "line": 1378
+        },
+        {
+          "name": "dense",
+          "line": 1383
+        },
+        {
+          "name": "to_numpy",
+          "line": 1394
+        },
+        {
+          "name": "to_table_for_streaming",
+          "line": 1416
+        },
+        {
+          "name": "flatten",
+          "line": 1428
+        },
+        {
+          "name": "from_flattened",
+          "line": 1440
+        },
+        {
+          "name": "to_base_array",
+          "line": 1454
+        },
+        {
+          "name": "from_base_array",
+          "line": 1469
+        },
+        {
+          "name": "to_degree_matrix",
+          "line": 1486
+        },
+        {
+          "name": "normalized_adjacency",
+          "line": 1498
+        },
+        {
+          "name": "normalized_laplacian",
+          "line": 1504
+        },
+        {
+          "name": "transition_matrix",
+          "line": 1510
+        },
+        {
+          "name": "to_normalized_laplacian",
+          "line": 1523
+        },
+        {
+          "name": "to_laplacian",
+          "line": 1548
+        },
+        {
+          "name": "concatenate",
+          "line": 1559
+        },
+        {
+          "name": "stack",
+          "line": 1568
+        },
+        {
+          "name": "split",
+          "line": 1578
+        },
+        {
+          "name": "leaky_relu",
+          "line": 1596
+        },
+        {
+          "name": "elu",
+          "line": 1606
+        },
+        {
+          "name": "dropout",
+          "line": 1615
+        },
+        {
+          "name": "solve",
+          "line": 1633
+        },
+        {
+          "name": "solve_refined",
+          "line": 1642
+        },
+        {
+          "name": "least_squares",
+          "line": 1666
+        },
+        {
+          "name": "complex_eigenvalue_decomposition",
+          "line": 1675
+        },
+        {
+          "name": "svd_thin",
+          "line": 1699
+        },
+        {
+          "name": "svd_tracked",
+          "line": 1710
+        },
+        {
+          "name": "eigen_tracked",
+          "line": 1720
+        },
+        {
+          "name": "svd",
+          "line": 1731
+        },
+        {
+          "name": "qr_decomposition",
+          "line": 1752
+        },
+        {
+          "name": "lu_decomposition",
+          "line": 1764
+        },
+        {
+          "name": "cholesky_decomposition",
+          "line": 1779
+        },
+        {
+          "name": "power_jvp",
+          "line": 1789
+        },
+        {
+          "name": "power_vjp",
+          "line": 1797
+        },
+        {
+          "name": "cholesky_jvp",
+          "line": 1806
+        },
+        {
+          "name": "cholesky_vjp",
+          "line": 1814
+        },
+        {
+          "name": "qr_jvp",
+          "line": 1822
+        },
+        {
+          "name": "qr_vjp",
+          "line": 1830
+        },
+        {
+          "name": "lu_jvp",
+          "line": 1837
+        },
+        {
+          "name": "lu_vjp",
+          "line": 1845
+        },
+        {
+          "name": "eigen_jvp",
+          "line": 1854
+        },
+        {
+          "name": "eigen_vjp",
+          "line": 1860
+        },
+        {
+          "name": "svd_jvp",
+          "line": 1868
+        },
+        {
+          "name": "svd_vjp",
+          "line": 1877
+        },
+        {
+          "name": "eigenvalue_decomposition",
+          "line": 1887
+        },
+        {
+          "name": "condition_number",
+          "line": 1905
+        },
+        {
+          "name": "rank_with_tolerance",
+          "line": 1910
+        },
+        {
+          "name": "rank",
+          "line": 1919
+        },
+        {
+          "name": "tile",
+          "line": 1927
+        },
+        {
+          "name": "repeat",
+          "line": 1938
+        },
+        {
+          "name": "abs",
+          "line": 1948
+        },
+        {
+          "name": "exp",
+          "line": 1958
+        },
+        {
+          "name": "log",
+          "line": 1968
+        },
+        {
+          "name": "sqrt",
+          "line": 1978
+        },
+        {
+          "name": "to_list",
+          "line": 1991
+        },
+        {
+          "name": "to_dict",
+          "line": 2010
+        },
+        {
+          "name": "apply",
+          "line": 2031
+        },
+        {
+          "name": "map",
+          "line": 2046
+        },
+        {
+          "name": "filter",
+          "line": 2052
+        },
+        {
+          "name": "__iter__",
+          "line": 2079
+        },
+        {
+          "name": "__next__",
+          "line": 2083
+        },
+        {
+          "name": "to_display_data",
+          "line": 2101
+        },
+        {
+          "name": "comparison_result",
+          "line": 2151
+        },
+        {
+          "name": "from_graph_matrix",
+          "line": 2166
+        },
+        {
+          "name": "to_table",
+          "line": 2171
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/adjacency.rs",
+      "sha256": "67885a9e7f6025582ebedabdd68d558ef51cdb3506d94fbe1d79720604b9f6f4",
+      "declarations": [
+        {
+          "name": "from_edges",
+          "line": 50
+        },
+        {
+          "name": "from_weighted_edges",
+          "line": 55
+        },
+        {
+          "name": "laplacian_from_edges",
+          "line": 63
+        },
+        {
+          "name": "normalized_laplacian_from_edges",
+          "line": 72
+        },
+        {
+          "name": "is_valid_adjacency",
+          "line": 84
+        },
+        {
+          "name": "node_degrees",
+          "line": 89
+        },
+        {
+          "name": "in_degrees",
+          "line": 96
+        },
+        {
+          "name": "out_degrees",
+          "line": 103
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/arithmetic_autodiff.rs",
+      "sha256": "cd8ca45a4a85b9bbde77709a12c20990934258e10d658009f28761d893babd11",
+      "declarations": []
+    },
+    {
+      "path": "src/storage/matrix/factor_autodiff.rs",
+      "sha256": "b70d26bba30d3dfaf11efa5cd91121671accb9e3ae716243a82a0376c08a586a",
+      "declarations": [
+        {
+          "name": "svd_tracked",
+          "line": 6
+        },
+        {
+          "name": "svd_thin",
+          "line": 34
+        },
+        {
+          "name": "eigen_tracked",
+          "line": 75
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/graph_construction.rs",
+      "sha256": "b3d36d3b73b72baa190d20803f3c8c026fc8282cb2bbdcff868f73a9aaf58f4a",
+      "declarations": [
+        {
+          "name": "adjacency_from_edges",
+          "line": 8
+        },
+        {
+          "name": "adjacency_from_edges_with_direction",
+          "line": 12
+        },
+        {
+          "name": "weighted_adjacency_from_edges",
+          "line": 25
+        },
+        {
+          "name": "weighted_adjacency_from_edges_with_direction",
+          "line": 32
+        },
+        {
+          "name": "sparse_weighted_adjacency_from_edges",
+          "line": 40
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/graph_transforms.rs",
+      "sha256": "39c20f30f324ab2d2380d5d71fd6448173ab73a4ae255ca0eeab472279d7c408",
+      "declarations": [
+        {
+          "name": "to_degree_matrix",
+          "line": 52
+        },
+        {
+          "name": "normalized_adjacency",
+          "line": 78
+        },
+        {
+          "name": "normalized_laplacian",
+          "line": 116
+        },
+        {
+          "name": "transition_matrix",
+          "line": 133
+        }
+      ]
+    },
+    {
+      "path": "src/storage/matrix/numerical_data.rs",
+      "sha256": "0dfe8b6b81afb87eb1112c6f27ec5d18af228033101fa8b08f3168d80aae5b76",
+      "declarations": [
+        {
+          "name": "into_matrix",
+          "line": 24
+        },
+        {
+          "name": "numerical_data",
+          "line": 43
+        }
+      ]
+    }
+  ],
+  "regression_files": [
+    "tests/captured_collection_projection.rs",
+    "tests/matrix_activation_checked.rs",
+    "tests/matrix_arithmetic.rs",
+    "tests/matrix_arithmetic_autodiff.rs",
+    "tests/matrix_checked_backend.rs",
+    "tests/matrix_cholesky.rs",
+    "tests/matrix_cholesky_autodiff.rs",
+    "tests/matrix_cholesky_derivatives.rs",
+    "tests/matrix_collection.rs",
+    "tests/matrix_complex_eigen.rs",
+    "tests/matrix_constructor_boundaries.rs",
+    "tests/matrix_csr.rs",
+    "tests/matrix_decompositions.rs",
+    "tests/matrix_dot_product.rs",
+    "tests/matrix_economy_svd.rs",
+    "tests/matrix_factor_autodiff.rs",
+    "tests/matrix_feature_boundaries.rs",
+    "tests/matrix_functional.rs",
+    "tests/matrix_graph_construction.rs",
+    "tests/matrix_graph_transforms.rs",
+    "tests/matrix_helpers_checked.rs",
+    "tests/matrix_indexing.rs",
+    "tests/matrix_integer_arithmetic.rs",
+    "tests/matrix_least_squares.rs",
+    "tests/matrix_linear_solve.rs",
+    "tests/matrix_lu_determinant.rs",
+    "tests/matrix_memory_pool.rs",
+    "tests/matrix_module_compatibility.rs",
+    "tests/matrix_numerical_transfer.rs",
+    "tests/matrix_power_checked.rs",
+    "tests/matrix_property_domains.rs",
+    "tests/matrix_public_helpers.rs",
+    "tests/matrix_qr.rs",
+    "tests/matrix_rank_condition.rs",
+    "tests/matrix_reductions.rs",
+    "tests/matrix_solve_refined.rs",
+    "tests/matrix_sparse_expansion.rs",
+    "tests/matrix_sparse_factors.rs",
+    "tests/matrix_sparse_materialization.rs",
+    "tests/matrix_sparse_ops.rs",
+    "tests/matrix_spectral_derivatives.rs",
+    "tests/matrix_statistics.rs",
+    "tests/matrix_statistics_checked.rs",
+    "tests/matrix_triangular_derivatives.rs",
+    "tests/pca_projection.rs",
+    "tests/test_matrix_activation_checked.py",
+    "tests/test_matrix_arithmetic.py",
+    "tests/test_matrix_arithmetic_autodiff.py",
+    "tests/test_matrix_cholesky.py",
+    "tests/test_matrix_cholesky_autodiff.py",
+    "tests/test_matrix_cholesky_derivatives.py",
+    "tests/test_matrix_collection.py",
+    "tests/test_matrix_complex_eigen.py",
+    "tests/test_matrix_constructor_boundaries.py",
+    "tests/test_matrix_csr.py",
+    "tests/test_matrix_decompositions.py",
+    "tests/test_matrix_dot_product.py",
+    "tests/test_matrix_economy_svd.py",
+    "tests/test_matrix_factor_autodiff.py",
+    "tests/test_matrix_feature_boundaries.py",
+    "tests/test_matrix_functional.py",
+    "tests/test_matrix_gil.py",
+    "tests/test_matrix_graph_construction.py",
+    "tests/test_matrix_graph_transforms.py",
+    "tests/test_matrix_helpers_checked.py",
+    "tests/test_matrix_indexing.py",
+    "tests/test_matrix_least_squares.py",
+    "tests/test_matrix_linear_solve.py",
+    "tests/test_matrix_lu_determinant.py",
+    "tests/test_matrix_power_checked.py",
+    "tests/test_matrix_public_helpers.py",
+    "tests/test_matrix_qr.py",
+    "tests/test_matrix_rank_condition.py",
+    "tests/test_matrix_reductions.py",
+    "tests/test_matrix_solve_refined.py",
+    "tests/test_matrix_sparse_expansion.py",
+    "tests/test_matrix_sparse_factors.py",
+    "tests/test_matrix_sparse_materialization.py",
+    "tests/test_matrix_sparse_ops.py",
+    "tests/test_matrix_spectral_derivatives.py",
+    "tests/test_matrix_statistics.py",
+    "tests/test_matrix_statistics_checked.py",
+    "tests/test_matrix_triangular_derivatives.py",
+    "tests/test_pca_projection.py",
+    "tests/test_subgraph_array_projection.py",
+    "tests/tsne_projection.rs",
+    "tests/umap_projection.rs"
+  ],
+  "separate_open_rows": [
+    "29.5",
+    "29.6",
+    "29.26"
+  ],
+  "new_stable_rows": 0,
+  "new_deferrals": 0
+}

@@ -1382,3 +1382,15 @@ native Pearson kernel, rejects mismatched shapes, retains the established CSR
 implicit expansion limit and explicitly rejects unsupported tracked correlation.
 This settles a contract within existing 29.4, without adding a stable row or
 feature deferral. [Collection API](../../docs/api/matrix-collections.md).
+
+
+## 2026-12-14 — Finite matrix-operation implementation exit
+
+**29.4 is complete** in the current provided numerical domains. Native callback
+payloads preserve empty shapes, identity and visit order; arbitrary tracked
+callbacks reject explicitly. Owned list/dict/flatten conversion shares checked
+logical transfer, and symmetry/empty CSR validity is consistent. [Qualified exit,
+method inventory and measured transfer costs](matrix-direct-closeout-2026-12-14.md).
+This records implementation/evidence, not a new owner answer or feature deferral.
+29.5 retains the demonstrated tracked solver silent-detach correction;29.6/29.26
+retains throughput/copy budgets. Master 227 checked/41 open,30 release-scope/11 deferred.

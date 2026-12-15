@@ -1,5 +1,20 @@
 # Priority execution block — 2026-12-02
 
+## Major matrix-operation milestone closed — 2026-12-14
+
+**29.4 is complete** within the [finite provided-method/domain exit](matrix-direct-closeout-2026-12-14.md)
+at 815f3400. Native callback shape/labels/order, checked Python conversions,
+symmetry/property consistency and empty CSR validity finish the direct-matrix
+corrections. Full local gates: **1,919 native / 5,413 packaged Python / 345
+examples**, strict Clippy/fmt, serial recovery and 509 production/63 packaged-file
+matches. Cross-platform run 49452876588 is separate until validated. Eight native
+callback cases/168 observations retain transfer/time/allocation costs.
+
+Master **227 checked / 41 open / 30 release-scope / 11 deferred**; no new rows or
+feature deferrals. Next finite 29.5 correction: tracked matrix-valued solvers must
+reject unsupported gradients instead of silently returning detached outputs.
+
+
 ## Native matrix collections implemented — 2026-12-14
 
 Existing 29.4 now has [actual native collection numerical execution](matrix-collections-closeout-2026-12-14.md)

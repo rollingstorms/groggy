@@ -27,7 +27,8 @@ rescaled directions. There is no inverse or finite-difference implementation.
 Working/output range, normalization, domain or convergence failures return
 errors; ordinary rounding/underflow and f32 narrowing remain. Explicit calls
 return owned results without inherited tape, and input gradients retain source
-positional labels. Automatic factor-output routes remain in the completion pass.
+positional labels. Automatic factor-output routes are implemented with explicit seeds and
+[supported arithmetic composition](matrix-arithmetic-autodiff.md).
 
 Dense O(m²+n²+mn) scratch and repeated forward factorization remain explicit
 costs; production performance is a separate gate. Tests check dA=dQ*R+Q*dR,

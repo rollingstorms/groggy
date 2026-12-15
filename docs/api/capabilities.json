@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "9717f4048c0f30b23b2517065369c9ae475f588f",
+  "reviewed_runtime": "815f3400cb34dec7c6577504887bf67a6b6b9ee9",
   "updated": "2026-12-14",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/matrix-collections-local-qualification-2026-12-14.json",
+  "local_receipt": "notes/benchmarks/matrix-direct-local-qualification-2026-12-14.json",
   "features": [
     {
       "id": "graph-model",
@@ -1795,14 +1795,17 @@
         "29",
         "AR7"
       ],
-      "status": "partial",
+      "status": "bounded",
       "rust": {
         "support": "available",
         "surface": "GraphMatrix/CSR checked arithmetic and logical layout",
         "sources": [
           "src/storage/matrix/mod.rs",
           "src/storage/matrix/csr.rs",
-          "src/storage/matrix/collection.rs"
+          "src/storage/matrix/collection.rs",
+          "src/storage/matrix/matrix_core.rs",
+          "src/storage/matrix/unified_matrix.rs",
+          "src/storage/matrix/functional.rs"
         ]
       },
       "python": {
@@ -1814,7 +1817,7 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Checked integer range/exact floating dots and logical labels are explicit. Sparse-preserving versus bounded dense fallback is operation-specific; lower-level views/lazy/backend scope remains open. Registered f64 MatrixArray numerical methods now share native collection authority: full vertical stack, pairwise Hadamard, real symmetric spectra/mean, named unary transforms, checked metadata/filtering and owned pairwise Pearson matrices. Undefined correlations are NaN; source shapes must match. CSR stack stays sparse; CSR correlation uses the existing bounded dense-input policy. Coordinate captures retain all cells, f64 values and checked i64 indices. Callbacks propagate errors. Unsupported matrix-to-subgraph interpretation explicitly rejects. This completes the collection component; broader direct-matrix alias/domain reconciliation remains 29.4.",
+      "limits": "Finite current29.4 provided numerical methods/domains are reconciled and source-qualified, including native callbacks and checked owned Python conversions. Shape/label/order and empty CSR/symmetry rules are explicit. Canonical valid dense/CSR and listed malformed cases are covered, not all raw public wrapper inventions or all dtype/routine combinations. Collection graph interpretation and Python graph-attribute factory explicitly reject. Decomposition/tracking 29.5, throughput 29.6/29.26 and graph/FFI ownership retain separate scope. Callback logical snapshots/dense outputs and owned wire transfers have real costs; no universal speedup, extra broadcasting or new feature deferral is implied.",
       "evidence": {
         "contracts": [
           "docs/api/matrix-arithmetic.md",
@@ -1824,19 +1827,25 @@
           "docs/api/matrix-csr.md",
           "docs/api/matrix-sparse-operations.md",
           "docs/api/matrix-collections.md",
-          "notes/planning/matrix-collections-closeout-2026-12-14.md"
+          "notes/planning/matrix-collections-closeout-2026-12-14.md",
+          "docs/api/matrix-functional.md",
+          "notes/planning/matrix-direct-closeout-2026-12-14.md",
+          "notes/planning/matrix-direct-exit-inventory-2026-12-14.md"
         ],
         "native_tests": [
           "tests/matrix_arithmetic.rs",
           "tests/matrix_sparse_ops.rs",
-          "tests/matrix_collection.rs"
+          "tests/matrix_collection.rs",
+          "tests/matrix_functional.rs",
+          "tests/matrix_property_domains.rs"
         ],
         "python_tests": [
           "tests/test_matrix_indexing.py",
           "tests/test_matrix_dot_product.py",
           "tests/test_matrix_reductions.py",
           "tests/test_matrix_csr.py",
-          "tests/test_matrix_collection.py"
+          "tests/test_matrix_collection.py",
+          "tests/test_matrix_functional.py"
         ]
       },
       "python_exports": [

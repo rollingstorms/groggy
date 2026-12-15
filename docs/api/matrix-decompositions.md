@@ -12,13 +12,16 @@ The Rust `GraphMatrix` and Python `GraphMatrix` APIs now use in-house bounded Ja
 
 The one-sided Jacobi kernel rotates input columns directly; it does not form A-transpose times A. Wide matrices use the transposed tall problem with the factors swapped back. Inputs are scaled by their largest absolute entry to protect uniformly large/small magnitudes. Values below `epsilon_f64 * max(m,n) * ||scaled A||_F` are treated as numerical zero. A bounded 100-sweep budget reports nonconvergence explicitly.
 
-Full factors require O(m squared + n squared) output memory. This is not a reduced-factor or optimized sparse SVD API. A very wide/tall matrix can have inexpensive input but expensive full outputs. Checked element/byte arithmetic rejects overflowing output dimensions; ordinary allocation failure is not a new recoverable-memory guarantee.
+Full factors require O(m squared + n squared) output memory. This full-factor method is distinct from [svd_thin() and svd_tracked()](matrix-economy-svd.md), which compute actual economy factors. It is not an optimized sparse SVD API. A very wide/tall matrix can have inexpensive input but expensive full outputs. Checked element/byte arithmetic rejects overflowing output dimensions; ordinary allocation failure is not a new recoverable-memory guarantee.
 
 ## Symmetric eigendecomposition
 
 `eigenvalue_decomposition()` accepts a real square symmetric matrix. It returns descending algebraic eigenvalues and an orthonormal matrix whose columns are the matching eigenvectors, satisfying `A V = V Lambda`. Negative, zero and repeated eigenvalues are supported. Repeated eigenspaces and null spaces have no unique mathematical basis, so compare residuals/subspaces rather than exact vector signs against another library.
 
-Symmetry and convergence use scaled tolerances of `8 * epsilon_f64 * max(n,1)`. Input pairs within the symmetry tolerance are averaged. Eigenvectors use a deterministic sign convention; a 100-sweep budget bounds iteration. General nonsymmetric and complex eigendecomposition remain unfinished and now raise explicitly instead of returning guessed eigenpairs.
+Symmetry and convergence use scaled tolerances of `8 * epsilon_f64 * max(n,1)`. Input pairs within the symmetry tolerance are averaged. Eigenvectors use a deterministic sign convention; a 100-sweep budget bounds iteration. General real-input nonsymmetric eigendecomposition is provided separately by
+[complex_eigenvalue_decomposition](matrix-complex-eigen.md), which returns the
+dedicated real/imaginary result. This symmetric method still rejects nonsymmetric
+input. Complex-input matrices and general complex eigen gradients are unsupported.
 
 Both methods reject NaN/infinite inputs and nonrepresentable finite-range results. Scaling and numerical-rank tolerances do not promise relative accuracy for arbitrary mixed extreme magnitudes or values below numerical resolution. f32 factors retain f32 output precision; wider precision/output guarantees remain item 29 and appendix A13 work. Decomposition gradients are not established by this repair.
 
@@ -36,7 +39,7 @@ u, singular, vt = a.svd()
 assert len(singular) == 2
 ```
 
-The [PCA caller](pca-projection.md) now uses scaled feature scatter with explicit singleton/constants and owned native/Python scores. The [spectral caller](spectral-embedding.md) accumulates parallel/loop incidences, preserves isolate zero modes, handles component nullity and exposes sorted row identity through Rust/Python matrices. Their dedicated tests include NumPy geometry/eigenpair references. Directed spectral variants, sparse kernels and other analytics callers remain outside these supported domains.
+The [PCA caller](pca-projection.md) now uses scaled feature scatter with explicit singleton/constants and owned native/Python scores. The [spectral caller](spectral-embedding.md) accumulates parallel/loop incidences, preserves isolate zero modes, handles component nullity and exposes sorted row identity through Rust/Python matrices. Their dedicated tests include NumPy geometry/eigenpair references. Directed spectral variants and iterative sparse spectral kernels remain outside these supported domains. Explicit sparse-to-dense expansion limits are described in [sparse materialization](matrix-sparse-materialization.md).
 
 Verification: Rust tests check reconstruction, orthogonality, scaling, rank deficiency, empty shapes, f32/f64 factors, invalid domains, and an exhausted iteration budget. Python tests compare random, repeated, rank-deficient and ill-conditioned fixtures with NumPy SVD/eigvalsh through the built extension. `benches/matrix_decomposition_profile.py` records timings and residuals; debug measurements do not establish release throughput.
 

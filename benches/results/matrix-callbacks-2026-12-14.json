@@ -1,0 +1,1103 @@
+{
+  "cases": [
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.916e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 1.3458e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.5e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 1.2584e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.5084e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.583e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.1709e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.334e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 1.2e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.459e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 9.458e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.6375e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 9.167e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.3875e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.792e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.1292e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.25e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 9.25e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 6.291e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 1.1833e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 216,
+          "requested_bytes": 6768,
+          "seconds": 2.1083e-05
+        }
+      ],
+      "shape": [
+        0,
+        32
+      ],
+      "sparse": false
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.375e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.25e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.25e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.25e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.291e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.416e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.208e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.333e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.333e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.292e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.208e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.125e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.291e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.208e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.334e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.209e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 5.916e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.292e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.375e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 2.208e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 117,
+          "requested_bytes": 3762,
+          "seconds": 9.167e-06
+        }
+      ],
+      "shape": [
+        32,
+        0
+      ],
+      "sparse": false
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.8e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.4625e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.7208e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.5083e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 5.325e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.8167e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.6084e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.7916e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.5375e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.7792e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.4708e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.55e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.5333e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.6583e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.8125e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.5542e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.7709e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.5833e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 1.8375e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 6.4708e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 321,
+          "requested_bytes": 83034,
+          "seconds": 4.5708e-05
+        }
+      ],
+      "shape": [
+        32,
+        32
+      ],
+      "sparse": false
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 9.9958e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000507792
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000203584
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000504709
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000415958
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100875
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000212125
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100834
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000523625
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100791
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000523417
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000211667
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000523584
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.0002115
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100833
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000211834
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100333
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000700292
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 0.000100459
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000523458
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1761,
+          "requested_bytes": 1229070,
+          "seconds": 0.000212125
+        }
+      ],
+      "shape": [
+        512,
+        32
+      ],
+      "sparse": false
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 2e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 3.084e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.75e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.959e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.625e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 1.959e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.584e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 1.958e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.917e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 1.959e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.875e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.542e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.875e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.625e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 2e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.625e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 1.959e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.916e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 72,
+          "requested_bytes": 2256,
+          "seconds": 1.959e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 105,
+          "requested_bytes": 3792,
+          "seconds": 2.875e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 214,
+          "requested_bytes": 6680,
+          "seconds": 6.583e-06
+        }
+      ],
+      "shape": [
+        0,
+        32
+      ],
+      "sparse": true
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.58e-07
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.5e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.5e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.5e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.417e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.16e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.417e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.17e-07
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.08e-07
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.17e-07
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.09e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.459e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.08e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.417e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.17e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.416e-06
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 8.75e-07
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.5e-07
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 9.16e-07
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 39,
+          "requested_bytes": 1254,
+          "seconds": 7.09e-07
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 115,
+          "requested_bytes": 3930,
+          "seconds": 3.417e-06
+        }
+      ],
+      "shape": [
+        32,
+        0
+      ],
+      "sparse": true
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.125e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.4125e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.5583e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.4e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.5375e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.084e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.6625e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.042e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.4042e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.083e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.4e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.6542e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.7e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.5417e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 5.958e-06
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.5208e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.042e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.3958e-05
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 109,
+          "requested_bytes": 44062,
+          "seconds": 6.083e-06
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 170,
+          "requested_bytes": 21022,
+          "seconds": 2.3959e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 320,
+          "requested_bytes": 67338,
+          "seconds": 1.5125e-05
+        }
+      ],
+      "shape": [
+        32,
+        32
+      ],
+      "sparse": true
+    },
+    {
+      "samples": [
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.0708e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000327917
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000151792
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000328042
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000157375
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.2375e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000151375
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.1708e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000329084
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.1584e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000328625
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000148291
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000328334
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000148333
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.1875e-05
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000148417
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.1417e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000328292
+        },
+        {
+          "algorithm": "bulk_payload",
+          "allocation_calls": 589,
+          "requested_bytes": 671834,
+          "seconds": 7.0958e-05
+        },
+        {
+          "algorithm": "correct_per_cell",
+          "allocation_calls": 650,
+          "requested_bytes": 280154,
+          "seconds": 0.000328458
+        },
+        {
+          "algorithm": "owned_wire",
+          "allocation_calls": 1760,
+          "requested_bytes": 979134,
+          "seconds": 0.000148583
+        }
+      ],
+      "shape": [
+        512,
+        32
+      ],
+      "sparse": true
+    }
+  ],
+  "scope": "Same-binary native affine callback controls. Seven observations per algorithm in rotating order; every output's full values, shape, dense storage and duplicate column/row labels checked outside measurement. Correct per-cell reference repairs former shape/metadata loss. bulk_payload measures native callback capture/result construction; owned_wire additionally mirrors native input/output transfers used by the Python bridge, without Python callback calls, GIL or thread scheduling. Input fixtures, warmups, verification and output destruction excluded. Requested allocation bytes/calls are not RSS or peak heap; dense output intentionally includes transformed implicit zeros. No Python speedup or universal performance claim.",
+  "provenance": {
+    "runtime": "815f3400cb34dec7c6577504887bf67a6b6b9ee9",
+    "harness_commit": "19cbe85c170eba87d5d2485f8763f9098e716066",
+    "harness_sha256": "8de4e653b9df23e8114c33a0f35292d5981e5001dcc17628e0da13a19308d898",
+    "binary_sha256": "d3123b6e3fa0f0921b5a2b4b03725bf983d663065d7539381ab6c1935342fb2f",
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "machine": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M1 Pro",
+    "started_utc": "2026-12-15T03:28:06.436500+00:00",
+    "finished_utc": "2026-12-15T03:28:07.292052+00:00",
+    "load_before": "{ 64.25 67.36 64.16 }",
+    "load_after": "{ 64.25 67.36 64.16 }",
+    "measurement_boundary": "Task local native build/test/lint work finished before measurement. Unrelated user background applications left running. Wall-clock ratios remain bounded loaded-machine observations.",
+    "cargo_inputs_sha256": {
+      "Cargo.toml": "6c95bdc4ded23d06615c6126a90d46dc96336a0d94778d662e8029349993eeba",
+      "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+    }
+  }
+}

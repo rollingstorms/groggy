@@ -45,8 +45,10 @@ Conjugate pairs can have small independent numerical differences.
 
 This is a dense reference implementation: full similarities cost O(n^3) per
 QR step and multiple O(n²) buffers. It does not yet use a Hessenberg reduction,
-implicit QR bulge chasing, balancing, sparse factors, gradients, or released-GIL
-execution. Production throughput is still item 29.26.
+implicit QR bulge chasing, balancing, sparse factors or gradients. Untracked
+Python calls release the GIL through the
+[owned numerical transfer boundary](matrix-numerical-threads.md); input/output
+copies still have real costs. Production throughput is still item 29.26.
 
 ## Verification
 
