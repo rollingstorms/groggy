@@ -21,6 +21,11 @@ pub struct GraphViewEntity {
     kind: Kind,
 }
 impl GraphViewEntity {
+    /// Canonical captured selection for internal compatibility/write adapters.
+    pub(crate) fn graph_view(&self) -> &GraphView {
+        &self.view
+    }
+
     /// Original entity ID, independent of collection position.
     pub fn id(&self) -> usize {
         self.id

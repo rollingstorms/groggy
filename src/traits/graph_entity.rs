@@ -40,7 +40,14 @@ pub trait GraphEntity: std::fmt::Debug {
     /// Arc<OwnerCell<Graph>> providing access to all storage infrastructure
     fn graph_ref(&self) -> Arc<OwnerCell<Graph>>;
 
-    /// Get an attribute from the selected live graph state.
+    /// Captured read source when this entity is bound to an immutable selection.
+    /// The legacy graph_ref remains its write/compatibility handle, not its data.
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        None
+    }
+
+    /// Get an attribute from this entity's selected read source.
+    /// Captured related-node adapters retain their original values.
     ///
     /// # Arguments
     /// * `name` - Attribute name to retrieve
@@ -86,7 +93,9 @@ pub trait GraphEntity: std::fmt::Debug {
         }
     }
 
-    /// Check if entity is currently active in GraphSpace
+    /// Check active membership in the entity's read source.
+    /// Live handles use current GraphSpace; captured related-node handles use
+    /// their immutable selected membership, including after owner deactivation.
     ///
     /// # Returns
     /// true if entity is in the active set, false otherwise
@@ -136,9 +145,10 @@ pub trait GraphEntity: std::fmt::Debug {
     fn contains_entity(&self, other: &dyn GraphEntity) -> bool {
         // Default implementation checks if other is in related_entities
         if let Ok(related) = self.related_entities() {
-            related
-                .iter()
-                .any(|entity| entity.entity_id() == other.entity_id())
+            related.iter().any(|entity| {
+                entity.entity_id() == other.entity_id()
+                    && same_entity_source(entity.as_ref(), other)
+            })
         } else {
             false
         }
@@ -155,6 +165,48 @@ pub trait GraphEntity: std::fmt::Debug {
         self.related_entities()
             .map(|entities| entities.len())
             .unwrap_or(0)
+    }
+}
+
+/// Allocation IDs only establish identity within their logical source. Unqualified
+/// snapshots need verified local history or one exact anonymous capture, never an
+/// attached compatibility owner. Live access retains creator/borrow requirements.
+fn same_entity_source(left: &dyn GraphEntity, right: &dyn GraphEntity) -> bool {
+    match (left.captured_view(), right.captured_view()) {
+        (Some(left), Some(right)) => {
+            if let (Some(left), Some(right)) = (left.source_id(), right.source_id()) {
+                return left == right;
+            }
+            match (left.read_state().origin(), right.read_state().origin()) {
+                (Some(left), Some(right)) if Arc::ptr_eq(&left.history, &right.history) => true,
+                _ => left.read_state().shares_capture(right.read_state()),
+            }
+        }
+        (Some(view), None) => {
+            let owner = right.graph_ref();
+            let graph = owner.borrow();
+            match view.source_id() {
+                Some(id) => graph.source_id() == Some(id),
+                None => graph.owns_read_history(view.read_state()),
+            }
+        }
+        (None, Some(view)) => {
+            let owner = left.graph_ref();
+            let graph = owner.borrow();
+            match view.source_id() {
+                Some(id) => graph.source_id() == Some(id),
+                None => graph.owns_read_history(view.read_state()),
+            }
+        }
+        (None, None) => {
+            let left = left.graph_ref();
+            let right = right.graph_ref();
+            Arc::ptr_eq(&left, &right)
+                || left
+                    .borrow()
+                    .source_id()
+                    .is_some_and(|id| right.borrow().source_id() == Some(id))
+        }
     }
 }
 

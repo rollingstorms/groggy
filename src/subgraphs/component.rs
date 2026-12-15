@@ -143,19 +143,13 @@ impl GraphEntity for ComponentSubgraph {
         self.selection.graph()
     }
 
-    fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
-        // Return nodes in this component as EntityNode wrappers
-        use crate::entities::EntityNode;
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        self.selection.frozen_view()
+    }
 
-        let entities: Vec<Box<dyn GraphEntity>> = self
-            .selection
-            .nodes()
-            .iter()
-            .map(|&node_id| {
-                Box::new(EntityNode::new(node_id, self.selection.graph())) as Box<dyn GraphEntity>
-            })
-            .collect();
-        Ok(entities)
+    fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
+        self.selection
+            .related_node_entities(&self.selection.ordered_nodes())
     }
 
     fn summary(&self) -> String {

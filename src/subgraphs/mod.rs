@@ -8,6 +8,7 @@
 //! - Component subgraphs
 
 mod adjacency;
+mod related_entities;
 pub use adjacency::AdjacencyRead;
 mod degrees;
 pub(crate) mod sampling;

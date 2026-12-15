@@ -1133,10 +1133,12 @@ impl GraphEntity for Subgraph {
         self.graph.clone()
     }
 
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        self.frozen_view()
+    }
+
     fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
-        // Return node entities contained in this subgraph
-        // TODO: Create EntityNode wrappers for the nodes in this subgraph
-        Ok(Vec::new()) // Placeholder for now
+        self.related_node_entities(&self.ordered_nodes())
     }
 
     fn summary(&self) -> String {

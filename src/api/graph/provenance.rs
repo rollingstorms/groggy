@@ -48,6 +48,14 @@ pub struct FactIdentity {
     pub entity: ExternalEntityRef,
 }
 impl Graph {
+    /// In-process allocation identity for legacy captures, without qualifying
+    /// a persistent namespace or granting checked write authority.
+    pub(crate) fn owns_read_history(&self, state: &crate::state::PinnedReadState) -> bool {
+        state
+            .origin()
+            .is_some_and(|origin| Arc::ptr_eq(&origin.history, self.history.identity()))
+    }
+
     /// Logical source namespace; None denotes legacy unqualified storage.
     pub fn source_id(&self) -> Option<SourceId> {
         self.identities.source_id

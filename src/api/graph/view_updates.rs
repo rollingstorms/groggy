@@ -79,7 +79,7 @@ impl Graph {
         let origin = view.read_state().origin().ok_or_else(|| {
             invalid("View has no current graph write provenance; capture a fresh read_view")
         })?;
-        if !Arc::ptr_eq(&origin.history, self.history.identity()) {
+        if !self.owns_read_history(view.read_state()) {
             return Err(invalid("View belongs to a different graph history"));
         }
         if require_accepted && !origin.clean {

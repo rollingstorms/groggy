@@ -176,19 +176,12 @@ impl GraphEntity for NeighborhoodSubgraph {
         self.selection.graph()
     }
 
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        self.selection.frozen_view()
+    }
+
     fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
-        // Return central nodes as EntityNode wrappers
-        let entities: Vec<Box<dyn GraphEntity>> = self
-            .central_nodes
-            .iter()
-            .map(|&central_id| {
-                Box::new(crate::entities::EntityNode::new(
-                    central_id,
-                    self.selection.graph(),
-                )) as Box<dyn GraphEntity>
-            })
-            .collect();
-        Ok(entities)
+        self.selection.related_node_entities(&self.central_nodes)
     }
 
     fn summary(&self) -> String {
