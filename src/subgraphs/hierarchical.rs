@@ -158,9 +158,9 @@ impl MetaNode {
             let graph = graph_ref.borrow();
             let x = match graph.get_node_attr(node_id, &"contains_subgraph".into())? {
                 Some(AttrValue::SubgraphRef(id)) => Some(id),
-                // Also accept integers (when converted from Python FFI)
-                Some(AttrValue::Int(id)) => Some(id as usize),
-                _ => None,
+                // Legacy integer references may use either scalar representation.
+                Some(value) => value.as_int().map(|id| id as usize),
+                None => None,
             };
             x
         };
@@ -354,20 +354,15 @@ impl GraphEntity for MetaNode {
             subgraph.related_entities()
         } else {
             // Return neighboring meta-nodes
-            let graph = self.graph_ref.borrow();
-            let neighbor_ids = graph.neighbors(self.node_id)?;
+            let neighbor_ids = self.graph_ref.borrow().neighbors(self.node_id)?;
 
-            let entities: Vec<Box<dyn GraphEntity>> = neighbor_ids
+            neighbor_ids
                 .into_iter()
-                .filter_map(|neighbor_id| {
-                    // Try to create MetaNode, fallback to regular EntityNode
+                .map(|neighbor_id| {
                     MetaNode::new(neighbor_id, self.graph_ref.clone())
-                        .ok()
                         .map(|meta_node| Box::new(meta_node) as Box<dyn GraphEntity>)
                 })
-                .collect();
-
-            Ok(entities)
+                .collect()
         }
     }
 

@@ -143,11 +143,9 @@ impl GraphEntity for MetaNode {
         }
 
         // Add contained subgraph entities when expanded
-        if let Ok(Some(subgraph)) = self.subgraph() {
-            // Get entities from the expanded subgraph
-            if let Ok(subgraph_entities) = subgraph.related_entities() {
-                entities.extend(subgraph_entities);
-            }
+        if let Some(subgraph) = self.subgraph()? {
+            // A failed expansion is not a successful neighbor-only result.
+            entities.extend(subgraph.related_entities()?);
         }
 
         Ok(entities)
@@ -215,8 +213,8 @@ impl MetaNodeOperations for MetaNode {
         let graph = self.graph.borrow();
         match graph.get_node_attr(self.id, &"contains_subgraph".into()) {
             Ok(Some(AttrValue::SubgraphRef(id))) => Some(id),
-            // Also handle integer values (when converted from Python FFI)
-            Ok(Some(AttrValue::Int(id))) => Some(id as usize),
+            // Legacy integer references may use either scalar representation.
+            Ok(Some(value)) => value.as_int().map(|id| id as usize),
             _ => None,
         }
     }
