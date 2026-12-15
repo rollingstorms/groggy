@@ -202,11 +202,19 @@ fn raw_sampler_cannot_infer_write_authority_from_an_unrelated_attached_owner() {
         .borrow_mut()
         .set_node_attr(0, "score".into(), AttrValue::Int(99))
         .unwrap();
+    foreign
+        .borrow_mut()
+        .commit("foreign".into(), "test".into())
+        .unwrap();
     let mut sampler = NeighborhoodSampler::new();
     sampler.set_graph_ref(&foreign);
     let result = sampler
         .single_neighborhood(&graph.pool(), graph.space(), 0)
         .unwrap();
+    assert_eq!(
+        result.frozen_view().unwrap().read_state().write_state_id(),
+        None
+    );
     assert_eq!(
         result.get_node_attribute(0, &"score".into()).unwrap(),
         Some(AttrValue::Int(7))
