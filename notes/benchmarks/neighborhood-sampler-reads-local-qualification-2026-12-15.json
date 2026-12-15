@@ -1,0 +1,90 @@
+{
+  "runtime": "243c9f0ce620050e0ee3ed1b2666a212f3011ad4",
+  "date": "2026-12-15",
+  "production_source_file_count": 509,
+  "production_source_tree_sha256": "031e49e94090fe9ffc3e57a4069a9ea83c0c9137a36effaa9a2c9493150cc80e",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "ce082c99657446d92d10bc25fdf6036a5847fc4dc74305e311115aeadec3af35",
+  "baseline": {
+    "runtime": "2d8aea376beb115414cf765527101af27b74f506",
+    "passed": 0,
+    "failed": 5,
+    "log_sha256": "8049e1c79fb282bf625186485ea78ea7a41f3d4d512494af8664ba8fb51da8bc",
+    "boundary": "Five original regressions failed before repair; two additional authority controls were added afterward."
+  },
+  "native": {
+    "passed": 1936,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 283,
+    "doctests_passed": 11,
+    "focused_sampler_entity_adapter_passed": 13,
+    "focused_fixture_sha256": "959ac9da06fc402991fa5d19a9892733219f02973228bcbfd486820d6546e499",
+    "focused_fixture_commit": "5d4f7bd20ff99ac868709d014a8b4a3793718fb3",
+    "count_boundary": "Total includes doctests. Raw authority fixture was strengthened afterward against an accepted foreign owner and rerun in the focused suite; production is identical. Serial killed-checkpoint recovery and focused reruns are additional, not added to headline count.",
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed"
+  },
+  "python": {
+    "maintained_passed": 5463,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 347,
+    "python_38_syntax": "passed",
+    "focused_passed": 15,
+    "scoped_black_isort": "passed",
+    "ffi_rustfmt": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "ce082c99657446d92d10bc25fdf6036a5847fc4dc74305e311115aeadec3af35",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-8vn3dadj/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "6c95bdc4ded23d06615c6126a90d46dc96336a0d94778d662e8029349993eeba",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-sampler-native-all.log": "4524c91ad34b0cb93ff2511af9824635f0e78682eb43b4dbea9b37c85149022a",
+    "/tmp/groggy-sampler-recovery.log": "91ed16020a7fe35302932405133d173388cb95e022b635ca440ea66c68fc338e",
+    "/tmp/groggy-sampler-clippy.log": "883b714fd1274e9a37d481368b1ca8a8304a76f958454679eb15682cda505213",
+    "/tmp/groggy-sampler-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-sampler-worker-build.log": "dd1ba0f42dd7fa876286487891f1fe5e2f0fabc497a0491e03011d032b6f4dd0",
+    "/tmp/groggy-sampler-wheel-build.log": "db1b5db952adbbe54618ef44cfb2bdda41a2c2382335a3dd9ef7981ccf2de0db",
+    "/tmp/groggy-sampler-wheel-check.log": "14f41245fbfdb6c8a8e7d5922b44cf175637174d0f589e27e907795b119f824b",
+    "/tmp/groggy-sampler-focused.log": "ac92f25dc7088fe82c5d52ace5681de543d38f2114c9a84dd4108b0929120faa",
+    "/tmp/groggy-sampler-python-focus.log": "c98c6aa926cffcd9b85d2e9ece50ab0f8a5d7eadb1f160aa451da8f9207b51a0",
+    "/tmp/groggy-sampler-ffi-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-sampler-black.log": "1a56c7cd8457fd05d978cfbd139d7bfd86e86acaa9b57668e718ef8bccc0cf48",
+    "/tmp/groggy-sampler-isort.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "platform_boundary": "Run49579225718 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches509 production files at exact243c9f0c. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current native neighborhood sampler source, not subsequent runtime changes.",
+  "scope": "Existing02.2/03.2 Graph neighborhood/raw sampler component: direct capture through receiver without reborrowing owner; canonical GraphView traversal; whole seed preflight; frozen selected values/topology; metadata/IDs/order/duplicate/zero-hop/counter contracts; direct native source retained through Python FFI. Explicit pool/space captures are read-only; shared Graph selections retain checked writeback. Standalone legacy graph_ref compatibility slot is not read data or write authority. Alternate conversions, specialized derived-reader review and raw history/broader liveness remain open.268 stable rows unchanged:228 checked/40 open,29 release-scope/11 deferred.",
+  "platform_receipt": "notes/benchmarks/neighborhood-sampler-reads-ci-qualification-2026-12-15.json"
+}

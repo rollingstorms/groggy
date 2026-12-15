@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Graph and raw neighborhood samplers return captured values/topology, reject all
+  invalid seeds before partial batch statistics, and share canonical traversal.
+  Shared-owner writes retain checked provenance; raw storage snapshots are read-only.
+  Python preserves the native pin instead of rebuilding neighborhood membership.
+
 - Native node neighborhood/path helpers validate active inputs, use shared owner
   reads and return immutable selected results. Canonical and compatibility node
   handles share the adapters; existing target order/ties and selection IDs remain.

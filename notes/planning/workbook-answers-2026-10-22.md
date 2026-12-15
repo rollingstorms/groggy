@@ -1437,3 +1437,22 @@ Final-source qualification:1,929 native /5,456 packaged Python /346 examples,
 strict Clippy/fmt, serial recovery,21 platform jobs /19 wheels and509 downloaded
 production-source matches. Publication skipped. Full cold/retained costs and
 eight standalone sampler diagnostic counterexamples are saved in the closeout.
+
+
+## 2026-12-15 — Graph neighborhood sampler implementation exit
+
+Completed the four Graph neighborhood helper/raw sampler component using the
+established immutable-read and checked-write authority decisions. Capture through
+the receiver avoids borrowing its active mutable owner guard. Canonical view
+traversal and selected-source validation replace duplicate BFS/edge scans. Whole
+seed preflight preserves failure atomicity; direct metadata/IDs, seed order and
+successful counter structure remain. Legacy k=0 excludes edges; unified k=0 is
+induced. Shared-owner explicit writes remain checked; raw snapshots infer none.
+Python no longer rebuilds a selection after the native capture.
+[Final source, gates, actual costs and remaining scope](neighborhood-sampler-reads-2026-12-15.md).
+This records implementation, not new owner answers. Master stays228 checked/
+40 open,29 release-scope/11 deferred; broader reader/conversion scopes remain open.
+Final gates:1,936 native /5,463 packaged Python /347 examples, strict Clippy/fmt,
+serial recovery,21 platform jobs /19 wheels and509 downloaded production-source
+matches. Publication skipped.616 native observations retain first capture, first
+query and repeated-query costs; no production budget is inferred.

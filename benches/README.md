@@ -319,3 +319,13 @@ retain seven samples per mode, alternating order. Both modes return correct froz
 selections; retained setup, fixtures, warmup, validation and output destruction
 are excluded. This is not a comparison with the former invalid standalone results,
 a memory measurement or a representative production budget.
+
+[Full Graph sampler results](results/neighborhood-sampler-reads-2026-12-15.json)
+retain32 cases/448 observations. [Existing node-helper followup](results/entity-traversal-reads-after-samplers-2026-12-15.json)
+retains8 cases/112 observations. For steady retained-source use, run
+`GROGGY_PRIMED_NEIGHBORHOOD_CONTROLS=1 cargo bench --bench legacy_path_helpers`.
+Its [four-case/56-observation receipt](results/neighborhood-primed-reads-2026-12-15.json)
+compares first and repeated queries on the same captured source. Both exclude
+capture; prepared mode also excludes its earlier query/index/cache preparation.
+[All costs and qualification](../notes/planning/neighborhood-sampler-reads-2026-12-15.md)
+keep startup, repeated calls and workload budgets distinct.

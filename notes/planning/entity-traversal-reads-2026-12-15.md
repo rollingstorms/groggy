@@ -122,3 +122,6 @@ implementation. Preserve the existing statistics and per-method metadata/IDs,
 preflight whole explicit seed batches, and distinguish a real write owner from
 standalone read provenance. Test both standalone and into_shared invocation paths.
 These are implementation constraints to verify, not a newly accepted owner policy.
+
+The next sampler component was subsequently [implemented and qualified separately](neighborhood-sampler-reads-2026-12-15.md).
+The counterexamples above describe61b2edd5; they are not current sampler behavior.

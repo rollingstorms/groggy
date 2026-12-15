@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "61b2edd507b38777f101a7bca5d3b1c80ffda22a",
+  "reviewed_runtime": "243c9f0ce620050e0ee3ed1b2666a212f3011ad4",
   "updated": "2026-12-15",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/entity-traversal-reads-local-qualification-2026-12-15.json",
+  "local_receipt": "notes/benchmarks/neighborhood-sampler-reads-local-qualification-2026-12-15.json",
   "features": [
     {
       "id": "graph-model",
@@ -24,7 +24,9 @@
         "sources": [
           "src/api/graph.rs",
           "src/traits/node_operations.rs",
-          "src/entities/compatibility/node.rs"
+          "src/entities/compatibility/node.rs",
+          "src/subgraphs/neighborhood.rs",
+          "src/subgraphs/subgraph/binding.rs"
         ]
       },
       "python": {
@@ -35,7 +37,7 @@
         ]
       },
       "persistence": "Allocated IDs, accepted membership and endpoint revisions are retained; allocation alone does not mean active membership.",
-      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open. Ordinary creation rows share native batch lowering and manual preparation; default-clock batches skip unused explicit-time membership preparation. This does not certify every legacy/custom mutation route. Prepared mixed edge creation and validated manual bulk edge creation share private storage insertion; public whole-input validation, new-node references, IDs and change tracking are preserved. Other mutation families retain their separate scope. Native canonical/compatibility node neighborhood/path helpers validate active source/targets and return frozen selected reads under shared owner borrows; existing target order/ties and transient IDs remain. Low-level samplers and alternate live entity conversions remain outside that finite exit. This adds no Python node methods.",
+      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open. Ordinary creation rows share native batch lowering and manual preparation; default-clock batches skip unused explicit-time membership preparation. This does not certify every legacy/custom mutation route. Prepared mixed edge creation and validated manual bulk edge creation share private storage insertion; public whole-input validation, new-node references, IDs and change tracking are preserved. Other mutation families retain their separate scope. Native canonical/compatibility node neighborhood/path helpers validate active source/targets and return frozen selected reads under shared owner borrows; existing target order/ties and transient IDs remain. The separate Graph/raw neighborhood sampler component now uses canonical captured traversal and whole-seed preflight. Shared Graph results keep checked writes; standalone/raw read data is frozen without inferred owner authority. Direct IDs/metadata, seed order and counter structure remain; legacy k=0 excludes edges, unified k=0 is induced. Prepared traversal durations exclude source capture. First source query prepares indexes; repeated queries reuse them while the caller retains the capture. Alternate/specialized conversions and raw-history/broader certification remain open. This adds no Python node methods.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
@@ -43,7 +45,8 @@
           "notes/planning/direct-traversal-closeout-2026-12-04.md",
           "notes/planning/component-path-options-closeout-2026-12-04.md",
           "docs/api/native-mutation-defaults.md",
-          "docs/api/entity-traversal-reads.md"
+          "docs/api/entity-traversal-reads.md",
+          "notes/planning/neighborhood-sampler-reads-2026-12-15.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",
@@ -55,7 +58,8 @@
           "tests/direct_all_paths.rs",
           "tests/manual_creation_batches.rs",
           "tests/prepared_edge_insertion.rs",
-          "tests/entity_traversal_reads.rs"
+          "tests/entity_traversal_reads.rs",
+          "tests/neighborhood_sampler_reads.rs"
         ],
         "python_tests": [
           "tests/test_engine_contract.py",
@@ -65,7 +69,8 @@
           "tests/test_direct_path_options.py",
           "tests/test_neighbor_id_inputs.py",
           "tests/test_direct_traversal_limits.py",
-          "tests/test_manual_creation_batches.py"
+          "tests/test_manual_creation_batches.py",
+          "tests/test_neighborhood_sampler_reads.py"
         ]
       },
       "python_exports": [

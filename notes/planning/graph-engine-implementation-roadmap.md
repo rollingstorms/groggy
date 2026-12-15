@@ -12,6 +12,28 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Graph neighborhood sampler component completed — 2026-12-15
+
+Existing **02.2 /03.2** now has checked frozen Graph.neighborhood /
+multi_neighborhood /k_hop_neighborhood /unified_neighborhood and raw sampler
+adapters. Receiver capture avoids mutable-owner reborrows; canonical GraphView
+traversal replaces duplicate BFS/induced-edge loops. Whole-seed preflight, direct
+IDs/metadata/order/duplicates/zero-hop/counters and actual shared-owner writes are
+preserved. Python retains the native pin directly.
+[Finite exit, qualification, costs and remaining scope](neighborhood-sampler-reads-2026-12-15.md).
+
+Exact243c9f0c passes **1,936 native /5,463 packaged Python /347 examples**,
+strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
+Downloaded source matches509 production files and packaged Python matches63 files.
+Three native timing reports retain616 observations, including first versus
+repeated captured-source queries. Bounds and all samples remain in the closeout.
+
+Master remains **228 checked /40 open /268 stable rows;29 release-scope /11 deferred**.
+This completes the four-helper/raw-sampler component recorded as next in the
+preceding closeout. Broader alternate/specialized conversions, raw history and
+reader-domain certification remain open; no new rows or feature deferrals.
+
+
 ## Native entity traversal adapter component — 2026-12-15
 
 Existing **02.2 / 03.2** now share checked canonical/compatibility node helpers:
