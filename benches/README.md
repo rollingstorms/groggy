@@ -275,3 +275,18 @@ allocation calls/bytes. It does not time Python callbacks, GIL scheduling, RSS o
 peak memory. CSR callbacks intentionally materialize every logical transformed
 cell. Run after local builds/tests finish and retain background-load metadata;
 small-case overhead is part of the result rather than an exception to omit.
+
+For real Python callback wall time against a separately unpacked wheel:
+
+```sh
+python -I benches/matrix_callback_artifact_run.py \
+  --artifact /tmp/unpacked-groggy --source FULL_SOURCE_SHA \
+  --output /tmp/callback-python.json --repeats 7
+```
+
+This validates package/extension import paths and records the extension/harness
+hashes, interpreter, interval and load. Its source argument is a declaration;
+connect it to the wheel SHA and separate build receipt. Run old/new artifacts in
+counterbalanced order after builds/tests finish. Fixture creation, validation and
+output destruction are excluded; Python callbacks and output construction are
+included. This measures wall time, without RSS or allocation instrumentation.
