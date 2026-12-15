@@ -39,3 +39,6 @@ transfer boundary as individual matrix calls.
 Direct callback and owned conversion contracts are described in
 [matrix callbacks](matrix-functional.md), including empty shapes, tracked-input
 errors and symmetry/property consistency.
+
+[Current factor and derivative contracts](matrix-decomposition-contracts.md)
+separate tracked factor outputs from explicitly untracked solver computations.

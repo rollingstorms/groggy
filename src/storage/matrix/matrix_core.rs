@@ -1545,6 +1545,7 @@ impl<T: NumericType> GraphMatrix<T> {
             + std::ops::Div<Output = T>
             + Copy,
     {
+        self.validate_untracked_solver(None)?;
         let (rows, cols) = self.shape();
         if rows != cols {
             return Err(GraphError::InvalidInput(
@@ -1562,6 +1563,16 @@ impl<T: NumericType> GraphMatrix<T> {
         self.solve(&identity)
     }
 
+    fn validate_untracked_solver(&self, rhs: Option<&Self>) -> GraphResult<()> {
+        if self.requires_grad || rhs.is_some_and(|value| value.requires_grad) {
+            return Err(GraphError::InvalidInput(
+                "Automatic gradients for linear solvers are unsupported; detach inputs explicitly"
+                    .into(),
+            ));
+        }
+        Ok(())
+    }
+
     /// Floating dense direct solve with row equilibration and partial pivoting.
     /// Reject singular/nonfinite/unrepresentable input rather than guessing output.
     pub fn solve(&self, b: &GraphMatrix<T>) -> GraphResult<GraphMatrix<T>>
@@ -1572,6 +1583,7 @@ impl<T: NumericType> GraphMatrix<T> {
             + std::ops::Div<Output = T>
             + Copy,
     {
+        self.validate_untracked_solver(Some(b))?;
         let (rows, cols) = self.shape();
         let (b_rows, b_cols) = b.shape();
         if rows != cols || b_rows != rows {
@@ -1626,6 +1638,7 @@ impl<T: NumericType> GraphMatrix<T> {
             + std::ops::Div<Output = T>
             + Copy,
     {
+        self.validate_untracked_solver(Some(b))?;
         if max_refinements > 16 {
             return Err(GraphError::InvalidInput(
                 "At most 16 refinement attempts are supported".into(),
@@ -1681,6 +1694,7 @@ impl<T: NumericType> GraphMatrix<T> {
     /// Minimum-norm real least squares using a relative truncated SVD.
     /// Supports rectangular/rank-deficient input and multiple RHS columns.
     pub fn least_squares(&self, b: &GraphMatrix<T>, relative: Option<f64>) -> GraphResult<Self> {
+        self.validate_untracked_solver(Some(b))?;
         let (rows, cols) = self.shape();
         let (b_rows, rhs) = b.shape();
         if b_rows != rows {
