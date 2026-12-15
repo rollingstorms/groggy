@@ -257,3 +257,18 @@ and [interpretation](../notes/planning/matrix-collections-closeout-2026-12-14.md
 record requested allocations/time, excluding fixture construction/checks/drop.
 This measures native output construction, not Python/GIL cost, RSS or a speedup
 over the former invalid placeholder.
+
+## Native matrix callback controls
+
+`cargo bench --bench matrix_collections -- --callbacks` compares native callback
+payload construction with a correct per-cell control and the native owned-transfer
+round trips used by the Python bridge. The control preserves shape and labels;
+the former broken callback output is not a valid baseline. Eight dense/CSR cases
+include both empty axes and 32×32/512×32 grids, with seven observations per path.
+Every output's full values, shape, storage and positional labels are checked.
+
+This isolates native affine callback preparation/construction and requested
+allocation calls/bytes. It does not time Python callbacks, GIL scheduling, RSS or
+peak memory. CSR callbacks intentionally materialize every logical transformed
+cell. Run after local builds/tests finish and retain background-load metadata;
+small-case overhead is part of the result rather than an exception to omit.

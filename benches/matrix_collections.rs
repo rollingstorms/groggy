@@ -39,6 +39,9 @@ fn repeated(input: &MatrixArray) -> groggy::GraphResult<GraphMatrix> {
     Ok(result)
 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args().any(|arg| arg == "--callbacks") {
+        return callback_cases();
+    }
     let mut cases = Vec::new();
     for sparse in [false, true] {
         for count in [1, 10, 100] {
@@ -95,6 +98,95 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "{}",
         json!({"scope":"Same-binary bulk native MatrixArray.stack versus repeated correct native concatenate. Seven observations per algorithm, alternating order; owned output/metadata construction timed, fixture/warmup/checks/drop excluded. Requested allocation calls/bytes are not RSS or peak memory. No Python/GIL or universal speed claim; former placeholder returned one input and is not a valid baseline.","cases":cases})
+    );
+    Ok(())
+}
+
+// Correct per-cell control for callback preparation, including shape/labels that
+// the former Python implementation lost. This is not a broken-output baseline.
+fn callback_reference(input: &GraphMatrix) -> groggy::GraphResult<GraphMatrix> {
+    use groggy::storage::array::NumArray;
+    let (rows, cols) = input.shape();
+    let mut columns = Vec::with_capacity(cols);
+    for col in 0..cols {
+        let mut values = Vec::with_capacity(rows);
+        for row in 0..rows {
+            values.push(input.get_checked(row, col)? + 1.0);
+        }
+        columns.push(NumArray::new(values));
+    }
+    let mut output = if cols == 0 {
+        GraphMatrix::<f64>::try_zeros(rows, cols)?
+    } else {
+        GraphMatrix::from_arrays(columns)?
+    };
+    output.set_column_names(input.column_names().to_vec());
+    output.set_row_labels(input.row_labels().map(<[String]>::to_vec));
+    Ok(output)
+}
+fn callback_bulk(input: &GraphMatrix) -> groggy::GraphResult<GraphMatrix> {
+    let data = input.callback_data()?;
+    let values = data.values().iter().map(|v| v + 1.0).collect();
+    data.apply(values)
+}
+fn callback_wire(input: &GraphMatrix) -> groggy::GraphResult<GraphMatrix> {
+    let prepared = input.numerical_data()?.into_matrix()?;
+    callback_bulk(&prepared)?.numerical_data()?.into_matrix()
+}
+fn callback_cases() -> Result<(), Box<dyn std::error::Error>> {
+    let algorithms = ["bulk_payload", "correct_per_cell", "owned_wire"];
+    let execute = |algorithm: &str, input: &GraphMatrix| match algorithm {
+        "bulk_payload" => callback_bulk(input),
+        "correct_per_cell" => callback_reference(input),
+        _ => callback_wire(input),
+    };
+    let mut cases = Vec::new();
+    for sparse in [false, true] {
+        for (rows, cols) in [(0, 32), (32, 0), (32, 32), (512, 32)] {
+            let mut input = GraphMatrix::<f64>::try_zeros(rows, cols)?;
+            for row in 0..rows {
+                if cols != 0 {
+                    input.set(row, row % cols, (row % 7 + 1) as f64)?;
+                }
+            }
+            input.set_column_names((0..cols).map(|i| format!("c{}", i % 3)).collect());
+            input.set_row_labels(Some((0..rows).map(|i| format!("r{i}")).collect()));
+            if sparse {
+                input = input.to_csr()?;
+            }
+            let expected: Vec<_> = input.to_vec()?.into_iter().map(|v| v + 1.0).collect();
+            let verify = |output: &GraphMatrix| -> groggy::GraphResult<()> {
+                assert_eq!(output.shape(), (rows, cols));
+                assert_eq!(output.column_names(), input.column_names());
+                assert_eq!(output.row_labels(), input.row_labels());
+                assert!(!output.is_sparse());
+                assert_eq!(output.to_vec()?, expected);
+                Ok(())
+            };
+            for algorithm in algorithms {
+                verify(&execute(algorithm, &input)?)?;
+            }
+            let mut samples = Vec::new();
+            for repeat in 0..7 {
+                for step in 0..algorithms.len() {
+                    let algorithm = algorithms[(repeat + step) % algorithms.len()];
+                    let calls = CALLS.load(Ordering::Relaxed);
+                    let bytes = BYTES.load(Ordering::Relaxed);
+                    let start = Instant::now();
+                    let output = execute(algorithm, black_box(&input))?;
+                    let seconds = start.elapsed().as_secs_f64();
+                    let allocation_calls = CALLS.load(Ordering::Relaxed) - calls;
+                    let requested_bytes = BYTES.load(Ordering::Relaxed) - bytes;
+                    verify(&output)?;
+                    samples.push(json!({"algorithm":algorithm,"seconds":seconds,"allocation_calls":allocation_calls,"requested_bytes":requested_bytes}));
+                }
+            }
+            cases.push(json!({"shape":[rows,cols],"sparse":sparse,"samples":samples}));
+        }
+    }
+    println!(
+        "{}",
+        json!({"scope":"Same-binary native affine callback controls. Seven observations per algorithm in rotating order; every output's full values, shape, dense storage and duplicate column/row labels checked outside measurement. Correct per-cell reference repairs former shape/metadata loss. bulk_payload measures native callback capture/result construction; owned_wire additionally mirrors native input/output transfers used by the Python bridge, without Python callback calls, GIL or thread scheduling. Input fixtures, warmups, verification and output destruction excluded. Requested allocation bytes/calls are not RSS or peak heap; dense output intentionally includes transformed implicit zeros. No Python speedup or universal performance claim.","cases":cases})
     );
     Ok(())
 }
