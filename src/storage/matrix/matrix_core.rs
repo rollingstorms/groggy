@@ -9,6 +9,8 @@ mod arithmetic_autodiff;
 pub mod collection;
 #[path = "factor_autodiff.rs"]
 mod factor_autodiff;
+#[path = "functional.rs"]
+pub mod functional;
 #[path = "graph_construction.rs"]
 mod graph_construction;
 #[path = "graph_transforms.rs"]
@@ -63,7 +65,7 @@ impl MatrixProperties {
         let is_numeric = true; // NumArray is always numeric
 
         // Check symmetry (only for square numeric matrices)
-        let is_symmetric = if is_square && is_numeric && rows > 0 {
+        let is_symmetric = if is_square && is_numeric {
             matrix.is_symmetric_internal()
         } else {
             false
@@ -351,30 +353,29 @@ impl<T: NumericType> GraphMatrix<T> {
             return false;
         }
 
-        // Check if A[i,j] == A[j,i] for all i,j
+        // A missing read is invalid storage, not an implicit sparse zero.
+        // Canonical CSR reads already return zero for unstored cells.
+        use crate::storage::matrix::unified_matrix::MatrixStorage;
+        match &self.storage.storage {
+            MatrixStorage::Sparse(_) => {
+                if self.storage.checked_sparse().is_err() {
+                    return false;
+                }
+            }
+            MatrixStorage::Dense(_) => {}
+            MatrixStorage::View(_) | MatrixStorage::Lazy(_) => return false,
+        }
         let tolerance = 1e-10;
         for i in 0..rows {
+            match self.get(i, i) {
+                Some(value) if !f64::from(value).is_nan() => {}
+                _ => return false,
+            }
             for j in 0..i {
-                // Only check lower triangle (j < i)
-                // Get elements at (i,j) and (j,i)
-                let a_ij_opt = self.get(i, j);
-                let a_ji_opt = self.get(j, i);
-
-                match (a_ij_opt, a_ji_opt) {
-                    (Some(a_ij), Some(a_ji)) => {
-                        // Both elements exist, compare them
-                        if !self.values_are_equal_within_tolerance(a_ij, a_ji, tolerance) {
-                            return false;
-                        }
-                    }
-                    (None, None) => {
-                        // Both elements are missing, this is symmetric for sparse matrices
-                        continue;
-                    }
-                    (Some(_), None) | (None, Some(_)) => {
-                        // One element exists but the other doesn't, not symmetric
-                        return false;
-                    }
+                match (self.get(i, j), self.get(j, i)) {
+                    (Some(a), Some(b))
+                        if self.values_are_equal_within_tolerance(a, b, tolerance) => {}
+                    _ => return false,
                 }
             }
         }
@@ -389,7 +390,7 @@ impl<T: NumericType> GraphMatrix<T> {
     {
         let a_f64 = f64::from(a);
         let b_f64 = f64::from(b);
-        (a_f64 - b_f64).abs() < tolerance
+        a_f64 == b_f64 || (a_f64 - b_f64).abs() < tolerance
     }
 
     /// Count actual zero values, including implicit CSR entries.
@@ -1212,6 +1213,9 @@ impl<T: NumericType> GraphMatrix<T> {
         if self.is_sparse() {
             let (rows, cols) = self.shape();
             if rows == 0 || cols == 0 {
+                self.storage
+                    .checked_sparse()
+                    .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
                 return Ok(None);
             }
             return self
@@ -1227,6 +1231,9 @@ impl<T: NumericType> GraphMatrix<T> {
         if self.is_sparse() {
             let (rows, cols) = self.shape();
             if rows == 0 || cols == 0 {
+                self.storage
+                    .checked_sparse()
+                    .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
                 return Ok(None);
             }
             return self
@@ -1252,6 +1259,11 @@ impl<T: NumericType> GraphMatrix<T> {
             )));
         }
 
+        if rows == 0 && self.is_sparse() {
+            self.storage
+                .checked_sparse()
+                .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        }
         let diagonal = (0..rows)
             .map(|i| self.get_checked(i, i))
             .collect::<GraphResult<Vec<_>>>()?;

@@ -518,7 +518,7 @@ impl PyGraphMatrix {
         ))
     }
 
-    /// Matrix inverse (Phase 5 - placeholder for now)
+    /// Checked native matrix inverse
     fn inverse(&self, py: Python) -> PyResult<Py<PyGraphMatrix>> {
         let result = computation::run(py, [&self.inner], |[a]| a.inverse()).map_err(|e| {
             PyRuntimeError::new_err(format!("Matrix inverse calculation failed: {:?}", e))
@@ -1037,7 +1037,10 @@ impl PyGraphMatrix {
             // html.push_str(&format!(r#"<th class="row-header">{}</th>"#, row));
             // Data cells
             for col in 0..cols {
-                let value = self.inner.get(row, col).unwrap_or(0.0);
+                let value = self
+                    .inner
+                    .get_checked(row, col)
+                    .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
                 let formatted_value = if value.abs() < 1e-10 {
                     "0.0".to_string()
                 } else {
@@ -1423,26 +1426,10 @@ impl PyGraphMatrix {
     /// Returns a single NumArray containing all matrix values in row-major order
     /// OPTIMIZED: Pre-allocated vector with vectorized access
     pub fn flatten(&self, py: Python) -> PyResult<PyObject> {
-        let (rows, cols) = self.inner.shape();
-
-        if rows == 0 || cols == 0 {
-            // Return empty NumArray for empty matrix
-            let empty_array = PyNumArray::new(Vec::<f64>::new());
-            return Ok(empty_array.into_py(py));
-        }
-
-        // OPTIMIZATION: Pre-allocate exact capacity to avoid reallocations
-        let total_elements = rows * cols;
-        let mut flattened_values = Vec::with_capacity(total_elements);
-
-        // OPTIMIZATION: Flatten row-major order with direct indexing
-        for row_idx in 0..rows {
-            for col_idx in 0..cols {
-                // Direct access - use unwrap_or for missing values
-                let value = self.inner.get(row_idx, col_idx).unwrap_or(0.0);
-                flattened_values.push(value);
-            }
-        }
+        let flattened_values = self
+            .inner
+            .to_vec()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
 
         let num_array = PyNumArray::new(flattened_values);
         Ok(num_array.into_py(py))
@@ -2003,15 +1990,16 @@ impl PyGraphMatrix {
     /// Returns: [[row1], [row2], ...] format
     fn to_list(&self, py: Python) -> PyResult<PyObject> {
         let (rows, cols) = self.inner.shape();
+        let values = self
+            .inner
+            .to_vec()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         let mut result_rows = Vec::new();
-
+        result_rows
+            .try_reserve_exact(rows)
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         for row in 0..rows {
-            let mut row_values = Vec::new();
-            for col in 0..cols {
-                let value = self.inner.get(row, col).unwrap_or(0.0);
-                row_values.push(value);
-            }
-            result_rows.push(row_values);
+            result_rows.push(values[row * cols..(row + 1) * cols].to_vec());
         }
 
         Ok(result_rows.to_object(py))
@@ -2041,34 +2029,16 @@ impl PyGraphMatrix {
     /// Apply a Python function to each element of the matrix
     /// Returns: New matrix with function applied element-wise
     fn apply(&self, py: Python, func: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let (rows, cols) = self.inner.shape();
-        let mut result_arrays = Vec::new();
-
-        for col in 0..cols {
-            if let Some(column) = self.inner.get_column(col) {
-                let mut new_values = Vec::new();
-                for value in column.iter() {
-                    // Call Python function on each value
-                    let py_value = value.to_object(py);
-                    let result = func.call1(py, (py_value,))?;
-                    let new_value: f64 = result.extract(py)?;
-                    new_values.push(new_value);
-                }
-                result_arrays.push(groggy::storage::array::NumArray::new(new_values));
-            } else {
-                return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-            }
-        }
-
-        let result_matrix = groggy::storage::GraphMatrix::from_arrays(result_arrays)
-            .map_err(|e| PyRuntimeError::new_err(format!("Apply operation failed: {:?}", e)))?;
-
-        Py::new(
-            py,
-            PyGraphMatrix {
-                inner: result_matrix,
-            },
-        )
+        let data = computation::run(py, [&self.inner], |[matrix]| matrix.callback_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let values = data
+            .values()
+            .iter()
+            .map(|&value| func.call1(py, (value,))?.extract::<f64>(py))
+            .collect::<PyResult<Vec<_>>>()?;
+        let inner = computation::run_owned(py, move || data.apply(values))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     /// Map a Python function over matrix elements (alias for apply)
@@ -2080,36 +2050,16 @@ impl PyGraphMatrix {
     /// Filter matrix elements based on a condition function
     /// Returns: Matrix with only elements where condition(element) is True, others set to 0
     fn filter(&self, py: Python, condition: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let (rows, cols) = self.inner.shape();
-        let mut result_arrays = Vec::new();
-
-        for col in 0..cols {
-            if let Some(column) = self.inner.get_column(col) {
-                let mut filtered_values = Vec::new();
-                for value in column.iter() {
-                    // Test condition on each value
-                    let py_value = value.to_object(py);
-                    let condition_result = condition.call1(py, (py_value,))?;
-                    let passes: bool = condition_result.extract(py)?;
-
-                    // Keep value if condition is true, otherwise set to 0
-                    filtered_values.push(if passes { *value } else { 0.0 });
-                }
-                result_arrays.push(groggy::storage::array::NumArray::new(filtered_values));
-            } else {
-                return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-            }
-        }
-
-        let result_matrix = groggy::storage::GraphMatrix::from_arrays(result_arrays)
-            .map_err(|e| PyRuntimeError::new_err(format!("Filter operation failed: {:?}", e)))?;
-
-        Py::new(
-            py,
-            PyGraphMatrix {
-                inner: result_matrix,
-            },
-        )
+        let data = computation::run(py, [&self.inner], |[matrix]| matrix.callback_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let keep = data
+            .values()
+            .iter()
+            .map(|&value| condition.call1(py, (value,))?.extract::<bool>(py))
+            .collect::<PyResult<Vec<_>>>()?;
+        let inner = computation::run_owned(py, move || data.filter(&keep))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     // === ITERATION SUPPORT ===

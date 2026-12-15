@@ -14,7 +14,9 @@ checked-finite arithmetic API. Division by zero rejects even for an empty matrix
 These methods allocate owned results, preserve all declared empty shapes, and
 retain the left operand's positional row labels and column names. Binary arithmetic
 is positional: labels do not cause joins or reorder the right operand. Sources stay
-unchanged. Results do not inherit graph bindings, gradient tapes or cached properties.
+unchanged. Results do not inherit graph bindings or cached properties. Tracked arithmetic
+uses the explicit supported tape routes in
+[matrix arithmetic differentiation](matrix-arithmetic-autodiff.md).
 Allocation/cell-access/set errors propagate through GraphResult to Python errors.
 
 ## Rust operator migration (29.14)
@@ -41,11 +43,13 @@ zero product with the declared output shape. Scalar and elementwise checked arit
 share the output-size validation. This is not a guarantee that process-wide OOM or
 arbitrary custom NumericType operations are recoverable.
 
-General integer overflow, mixed dtype promotion, NumArray operator expansion,
-general sparse arithmetic, matmul numerical stability, autodiff and measured
-throughput remain unaudited. The product kernel still performs ordinary sequential
-multiply/add accumulation in T, without a compensated dot-product guarantee.
-No Python reverse operators or general broadcasting rules are introduced here.
+The original arithmetic slice did not certify every backend or dtype. Current
+products use [accurate floating dots](matrix-dot-products.md) and checked integer
+arithmetic; [sparse operations](matrix-sparse-operations.md) describe CSR domains
+and explicit expansion limits. Current native and Python spellings are reconciled
+in the [finite matrix exit inventory](../../notes/planning/matrix-direct-exit-inventory-2026-12-14.md).
+General broadcasting, mixed-dtype promotion and universal acceleration are not
+introduced by these methods.
 
 Evidence: `tests/matrix_arithmetic.rs` and `tests/test_matrix_arithmetic.py`, including
 rectangular arithmetic, shape mismatch, source/label preservation, degenerate shapes,

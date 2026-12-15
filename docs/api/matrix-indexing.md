@@ -18,7 +18,10 @@ row/column-major storage. Element counts and allocation sizes are checked. A sam
 reshape retains labels; a changed shape resets coordinate labels to defaults.
 Transpose checks allocation/cells and maps original columns to result row labels,
 with original row labels becoming result column names where present. Neither operation
-inherits graph bindings, gradient tapes or cached properties.
+inherits graph bindings or cached properties. The current tracked transpose route
+records an automatic-differentiation operation; see
+[matrix arithmetic differentiation](matrix-arithmetic-autodiff.md). Reshape remains
+an explicit owned numerical transform without a reshape derivative contract.
 
 These are owned results, not live views or graph mutations. Low-level UnifiedMatrix
 reshape/view operations, lazy storage, arbitrary malformed public backend structs and

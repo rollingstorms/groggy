@@ -155,3 +155,20 @@ pub(crate) fn run_many<R: Output>(
 
 scalar_output!(groggy::storage::matrix::collection::MatrixTableData);
 scalar_output!(Vec<groggy::storage::matrix::collection::MatrixTableData>);
+
+scalar_output!(groggy::storage::matrix::functional::MatrixCallbackData);
+/// Finish an operation over already-owned Send payloads. Only packed data cross
+/// back; graph/table/tape owners are reconstructed on the caller thread.
+pub(crate) fn run_owned<R: Output>(
+    py: Python<'_>,
+    operation: impl FnOnce() -> GraphResult<R> + Send,
+) -> GraphResult<R> {
+    let wire = py
+        .allow_threads(move || {
+            operation()
+                .and_then(Output::pack)
+                .map_err(|e| e.to_string())
+        })
+        .map_err(groggy::GraphError::InvalidInput)?;
+    R::unpack(wire)
+}

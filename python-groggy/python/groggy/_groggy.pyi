@@ -5701,7 +5701,7 @@ class GraphMatrix:
         """
         ...
 
-    def apply(self, *args, **kwargs) -> Any:
+    def apply(self, func: Callable[[float], float]) -> GraphMatrix:
         """
         Apply a Python function to each element of the matrix
         Returns: New matrix with function applied element-wise
@@ -5777,14 +5777,14 @@ class GraphMatrix:
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, condition: Callable[[float], bool]) -> GraphMatrix:
         """
         Filter matrix elements based on a condition function
         Returns: Matrix with only elements where condition(element) is True, others set to 0
         """
         ...
 
-    def flatten(self, *args, **kwargs) -> Any:
+    def flatten(self) -> NumArray:
         """
         Flatten matrix to NumArray by concatenating all columns row-wise
         Returns a single NumArray containing all matrix values in row-major order
@@ -5868,7 +5868,7 @@ class GraphMatrix:
 
     def inverse(self, *args, **kwargs) -> Any:
         """
-        Matrix inverse (Phase 5 - placeholder for now)
+        Checked native matrix inverse
         """
         ...
 
@@ -5909,7 +5909,7 @@ class GraphMatrix:
         """
         ...
 
-    def map(self, *args, **kwargs) -> Any:
+    def map(self, func: Callable[[float], float]) -> GraphMatrix:
         """
         Map a Python function over matrix elements (alias for apply)
         Returns: New matrix with function mapped over elements
@@ -6151,7 +6151,7 @@ class GraphMatrix:
         """
         ...
 
-    def to_dict(self, *args, **kwargs) -> Any:
+    def to_dict(self) -> Dict[str, Any]:
         """
         Convert matrix to Python dictionary
         Returns: {"data": [[...]], "shape": [rows, cols], "dtype": "float64"}
@@ -6164,7 +6164,7 @@ class GraphMatrix:
         """
         ...
 
-    def to_list(self, *args, **kwargs) -> Any:
+    def to_list(self) -> List[List[float]]:
         """
         Convert matrix to nested Python list
         Returns: [[row1], [row2], ...] format

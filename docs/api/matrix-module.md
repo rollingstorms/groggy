@@ -35,3 +35,7 @@ Owned f64 matrix collections now share native numerical authority under
 stack/product/eigen/transform behavior, coordinate tables and explicit open
 conversion contracts. Collection worker preparation uses the same owned numerical
 transfer boundary as individual matrix calls.
+
+Direct callback and owned conversion contracts are described in
+[matrix callbacks](matrix-functional.md), including empty shapes, tracked-input
+errors and symmetry/property consistency.
