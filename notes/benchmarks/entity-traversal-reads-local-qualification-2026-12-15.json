@@ -1,0 +1,76 @@
+{
+  "runtime": "61b2edd507b38777f101a7bca5d3b1c80ffda22a",
+  "date": "2026-12-15",
+  "production_source_file_count": 509,
+  "production_source_tree_sha256": "379565a29a993a69b6d5d942f24108cb58236fd5fc1f134f0a1a98d29228c3e8",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "613e6ce5a51c4627a9442094399f0484c5722ee25e117171487fe21590912385",
+  "native": {
+    "passed": 1929,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 282,
+    "doctests_passed": 11,
+    "focused_entity_adapter_passed": 6,
+    "focused_rustdoc_passed": 1,
+    "count_boundary": "Total includes doctests. Serial killed-checkpoint recovery and focused reruns are additional, not added to headline count.",
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed"
+  },
+  "python": {
+    "maintained_passed": 5456,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 346,
+    "python_38_syntax": "passed",
+    "python_ffi_source": "unchanged from previously qualified runtime"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "613e6ce5a51c4627a9442094399f0484c5722ee25e117171487fe21590912385",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-3eqbz7qw/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "6c95bdc4ded23d06615c6126a90d46dc96336a0d94778d662e8029349993eeba",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-entity-read-native-all.log": "bfe1c108a569f16e5ae89b73690331c0b0f5af2824697bba4ed744dbe5851728",
+    "/tmp/groggy-entity-read-recovery.log": "b0db008940578921802e5fd86d8257c7c8a39f6318dc72dc029ac44f10b15f2a",
+    "/tmp/groggy-entity-read-clippy.log": "0c8af8e467b8cf894d16dae21b7c5ffe15a72ec29bd5efb4ed778109bf193717",
+    "/tmp/groggy-entity-read-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-entity-read-worker-build.log": "4dffcb3a00b7e37ab17018a1962766b8be87644199048754397facaf12f0a4ca",
+    "/tmp/groggy-entity-read-wheel-build.log": "00368373c2466122dbbdce4fc8fac30f79707eeb0c45fbe0ba1bbf3414b64814",
+    "/tmp/groggy-entity-read-wheel-check.log": "7a1dec431b2cf43164f3a6bec354eed8fe36c17d546bf87bfaddcc5e822ad0ef",
+    "/tmp/groggy-entity-read-focused.log": "b1fe6581fd9a0347a68646146a85b8d159b52428f847dc1bfd2e91afd1145e30",
+    "/tmp/groggy-entity-read-focused-doc.log": "b23fd5d733594a1a0ac0654adc42bbe032ec3e1beefd20ee13655b28bafcf5de"
+  },
+  "platform_boundary": "Run 49542067453 targets exact candidate61b2edd5; pending until independently validated. CI resolves ignored locks independently. Publication is separate.",
+  "scope": "Existing02.2 canonical/compatibility node traversal adapters validate current source/targets, take shared reads and return frozen selected results. Existing neighborhood metadata/IDs and path kernel/order/duplicates/content IDs remain. Broader liveness/adjacency/other native adapters remain open. All stable268 rows unchanged:228 checked/40 open,29 release-scope/11 deferred."
+}

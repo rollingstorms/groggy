@@ -12,6 +12,21 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Native entity traversal adapter component — 2026-12-15
+
+Existing **02.2 / 03.2** now share checked canonical/compatibility node helpers:
+active source/target validation, shared owner reads and frozen selected outputs.
+Neighborhood metadata/IDs and existing path kernel/ties/target order/duplicates remain;
+one weak-cached immutable source serves each path batch. Four reproduced regressions
+are repaired, plus handle compatibility and the executable Rust example.
+[Contract, source-qualified gates, costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+
+Master remains **228 checked /40 open /268 stable rows;29 release-scope /11 deferred**.
+This completes the finite node-helper component. Low-level samplers, alternate
+entity conversions and broader reader/liveness/direction certification remain in
+the existing parents. No new stable rows, policy decisions or feature deferrals.
+
+
 ## Latest measured numerical component — 2026-12-14
 
 Existing 29.6/29.26 now has [native callback wire/metadata copy reduction](matrix-callback-wire-2026-12-14.md)

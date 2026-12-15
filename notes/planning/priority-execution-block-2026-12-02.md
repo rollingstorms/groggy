@@ -1,5 +1,22 @@
 # Priority execution block — 2026-12-02
 
+## Native entity traversal adapter component — 2026-12-15
+
+Existing **02.2 / 03.2** now share checked canonical/compatibility node helpers:
+active source/target validation, shared owner reads and frozen selected outputs.
+Neighborhood metadata/IDs and existing path kernel/ties/target order/duplicates remain;
+one weak-cached immutable source serves each path batch. Four reproduced regressions
+are repaired, plus handle compatibility and the executable Rust example.
+[Contract, source-qualified gates, costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+
+Master remains **228 checked /40 open /268 stable rows;29 release-scope /11 deferred**.
+This completes the finite node-helper component. Low-level samplers, alternate
+entity conversions and broader reader/liveness/direction certification remain in
+the existing parents. The next four standalone Graph sampler helpers have
+eight saved diagnostic counterexamples: unknown seeds admitted and property reads
+through an unrelated empty fallback owner. See the closeout for the exact exit. No new stable rows, policy decisions or feature deferrals.
+
+
 ## Callback transfer cost component completed — 2026-12-14
 
 Existing 29.6/29.26 has [qualified native callback wire elimination](matrix-callback-wire-2026-12-14.md)

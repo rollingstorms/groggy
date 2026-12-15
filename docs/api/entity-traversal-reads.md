@@ -24,7 +24,7 @@ so returned paths share one source instead of copying it for every target.
 The existing weak cache introduces no permanent checkpoint or audit pin.
 
 Both operations take a shared owner read rather than a mutable borrow. They work
-under an existing shared owner read and do not publish deltas, consume IDs or
+under an existing shared owner read and do not publish deltas, consume graph node/edge IDs or
 change the working graph. Selected subgraph property/topology reads retain old
 values after owner edits, removals and branch switches. Current node handles remain
 live handles; conversions into other live entities keep their separate contracts.

@@ -1,0 +1,38 @@
+{
+  "runtime": "61b2edd507b38777f101a7bca5d3b1c80ffda22a",
+  "observed_utc": "2026-12-15T12:51:56.285134+00:00",
+  "kind": "Current-behavior counterexample probe, not a passing conformance gate",
+  "scope": "Four remaining standalone Graph neighborhood sampler entry points. Existing02.2/03.2 target; no new row or change to completed NodeOperations adapter scope.",
+  "command": [
+    "rustc",
+    "--edition",
+    "2021",
+    "--crate-name",
+    "entity_sampler_audit",
+    "notes/experiments/entity-sampler-probe-2026-12-15.rs",
+    "--extern",
+    "groggy=target/debug/deps/libgroggy.rlib",
+    "-L",
+    "dependency=target/debug/deps",
+    "-o",
+    "/tmp/groggy-entity-sampler-audit-qualified"
+  ],
+  "probe_source": "notes/experiments/entity-sampler-probe-2026-12-15.rs",
+  "probe_source_sha256": "2c9e2dbee416e588570519238110a22bc31f2ae64a526b8408c4b40047c382c1",
+  "linked_native_library": "target/debug/deps/libgroggy.rlib",
+  "linked_native_library_sha256": "eeb28890d3d880ec2bc03eb148e0c8b1996083d3df27c3063946bcdb4079f7ae",
+  "probe_binary_sha256": "ed9311c3570e2af1fb5d28f69ba92f3c6ef136dc71cd32176f40954b66f82af3",
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+  "observations": [
+    "active single: nodes=2 frozen=false selected_score=Err(NodeNotFound { node_id: 0, operation: \"get attribute\", suggestion: \"Check if node exists with contains_node()\" })",
+    "active multi: nodes=2 frozen=false selected_score=Err(NodeNotFound { node_id: 0, operation: \"get attribute\", suggestion: \"Check if node exists with contains_node()\" })",
+    "active k_hop: nodes=1 frozen=false selected_score=Err(NodeNotFound { node_id: 0, operation: \"get attribute\", suggestion: \"Check if node exists with contains_node()\" })",
+    "active unified: nodes=1 frozen=false selected_score=Err(NodeNotFound { node_id: 0, operation: \"get attribute\", suggestion: \"Check if node exists with contains_node()\" })",
+    "unknown single: admitted=true",
+    "unknown multi: admitted=true",
+    "unknown k_hop: admitted=true",
+    "unknown unified: admitted=true"
+  ],
+  "finding": "All four standalone helpers admit an unknown center. All four otherwise valid selections read node properties through an unrelated empty fallback owner and return NodeNotFound. These defects are not fixed by the separate canonical/compatibility NodeOperations adapter correction.",
+  "boundary": "Diagnostic observations, not additional passed native test counts, not a timing measurement and not a newly introduced requirement."
+}

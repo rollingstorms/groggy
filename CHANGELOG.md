@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Native node neighborhood/path helpers validate active inputs, use shared owner
+  reads and return immutable selected results. Canonical and compatibility node
+  handles share the adapters; existing target order/ties and selection IDs remain.
+
 - Matrix callbacks move owned values/labels through native worker payloads,
   removing temporary matrix reconstruction and output recapture. Filter masks
   reuse captured values; logical APIs and explicit tracking errors are preserved.

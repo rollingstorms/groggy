@@ -1420,3 +1420,16 @@ snapshot/order buffers still cost copies; this is not universal zero-copy.
 [Exact-source gates, all native and isolated Python/consumer measurements](matrix-callback-wire-2026-12-14.md).
 This is implementation/evidence, not a new owner answer, stable row or feature
 deferral. Counts stay 228 checked/40 open,29 release-scope/11 deferred.
+
+
+## 2026-12-15 — Native entity traversal adapter correction
+
+Implemented the established active-state and immutable-read decisions in canonical
+Node and compatibility EntityNode neighborhood/path helpers. Shared reads replace
+mutable read borrows; zero-hop/empty-target calls validate the source, explicit
+targets validate before search and returned selected values/topology stay pinned.
+Existing path search/ties/order/duplicate behavior and transient selection IDs are
+preserved. Compatibility bodies delegate to the shared NodeOperations defaults.
+[Qualification, first-capture costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+This is implementation evidence, not a new owner answer or a new Python surface.
+Master unchanged:228 checked/40 open,29 release-scope/11 deferred.

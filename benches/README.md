@@ -304,3 +304,8 @@ mode excludes its initial capture. Two chain sizes and optional properties retai
 first-use cost and sharing behavior. Fixture/warmup/check/drop costs are excluded;
 this is wall time without allocation/RSS measurement, not a broken-live-result
 baseline or a universal performance guarantee.
+
+The [2026-12-15 raw sampler-adapter timing receipt](results/entity-traversal-reads-2026-12-15.json)
+contains all eight cases / 112 observations and source/toolchain/host-load hashes.
+[Analysis and immutable capture boundaries](../notes/planning/entity-traversal-reads-2026-12-15.md)
+keep cold acquisition distinct from explicit source reuse.

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "7b8383c43001164ecb5ca29759056c3f3c39767b",
-  "updated": "2026-12-14",
+  "reviewed_runtime": "61b2edd507b38777f101a7bca5d3b1c80ffda22a",
+  "updated": "2026-12-15",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/matrix-callback-wire-local-qualification-2026-12-14.json",
+  "local_receipt": "notes/benchmarks/entity-traversal-reads-local-qualification-2026-12-15.json",
   "features": [
     {
       "id": "graph-model",
@@ -22,7 +22,9 @@
         "support": "available",
         "surface": "Graph/GraphSpace; stable node/edge IDs",
         "sources": [
-          "src/api/graph.rs"
+          "src/api/graph.rs",
+          "src/traits/node_operations.rs",
+          "src/entities/compatibility/node.rs"
         ]
       },
       "python": {
@@ -33,14 +35,15 @@
         ]
       },
       "persistence": "Allocated IDs, accepted membership and endpoint revisions are retained; allocation alone does not mean active membership.",
-      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open. Ordinary creation rows share native batch lowering and manual preparation; default-clock batches skip unused explicit-time membership preparation. This does not certify every legacy/custom mutation route. Prepared mixed edge creation and validated manual bulk edge creation share private storage insertion; public whole-input validation, new-node references, IDs and change tracking are preserved. Other mutation families retain their separate scope.",
+      "limits": "Default undirected; explicit directed, parallel instances and loops. Direct BFS/DFS, complete weak component predicates, path hop bounds and iterative edge-limited enumeration have checked native contracts. Python budgets/targets and integer neighbor-array translation are qualified. Raw history/CSR and broader reader/ID domains remain open. Ordinary creation rows share native batch lowering and manual preparation; default-clock batches skip unused explicit-time membership preparation. This does not certify every legacy/custom mutation route. Prepared mixed edge creation and validated manual bulk edge creation share private storage insertion; public whole-input validation, new-node references, IDs and change tracking are preserved. Other mutation families retain their separate scope. Native canonical/compatibility node neighborhood/path helpers validate active source/targets and return frozen selected reads under shared owner borrows; existing target order/ties and transient IDs remain. Low-level samplers and alternate live entity conversions remain outside that finite exit. This adds no Python node methods.",
       "evidence": {
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/endpoint-revisions.md",
           "notes/planning/direct-traversal-closeout-2026-12-04.md",
           "notes/planning/component-path-options-closeout-2026-12-04.md",
-          "docs/api/native-mutation-defaults.md"
+          "docs/api/native-mutation-defaults.md",
+          "docs/api/entity-traversal-reads.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",
@@ -51,7 +54,8 @@
           "tests/direct_path_options.rs",
           "tests/direct_all_paths.rs",
           "tests/manual_creation_batches.rs",
-          "tests/prepared_edge_insertion.rs"
+          "tests/prepared_edge_insertion.rs",
+          "tests/entity_traversal_reads.rs"
         ],
         "python_tests": [
           "tests/test_engine_contract.py",
