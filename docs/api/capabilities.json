@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "815f3400cb34dec7c6577504887bf67a6b6b9ee9",
+  "reviewed_runtime": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
   "updated": "2026-12-14",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/matrix-direct-local-qualification-2026-12-14.json",
+  "local_receipt": "notes/benchmarks/matrix-decomposition-local-qualification-2026-12-14.json",
   "features": [
     {
       "id": "graph-model",
@@ -1817,7 +1817,7 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Finite current29.4 provided numerical methods/domains are reconciled and source-qualified, including native callbacks and checked owned Python conversions. Shape/label/order and empty CSR/symmetry rules are explicit. Canonical valid dense/CSR and listed malformed cases are covered, not all raw public wrapper inventions or all dtype/routine combinations. Collection graph interpretation and Python graph-attribute factory explicitly reject. Decomposition/tracking 29.5, throughput 29.6/29.26 and graph/FFI ownership retain separate scope. Callback logical snapshots/dense outputs and owned wire transfers have real costs; no universal speedup, extra broadcasting or new feature deferral is implied.",
+      "limits": "Finite current29.4 provided numerical methods/domains are reconciled and source-qualified, including native callbacks and checked owned Python conversions. Shape/label/order and empty CSR/symmetry rules are explicit. Canonical valid dense/CSR and listed malformed cases are covered, not all raw public wrapper inventions or all dtype/routine combinations. Collection graph interpretation and Python graph-attribute factory explicitly reject. Decomposition/tracking 29.5 has its own qualified finite exit; throughput 29.6/29.26 and graph/FFI ownership retain separate scope. Callback logical snapshots/dense outputs and owned wire transfers have real costs; no universal speedup, extra broadcasting or new feature deferral is implied.",
       "evidence": {
         "contracts": [
           "docs/api/matrix-arithmetic.md",
@@ -1878,23 +1878,26 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "Finite floating domains and pivot/rank/range limits are explicit; no arbitrary integer/complex solve, sparse iterative spectrum or arbitrary fill/conditioning guarantee.",
+      "limits": "Finite floating domains and pivot/rank/range limits are explicit; no arbitrary integer/complex solve, sparse iterative spectrum or arbitrary fill/conditioning guarantee. Automatic solver gradients are unsupported: inverse/solve/refined/least-squares reject tracked coefficient or RHS inputs before numerical work. Explicitly disable tracking for an owned numerical result.",
       "evidence": {
         "contracts": [
           "docs/api/matrix-linear-systems.md",
           "docs/api/matrix-sparse-factors.md",
           "docs/api/matrix-qr.md",
           "docs/api/matrix-least-squares.md",
-          "docs/api/matrix-rank-condition.md"
+          "docs/api/matrix-rank-condition.md",
+          "docs/api/matrix-decomposition-contracts.md"
         ],
         "native_tests": [
           "tests/matrix_least_squares.rs",
           "tests/matrix_sparse_factors.rs",
-          "tests/matrix_qr.rs"
+          "tests/matrix_qr.rs",
+          "tests/matrix_solver_tracking.rs"
         ],
         "python_tests": [
           "tests/test_matrix_sparse_factors.py",
-          "tests/test_matrix_rank_condition.py"
+          "tests/test_matrix_rank_condition.py",
+          "tests/test_matrix_solver_tracking.py"
         ]
       },
       "python_exports": []
@@ -1949,7 +1952,7 @@
       "checklist_prefixes": [
         "29"
       ],
-      "status": "partial",
+      "status": "bounded",
       "rust": {
         "support": "available",
         "surface": "Checked real JVP/VJP and saved-value factor/arithmetic tape routes",
@@ -1966,21 +1969,26 @@
         ]
       },
       "persistence": "Owned/transient result. No graph delta or saved numerical/tape state unless supported values are explicitly attached to the graph.",
-      "limits": "No universal autodiff, general complex factor derivatives or arbitrary full null-basis derivatives. Repeated spectra/rank/pivot/chart restrictions and stale bindings reject explicitly.",
+      "limits": "Current 29.5 provided real factor derivatives, seeded outputs and supported saved-input arithmetic composition are source-qualified within explicit spectral/rank/pivot/sign-chart/range restrictions. No universal autodiff, complex-input factor gradients or arbitrary full null-basis derivatives. Matrix-valued linear solvers reject tracked coefficients/RHS before work; explicit detachment preserves original bindings/gradients. Broader throughput, convolution and graph/FFI scopes remain separate; no new feature deferral.",
       "evidence": {
         "contracts": [
           "docs/api/matrix-arithmetic-autodiff.md",
           "docs/api/matrix-factor-autodiff.md",
           "docs/api/matrix-spectral-derivatives.md",
-          "docs/api/matrix-triangular-derivatives.md"
+          "docs/api/matrix-triangular-derivatives.md",
+          "docs/api/matrix-decomposition-contracts.md",
+          "notes/planning/matrix-decomposition-closeout-2026-12-14.md",
+          "notes/planning/matrix-decomposition-exit-inventory-2026-12-14.md"
         ],
         "native_tests": [
           "tests/matrix_arithmetic_autodiff.rs",
-          "tests/matrix_spectral_derivatives.rs"
+          "tests/matrix_spectral_derivatives.rs",
+          "tests/matrix_solver_tracking.rs"
         ],
         "python_tests": [
           "tests/test_matrix_factor_autodiff.py",
-          "tests/test_matrix_spectral_derivatives.py"
+          "tests/test_matrix_spectral_derivatives.py",
+          "tests/test_matrix_solver_tracking.py"
         ]
       },
       "python_exports": []

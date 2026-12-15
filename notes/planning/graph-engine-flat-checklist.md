@@ -1,18 +1,25 @@
 # Groggy implementation checklist
 
-**Current inventory: 227 checked / 41 open / 268 stable rows.**
-**0.6.0 target: 30 open rows in scope; 11 rows deferred, including service work.**
+**Current inventory: 228 checked / 40 open / 268 stable rows.**
+**0.6.0 target: 29 open rows in scope; 11 rows deferred, including service work.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
 
-Latest major-row closeout: **29.4 current matrix operations** — finite native/Python
+Latest major-row closeout: **29.5 current decomposition/derivative contracts** —
+finite real factor/JVP/VJP, seeded output and saved-input composition exit, with
+explicit unsupported tracking for inverse/solve/refinement/least squares.
+[Source-qualified gates and boundaries](matrix-decomposition-closeout-2026-12-14.md).
+No new stable rows or feature deferrals. Next numerical priority: existing 29.6/
+29.26's measured callback/wire copy costs and representative performance gates.
+
+Previous major-row closeout: **29.4 current matrix operations** — finite native/Python
 method/domain reconciliation, real collection computations, shared pools, checked
 callback shape/identity and conversion authority, symmetry/property consistency
 and empty CSR validity. [Source-qualified exit and measured transfer costs](matrix-direct-closeout-2026-12-14.md).
-No new stable rows or feature deferrals. Next finite numerical priority is 29.5's
-explicit unsupported solver-tracking boundary and derivative-family closeout.
+Decomposition/tracking now has its own qualified 29.5 exit; broader performance
+and graph/FFI obligations retain their separate scopes.
 
-Previous major-row closeout: **29.3 current array operators/reductions** —
+Earlier major-row closeout: **29.3 current array operators/reductions** —
 [finite exit and measured accuracy/time/allocation trade-offs](array-summary-exit-2026-12-14.md).
 
 Earlier major-row closeout: **32.3 analytics timing/allocation corpus**, with its
@@ -116,7 +123,7 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-14): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4, 32.3 and 29.3 complete; 10.4 optional durable request-ID receipts are complete within the documented batch surface; its broader lifecycle obligations remain open.** Follow the
+**Active closure order (2026-12-14): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4, 32.3, 29.3, 29.4 and 29.5 complete; 10.4 optional durable request-ID receipts are complete within the documented batch surface; its broader lifecycle obligations remain open.** Follow the
 [finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
 The domain table below retains all release obligations; it is not an instruction
 to keep auditing its first broad group indefinitely. New unrelated findings stay
@@ -124,7 +131,7 @@ with their existing rows. Report major-row closures separately from component
 repairs; no checkboxes change until their full exits are evidenced.
 
 The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **31**
+deferred on 2026-12-08. Provenance remains in scope. This table maps all **29**
 currently open release rows; it does not reopen completed work or add new rows.
 
 | Order | Work still open | Existing checklist IDs | Decision / scope boundary |
@@ -133,7 +140,7 @@ currently open release rows; it does not reopen completed work or add new rows.
 | 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
 | Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
 | Closed | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Finite source identity, atomic creation and explicit lifecycle exits are qualified; external integration remains deferred. |
-| 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.4, 29.5, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
+| 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
 | 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
 | Deferred | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Deferred beyond 0.6.0 by the owner on 2026-12-08; existing embedded guards remain required. |
 | 8 | Synchronize release documentation with qualified behavior. | 34.2 | Keep source/artifact/platform evidence scoped and preserve workbook answers and deferred original-vision work. |
@@ -322,7 +329,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **29.2 — Real SVD and symmetric eigendecomposition.** Implement bounded in-house Jacobi kernels with reconstruction, orthogonality/residual checks, and NumPy comparisons; reject unsupported nonsymmetric eigen inputs explicitly.
 - [x] **29.3 — Current vector/array arithmetic and reductions.** The finite provided-method map reconciles checked arithmetic/scalars, comparisons, typed/logical/legacy reductions, selection/masks, conversion/IDs, null/identity metadata, ragged groups, windows and table numeric consumers with their canonical paths and current domain regressions. Compact integers/cancellation and numeric NaN extrema are repaired in legacy native describe; property metadata/unique share native authority and detached owned preparation; explicit scalar zero rejects even for empty typed arrays. [Finite exit and source-qualified gates](array-summary-exit-2026-12-14.md), [provided-method inventory](array-operator-exit-inventory-2026-12-14.md). Exact summary avoids projected input allocation but is slower in matched controls. Broader broadcasting/additional property widths remain owner-deferred; matrix/decomposition/performance and broad FFI/graph reader/ownership obligations retain their existing rows. This closes the finite current-array contract, not every possible arithmetic domain or a universal acceleration promise.
 - [x] **29.4 — Current matrix operations.** Finite native GraphMatrix/UnifiedMatrix and Python spelling/domain reconciliation covers multiplication, checked arithmetic/comparison, indexing/layout/labels, canonical dense/CSR behavior, reductions, solves/refinement/least squares, conditioning and PCA/spectral consumers. Shared typed pools, actual native MatrixArray numerical operations, owner-approved pairwise Pearson matrices and coordinate captures replace old duplicated/placeholder authority. Final native callback results preserve empty shapes/identity/order, checked owned conversions replace silent-zero FFI loops, symmetry/property metadata agree and empty CSR extrema/trace validate before returning identities. [Finite exit, source-qualified gates and measured native callback/transfer costs](matrix-direct-closeout-2026-12-14.md), [provided-method inventory](matrix-direct-exit-inventory-2026-12-14.md). Explicit unsupported representations/interpreters and typed/rank/range/expansion limits remain documented; arbitrary malformed raw wrappers, decomposition/tracking 29.5 and throughput 29.6/29.26 retain separate scope. No new feature deferral or universal performance claim.
-- [ ] **29.5 — Partial: decomposition and derivative exit.** Real/general-real-input factors, explicit Cholesky/QR/LU/eigen/thin-SVD JVP/VJP, seeded factor outputs and supported arithmetic composition are implemented. Finish the demonstrated tracked inverse/solve/refined/least-squares silent-detach boundary, then qualify the finite provided-method/domain exit. [Existing families, evidence and exact remaining correction](matrix-decomposition-exit-inventory-2026-12-14.md). Complex-input/arbitrary nonunique-basis derivatives and production throughput are not inferred from the bounded supported routes.
+- [x] **29.5 — Current decomposition and derivative contracts.** Finite real/general-real-input factors, explicit Cholesky/QR/fixed-pivot-LU/symmetric-eigen/thin-SVD JVP/VJP, seeded factor outputs and supported saved-input arithmetic composition are implemented and source-qualified. The final tracked inverse/solve/refined/least-squares silent-detach gap is fixed by one native preflight guard on either coefficient/RHS, with explicit detachment and original binding/gradient preservation. [Finite exit and full native/Python/docs gates](matrix-decomposition-closeout-2026-12-14.md), [provided-family inventory](matrix-decomposition-exit-inventory-2026-12-14.md). Repeated-spectrum/rank/pivot/sign-chart and finite/range/convergence limits remain explicit; complex-input/universal/nonunique-null-basis derivatives and unrelated convolution/interpreters are not inferred. No new feature deferral, solver derivative or production performance promise.
 - [ ] **29.6 — Open: numerical throughput evidence.** Measure allocations, memory, and throughput against representative workloads after correctness; optimize in-house kernels without silently changing precision or API promises. Typed numeric predicate lowering now dispatches once per column, reuses exact scalar conversion/comparison, and improves the bounded million-row i64 chain 21.453 → 8.497 ms without growing peak live requested bytes (`typed-scalar-lowering-2026-11-05.md`). Broader throughput certification and interpreter/direct-kernel gaps remain open. [Concrete next callback copy/metadata target and acceptance](matrix-callback-performance-followup-2026-12-14.md) uses eight matched cases/168 observations; preserve its higher requested allocation and empty-wire overhead rather than claiming universal speedups.
 - [x] **29.7 — Checked logical-column sum/mean/median/sample variance/std.** Share kernels between generic BaseArray and legacy sum/mean; preserve null-skipping and i64/f32/f64 outputs. Exact checked integer subtotal, compensated float/high-residual accumulation, centered integer differences and numeric median ordering repair overflow/cancellation/high-offset variance. Reject nonfinite/nonnumeric/empty/insufficient input and nonfinite narrowed sums. Native permutation/exact-residual/order/domain and rebuilt Python Fraction references cover the slice. Other numerical reductions/operators and throughput remain open; see [array reductions](../../docs/api/array-reductions.md).
 - [x] **29.8 — Exact logical-column min/max.** Compare mixed integer/floating values without narrowing first, preserve the selected original type and first ties, skip nulls and reject invalid/nonfinite singleton or later values. Share numeric selection while preserving legacy text/compact-text/boolean domains. Native boundary/permutation/domain and rebuilt Python exact-order/type references cover the slice; NumArray and other numerical work remain open.

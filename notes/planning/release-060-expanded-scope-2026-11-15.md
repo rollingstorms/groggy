@@ -1,5 +1,18 @@
 # Expanded 0.6.0 scope — 2026-11-15
 
+## Current finite numerical exits — 2026-12-14
+
+Current inventory is **228 checked /40 open /268 stable rows**, with **29 release-
+scope /11 deferred**. Arrays 29.3, matrix operations 29.4 and current decomposition/
+derivative contracts 29.5 meet their source-qualified finite exits. Latest runtime
+2b6f63fe passes 1,921 native, 5,454 packaged Python and 346 maintained examples;
+platform qualification is separate and publication remains unrequested.
+[Current master](graph-engine-flat-checklist.md), [latest gates/boundaries](matrix-decomposition-closeout-2026-12-14.md).
+Next finite numerical target is existing 29.6/29.26's measured callback/wire costs. Earlier
+blocks below retain historical counts and source boundaries; they are not current
+release completion claims. No original feature is newly retired or deferred.
+
+
 ## Ordinary mutation repairs qualified — 2026-12-09
 
 Native active imports now publish by default, with an explicit manual loader.

@@ -106,3 +106,6 @@ reducing measured transfer/copy costs and establishing representative budgets.
 concrete correction is tracked inverse/solve/refined/least-squares silently
 returning detached results. [Finite decomposition exit](matrix-decomposition-exit-inventory-2026-12-14.md)
 records the supported families and explicit unsupported solver boundary to repair.
+
+Subsequent status: current 29.5 derivative/solver-tracking work is now qualified
+and closed at 2b6f63fe; see the [finite decomposition closeout](matrix-decomposition-closeout-2026-12-14.md).

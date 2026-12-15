@@ -50,3 +50,6 @@ existing unsupported representation boundaries remain explicit.
 The finite 29.4 numerical exit can close once current source passes full native,
 wheel/Python/docs, lint/format and source-match gates. Cross-platform qualification
 is reported for its exact candidate independently; publication remains separate.
+
+Subsequent status: current 29.5 derivative/solver-tracking work is now qualified
+and closed at 2b6f63fe; see the [finite decomposition closeout](matrix-decomposition-closeout-2026-12-14.md).

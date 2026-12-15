@@ -1,0 +1,78 @@
+{
+  "runtime": "2b6f63fe5cb87fd9d5674698f73a514dc07d6aca",
+  "date": "2026-12-14",
+  "production_source_file_count": 509,
+  "production_source_tree_sha256": "84533e7e6a7a7efc9742bd997b6f48dc5b915c46d87e02b4b15e0c97eb873104",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "packaged_python_source_files_match": 63,
+  "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+  "wheel_sha256": "463129c6d3bb0d27bd2023f95413f03cdab379623dca361d650f75050d7a0d9c",
+  "native": {
+    "passed": 1921,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 281,
+    "doctests_passed": 10,
+    "focused_solver_tracking_passed": 2,
+    "count_boundary": "Total includes doctests. Serial killed-checkpoint recovery and focused reruns are additional, not added to headline count.",
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed"
+  },
+  "python": {
+    "maintained_passed": 5454,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 346,
+    "focused_passed": 41,
+    "python_38_syntax": "passed",
+    "scoped_black_isort": "passed",
+    "ffi_rustfmt": "passed"
+  },
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "463129c6d3bb0d27bd2023f95413f03cdab379623dca361d650f75050d7a0d9c",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-0zlcr7jz/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "restored": 3
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "6c95bdc4ded23d06615c6126a90d46dc96336a0d94778d662e8029349993eeba",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-solver-tracking-native-all.log": "5affbc2f549181cc4908f7ec6a3d66072e35584d0db531a334d7a154c934753a",
+    "/tmp/groggy-solver-tracking-recovery.log": "a0dd5b7ae8e9c54e920ad86c223c372bb40fe80f88faccac11617bdb2f8a089c",
+    "/tmp/groggy-solver-tracking-clippy.log": "13c8974a7ef55573d9dc568b44e6538f47bc26d085a6993c62a0bd0252a5e8c7",
+    "/tmp/groggy-solver-tracking-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-solver-tracking-ffi-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-solver-tracking-worker-build.log": "cc06be2f7835a9ba12b51c0bdab737640b6cdeeae94b05ebf7a446a58edbe0e6",
+    "/tmp/groggy-solver-tracking-wheel-build.log": "6abe3fa82c69577de87a4be6556d1c914750340475939cb3675524f2dffa6c21",
+    "/tmp/groggy-solver-tracking-wheel-check.log": "4f6536573992a5d27714a8c9a469c92c4f6a2fa02304418d3569c551373b0331",
+    "/tmp/groggy-solver-tracking-focused-native.log": "524f3ac5d9596ce8dce078b89a0e2986ceaf7e8e517e4997013cb36866ebb48d",
+    "/tmp/groggy-solver-tracking-focused-python.log": "9b1313cb25793db354216293e19ab0d6dddd3c94213bcd8d91d19fea9e29ad19"
+  },
+  "platform_boundary": "Run49455675700 targets exact candidate2b6f63fe; pending until independently validated. Earlier forward-matrix qualification covers its own509-file runtime815f3400 only. CI resolves ignored locks independently. Publication is separate.",
+  "scope": "Finite29.5 existing real factor/decomposition, explicit derivatives and supported arithmetic tape composition. Matrix-valued inverse/solve/refined/least-squares now reject tracked coefficient/RHS input before numerical work instead of silently dropping tapes; explicit detachment permits ordinary work and prior gradients remain. Two focused native/41 Python cases cover dense/CSR, empty, f32, either/both inputs and saved gradients. No new universal gradients, complex-input algebra, null-basis derivatives, solver derivatives or throughput promises. Existing limits remain explicit, with no new stable row or feature deferral."
+}

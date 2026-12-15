@@ -1394,3 +1394,16 @@ method inventory and measured transfer costs](matrix-direct-closeout-2026-12-14.
 This records implementation/evidence, not a new owner answer or feature deferral.
 29.5 retains the demonstrated tracked solver silent-detach correction;29.6/29.26
 retains throughput/copy budgets. Master 227 checked/41 open,30 release-scope/11 deferred.
+
+
+## 2026-12-14 — Finite decomposition/derivative implementation exit
+
+**29.5 is complete** in the current provided real factor/derivative domains.
+Tracked inverse/solve/refined/least-squares now reject unsupported gradients on
+either coefficient/RHS before work, with an explicit detached solve path that
+preserves the original binding and saved gradients. Existing factor derivatives,
+seeded outputs and supported arithmetic composition meet their finite exit.
+[Qualified implementation, complete example and domain boundaries](matrix-decomposition-closeout-2026-12-14.md).
+This enforces explicit unsupported behavior; it adds no owner policy, solver
+derivative, stable row or feature deferral. Master 228 checked/40 open,29 release-
+scope/11 deferred. Existing performance rows retain the measured copy-cost target.

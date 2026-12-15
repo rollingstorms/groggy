@@ -1,5 +1,19 @@
 # Priority execution block — 2026-12-02
 
+## Major decomposition/derivative milestone closed — 2026-12-14
+
+**29.5 is complete** within the [finite current provided contracts](matrix-decomposition-closeout-2026-12-14.md)
+at 2b6f63fe. Unsupported tracked matrix-valued solvers now reject before work;
+explicit detachment preserves original bindings/gradients. Current factor/JVP/VJP,
+seeded output and supported arithmetic composition routes are reconciled.
+
+Full local gates: **1,921 native /5,454 packaged Python /346 examples**, strict
+Clippy/fmt, serial recovery and 509 production/63 packaged-file matches. Platform
+run 49455675700 remains separate until validated. Master **228 checked /40 open /
+29 release-scope /11 deferred**; no new rows or feature deferrals. Next finite
+performance target: existing 29.6/29.26's measured callback/wire copy/metadata costs.
+
+
 ## Major matrix-operation milestone closed — 2026-12-14
 
 **29.4 is complete** within the [finite provided-method/domain exit](matrix-direct-closeout-2026-12-14.md)
