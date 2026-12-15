@@ -25,24 +25,28 @@ impl Subgraph {
 
     /// Bind current selected reads to one immutable source without changing the owner.
     /// Default-facing adapters use this; low-level execution scopes remain explicit.
-    pub fn freeze(mut self) -> GraphResult<Self> {
+    pub fn freeze(self) -> GraphResult<Self> {
         if self.frozen.is_none() {
             let root = self.graph.borrow().view()?;
-            let (nodes, edges) = root.shared_membership();
-            self.frozen = Some(
-                if Arc::ptr_eq(&nodes, &self.nodes) && Arc::ptr_eq(&edges, &self.edges) {
-                    // Pointer identity proves the full membership of this validated
-                    // current capture; avoid rescanning it when wrapping a result.
-                    root
-                } else {
-                    crate::GraphView::from_shared_membership(
-                        root.read_state().clone(),
-                        self.nodes.clone(),
-                        self.edges.clone(),
-                    )?
-                },
-            );
+            return self.freeze_from_view(&root);
         }
+        Ok(self)
+    }
+    /// Bind already captured receiver data without borrowing its write owner.
+    /// Internal adapters use this while a Graph receiver may be mutably borrowed.
+    pub(crate) fn freeze_from_view(mut self, root: &crate::GraphView) -> GraphResult<Self> {
+        let (nodes, edges) = root.shared_membership();
+        self.frozen = Some(
+            if Arc::ptr_eq(&nodes, &self.nodes) && Arc::ptr_eq(&edges, &self.edges) {
+                root.clone()
+            } else {
+                crate::GraphView::from_shared_membership(
+                    root.read_state().clone(),
+                    self.nodes.clone(),
+                    self.edges.clone(),
+                )?
+            },
+        );
         Ok(self)
     }
     /// Frozen source for bound reads, or None for an explicit current execution scope.

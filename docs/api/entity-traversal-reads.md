@@ -1,4 +1,4 @@
-# Native entity traversal reads
+# Entity traversal and neighborhood reads
 
 Rust `NodeOperations.neighborhood(hops)` and `shortest_paths(targets)` now use
 shared immutable result adapters. Canonical Node, compatibility EntityNode and
@@ -44,7 +44,53 @@ without properties. Both modes do the same correct frozen work; retained timing
 excludes the initial capture. It is not a speed comparison with the former live
 result, and it does not measure allocations/RSS or certify production budgets.
 
-Scope: the four canonical/compatibility node adapter routes. Direct low-level
-NeighborhoodSampler/Graph sampler APIs, alternate native entity conversions,
+The node-helper component covers canonical/compatibility methods above. The direct
+Graph and raw sampler routes are covered below; alternate entity conversions,
 retained raw readers and broader liveness/adjacency certification remain in their
-existing checklist rows. This closes this adapter component, not those parents.
+existing checklist rows.
+
+## Graph and explicit pool/space samplers
+
+Graph.neighborhood, multi_neighborhood, k_hop_neighborhood and unified_neighborhood
+capture the receiver once and use the existing GraphView.within_hops traversal.
+They bind frozen results directly, including when called under a shared owner's
+mutable guard. Explicit seeds validate before statistics or partial output; mixed
+valid/invalid batches reject. Multi retains seed order and duplicates, and every
+result shares one captured source. Directed expansion follows outgoing incidence;
+undirected expansion follows both orientations. Selected edges are induced.
+
+Existing names, specialized IDs and successful-operation statistics remain.
+Single and k=1 share the existing content ID. The legacy k=0 form keeps only its
+center and excludes edges (including loops); unified k=0 retains induced edges
+among all centers. Empty multi returns no results and empty unified returns an
+empty frozen selection. Python retains its existing empty-center rejection.
+
+Raw NeighborhoodSampler methods capture the supplied GraphPool/GraphSpace and
+retained group catalog, rather than reading values from an attached graph. Raw
+captures have no checked write provenance. Shared Graph results retain their real
+write owner and support the existing explicit checked write methods; old reads
+stay immutable. Standalone Graph results and raw snapshots support frozen reads
+without a write owner. GraphEntity's required legacy graph_ref slot still uses a
+compatibility handle for such standalone results; it is not their data source or
+write authority. Conversion to live related entities retains its separate scope.
+
+The Python adapter passes the native frozen selection through rather than
+rebuilding membership and capturing again. It keeps the existing return types.
+
+```python
+from groggy import Graph
+
+graph = Graph()
+graph.add_nodes([{"score": 7}, {"score": 8}])
+graph.add_edge(0, 1)
+neighborhood = graph.neighborhood([0], radius=1)[0]
+graph.set_node_attr(0, "score", 99)
+assert neighborhood["score"].to_list() == [7, 8]
+```
+
+Native regressions: tests/neighborhood_sampler_reads.rs. Python adapter regressions:
+tests/test_neighborhood_sampler_reads.py. The sampler benchmark command is
+GROGGY_SAMPLER_READ_CONTROLS=1 cargo bench --bench legacy_path_helpers. It compares
+correct cold/retained calls through standalone/shared owners, with all checks and
+source acquisition outside retained timing. No allocation/RSS or workload budget
+is inferred.

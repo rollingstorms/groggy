@@ -2042,8 +2042,9 @@ impl Graph {
         &mut self,
         node_id: NodeId,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .single_neighborhood(&self.pool.borrow(), &self.space, node_id)
+            .single_from_view(&view, node_id)
             .map_err(|e| e.into())
     }
 
@@ -2053,8 +2054,9 @@ impl Graph {
         &mut self,
         node_ids: &[NodeId],
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodResult, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .multi_neighborhood(&self.pool.borrow(), &self.space, node_ids)
+            .multi_from_view(&view, node_ids)
             .map_err(|e| e.into())
     }
 
@@ -2065,8 +2067,9 @@ impl Graph {
         node_id: NodeId,
         k: usize,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .k_hop_neighborhood(&self.pool.borrow(), &self.space, node_id, k)
+            .k_hop_from_view(&view, node_id, k)
             .map_err(|e| e.into())
     }
 
@@ -2077,8 +2080,9 @@ impl Graph {
         node_ids: &[NodeId],
         k: usize,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .unified_neighborhood(&self.pool.borrow(), &self.space, node_ids, k)
+            .unified_from_view(&view, node_ids, k)
             .map_err(|e| e.into())
     }
 

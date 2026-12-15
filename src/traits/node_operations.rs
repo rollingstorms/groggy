@@ -244,12 +244,10 @@ pub trait NodeOperations: GraphEntity {
         }
         let mut sampler = crate::subgraphs::neighborhood::NeighborhoodSampler::new();
         sampler.set_graph_ref(&binding);
-        let result =
-            sampler.unified_neighborhood(&graph.pool(), graph.space(), &[self.node_id()], hops)?;
-        drop(graph);
-        // The owner is single-threaded; no callback or mutation can intervene
-        // between traversal and capture. Preserve the specialized wrapper/ID.
-        Ok(Box::new(result.freeze()?))
+        let result = sampler.unified_from_view(&graph.view()?, &[self.node_id()], hops)?;
+        // The shared adapter already retained the receiver's source and the
+        // specialized wrapper/ID; no owner reborrow or recapture is needed.
+        Ok(Box::new(result))
     }
 
     /// Find shortest paths from this node to multiple targets

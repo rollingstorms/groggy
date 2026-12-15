@@ -9,6 +9,9 @@ use serde_json::json;
 use std::time::Instant;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::var_os("GROGGY_SAMPLER_READ_CONTROLS").is_some() {
+        return sampler_read_controls();
+    }
     if std::env::var_os("GROGGY_ENTITY_READ_CONTROLS").is_some() {
         return entity_read_controls();
     }
@@ -310,6 +313,123 @@ fn entity_read_controls() -> Result<(), Box<dyn std::error::Error>> {
     println!(
         "{}",
         json!({"scope":"Same correct native immutable NodeOperations helpers, cold capture versus explicitly retained shared default source. Two chain sizes, optional scalar properties, seven samples/mode in alternating order. Fixtures/warmup/validation/output destruction excluded; retained mode also excludes the initial capture. Cold source values/topology must be captured for immutable output. No broken connected-result baseline, allocation/RSS measurement or universal performance claim.","cases":cases})
+    );
+    Ok(())
+}
+
+fn sampler_read_controls() -> Result<(), Box<dyn std::error::Error>> {
+    use groggy::{
+        subgraphs::NeighborhoodSubgraph,
+        traits::{NeighborhoodOperations, SubgraphOperations},
+    };
+    fn invoke(
+        graph: &mut Graph,
+        method: &str,
+        nodes: &[usize],
+    ) -> groggy::GraphResult<Vec<NeighborhoodSubgraph>> {
+        match method {
+            "single" => Ok(vec![graph.neighborhood(nodes[0])?]),
+            "multi" => Ok(graph
+                .multi_neighborhood(&[nodes[0], nodes[nodes.len() / 2], nodes[0]])?
+                .neighborhoods),
+            "k_hop" => Ok(vec![graph.k_hop_neighborhood(nodes[0], 2)?]),
+            _ => {
+                Ok(vec![graph.unified_neighborhood(
+                    &[nodes[0], nodes[nodes.len() / 2]],
+                    2,
+                )?])
+            }
+        }
+    }
+    let mut cases = Vec::new();
+    for count in [128usize, 2_048] {
+        for attributes in [false, true] {
+            for shared_owner in [false, true] {
+                let mut graph = Graph::new_directed_manual();
+                let nodes = graph.add_nodes(count)?;
+                graph.add_edges(&nodes.windows(2).map(|p| (p[0], p[1])).collect::<Vec<_>>())?;
+                if attributes {
+                    graph.set_node_attrs(std::collections::HashMap::from([(
+                        "score".into(),
+                        nodes
+                            .iter()
+                            .map(|&id| (id, AttrValue::Float64(id as f64 + 0.25)))
+                            .collect(),
+                    )]))?;
+                }
+                let mut standalone = Some(graph);
+                let owner = if shared_owner {
+                    Some(standalone.take().expect("fixture").into_shared())
+                } else {
+                    None
+                };
+                for method in ["single", "multi", "k_hop", "unified"] {
+                    let verify = |results: &[NeighborhoodSubgraph]| -> groggy::GraphResult<()> {
+                        assert_eq!(results.len(), if method == "multi" { 3 } else { 1 });
+                        for result in results {
+                            assert!(result.frozen_view().is_some());
+                            let expected = match method {
+                                "single" | "multi" => 2,
+                                "k_hop" => 3,
+                                _ => 6,
+                            };
+                            assert_eq!(result.node_count(), expected);
+                            assert_eq!(
+                                result.edge_count(),
+                                if method == "unified" { 4 } else { expected - 1 }
+                            );
+                            if attributes {
+                                let center = result.central_nodes()[0];
+                                assert_eq!(
+                                    result.get_node_attribute(center, &"score".into())?,
+                                    Some(AttrValue::Float64(center as f64 + 0.25))
+                                );
+                            }
+                        }
+                        Ok(())
+                    };
+                    let warmup = if let Some(owner) = &owner {
+                        invoke(&mut owner.borrow_mut(), method, &nodes)?
+                    } else {
+                        invoke(standalone.as_mut().expect("fixture"), method, &nodes)?
+                    };
+                    verify(&warmup)?;
+                    drop(warmup);
+                    let mut samples = Vec::new();
+                    for repeat in 0..7 {
+                        for step in 0..2 {
+                            let retained = (repeat + step) % 2 == 1;
+                            let held = if retained {
+                                Some(if let Some(owner) = &owner {
+                                    owner.borrow().view()?
+                                } else {
+                                    standalone.as_ref().expect("fixture").view()?
+                                })
+                            } else {
+                                None
+                            };
+                            let start = Instant::now();
+                            let results = if let Some(owner) = &owner {
+                                invoke(&mut owner.borrow_mut(), method, &nodes)?
+                            } else {
+                                invoke(standalone.as_mut().expect("fixture"), method, &nodes)?
+                            };
+                            let seconds = start.elapsed().as_secs_f64();
+                            verify(&results)?;
+                            samples
+                                .push(json!({"retained_default_view":retained,"seconds":seconds}));
+                            drop(results);
+                            drop(held);
+                        }
+                    }
+                    cases.push(json!({"nodes":count,"attributes":attributes,"shared_owner":shared_owner,"method":method,"samples":samples}));
+                }
+            }
+        }
+    }
+    println!(
+        "{}",
+        json!({"scope":"Correct frozen Graph neighborhood helpers: standalone/shared owner; cold versus caller-retained default source.32 cases/448 observations,seven per mode alternating. Fixture,warmup,source/result checks and final destruction excluded; retained source acquisition excluded. No broken-output baseline,allocation/RSS/peak or production budget claim.","cases":cases})
     );
     Ok(())
 }

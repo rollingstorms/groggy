@@ -7,8 +7,8 @@ use crate::ffi::storage::num_array::PyNumArray;
 use crate::ffi::storage::table::PyBaseTable;
 use crate::ffi::subgraphs::neighborhood::PyNeighborhoodArray;
 use crate::ffi::utils::graph_error_to_py_err;
-use groggy::subgraphs::{NeighborhoodResult, NeighborhoodSubgraph};
-use groggy::traits::{NeighborhoodOperations, SubgraphOperations};
+use groggy::subgraphs::NeighborhoodResult;
+use groggy::traits::SubgraphOperations;
 use groggy::{AttrName, GraphError, NodeId};
 use pyo3::prelude::*;
 use pyo3::types::PyList;
@@ -125,7 +125,7 @@ impl PyGraphAnalysis {
         };
 
         // DELEGATION: Choose appropriate core method based on input parameters
-        let mut result = match center_nodes.len() {
+        let result = match center_nodes.len() {
             0 => Err(GraphError::EmptyGraph {
                 operation: "neighborhood: No center nodes provided".to_string(),
             }),
@@ -182,22 +182,6 @@ impl PyGraphAnalysis {
             }
         }
         .map_err(graph_error_to_py_err)?;
-
-        // Rehydrate neighborhoods so their graph references point at the live graph handle
-        let neighborhoods = result
-            .neighborhoods
-            .into_iter()
-            .map(|neighborhood| {
-                NeighborhoodSubgraph::from_stored(
-                    graph_handle.clone(),
-                    neighborhood.node_set().clone(),
-                    neighborhood.edge_set().clone(),
-                    neighborhood.central_nodes().to_vec(),
-                    neighborhood.hops(),
-                )
-            })
-            .collect();
-        result.neighborhoods = neighborhoods;
 
         PyNeighborhoodArray::from_result(result)
     }
@@ -434,5 +418,4 @@ impl PyGraphAnalysis {
         let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
         Ok(Py::new(py, py_subgraph)?.to_object(py))
     }
-
 }

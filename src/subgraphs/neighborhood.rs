@@ -317,12 +317,8 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
         if let Some(&first_central) = self.central_nodes.first() {
             let owner = self.selection.graph();
             let graph = owner.borrow();
-            let expanded_neighborhood = sampler.k_hop_neighborhood(
-                &graph.pool(),
-                graph.space(),
-                first_central,
-                new_hops,
-            )?;
+            let expanded_neighborhood =
+                sampler.k_hop_from_view(&graph.view()?, first_central, new_hops)?;
 
             Ok(Box::new(expanded_neighborhood))
         } else {
@@ -423,122 +419,125 @@ impl NeighborhoodSampler {
         self.graph_ref.as_ref().and_then(|weak| weak.upgrade())
     }
 
-    /// Generate 1-hop neighborhood for a single node
-    /// Returns a subgraph containing the central node and all its direct neighbors
+    fn capture(pool: &GraphPool, space: &GraphSpace) -> GraphResult<crate::GraphView> {
+        // Explicit pool/space reads carry no checked write provenance. Never read
+        // values from an attached owner's possibly different working graph.
+        Ok(crate::GraphView::all(
+            space
+                .capture_read_state(pool, 0)?
+                .with_groups(pool.retained_groups()),
+        ))
+    }
+
+    fn validate_seeds(view: &crate::GraphView, seeds: &[NodeId]) -> GraphResult<()> {
+        for &id in seeds {
+            if !view.contains_node(id) {
+                return Err(crate::GraphError::node_not_found(id, "sample neighborhood"));
+            }
+        }
+        Ok(())
+    }
+
+    fn selection(
+        &self,
+        view: crate::GraphView,
+        centers: Vec<NodeId>,
+        hops: usize,
+        id: Option<SubgraphId>,
+    ) -> GraphResult<NeighborhoodSubgraph> {
+        // GraphEntity's legacy owner slot is required even for standalone reads.
+        // This empty compatibility handle is never the read source and cannot
+        // satisfy frozen write provenance. Shared Graph calls retain their owner.
+        let owner = self
+            .graph_ref()
+            .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
+        let nodes = view.nodes().clone();
+        let edges = view.edges().clone();
+        let subgraph_id = id.unwrap_or_else(|| {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            let mut sorted_nodes: Vec<_> = nodes.iter().copied().collect();
+            sorted_nodes.sort_unstable();
+            sorted_nodes.hash(&mut hasher);
+            let mut sorted_edges: Vec<_> = edges.iter().copied().collect();
+            sorted_edges.sort_unstable();
+            sorted_edges.hash(&mut hasher);
+            "neighborhood".hash(&mut hasher);
+            centers[0].hash(&mut hasher);
+            hasher.finish() as SubgraphId
+        });
+        let selection = crate::subgraphs::Subgraph::new(
+            owner,
+            nodes,
+            edges,
+            format!("neighborhood_hops_{hops}"),
+        )
+        .freeze_from_view(&view)?;
+        Ok(NeighborhoodSubgraph {
+            selection,
+            central_nodes: centers,
+            hops,
+            subgraph_id,
+        })
+    }
+
+    /// Generate a frozen one-hop neighborhood from explicit pool/space data.
     pub fn single_neighborhood(
         &mut self,
         pool: &GraphPool,
         space: &GraphSpace,
         node_id: NodeId,
     ) -> GraphResult<NeighborhoodSubgraph> {
+        self.single_from_view(&Self::capture(pool, space)?, node_id)
+    }
+
+    pub(crate) fn single_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_id: NodeId,
+    ) -> GraphResult<NeighborhoodSubgraph> {
         let start = std::time::Instant::now();
-
-        // Get neighbors using the same pattern as traversal engine
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-
-        // Get direct neighbors of the node
-        let mut nodes = HashSet::new();
-        nodes.insert(node_id);
-
-        if let Some(node_neighbors) = neighbors_map.get(&node_id) {
-            for &(neighbor_id, _edge_id) in node_neighbors {
-                nodes.insert(neighbor_id);
-            }
-        }
-
-        // Calculate induced edges using the same pattern as connected components
-        let nodes_vec: Vec<NodeId> = nodes.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("single_neighborhood".to_string(), size, duration);
-
-        // Use the live graph when available so downstream operations mutate shared state
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
-
-        // Generate proper SubgraphId using hash of content
-        let subgraph_id = {
-            use std::collections::hash_map::DefaultHasher;
-            use std::hash::Hash;
-            use std::hash::Hasher;
-            let mut hasher = DefaultHasher::new();
-            let mut sorted_nodes: Vec<NodeId> = nodes_vec.to_vec();
-            sorted_nodes.sort();
-            sorted_nodes.hash(&mut hasher);
-            let mut sorted_edges: Vec<EdgeId> = induced_edges.to_vec();
-            sorted_edges.sort();
-            sorted_edges.hash(&mut hasher);
-            "neighborhood".hash(&mut hasher);
-            node_id.hash(&mut hasher); // Include central node for uniqueness
-            (hasher.finish() as usize) as SubgraphId
-        };
-        Ok(NeighborhoodSubgraph {
-            selection: crate::subgraphs::Subgraph::new(
-                graph_ref,
-                nodes_vec.into_iter().collect(),
-                induced_edges.into_iter().collect(),
-                "neighborhood_hops_1".into(),
-            ),
-            central_nodes: vec![node_id],
-            hops: 1,
-            subgraph_id,
-        })
+        Self::validate_seeds(root, &[node_id])?;
+        let selected =
+            root.within_hops(&[node_id], 1, crate::query::TraversalDirection::Outgoing)?;
+        let result = self.selection(selected, vec![node_id], 1, None)?;
+        self.stats.record_neighborhood(
+            "single_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
     }
 
-    /// Calculate induced edges for a set of nodes
-    /// Uses the same pattern as connected_components for proper edge calculation
-    fn calculate_induced_edges(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        nodes: &[NodeId],
-    ) -> GraphResult<Vec<usize>> {
-        // Calculate induced edges using the same pattern as connected components
-        let (edge_ids, sources, targets, _) = space.snapshot(pool);
-        let node_set: HashSet<NodeId> = nodes.iter().copied().collect();
-
-        let mut induced_edges = Vec::new();
-        for i in 0..edge_ids.len() {
-            let edge_id = edge_ids[i];
-            let source = sources[i];
-            let target = targets[i];
-
-            if node_set.contains(&source) && node_set.contains(&target) {
-                induced_edges.push(edge_id);
-            }
-        }
-
-        Ok(induced_edges)
-    }
-
-    /// Generate 1-hop neighborhoods for multiple nodes
-    /// Returns separate neighborhood subgraphs for each central node
+    /// Generate ordered frozen one-hop neighborhoods, retaining duplicate seeds.
+    /// All seeds validate before any statistics or partial results are published.
     pub fn multi_neighborhood(
         &mut self,
         pool: &GraphPool,
         space: &GraphSpace,
         node_ids: &[NodeId],
     ) -> GraphResult<NeighborhoodResult> {
+        self.multi_from_view(&Self::capture(pool, space)?, node_ids)
+    }
+
+    pub(crate) fn multi_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_ids: &[NodeId],
+    ) -> GraphResult<NeighborhoodResult> {
         let start = std::time::Instant::now();
-        let mut neighborhoods = Vec::new();
+        Self::validate_seeds(root, node_ids)?;
+        let mut neighborhoods = Vec::with_capacity(node_ids.len());
         let mut largest_size = 0;
-
-        for &node_id in node_ids {
-            let neighborhood = self.single_neighborhood(pool, space, node_id)?;
-            largest_size = largest_size.max(neighborhood.selection.node_count());
-            neighborhoods.push(neighborhood);
+        for &node in node_ids {
+            let result = self.single_from_view(root, node)?;
+            largest_size = largest_size.max(result.node_count());
+            neighborhoods.push(result);
         }
-
         let duration = start.elapsed();
-        let total_nodes: usize = neighborhoods.iter().map(|n| n.selection.node_count()).sum();
+        let total_nodes = neighborhoods.iter().map(|n| n.node_count()).sum();
         self.stats
-            .record_neighborhood("multi_neighborhood".to_string(), total_nodes, duration);
-
+            .record_neighborhood("multi_neighborhood".into(), total_nodes, duration);
         Ok(NeighborhoodResult {
             total_neighborhoods: neighborhoods.len(),
             largest_neighborhood_size: largest_size,
@@ -547,8 +546,7 @@ impl NeighborhoodSampler {
         })
     }
 
-    /// Generate k-hop neighborhood for a single node using BFS
-    /// Returns a subgraph containing all nodes within k hops of the central node
+    /// Generate a frozen k-hop neighborhood. The legacy zero-hop form excludes edges.
     pub fn k_hop_neighborhood(
         &mut self,
         pool: &GraphPool,
@@ -556,90 +554,40 @@ impl NeighborhoodSampler {
         node_id: NodeId,
         k: usize,
     ) -> GraphResult<NeighborhoodSubgraph> {
-        let start = std::time::Instant::now();
-
-        // For k=0, just return single node neighborhood
-        if k == 0 {
-            let duration = start.elapsed();
-            self.stats
-                .record_neighborhood("k_hop_neighborhood".to_string(), 1, duration);
-            let graph_ref = self
-                .graph_ref()
-                .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
-            let subgraph_id = 1;
-            return Ok(NeighborhoodSubgraph {
-                selection: crate::subgraphs::Subgraph::new(
-                    graph_ref,
-                    vec![node_id].into_iter().collect(),
-                    HashSet::new(),
-                    format!("neighborhood_hops_{k}"),
-                ),
-                central_nodes: vec![node_id],
-                hops: k,
-                subgraph_id,
-            });
-        }
-
-        // For k=1, use the single_neighborhood method
-        if k == 1 {
-            return self.single_neighborhood(pool, space, node_id);
-        }
-
-        // For k>1, implement BFS using the same pattern as traversal engine
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-        let mut visited = HashSet::new();
-        let mut current_level = HashSet::new();
-        current_level.insert(node_id);
-        visited.insert(node_id);
-
-        // BFS for k hops
-        for _hop in 0..k {
-            let mut next_level = HashSet::new();
-            for &current_node in &current_level {
-                if let Some(node_neighbors) = neighbors_map.get(&current_node) {
-                    for &(neighbor_id, _edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor_id) {
-                            visited.insert(neighbor_id);
-                            next_level.insert(neighbor_id);
-                        }
-                    }
-                }
-            }
-            current_level = next_level;
-            if current_level.is_empty() {
-                break; // No more nodes to explore
-            }
-        }
-
-        // Calculate induced edges for all visited nodes
-        let nodes_vec: Vec<NodeId> = visited.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("k_hop_neighborhood".to_string(), size, duration);
-
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
-        let subgraph_id = 2;
-        Ok(NeighborhoodSubgraph {
-            selection: crate::subgraphs::Subgraph::new(
-                graph_ref,
-                nodes_vec.into_iter().collect(),
-                induced_edges.into_iter().collect(),
-                format!("neighborhood_hops_{k}"),
-            ),
-            central_nodes: vec![node_id],
-            hops: k,
-            subgraph_id,
-        })
+        self.k_hop_from_view(&Self::capture(pool, space)?, node_id, k)
     }
 
-    /// Generate unified neighborhood for multiple nodes
-    /// Returns a single subgraph containing all nodes and their combined neighborhoods
+    pub(crate) fn k_hop_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_id: NodeId,
+        k: usize,
+    ) -> GraphResult<NeighborhoodSubgraph> {
+        if k == 1 {
+            return self.single_from_view(root, node_id);
+        }
+        let start = std::time::Instant::now();
+        Self::validate_seeds(root, &[node_id])?;
+        let selected = if k == 0 {
+            crate::GraphView::from_membership(
+                root.read_state().clone(),
+                HashSet::from([node_id]),
+                HashSet::new(),
+            )?
+        } else {
+            root.within_hops(&[node_id], k, crate::query::TraversalDirection::Outgoing)?
+        };
+        let result =
+            self.selection(selected, vec![node_id], k, Some(if k == 0 { 1 } else { 2 }))?;
+        self.stats.record_neighborhood(
+            "k_hop_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
+    }
+
+    /// Generate one frozen induced neighborhood from all explicit seeds.
     pub fn unified_neighborhood(
         &mut self,
         pool: &GraphPool,
@@ -647,63 +595,25 @@ impl NeighborhoodSampler {
         node_ids: &[NodeId],
         k: usize,
     ) -> GraphResult<NeighborhoodSubgraph> {
+        self.unified_from_view(&Self::capture(pool, space)?, node_ids, k)
+    }
+
+    pub(crate) fn unified_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_ids: &[NodeId],
+        k: usize,
+    ) -> GraphResult<NeighborhoodSubgraph> {
         let start = std::time::Instant::now();
-
-        // Use combined BFS from all starting nodes
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-        let mut visited = HashSet::new();
-        let mut current_level = HashSet::new();
-
-        // Start from all provided nodes
-        for &node_id in node_ids {
-            current_level.insert(node_id);
-            visited.insert(node_id);
-        }
-
-        // BFS for k hops
-        for _hop in 0..k {
-            let mut next_level = HashSet::new();
-            for &current_node in &current_level {
-                if let Some(node_neighbors) = neighbors_map.get(&current_node) {
-                    for &(neighbor_id, _edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor_id) {
-                            visited.insert(neighbor_id);
-                            next_level.insert(neighbor_id);
-                        }
-                    }
-                }
-            }
-            current_level = next_level;
-            if current_level.is_empty() {
-                break; // No more nodes to explore
-            }
-        }
-
-        // Calculate induced edges for all visited nodes
-        let nodes_vec: Vec<NodeId> = visited.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("unified_neighborhood".to_string(), size, duration);
-
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
-        let subgraph_id = 3;
-        Ok(NeighborhoodSubgraph {
-            selection: crate::subgraphs::Subgraph::new(
-                graph_ref,
-                nodes_vec.into_iter().collect(),
-                induced_edges.into_iter().collect(),
-                format!("neighborhood_hops_{k}"),
-            ),
-            central_nodes: node_ids.to_vec(),
-            hops: k,
-            subgraph_id,
-        })
+        Self::validate_seeds(root, node_ids)?;
+        let selected = root.within_hops(node_ids, k, crate::query::TraversalDirection::Outgoing)?;
+        let result = self.selection(selected, node_ids.to_vec(), k, Some(3))?;
+        self.stats.record_neighborhood(
+            "unified_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
     }
 
     /// Get performance statistics for neighborhood operations

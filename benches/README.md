@@ -309,3 +309,13 @@ The [2026-12-15 raw sampler-adapter timing receipt](results/entity-traversal-rea
 contains all eight cases / 112 observations and source/toolchain/host-load hashes.
 [Analysis and immutable capture boundaries](../notes/planning/entity-traversal-reads-2026-12-15.md)
 keep cold acquisition distinct from explicit source reuse.
+
+## Graph neighborhood sampler controls
+
+`GROGGY_SAMPLER_READ_CONTROLS=1 cargo bench --bench legacy_path_helpers` measures
+all four Graph helpers through standalone/shared owners, cold and caller-retained
+sources, at128/2048 nodes with/without scalar properties.32 cases/448 observations
+retain seven samples per mode, alternating order. Both modes return correct frozen
+selections; retained setup, fixtures, warmup, validation and output destruction
+are excluded. This is not a comparison with the former invalid standalone results,
+a memory measurement or a representative production budget.
