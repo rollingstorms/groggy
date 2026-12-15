@@ -1,5 +1,27 @@
 # Priority execution block — 2026-12-02
 
+## Current release boundary — owner approved 2026-12-15
+
+The [0.6.0 / 0.6.1 split](release-split-2026-12-15.md) is authoritative for release
+allocation. **0.6.0: dependable implemented core and finite supported-path gates;
+0.6.1: compatible hardening, broader coverage and internal/performance work.**
+Larger new capabilities remain later-feature work; the previously deferred 11 rows
+are not automatically assigned to 0.6.1. Known defects in supported behavior still
+block 0.6.0 regardless of a parent's follow-up target.
+
+Inventory stays **228 checked /40 open /268 stable rows**: **22 open rows span
+bounded 0.6.0 gates and follow-up work; six primarily target 0.6.1; one targets a
+later feature release; 11 retain their previous unscheduled deferral**. No checkbox
+is completed by changing release allocation. Passing a bounded release gate does
+not close its broader original-vision row.
+
+Plan **20–35 more agent-hours for 0.6.0 (about 28)** and **another 30–50 for 0.6.1**,
+with moderate-to-low confidence, frozen supported scope and explicit contingency.
+CI waiting can extend elapsed time. The release-split record contains the exact
+row mapping, gate exits and estimate breakdown. Earlier dated checkpoints below
+retain their historical counts/scope; their 29-row or expanded-release closure
+requirements no longer govern 0.6.0.
+
 ## Graph neighborhood sampler component completed — 2026-12-15
 
 Existing **02.2 /03.2** now has checked frozen Graph.neighborhood /

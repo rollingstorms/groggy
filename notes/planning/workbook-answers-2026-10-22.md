@@ -1456,3 +1456,27 @@ Final gates:1,936 native /5,463 packaged Python /347 examples, strict Clippy/fmt
 serial recovery,21 platform jobs /19 wheels and509 downloaded production-source
 matches. Publication skipped.616 native observations retain first capture, first
 query and repeated-query costs; no production budget is inferred.
+
+
+## 2026-12-15 — Owner-approved 0.6.0 /0.6.1 release allocation
+
+The owner instructed updating the roadmap with the proposed split. Release 0.6.0
+now targets a dependable implemented core: four related-entity adapters/public read
+consistency, supported mutation/execution/ownership correctness, supported storage/
+recovery plus an existing-workflow baseline, and final documentation/artifact gates.
+Known incorrect results, broken immutable reads, partial rejection, unsafe ownership
+or lost saved data in supported behavior remain 0.6.0 blockers regardless of a
+row's primary target. This is not permission to hide a working API as unsupported.
+
+Compatible hardening, wider certification, throughput and internal consolidation
+primarily follow in 0.6.1; substantial new algorithms/custom/streaming capabilities
+belong to a later feature release. Existing11 deferred rows remain unscheduled.
+[Authoritative gates, all 40 open-row allocations and estimate](release-split-2026-12-15.md).
+Stable inventory remains228 checked/40 open/268; no row is checked by changing its
+release target. The 22 shared rows are not22 additional features or mandatory
+full-parent closeouts. Earlier 29-row release markers are historical.
+
+The assistant's planning estimate is 20–35 remaining agent-hours for 0.6.0 (about 28),
+plus another 30–50 for 0.6.1, moderate-to-low confidence; CI waiting can add elapsed
+time. This supersedes the old broad 80–140 estimate after completed work and scope
+narrowing. It is a forecast, not a new feature guarantee or fixed delivery date.

@@ -3,6 +3,17 @@
 These owner answers supersede older pending markers. Deferral preserves future
 work; approval of a feature is not evidence of implementation.
 
+## Subsequent release-boundary decision — 2026-12-15
+
+The owner approved the [0.6.0 /0.6.1 split](release-split-2026-12-15.md).
+It supersedes the old expanded release closure requirement, while preserving the
+specific numeric/schema/service/retry/broadcast decisions below. Current inventory
+is 228 checked/40 open/268 stable rows: 22 shared gate/follow-up rows, six primary
+0.6.1 rows, one later-feature row and 11 previously deferred rows. No work is marked
+complete by rescheduling it. The estimate is 20–35 agent-hours for 0.6.0 (about 28),
+then another 30–50 for 0.6.1; this is a conditional forecast, not implementation proof.
+
+
 | Topic / existing rows | Accepted decision | Remaining work |
 | --- | --- | --- |
 | Numeric property widths — 07.3 | Keep implemented i64, compact i32 storage, f32 and f64 for 0.6.0. Additional unsigned/other numeric widths are deferred to a future release. | The existing 23-variant portability/conversion exit is locally qualified. Close 07.3 within this accepted scope; retain wider types as future work. |
@@ -32,7 +43,9 @@ No external graph-library analysis was executed for this planning update. Existi
 benchmark files and user edits remain untouched. No new performance result or
 production-scale guarantee is asserted.
 
-## Milestone and release accounting
+<a id="milestone-and-release-accounting"></a>
+
+## Historical milestone and release accounting — 2026-12-08
 
 07.3 closes on the owner's explicit width scope and existing source-pinned exit,
 not on new implementation in this documentation change. Sources and gates remain

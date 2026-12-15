@@ -1,9 +1,32 @@
 # Groggy implementation checklist
 
 **Current inventory: 228 checked / 40 open / 268 stable rows.**
-**0.6.0 target: 29 open rows in scope; 11 rows deferred, including service work.**
+**Release allocation: 22 shared gate/follow-up rows; 6 primary 0.6.1 rows;
+1 later-feature row; 11 previously deferred rows. All 40 remain open.**
 This is an inventory, not a completion percentage; broad parents overlap their
 finished implementation slices.
+
+## Current release boundary — owner approved 2026-12-15
+
+The [0.6.0 / 0.6.1 split](release-split-2026-12-15.md) is authoritative for release
+allocation. **0.6.0: dependable implemented core and finite supported-path gates;
+0.6.1: compatible hardening, broader coverage and internal/performance work.**
+Larger new capabilities remain later-feature work; the previously deferred 11 rows
+are not automatically assigned to 0.6.1. Known defects in supported behavior still
+block 0.6.0 regardless of a parent's follow-up target.
+
+Inventory stays **228 checked /40 open /268 stable rows**: **22 open rows span
+bounded 0.6.0 gates and follow-up work; six primarily target 0.6.1; one targets a
+later feature release; 11 retain their previous unscheduled deferral**. No checkbox
+is completed by changing release allocation. Passing a bounded release gate does
+not close its broader original-vision row.
+
+Plan **20–35 more agent-hours for 0.6.0 (about 28)** and **another 30–50 for 0.6.1**,
+with moderate-to-low confidence, frozen supported scope and explicit contingency.
+CI waiting can extend elapsed time. The release-split record contains the exact
+row mapping, gate exits and estimate breakdown. Earlier dated checkpoints below
+retain their historical counts/scope; their 29-row or expanded-release closure
+requirements no longer govern 0.6.0.
 
 ## Graph neighborhood sampler component completed — 2026-12-15
 
@@ -172,32 +195,22 @@ connected compatibility remains available.
 
 ## Execution priority — remaining work
 
-**Active closure order (2026-12-14): 07.4, 07.3, 08.3, 17.1, 17.2, 09.4, 32.3, 29.3, 29.4 and 29.5 complete; 10.4 optional durable request-ID receipts are complete within the documented batch surface; its broader lifecycle obligations remain open.** Follow the
-[finite milestone exits and execution rules](priority-execution-block-2026-12-02.md#active-milestone-closure-plan--2026-12-08).
-The domain table below retains all release obligations; it is not an instruction
-to keep auditing its first broad group indefinitely. New unrelated findings stay
-with their existing rows. Report major-row closures separately from component
-repairs; no checkboxes change until their full exits are evidenced.
+Follow the [owner-approved release gates and complete row allocation](release-split-2026-12-15.md).
+The original expanded-core inventory remains below. Release 0.6.0 does not require
+closing every broad parent; release-gate completion and full-vision row completion
+must be reported separately.
 
-The owner retains the expanded core target, with multi-client service additionally
-deferred on 2026-12-08. Provenance remains in scope. This table maps all **29**
-currently open release rows; it does not reopen completed work or add new rows.
+| Order | 0.6.0 exit | Scope / follow-up boundary |
+| --- | --- | --- |
+| 1 | Finish four related-entity adapters and supported public read consistency | Correct frozen/live source, retained membership/property and direction behavior; broader reader/domain certification follows in 0.6.1 |
+| 2 | Finish the finite supported mutation/execution inventory | Checked publication, one acceptance, atomic rejection, safe ownership and unchanged IDs/outputs; compatible alternate-route parity follows, genuinely new effects remain later features |
+| 3 | Verify supported storage/recovery and application/performance baseline | Existing save/reopen/recovery/integrity guarantees and measured workflow remain required; wider corpora, budgets and scale optimization follow |
+| 4 | Complete docs, migration notes, examples and final source/wheel qualification | State actual supported methods/domains/platforms; do not infer full feature completion from existing gate counts |
 
-| Order | Work still open | Existing checklist IDs | Decision / scope boundary |
-| --- | --- | --- | --- |
-| 1 | Legacy reader/traversal compatibility, liveness and direction/domain conformance. Direct traversal/component/path option repairs and checked Python reader bindings are complete; broader reader domains remain open. | 01.2, 02.2, 03.2, 05.3, 19.2, 28.16, AR1, AR2, AR7.11 | Preserve captured-source and checked-rejection contracts. Canonical native child/provisional topology and the new helper slice are complete. |
-| 2 | Broader publication/pipeline/frontend compatibility and remaining coordinator/expression consolidation. | 09.4b, 09.4b.2, 30.1, AR3, AR5, AR7, AR7.7, AR7.8 | Supported native execution is implemented; alternate/custom/streaming routes and persistent cache policy remain; A14.1 naming is implemented in `stage-identity-edge-insertion-2026-12-05.md`. |
-| Closed | Current property types and schema evolution. | 07.3, 08.3 | Finite exits are qualified within accepted 0.6.0 scope. Additional widths and branch-specific policies remain deferred. |
-| Closed | First-class provenance and retained evidence correction/withdrawal. | 17.1, 17.2 | Finite source identity, atomic creation and explicit lifecycle exits are qualified; external integration remains deferred. |
-| 5 | Remaining algorithm scope and numerical contracts/throughput evidence. | 28.09, 28.15, 29.6, 29.26 | Existing numerical implementation/consolidation is retained. Do not imply full domain or production-performance certification. |
-| 6 | Storage lifecycle, reference/failure/scale evidence and integrity/operational visibility. | 10.4, 31.3, 31.4, 32.1, 32.2, 33.2, AR6 | Explicit recovery/retention is implemented; automatic checkpoint schedule is deferred. A15 workload/budget commitments remain open. |
-| Deferred | Multi-client transaction/concurrency and service deployment. | 09.5, 33.3 | Deferred beyond 0.6.0 by the owner on 2026-12-08; existing embedded guards remain required. |
-| 8 | Synchronize release documentation with qualified behavior. | 34.2 | Keep source/artifact/platform evidence scoped and preserve workbook answers and deferred original-vision work. |
-
-The 11 deferred rows are **09.5, 20.1, 20.2, 22.1, 23.1, 23.2, 24.1, 25.1, 25.2,
-32.4, 33.3**. Additional numeric widths, branch-specific schemas and broader
-broadcasting are explicitly deferred portions, not additional checklist rows. Detailed supported domains and acceptance evidence remain in the stable
-rows, component notes and [capability matrix](../../docs/api/capability-matrix.md).
+The 22 shared rows, six primary 0.6.1 rows, later-feature row 28.09 and 11 previously
+deferred rows are exhaustively mapped in the release-split record. Additional
+numeric widths, branch schemas, broader broadcasting and other recorded deferrals
+are retained. No existing API guarantee or known supported-path defect is waived.
 
 ## Owner answer update — 2026-10-22
 
