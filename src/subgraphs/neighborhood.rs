@@ -54,6 +54,25 @@ pub struct NeighborhoodSubgraph {
 }
 
 impl NeighborhoodSubgraph {
+    /// Reconstruct specialized metadata over its actual retained source.
+    pub(crate) fn from_frozen_view(
+        owner: Arc<OwnerCell<Graph>>,
+        view: crate::GraphView,
+        central_nodes: Vec<NodeId>,
+        hops: usize,
+    ) -> Self {
+        Self {
+            subgraph_id: Self::selection_id(&central_nodes, hops, view.node_count()),
+            selection: crate::subgraphs::Subgraph::from_frozen_view(
+                owner,
+                view,
+                format!("neighborhood_hops_{hops}"),
+            ),
+            central_nodes,
+            hops,
+        }
+    }
+
     /// Retain selected values/topology while preserving specialized metadata.
     pub fn freeze(mut self) -> GraphResult<Self> {
         self.selection = self.selection.freeze()?;

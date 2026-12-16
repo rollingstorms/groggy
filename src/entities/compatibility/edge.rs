@@ -153,40 +153,10 @@ impl EdgeOperations for EntityEdge {
     }
 
     fn as_subgraph(&self) -> GraphResult<Box<dyn SubgraphOperations>> {
-        let (source, target) = self.endpoints()?;
-        let nodes = [source, target].into_iter().collect();
-        let edges = [self.inner.id()].into_iter().collect();
-
-        let edge_subgraph = crate::subgraphs::subgraph::Subgraph::new(
-            self.graph_ref(),
-            nodes,
-            edges,
-            format!("edge_{}", self.inner.id()),
-        );
-
-        Ok(Box::new(edge_subgraph))
+        self.inner.as_subgraph()
     }
 
     fn parallel_edges(&self) -> GraphResult<Vec<EdgeId>> {
-        let (source, target) = self.endpoints()?;
-        let graph = self.inner.graph_handle().borrow();
-
-        // Get all edges between these nodes
-        let mut parallel = Vec::new();
-        let source_edges = graph.incident_edges(source)?;
-
-        for edge_id in source_edges {
-            if edge_id != self.inner.id() {
-                if let Ok((edge_source, edge_target)) = graph.edge_endpoints(edge_id) {
-                    if (edge_source == source && edge_target == target)
-                        || (edge_source == target && edge_target == source)
-                    {
-                        parallel.push(edge_id);
-                    }
-                }
-            }
-        }
-
-        Ok(parallel)
+        self.inner.parallel_edges()
     }
 }

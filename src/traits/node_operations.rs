@@ -105,86 +105,7 @@ pub trait NodeOperations: GraphEntity {
     /// # Performance
     /// Queries GraphPool for subgraph reference, then reconstructs appropriate subgraph type
     fn expand_to_subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
-        // First check if this node has a subgraph reference
-        let subgraph_id_opt = {
-            let binding = self.graph_ref();
-            let graph = binding.borrow();
-            let x = graph.get_node_attr(self.node_id(), &"contained_subgraph".into())?;
-            x
-        };
-
-        if let Some(AttrValue::SubgraphRef(subgraph_id)) = subgraph_id_opt {
-            // Get all needed data in separate scopes to avoid long-lived borrows
-            let (nodes, edges, subgraph_type) = {
-                let binding = self.graph_ref();
-                let graph = binding.borrow();
-                let x = graph.pool().get_subgraph(subgraph_id)?;
-                x
-            };
-
-            // Create appropriate subgraph type based on stored metadata
-            let subgraph: Box<dyn SubgraphOperations> = match subgraph_type.as_str() {
-                "neighborhood" => {
-                    // Reconstruct NeighborhoodSubgraph with metadata from node attributes
-                    let _central_nodes = {
-                        let binding = self.graph_ref();
-                        let graph = binding.borrow();
-                        let x = if let Some(AttrValue::NodeArray(central)) =
-                            graph.get_node_attr(self.node_id(), &"central_nodes".into())?
-                        {
-                            central
-                        } else {
-                            vec![self.node_id()] // Default to this node as central
-                        };
-                        x
-                    };
-
-                    let _hops = {
-                        let binding = self.graph_ref();
-                        let graph = binding.borrow();
-                        let x = if let Some(AttrValue::SmallInt(h)) =
-                            graph.get_node_attr(self.node_id(), &"expansion_hops".into())?
-                        {
-                            h as usize
-                        } else {
-                            1 // Default hops
-                        };
-                        x
-                    };
-
-                    // For now, just create a regular Subgraph since NeighborhoodSubgraph::from_stored doesn't exist
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-                "component" => {
-                    // TODO: Implement ComponentSubgraph when needed
-                    // For now, return basic Subgraph
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-                _ => {
-                    // Default to base Subgraph
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-            };
-
-            Ok(Some(subgraph))
-        } else {
-            Ok(None)
-        }
+        crate::entities::meta_node::expand_node_group(self.graph_ref(), self.node_id(), false)
     }
 
     /// Check if this is a meta-node (contains a subgraph)
@@ -195,10 +116,8 @@ pub trait NodeOperations: GraphEntity {
     /// # Performance
     /// O(1) - Single attribute lookup in GraphPool
     fn is_meta_node(&self) -> bool {
-        self.graph_ref()
-            .borrow()
-            .get_node_attr(self.node_id(), &"contained_subgraph".into())
-            .map(|attr_opt| attr_opt.is_some())
+        crate::entities::meta_node::node_group_reference(&self.graph_ref().borrow(), self.node_id())
+            .map(|reference| reference.is_some())
             .unwrap_or(false)
     }
 

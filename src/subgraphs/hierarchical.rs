@@ -190,18 +190,11 @@ impl MetaNode {
     /// Expand this meta-node back into its contained subgraph
     pub fn expand_to_subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
         if let Some(subgraph_id) = self.contained_subgraph_id {
-            let view = self
-                .graph_ref
-                .borrow()
-                .pool()
-                .retained_groups()
-                .get(&subgraph_id)
-                .map(|group| group.view.clone())
-                .ok_or_else(|| {
-                    GraphError::InvalidInput(format!(
-                    "Group {subgraph_id} has no frozen source revision; pin an explicit source view"
-                ))
-                })?;
+            let view = crate::entities::meta_node::retained_group_for_expansion(
+                &self.graph_ref.borrow(),
+                subgraph_id,
+            )?
+            .view;
             let subgraph: Box<dyn SubgraphOperations> =
                 Box::new(crate::subgraphs::Subgraph::from_frozen_view(
                     self.graph_ref.clone(),
