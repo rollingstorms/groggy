@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-16",
+  "runtime": "0fe26edace6ec681d810d69ff82f060304cb3a71",
+  "scope": "Strengthened existing archive/journal release workflow, not new runtime implementation or whole read-gate closure. Query/index/table/path/matrix computations preserve exact capture after mixed topology rescue/removal, tracked restoration, owner close and reopen. No analysis publication.",
+  "workflow_sha256": "56f1ec62bd4c0c1ad5c106480cd3ae335e898aa637bbb467ebdd2636af359d6e",
+  "test_sha256": "94b9981033076a717381b8dbadbf001b08c3f3d372e1ba6f12b826a76cac3e3a",
+  "focused_passed": 2,
+  "maintained_python_passed": 5463,
+  "skipped": 1,
+  "expected_warnings": 52,
+  "documentation_examples": 347,
+  "wheel_report": {
+    "python": "3.9.6 (default, May 22 2026, 11:13:45) \n[Clang 21.0.0 (clang-2100.1.1.101)]",
+    "platform": "macOS-26.3.1-arm64-arm-64bit",
+    "artifacts": [
+      {
+        "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+        "sha256": "5254f8a859b8ec06f5b9083c47bc4af5c3ba2fb7b3575a6e59986ec886b6f6ac",
+        "smoke": {
+          "version": "0.6.0",
+          "exports": 105,
+          "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-3b9dum4j/groggy/__init__.py",
+          "workflows": [
+            {
+              "storage": "archive",
+              "initial": 1,
+              "edited": 2,
+              "topology": 3,
+              "restored": 4
+            },
+            {
+              "storage": "journal",
+              "initial": 1,
+              "edited": 2,
+              "topology": 3,
+              "restored": 4
+            }
+          ]
+        },
+        "tests": "maintained"
+      }
+    ]
+  },
+  "log_sha256": "aa9810b2f3719fbed92be35a40406f128c05ddf254838bfc6ffefb098d15dd76",
+  "production_boundary": "Native production, FFI and packaged Python unchanged from qualified0fe26eda. Existing21-job/19-wheel CI qualifies that production; updated acceptance harness is independently hashed and rerun locally against the exact same unpacked wheel. Final platform candidate must include updated harness."
+}

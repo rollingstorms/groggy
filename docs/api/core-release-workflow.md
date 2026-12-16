@@ -22,12 +22,17 @@ a retained in-memory graph archive and a journal-backed DurableGraph.
 4. Export an exact edge selection to a matrix and compute its determinant.
    The excluded parallel edge cannot leak into the numerical input. Analysis
    changes no graph state.
-5. Label an explicit checkpoint, then restore the initial state using one new
+5. Retain a query, explicit property index, node/edge tables and exact edge scope.
+   In one topology batch rewire an edge away from a node and deactivate that node;
+   the rewired edge survives its removal cascade. Recompute query/index results,
+   BFS, shortest paths, weighted distances and adjacency from the original capture.
+6. Label an explicit checkpoint, then restore the initial state using one new
    tracked delta. Earlier effective-time reads and retained captures stay exact.
-6. Save/close, reopen and verify identities, properties, history, checkpoint
-   metadata and effective-time reconstruction. A retained view outlives its owner.
+7. Save/close, reopen and verify identities, properties, four accepted states,
+   checkpoint metadata and effective-time reconstruction. The held readers still
+   compute correctly after their owner is destroyed or durably closed.
 
-The timestamps 100/200/300 are deterministic fixture values in Unix microseconds,
+The timestamps 100/200/260/300 are deterministic fixture values in Unix microseconds,
 not current application times. This is a supported-surface acceptance example,
 not a scale benchmark, complete format-migration proof or service-concurrency
 test. Writable owners stay on their creating thread; final destruction can run
