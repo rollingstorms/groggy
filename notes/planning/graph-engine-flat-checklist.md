@@ -28,6 +28,23 @@ row mapping, gate exits and estimate breakdown. Earlier dated checkpoints below
 retain their historical counts/scope; their 29-row or expanded-release closure
 requirements no longer govern 0.6.0.
 
+## Composite-reader component completed — verified 2026-12-16
+
+Meta related-entity reads now propagate failed expansion instead of returning a
+successful neighbor prefix. Both wrappers recognize compact legacy integer group
+references; hierarchical fallback no longer filters away construction errors.
+Seven new cases preserve pinned contents, foreign-source identity/write rejection,
+legacy large IDs, absent/live neighbors and ordered live edge endpoints.
+[Exact-source closeout and remaining gate](composite-entity-reads-2026-12-15.md).
+
+Runtime 0fe26eda passes **1,954 native / 5,463 packaged Python / 347 examples**,
+strict Clippy/fmt, serial recovery and **21 required platform jobs / 19 wheels**.
+This closes the named composite-reader component, not the entire supported-read
+gate. Next: reconcile a finite supported-read inventory with existing contracts
+and conformance evidence, then supported mutation/execution acceptance paths.
+Master remains **228 checked / 40 open / 268 rows**, allocation 22/6/1/11;
+no new stable rows, policy decisions or feature deferrals.
+
 ## Four related-entity adapters implemented — 2026-12-15
 
 The first named component of the approved 0.6.0 split is implemented: base

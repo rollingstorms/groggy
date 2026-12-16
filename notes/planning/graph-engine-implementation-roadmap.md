@@ -34,6 +34,23 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Composite-reader component completed — verified 2026-12-16
+
+Meta related-entity reads now propagate failed expansion instead of returning a
+successful neighbor prefix. Both wrappers recognize compact legacy integer group
+references; hierarchical fallback no longer filters away construction errors.
+Seven new cases preserve pinned contents, foreign-source identity/write rejection,
+legacy large IDs, absent/live neighbors and ordered live edge endpoints.
+[Exact-source closeout and remaining gate](composite-entity-reads-2026-12-15.md).
+
+Runtime 0fe26eda passes **1,954 native / 5,463 packaged Python / 347 examples**,
+strict Clippy/fmt, serial recovery and **21 required platform jobs / 19 wheels**.
+This closes the named composite-reader component, not the entire supported-read
+gate. Next: reconcile a finite supported-read inventory with existing contracts
+and conformance evidence, then supported mutation/execution acceptance paths.
+Master remains **228 checked / 40 open / 268 rows**, allocation 22/6/1/11;
+no new stable rows, policy decisions or feature deferrals.
+
 ## Four related-entity adapters implemented — 2026-12-15
 
 The first named component of the approved 0.6.0 split is implemented: base

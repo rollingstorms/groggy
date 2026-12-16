@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Composite meta-node reads propagate expansion failures and preserve compact
+  integer group references; invalid groups no longer yield a successful partial
+  neighbor result. Retained contents keep their original source and values.
+
 - Native related-entity adapters retain selected snapshot values and recursive
   scope; base Subgraph now returns its nodes. Captured writes preserve old reads
   and reject stale/foreign sources. Containment distinguishes fact namespaces,

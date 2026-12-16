@@ -79,6 +79,8 @@
     "/tmp/groggy-related-focused.log": "a9bf5f7d258f0967172a55b599f310b4d23127553f559938460b722af3e2b060",
     "/tmp/groggy-related-legacy.log": "06ae7197a8ca38cd8ac41bc2f59ee49fc0ed93951a2035e17a9d2ebcb2f43c99"
   },
-  "platform_boundary": "Run49610292750 targets exact candidate6bcf7de2; pending until independently validated. CI resolves ignored locks independently. Publication is separate.",
-  "scope": "Four native GraphEntity related adapters retain captured/live sources, full selected nodes or central-order duplicates, recursive selected neighbors, safe scalar checked writes and explicit captured_view introspection. Membership compares qualified namespaces, verified legacy local history or exact anonymous captures; owner handles grant no identity/authority. No Python API/storage format changes. Read gate and broad parents remain open;268 stable rows unchanged228 checked/40 open,22/6/1/11 allocation."
+  "platform_boundary": "Run49610292750 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches510 production files at exact6bcf7de2. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current native related entity source, not subsequent runtime changes.",
+  "scope": "Four native GraphEntity related adapters retain captured/live sources, full selected nodes or central-order duplicates, recursive selected neighbors, safe scalar checked writes and explicit captured_view introspection. Membership compares qualified namespaces, verified legacy local history or exact anonymous captures; owner handles grant no identity/authority. No Python API/storage format changes. Read gate and broad parents remain open;268 stable rows unchanged228 checked/40 open,22/6/1/11 allocation.",
+  "platform_receipt": "notes/benchmarks/related-entity-reads-ci-qualification-2026-12-15.json",
+  "verification_date": "2026-12-16"
 }

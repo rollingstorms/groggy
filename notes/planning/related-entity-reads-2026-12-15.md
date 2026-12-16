@@ -45,9 +45,12 @@ changed; three existing FFI build warnings remain.
 Focused reruns and serial recovery are not added again to the headline count.
 
 [Platform run 49610292750](https://github.com/rollingstorms/groggy/actions/runs/49610292750)
-is still running against exact runtime 6bcf7de2. Local qualification above is
-complete; platform qualification is pending, with no final success claimed.
-Publication is separate.
+passed **21 required jobs / 19 wheels**, native gates and source rebuilding;
+publication was skipped. The [CI receipt](../benchmarks/related-entity-reads-ci-qualification-2026-12-15.json)
+independently matches all 510 production files in the downloaded source archive.
+Only Linux CPython 3.12 runs the full Python/docs suite; other wheels run smoke
+checks. Ignored Cargo locks resolve independently. This qualifies 6bcf7de2;
+subsequent runtime changes need their own qualification.
 
 ## Actual compatibility costs
 
@@ -112,3 +115,7 @@ decisions.
 After that bounded read closure, continue the release split's finite supported
 mutation/execution inventory. New custom/streaming capabilities, broad throughput
 and unrelated architecture work keep their approved follow-up allocation.
+
+Follow-up: [composite-reader repair and qualification](composite-entity-reads-2026-12-15.md)
+at 0fe26eda resolves the confirmed neighbor-prefix failure above and the compact
+integer-reference case. The diagnostic remains historical evidence at 6bcf7de2.

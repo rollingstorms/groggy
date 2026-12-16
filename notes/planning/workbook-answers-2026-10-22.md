@@ -1494,3 +1494,14 @@ This is implementation evidence, not a new owner answer, feature deferral or
 full read-gate closeout. Stable 268 states remain 228 checked / 40 open; allocation
 22/6/1/11 is unchanged. Composite-reader failure propagation remains the next
 bounded read obligation before the mutation/execution gate inventory.
+
+
+## 2026-12-16 — Composite-reader implementation evidence
+
+[Composite-reader closeout](composite-entity-reads-2026-12-15.md) records failed
+expansion propagation, compact integer-reference compatibility and retained/live
+source controls. Exact 0fe26eda passes native, packaged Python, documentation,
+serial recovery and all 21 required platform jobs. This resolves the previously
+recorded composite next step; it introduces no owner answer or changed policy.
+The remaining supported-read inventory and other release gates remain explicit.
+Stable checklist states and the approved 0.6.0/0.6.1 allocation are unchanged.

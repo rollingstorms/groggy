@@ -50,3 +50,11 @@ handle vectors; scans include owned value vectors. Fixtures/capture/warmup/check
 final destruction are excluded. Boxes, validation and dispatch are real costs;
 the old empty result is not a valid performance baseline. No allocation/RSS/peak
 or universal throughput guarantee is inferred.
+
+Composite meta-node readers preserve their established composition: the entity
+wrapper returns live neighbors followed by pinned contents, while the hierarchical
+wrapper uses pinned contents when present and live neighbors otherwise. Absent
+groups permit fallback; failed expansion or contained-entity conversion rejects
+the complete result. Both legacy integer representations identify a group rather
+than treating SmallInt as absence. Large legacy IDs retain their existing mapping.
+[Composite evidence](../../notes/planning/composite-entity-reads-2026-12-15.md).

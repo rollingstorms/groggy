@@ -54,9 +54,10 @@ records the starting behavior; it is not proof that this work is finished.
 
 Implementation update: the [four-adapter component](related-entity-reads-2026-12-15.md)
 is implemented separately from this owner decision. Its original target above
-remains the specification. The wider supported-read gate stays open; composite
-meta/hierarchical failure propagation and the finite supported-caller inventory
-remain. No gate or broad parent is closed just by this component update.
+remains the specification. The [composite-reader follow-up](composite-entity-reads-2026-12-15.md) now also
+propagates expansion errors and preserves compact integer-reference semantics.
+Both components have exact-source local/platform qualification. The wider
+supported-read gate stays open pending its finite supported-caller inventory. No gate or broad parent is closed just by this component update.
 
 Broader backend parity, exhaustive domain/failure corpora, universal performance
 budgets, billion-node claims and a multi-client service are not new 0.6.0 gates.
