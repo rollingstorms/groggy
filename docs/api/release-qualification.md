@@ -2,7 +2,14 @@
 
 This runbook qualifies the bounded scope in [the release notes](../../RELEASE_NOTES_0.6.0.md).
 The [current status](../../RELEASE_STATUS.md) separates executed local checks from
-pending CI evidence. Commands build and inspect artifacts without installing a
+pending CI evidence. The [owner-approved release split](../../notes/planning/release-split-2026-12-15.md)
+defines four finite gates rather than requiring every broad original-vision row:
+supported reads; mutation/execution/ownership; storage/workflow; final docs/artifacts.
+The [read inventory](../../notes/planning/release-read-inventory-2026-12-16.md) and
+[mutation inventory](../../notes/planning/release-mutation-inventory-2026-12-16.md)
+map supported routes to their contracts and conformance evidence. Known incorrect
+supported behavior remains a blocker regardless of a parent's follow-up target.
+Commands build and inspect artifacts without installing a
 Groggy wheel. Publishing is a separate release action.
 
 ## Artifact gates
@@ -75,8 +82,10 @@ processes each with arguments `1000` and `100000`, after builds/tests stop. On
 macOS, `/usr/bin/time -l` provides process CPU/RSS in addition to the fixture's
 per-operation times. Retain all raw samples and report medians and RSS ranges.
 The [ownership receipt](../../notes/planning/python-owner-lifetime-2026-11-14.md)
-records the current baseline and matched Python-access comparison. These bounded
-measurements are evidence, not a universal performance threshold.
+records the earlier baseline and matched Python-access comparison. The
+[current storage/workflow exit](../../notes/planning/release-storage-inventory-2026-12-16.md)
+records the latest 1k/10k/100k rerun. These bounded measurements are evidence,
+not a universal performance threshold.
 
 ## CI and publication boundary
 

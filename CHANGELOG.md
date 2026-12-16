@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Preparing 0.6.0
 
+- Native edge-to-subgraph conversions retain immutable selected data and checked
+  writeback. Ordinary node handles expand the actual retained group source;
+  compatibility metadata and the historical property alias remain supported.
+  Directed parallel lookup excludes reverse-oriented edges.
+
 - Composite meta-node reads propagate expansion failures and preserve compact
   integer group references; invalid groups no longer yield a successful partial
   neighbor result. Retained contents keep their original source and values.

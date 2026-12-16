@@ -15,12 +15,35 @@ later feature release; 11 retain their previous unscheduled deferral**. No check
 is completed by changing release allocation. Passing a bounded release gate does
 not close its broader original-vision row.
 
-Plan **20–35 more agent-hours for 0.6.0 (about 28)** and **another 30–50 for 0.6.1**,
+The initial 2026-12-15 forecast was **20–35 remaining agent-hours for 0.6.0 (about 28)** and **another 30–50 for 0.6.1**,
 with moderate-to-low confidence, frozen supported scope and explicit contingency.
 CI waiting can extend elapsed time. The release-split record contains the exact
 row mapping, gate exits and estimate breakdown. Earlier dated checkpoints below
 retain their historical counts/scope; their 29-row or expanded-release closure
 requirements no longer govern 0.6.0.
+
+## Bounded 0.6.0 release gates qualified — 2026-12-16
+
+The supported read, mutation/execution/ownership and storage/workflow inventories
+now have finite exits, with current source-qualified documentation/artifacts.
+[Current release status](../../RELEASE_STATUS.md) links all four gates. Native
+entity conversion, directed parallel lookup and ordinary node retained-group
+expansion are repaired and compatibility logic is consolidated. The shared
+application fixture computes query/index/table/path/matrix results after topology
+changes, tracked restoration and archive/journal close/reopen.
+
+Runtime dc5447d5 passes **1,962 native / 5,463 packaged Python / 347 examples**,
+strict Clippy/fmt, serial recovery and **21 required platform jobs / 19 wheels**.
+Alternate packaging passes 36 workflow/ownership cases. The existing directed-
+ring benchmark is rerun at 1k/10k/100k with 15 observations; measured costs and
+limits are retained in the [storage exit](release-storage-inventory-2026-12-16.md).
+
+Master remains **228 checked / 40 open / 268 rows**, allocation 22/6/1/11. These
+are bounded release-gate exits, not newly checked original-vision parents. The
+approved 0.6.1 hardening/consolidation and later-feature scope remains intact.
+Next: review the source-qualified candidate and final release action; no tag,
+upload or package publication is implied. Any new runtime change reopens its
+relevant qualification. Earlier dated scope/estimate blocks remain historical.
 
 ## Composite-reader component completed — verified 2026-12-16
 

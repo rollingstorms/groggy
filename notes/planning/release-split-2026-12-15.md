@@ -6,6 +6,15 @@ all 29 then-in-scope broad rows before 0.6.0. The original vision, stable checkl
 IDs, existing implementation and previously approved deferrals remain intact.
 This decision changes release allocation; it completes no implementation row.
 
+## Implementation checkpoint — 2026-12-16
+
+The [current release status](../../RELEASE_STATUS.md) records bounded exits for
+all four implemented-core gates at qualified source dc5447d5. This is subsequent
+implementation/qualification evidence; the original owner decision, row allocation
+and initial planning estimate below remain unchanged historical records. Broad
+original-vision parents stay open. The candidate is unreleased; final review and
+publication remain explicit actions, and new runtime changes need requalification.
+
 ## Release rule and supported surface
 
 **A known incorrect result, broken immutable read, partial rejected mutation,
@@ -52,12 +61,12 @@ semantics and explicit live behavior while reconciling frozen sources. The
 [four-adapter inventory](neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
 records the starting behavior; it is not proof that this work is finished.
 
-Implementation update: the [four-adapter component](related-entity-reads-2026-12-15.md)
-is implemented separately from this owner decision. Its original target above
-remains the specification. The [composite-reader follow-up](composite-entity-reads-2026-12-15.md) now also
-propagates expansion errors and preserves compact integer-reference semantics.
-Both components have exact-source local/platform qualification. The wider
-supported-read gate stays open pending its finite supported-caller inventory. No gate or broad parent is closed just by this component update.
+Implementation update: the [four-adapter component](related-entity-reads-2026-12-15.md),
+[composite readers](composite-entity-reads-2026-12-15.md) and
+[native conversions](entity-conversion-reads-2026-12-16.md) now have their own
+exact-source qualification. The [finite read inventory](release-read-inventory-2026-12-16.md)
+records the subsequent bounded gate exit. The target above remains the original
+specification; no broad original-vision parent is closed by these gate exits.
 
 Broader backend parity, exhaustive domain/failure corpora, universal performance
 budgets, billion-node claims and a multi-client service are not new 0.6.0 gates.

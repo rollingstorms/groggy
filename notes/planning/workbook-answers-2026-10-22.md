@@ -1505,3 +1505,18 @@ serial recovery and all 21 required platform jobs. This resolves the previously
 recorded composite next step; it introduces no owner answer or changed policy.
 The remaining supported-read inventory and other release gates remain explicit.
 Stable checklist states and the approved 0.6.0/0.6.1 allocation are unchanged.
+
+
+## 2026-12-16 — Supported-core release gate evidence
+
+[Native conversion qualification](entity-conversion-reads-2026-12-16.md) records
+captured edge selection, direction-aware parallel lookup, canonical/legacy node
+group expansion and preserved specialized metadata. A primary null differs from
+absence; membership-only groups require explicit source pinning. These enforce
+existing read/source and property semantics, without a new owner policy answer.
+
+[Current release gates](../../RELEASE_STATUS.md) have bounded read, mutation,
+storage/workflow and documentation/artifact exits at dc5447d5. The original
+228 checked / 40 open / 268 rows and 22/6/1/11 allocation remain unchanged.
+This is implemented-core candidate evidence, not release publication or closure
+of broader 0.6.1/later work. Benchmark limits and all measured samples are retained.

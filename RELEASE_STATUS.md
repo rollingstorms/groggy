@@ -1,5 +1,48 @@
 # Groggy 0.6.0 release qualification
 
+## Current release candidate — 2026-12-16
+
+The [owner-approved split](notes/planning/release-split-2026-12-15.md) governs:
+0.6.0 qualifies the implemented core through four finite supported-path gates;
+0.6.1 carries compatible hardening, wider coverage and internal/performance work.
+The full original vision remains on the roadmap. **228 checked / 40 open / 268
+stable rows**, allocation **22 shared gates/follow-up / six primary 0.6.1 / one
+later feature / 11 previous deferrals**. No broad row is closed by allocation.
+Earlier dated blocks and their pending/count markers are historical.
+
+The four finite gates are qualified for the supported source below:
+
+| 0.6.0 gate | Status | Evidence |
+| --- | --- | --- |
+| Supported reads | Passed within the finite inventory | [Read exit](notes/planning/release-read-inventory-2026-12-16.md) |
+| Mutation/execution/ownership | Passed within supported route contracts | [Mutation exit](notes/planning/release-mutation-inventory-2026-12-16.md) |
+| Storage/application baseline | Passed within recorded formats, platforms and workload | [Storage exit and measurements](notes/planning/release-storage-inventory-2026-12-16.md) |
+| Documentation/artifacts | Source-qualified local and platform gates pass; current contracts/scope reconciled | [Runbook](docs/api/release-qualification.md), [qualification](notes/planning/entity-conversion-reads-2026-12-16.md) |
+
+**1,962 native / 5,463 packaged Python / 347 examples; 21 required CI jobs /
+19 wheels.** Alternate local packaging also passes its 36 workflow/ownership
+cases. A fresh source distribution matches all 510 production files. Current
+1k/10k/100k workflow measurements retain 15 independent observations and their
+payload/history/memory bounds. Three existing FFI warnings remain.
+
+This is a qualified implemented-core candidate for final release review, not a
+published release or completion of the 40 broad original-vision rows. Later
+documentation-only commits retain identical production bytes; CI ran exact
+runtime dc5447d5, not those later document commits. A new supported-path defect
+still blocks release; new runtime changes require fresh qualification.
+
+Current native conversion source is **dc5447d56ddadce12c1af858a6a294ca2eb2da2e**.
+It fixes captured edge conversion, directed parallel lookup and ordinary node
+retained-group expansion while consolidating compatibility logic. It follows the
+qualified selected/composite reader repairs. The shared application workflow now
+holds query/index/table/path/matrix readers through mixed topology changes,
+tracked restoration and archive/journal close/reopen.
+[Conversion closeout](notes/planning/entity-conversion-reads-2026-12-16.md).
+
+Publishing remains separate. No tag, package upload or release publication has
+been performed by this qualification work.
+
+
 ## Ordinary mutation repairs qualified — 2026-12-09
 
 Native active imports now publish by default, with an explicit manual loader.

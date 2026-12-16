@@ -80,3 +80,9 @@ existing conformance suites, then proceed through the finite supported mutation/
 execution, storage/workflow and final artifact gates in the release split.
 Known supported-path defects remain blockers irrespective of a parent's 0.6.1
 allocation. No new stable row, owner decision or feature deferral is introduced.
+
+
+Subsequent checkpoint: [native conversion qualification](entity-conversion-reads-2026-12-16.md)
+and the [finite read exit](release-read-inventory-2026-12-16.md) complete the next
+bounded obligations at dc5447d5. This does not retroactively broaden what 0fe26eda
+proved, or close the original-vision parents.

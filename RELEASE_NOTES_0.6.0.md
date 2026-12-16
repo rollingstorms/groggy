@@ -25,7 +25,7 @@ Selected provisional entities can now be removed inside native atomic root/child
 programs, retaining their IDs, lifecycle clocks and immutable output pins. Shared
 history rejects same-publication death before birth and correctly orders transient
 edge creation/removal at one timestamp. Canonical conflicting assignments and
-provisional-edge revisions remain guarded; [scope and qualification](notes/planning/provisional-removal-2026-12-03.md).
+invalid endpoint/removal combinations still reject; [scope and qualification](notes/planning/provisional-removal-2026-12-03.md).
 
 Append-only pending geometry now extends after validation and preserves retained readers through copy-on-write, reducing repeated reconstruction in child creation. Destructive/source/root changes retain full rebuilding; [matched controls and limits](notes/planning/append-geometry-2026-12-03.md) are recorded.
 
@@ -37,20 +37,32 @@ and invalidating a later child's required input rolls back the operation. See
 
 Automatic batch fusion now preserves runtime integer arithmetic instead of silently rounding through float-only fused kernels. Proven float fusion remains available; shape guards and in-place use tracking prevent unsafe substitutions. See [verification and bounded controls](notes/planning/typed-batch-fusion-2026-12-02.md).
 
-Status: unreleased. This document records implemented capabilities and remaining
-work toward the expanded 0.6.0 target. The [scope decision](notes/planning/release-060-expanded-scope-2026-11-15.md)
-includes all remaining hierarchical groups except deferred group 8.
+Status: unreleased. The [owner-approved 0.6.0 / 0.6.1 split](notes/planning/release-split-2026-12-15.md)
+is the current release allocation: a dependable implemented core and finite
+supported-path gates for 0.6.0; compatible hardening, wider coverage and internal/
+performance work for 0.6.1. Larger new capabilities remain later-feature work.
+The [earlier expanded target](notes/planning/release-060-expanded-scope-2026-11-15.md)
+remains historical planning context; completing every original-vision parent is
+no longer a 0.6.0 prerequisite. Known supported-path defects still block release.
 
 ## Scope
 
 Groggy combines a Rust graph engine, immutable graph/table analysis, temporal
-history and numerical operations behind a Python API. Implemented work consolidates the core and changes several defaults from the
-0.5 series; expanded release requirements remain unfinished.
+history and numerical operations behind a Python API. Implemented work
+consolidates the core and changes several defaults from the 0.5 series. The full
+original vision remains on the roadmap; the current release uses the bounded
+supported surface and qualification gates above.
 
 Both packaging entry points exclude macOS Finder metadata, and the artifact gate
 rejects contaminated payloads.
 
 Implemented capabilities, within their documented boundaries:
+
+- Graph, neighborhood and related-entity reads retain their actual selected
+  source. Composite readers propagate failed expansion. Native edge-to-subgraph
+  conversion and ordinary node group expansion preserve captured/retained values,
+  exact identity and specialized metadata; directed parallel lookup respects
+  orientation. [Native conversion contract](docs/api/native-entity-conversions.md).
 
 - Standalone atomic samplers support durable execution through the shared native
   executor/journal coordinator, validate outputs before acceptance and retain
@@ -128,8 +140,9 @@ Implemented capabilities, within their documented boundaries:
   loops and message-passing blocks share pending reads and typed bindings.
   Local atomic programs can stage node/edge additions and run 13 existing
   algorithms on immutable pending captures. Supported outer pipelines now share
-  topology effects and accept once; fixed-child topology, unadapted effects
-  and remaining DSL/streaming work retain their checklist boundaries.
+  topology effects and accept once, including supported working-child topology.
+  Unported/custom effects and remaining DSL/streaming work keep their explicitly
+  documented boundaries.
 
 See the [flat checklist](notes/planning/graph-engine-flat-checklist.md) for exact
 completion boundaries and the [core workflow](docs/api/core-release-workflow.md)
@@ -169,6 +182,16 @@ primary precedence, validate every explicit value, and reject nonfinite computed
 outputs before replacing results. Conventional outward-unbounded clip defaults
 remain valid. Construction can therefore reject earlier than execution.
 
+### Native selected read compatibility
+
+Native edge-to-subgraph conversions now return immutable selected sources with
+checked explicit writeback. Node group expansion reads the retained revision,
+recognizes the canonical property and preserves its historical alias. Use the
+existing explicit execution-scope constructors when live behavior is intended.
+GraphEntity.captured_view is additive with a default of None; graph_ref remains
+an owner/legacy handle and must not substitute for a captured read source.
+See [native conversions](docs/api/native-entity-conversions.md).
+
 ### Native intermediate compatibility
 
 `StepValue::GraphViewArray` is an additive Rust enum variant for immutable portable
@@ -186,14 +209,18 @@ keep their documented compatibility boundaries. See [durable pipeline contracts]
   read interface; this does not add concurrent writable graph access. See
   [Python owner lifetimes](docs/api/python-owner-lifetimes.md), including the
   required migration for explicit native Rust handle types.
-- Multi-client scheduling/isolation, access boundaries and writer coordination
-  remain unfinished requirements of the expanded release target. Current embedded
-  owner-thread and file-lock guarantees define the implemented concurrency boundary.
-- General schema/format upgrade support, broad platform recovery evidence and
-  large-history memory/latency work remain open. Do not assume arbitrary older
-  retained files can be migrated, or claim power-loss safety on every platform.
+- Multi-client service scheduling/isolation and writer coordination are explicitly
+  deferred beyond 0.6.0. Embedded creator-thread and file-lock guarantees remain
+  the supported concurrency boundary.
+- One installed schema policy and explicit compatible migrations have their
+  [supported contract](docs/api/schema-migration.md). Branch-specific schemas,
+  arbitrary older-format upgrades, wider recovery corpora and large-history
+  memory/latency work remain follow-up work. This does not promise arbitrary
+  retained-file migration or power-loss safety on every platform.
 - Exact vector retrieval, lexical ranking and hybrid retrieval remain planned.
   Storing a vector property does not imply an implemented search engine.
+- The compiled decorator remains deferred for machine-code JIT. Existing native
+  register-plan execution does not imply that decorator is a machine-code compiler.
 - Supported implementation is not a promise of numerical/graph parity across
   every operation, workload size or external library.
 

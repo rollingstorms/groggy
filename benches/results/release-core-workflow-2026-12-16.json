@@ -1,0 +1,1054 @@
+{
+  "runtime": "dc5447d56ddadce12c1af858a6a294ca2eb2da2e",
+  "date": "2026-12-16",
+  "cases": 3,
+  "observations": 15,
+  "samples_per_size": 5,
+  "start": {
+    "utc": "2026-12-16T18:42:39.231072+00:00",
+    "load_average": [
+      92.4033203125,
+      69.2568359375,
+      62.02734375
+    ]
+  },
+  "end": {
+    "utc": "2026-12-16T18:43:00.956147+00:00",
+    "load_average": [
+      95.62158203125,
+      71.8193359375,
+      63.15673828125
+    ]
+  },
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "cpu_count": 8,
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+  "thread_environment": {
+    "RAYON_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "VECLIB_MAXIMUM_THREADS": null
+  },
+  "harness_sha256": {
+    "benches/core_workflow_scale.rs": "40c80ccf4b19551d8ef1f78cdd66f7fce6874c7c769354c3ec8dd970bbb93534",
+    "benches/support/core_workflow.rs": "47d770ed607fe066993cec0ef16d58b2e8e01aa597ce5ec59704ad1275e90d6f"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "3db6e7f42068f2c84c13f7b31d9303c1a124082b4d8c96836394615da3023a37",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+  },
+  "binary_sha256": "cfe021158abb27a7eb43bd795b7e9a841047fb4e7ea21c39bbde96ccae5278a6",
+  "build_seconds_excluded": 0.7322932090028189,
+  "scope": "Existing directed-ring vertical workflow,1000/10000/100000 nodes and equal edges,one bucket column plus entity_type,two accepted versions. Fifteen independent processes alternate size order. Complete harness assertions retained. Medians cover five whole workflow observations per size; query/neighborhood medians are nested medians of five100-call batches. They favor warm reuse and do not isolate cold first traversal. Input/accept/capture/index/temporal/archive timers are the existing harness boundaries, not exclusive allocation phases. Whole-process macOS peak RSS includes setup,all phases,allocator/cache retention and live prepared temporal-plan references; no per-phase or logical-heap interpretation. Source view/index are explicitly dropped but prepared temporal plan remains in lexical scope. Build is excluded; no other local Groggy gate/build active during measured processes. Host load/filesystem caches retained. No old/new causal speed comparison,production budget,billion-node,journal-throughput or deep/varied-payload claim.",
+  "process_max_rss_ranges_bytes": {
+    "1000": [
+      17137664,
+      18939904
+    ],
+    "10000": [
+      96354304,
+      101433344
+    ],
+    "100000": [
+      825950208,
+      897662976
+    ]
+  },
+  "medians": {
+    "1000": {
+      "input_seconds": 2.1666e-05,
+      "ingest_seconds": 0.004104125,
+      "capture_seconds": 0.0005125,
+      "index_build_seconds": 0.000194042,
+      "scan_page_seconds": 7.1291e-05,
+      "update_seconds": 3.625e-05,
+      "temporal_prepare_seconds": 7.208e-06,
+      "temporal_read_seconds": 0.001623542,
+      "archive_save_seconds": 0.022334042,
+      "archive_recovery_seconds": 0.006172292,
+      "archive_bytes": 253349,
+      "indexed_page_seconds": 1.27542e-06,
+      "neighborhood_seconds": 2.1416699999999998e-06,
+      "process_max_rss_bytes": 18546688
+    },
+    "10000": {
+      "input_seconds": 0.000116,
+      "ingest_seconds": 0.047032459,
+      "capture_seconds": 0.006536042,
+      "index_build_seconds": 0.003675958,
+      "scan_page_seconds": 0.002356625,
+      "update_seconds": 6.2458e-05,
+      "temporal_prepare_seconds": 6.5e-06,
+      "temporal_read_seconds": 0.01665125,
+      "archive_save_seconds": 0.138339125,
+      "archive_recovery_seconds": 0.070203083,
+      "archive_bytes": 2562025,
+      "indexed_page_seconds": 1.74542e-06,
+      "neighborhood_seconds": 2.15791e-06,
+      "process_max_rss_bytes": 99991552
+    },
+    "100000": {
+      "input_seconds": 0.001045166,
+      "ingest_seconds": 0.663222542,
+      "capture_seconds": 0.105774083,
+      "index_build_seconds": 0.061547583,
+      "scan_page_seconds": 0.031540583,
+      "update_seconds": 0.000109875,
+      "temporal_prepare_seconds": 5e-06,
+      "temporal_read_seconds": 0.227887583,
+      "archive_save_seconds": 1.4953925,
+      "archive_recovery_seconds": 0.893498542,
+      "archive_bytes": 26889563,
+      "indexed_page_seconds": 2.2020899999999998e-06,
+      "neighborhood_seconds": 2.17708e-06,
+      "process_max_rss_bytes": 873676800
+    }
+  },
+  "samples": [
+    {
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-16T18:42:39.231378+00:00",
+        "load_average": [
+          92.4033203125,
+          69.2568359375,
+          62.02734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:39.665969+00:00",
+        "load_average": [
+          92.4033203125,
+          69.2568359375,
+          62.02734375
+        ]
+      },
+      "values": {
+        "archive_bytes": 253353,
+        "archive_recovery_seconds": 0.007516666,
+        "archive_save_seconds": 0.026612041,
+        "capture_seconds": 0.000594542,
+        "edges": 1000,
+        "index_build_seconds": 0.00025275,
+        "indexed_page_seconds": [
+          1.4999999999999998e-06,
+          1.40917e-06,
+          1.46541e-06,
+          1.5458299999999999e-06,
+          1.47625e-06
+        ],
+        "ingest_seconds": 0.004851625,
+        "input_seconds": 4.4792e-05,
+        "matching_rows": 10,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          4.06292e-06,
+          2.61542e-06,
+          2.5762499999999997e-06,
+          2.56666e-06,
+          2.5916600000000003e-06
+        ],
+        "nodes": 1000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 8.6458e-05,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 1.8583e-05,
+        "temporal_read_seconds": 0.001865959,
+        "update_seconds": 3.625e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 18546688,
+      "process_seconds": {
+        "wall": 0.42,
+        "user": 0.03,
+        "system": 0.0
+      },
+      "time_stderr": "        0.42 real         0.03 user         0.00 sys\n            18546688  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1303  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                  18  involuntary context switches\n           320331057  instructions retired\n           100533130  cycles elapsed\n            12944448  peak memory footprint\n"
+    },
+    {
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-16T18:42:39.666379+00:00",
+        "load_average": [
+          92.4033203125,
+          69.2568359375,
+          62.02734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:39.990775+00:00",
+        "load_average": [
+          92.4033203125,
+          69.2568359375,
+          62.02734375
+        ]
+      },
+      "values": {
+        "archive_bytes": 2562021,
+        "archive_recovery_seconds": 0.067664625,
+        "archive_save_seconds": 0.138841292,
+        "capture_seconds": 0.006770375,
+        "edges": 10000,
+        "index_build_seconds": 0.00336775,
+        "indexed_page_seconds": [
+          1.93834e-06,
+          1.83167e-06,
+          1.7674999999999998e-06,
+          1.7908299999999998e-06,
+          1.67541e-06
+        ],
+        "ingest_seconds": 0.049936959,
+        "input_seconds": 0.000157667,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.1384170000000001e-05,
+          2.14166e-06,
+          2.15791e-06,
+          2.16e-06,
+          2.0825e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002618584,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.667e-06,
+        "temporal_read_seconds": 0.016398708,
+        "update_seconds": 8.7708e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 96354304,
+      "process_seconds": {
+        "wall": 0.32,
+        "user": 0.27,
+        "system": 0.03
+      },
+      "time_stderr": "        0.32 real         0.27 user         0.03 sys\n            96354304  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6363  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 282  involuntary context switches\n          2745075523  instructions retired\n           866909474  cycles elapsed\n            84657344  peak memory footprint\n"
+    },
+    {
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-16T18:42:39.990930+00:00",
+        "load_average": [
+          92.4033203125,
+          69.2568359375,
+          62.02734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:43.873334+00:00",
+        "load_average": [
+          91.40966796875,
+          69.43505859375,
+          62.13232421875
+        ]
+      },
+      "values": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.875259708,
+        "archive_save_seconds": 1.507522625,
+        "capture_seconds": 0.103392084,
+        "edges": 100000,
+        "index_build_seconds": 0.058806875,
+        "indexed_page_seconds": [
+          2.215e-06,
+          2.37084e-06,
+          2.12875e-06,
+          2.09083e-06,
+          2.20459e-06
+        ],
+        "ingest_seconds": 0.665028834,
+        "input_seconds": 0.001088917,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00017560040999999997,
+          2.18459e-06,
+          2.1474999999999998e-06,
+          2.06542e-06,
+          2.03083e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.030060542,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.75e-06,
+        "temporal_read_seconds": 0.230123125,
+        "update_seconds": 9.5e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 825950208,
+      "process_seconds": {
+        "wall": 3.87,
+        "user": 3.46,
+        "system": 0.33
+      },
+      "time_stderr": "        3.87 real         3.46 user         0.33 sys\n           825950208  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               79087  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  67  voluntary context switches\n                 688  involuntary context switches\n         27480889172  instructions retired\n         11013693955  cycles elapsed\n           595053248  peak memory footprint\n"
+    },
+    {
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-16T18:42:43.873513+00:00",
+        "load_average": [
+          91.40966796875,
+          69.43505859375,
+          62.13232421875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:47.787578+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "values": {
+        "archive_bytes": 26889563,
+        "archive_recovery_seconds": 0.896895,
+        "archive_save_seconds": 1.512322958,
+        "capture_seconds": 0.107092875,
+        "edges": 100000,
+        "index_build_seconds": 0.061547583,
+        "indexed_page_seconds": [
+          2.39917e-06,
+          2.2020899999999998e-06,
+          2.2145800000000002e-06,
+          2.10375e-06,
+          2.09583e-06
+        ],
+        "ingest_seconds": 0.648175417,
+        "input_seconds": 0.000999792,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00019210959,
+          2.17167e-06,
+          2.17708e-06,
+          2.18167e-06,
+          2.1116599999999998e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.032782334,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5e-06,
+        "temporal_read_seconds": 0.231037292,
+        "update_seconds": 0.000109875,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 848527360,
+      "process_seconds": {
+        "wall": 3.91,
+        "user": 3.52,
+        "system": 0.32
+      },
+      "time_stderr": "        3.91 real         3.52 user         0.32 sys\n           848527360  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               78881  page reclaims\n                   2  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  41  voluntary context switches\n                 496  involuntary context switches\n         27468451627  instructions retired\n         11091343568  cycles elapsed\n           602114752  peak memory footprint\n"
+    },
+    {
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-16T18:42:47.787718+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:48.111980+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "values": {
+        "archive_bytes": 2562017,
+        "archive_recovery_seconds": 0.069759833,
+        "archive_save_seconds": 0.138339125,
+        "capture_seconds": 0.006536042,
+        "edges": 10000,
+        "index_build_seconds": 0.003701167,
+        "indexed_page_seconds": [
+          1.78375e-06,
+          1.8020800000000002e-06,
+          1.7183300000000001e-06,
+          1.7412499999999998e-06,
+          1.77667e-06
+        ],
+        "ingest_seconds": 0.047349333,
+        "input_seconds": 0.000125792,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.117833e-05,
+          2.11958e-06,
+          2.17541e-06,
+          2.17e-06,
+          2.14625e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002379042,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 8e-06,
+        "temporal_read_seconds": 0.01665125,
+        "update_seconds": 6.2458e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 99319808,
+      "process_seconds": {
+        "wall": 0.31,
+        "user": 0.27,
+        "system": 0.02
+      },
+      "time_stderr": "        0.31 real         0.27 user         0.02 sys\n            99319808  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6537  page reclaims\n                  17  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 255  involuntary context switches\n          2742601539  instructions retired\n           870214040  cycles elapsed\n            83330368  peak memory footprint\n"
+    },
+    {
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-16T18:42:48.112131+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:48.161383+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "values": {
+        "archive_bytes": 253349,
+        "archive_recovery_seconds": 0.006168875,
+        "archive_save_seconds": 0.0226995,
+        "capture_seconds": 0.000544,
+        "edges": 1000,
+        "index_build_seconds": 0.000196042,
+        "indexed_page_seconds": [
+          1.4170799999999998e-06,
+          1.30292e-06,
+          1.30834e-06,
+          1.23917e-06,
+          1.28458e-06
+        ],
+        "ingest_seconds": 0.004004833,
+        "input_seconds": 2.4541e-05,
+        "matching_rows": 10,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          3.43042e-06,
+          2.83041e-06,
+          2.28584e-06,
+          2.28416e-06,
+          2.25709e-06
+        ],
+        "nodes": 1000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 7.1291e-05,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 8.875e-06,
+        "temporal_read_seconds": 0.001623542,
+        "update_seconds": 6.85e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 18300928,
+      "process_seconds": {
+        "wall": 0.04,
+        "user": 0.02,
+        "system": 0.0
+      },
+      "time_stderr": "        0.04 real         0.02 user         0.00 sys\n            18300928  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1288  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                   7  involuntary context switches\n           315052804  instructions retired\n            93147544  cycles elapsed\n            12682240  peak memory footprint\n"
+    },
+    {
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-16T18:42:48.161533+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:48.206517+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "values": {
+        "archive_bytes": 253349,
+        "archive_recovery_seconds": 0.006268083,
+        "archive_save_seconds": 0.018287042,
+        "capture_seconds": 0.0005125,
+        "edges": 1000,
+        "index_build_seconds": 0.000190708,
+        "indexed_page_seconds": [
+          1.25459e-06,
+          1.2737499999999999e-06,
+          1.2591600000000001e-06,
+          1.2725e-06,
+          1.23375e-06
+        ],
+        "ingest_seconds": 0.004084208,
+        "input_seconds": 1.725e-05,
+        "matching_rows": 10,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          3.08625e-06,
+          2.10167e-06,
+          2.15667e-06,
+          2.13375e-06,
+          2.13625e-06
+        ],
+        "nodes": 1000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 6.8541e-05,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 7.208e-06,
+        "temporal_read_seconds": 0.001630083,
+        "update_seconds": 3.55e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 18939904,
+      "process_seconds": {
+        "wall": 0.04,
+        "user": 0.02,
+        "system": 0.0
+      },
+      "time_stderr": "        0.04 real         0.02 user         0.00 sys\n            18939904  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1327  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                   7  involuntary context switches\n           315226432  instructions retired\n            93267269  cycles elapsed\n            13321216  peak memory footprint\n"
+    },
+    {
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-16T18:42:48.206656+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:48.527121+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "values": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.070203083,
+        "archive_save_seconds": 0.136985875,
+        "capture_seconds": 0.006257417,
+        "edges": 10000,
+        "index_build_seconds": 0.003754916,
+        "indexed_page_seconds": [
+          1.7366699999999998e-06,
+          1.7945799999999998e-06,
+          1.7325000000000001e-06,
+          1.74542e-06,
+          1.8433300000000002e-06
+        ],
+        "ingest_seconds": 0.046225791,
+        "input_seconds": 0.000108458,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.118792e-05,
+          2.14e-06,
+          2.17375e-06,
+          2.14791e-06,
+          2.1000000000000002e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002215458,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 6.5e-06,
+        "temporal_read_seconds": 0.016695792,
+        "update_seconds": 5.4542e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 99991552,
+      "process_seconds": {
+        "wall": 0.31,
+        "user": 0.27,
+        "system": 0.03
+      },
+      "time_stderr": "        0.31 real         0.27 user         0.03 sys\n            99991552  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6495  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 256  involuntary context switches\n          2737631395  instructions retired\n           878382899  cycles elapsed\n            85427456  peak memory footprint\n"
+    },
+    {
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-16T18:42:48.527255+00:00",
+        "load_average": [
+          92.33740234375,
+          69.9921875,
+          62.37158203125
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:52.377974+00:00",
+        "load_average": [
+          93.83154296875,
+          70.6728515625,
+          62.65625
+        ]
+      },
+      "values": {
+        "archive_bytes": 26889563,
+        "archive_recovery_seconds": 0.858867583,
+        "archive_save_seconds": 1.486911167,
+        "capture_seconds": 0.104844292,
+        "edges": 100000,
+        "index_build_seconds": 0.061102791,
+        "indexed_page_seconds": [
+          2.25166e-06,
+          2.3825e-06,
+          2.1745799999999998e-06,
+          2.20792e-06,
+          2.13e-06
+        ],
+        "ingest_seconds": 0.663222542,
+        "input_seconds": 0.001151583,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00019038041,
+          2.18292e-06,
+          2.17e-06,
+          2.1575e-06,
+          2.185e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031540583,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.292e-06,
+        "temporal_read_seconds": 0.227887583,
+        "update_seconds": 0.00010525,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 873676800,
+      "process_seconds": {
+        "wall": 3.84,
+        "user": 3.49,
+        "system": 0.31
+      },
+      "time_stderr": "        3.84 real         3.49 user         0.31 sys\n           873676800  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               80474  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 593  involuntary context switches\n         27396459296  instructions retired\n         10964235430  cycles elapsed\n           603540160  peak memory footprint\n"
+    },
+    {
+      "repeat": 3,
+      "start": {
+        "utc": "2026-12-16T18:42:52.378138+00:00",
+        "load_average": [
+          93.83154296875,
+          70.6728515625,
+          62.65625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:56.264937+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "values": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.893498542,
+        "archive_save_seconds": 1.490518959,
+        "capture_seconds": 0.106718791,
+        "edges": 100000,
+        "index_build_seconds": 0.063063209,
+        "indexed_page_seconds": [
+          2.33791e-06,
+          2.25791e-06,
+          2.10542e-06,
+          2.04875e-06,
+          2.10542e-06
+        ],
+        "ingest_seconds": 0.668018042,
+        "input_seconds": 0.001045166,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00018962542,
+          2.14125e-06,
+          2.14833e-06,
+          2.1258400000000003e-06,
+          2.1450000000000002e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031891375,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.292e-06,
+        "temporal_read_seconds": 0.224062708,
+        "update_seconds": 0.000143625,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 895090688,
+      "process_seconds": {
+        "wall": 3.88,
+        "user": 3.53,
+        "system": 0.29
+      },
+      "time_stderr": "        3.88 real         3.53 user         0.29 sys\n           895090688  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               81929  page reclaims\n                   4  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 516  involuntary context switches\n         27432722542  instructions retired\n         11050371481  cycles elapsed\n           599378624  peak memory footprint\n"
+    },
+    {
+      "repeat": 3,
+      "start": {
+        "utc": "2026-12-16T18:42:56.265126+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:56.592878+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "values": {
+        "archive_bytes": 2562029,
+        "archive_recovery_seconds": 0.070300125,
+        "archive_save_seconds": 0.139271958,
+        "capture_seconds": 0.006545208,
+        "edges": 10000,
+        "index_build_seconds": 0.003650083,
+        "indexed_page_seconds": [
+          1.74375e-06,
+          1.80167e-06,
+          1.71208e-06,
+          1.70125e-06,
+          1.74458e-06
+        ],
+        "ingest_seconds": 0.047032459,
+        "input_seconds": 0.000112,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.264834e-05,
+          2.15125e-06,
+          2.14417e-06,
+          2.08833e-06,
+          2.1425000000000002e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002356625,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 7e-06,
+        "temporal_read_seconds": 0.017713208,
+        "update_seconds": 8.4833e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 100646912,
+      "process_seconds": {
+        "wall": 0.32,
+        "user": 0.27,
+        "system": 0.02
+      },
+      "time_stderr": "        0.32 real         0.27 user         0.02 sys\n           100646912  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6611  page reclaims\n                  17  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 226  involuntary context switches\n          2741598394  instructions retired\n           873384761  cycles elapsed\n            85869824  peak memory footprint\n"
+    },
+    {
+      "repeat": 3,
+      "start": {
+        "utc": "2026-12-16T18:42:56.593020+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:56.641405+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "values": {
+        "archive_bytes": 253349,
+        "archive_recovery_seconds": 0.006138,
+        "archive_save_seconds": 0.022334042,
+        "capture_seconds": 0.000474791,
+        "edges": 1000,
+        "index_build_seconds": 0.00017225,
+        "indexed_page_seconds": [
+          1.24041e-06,
+          1.1775e-06,
+          1.33208e-06,
+          1.28417e-06,
+          1.27542e-06
+        ],
+        "ingest_seconds": 0.004138875,
+        "input_seconds": 2.1666e-05,
+        "matching_rows": 10,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          2.95708e-06,
+          2.13625e-06,
+          2.07083e-06,
+          2.07459e-06,
+          2.13292e-06
+        ],
+        "nodes": 1000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 6.0875e-05,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.5e-06,
+        "temporal_read_seconds": 0.001614708,
+        "update_seconds": 3.3833e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 17137664,
+      "process_seconds": {
+        "wall": 0.04,
+        "user": 0.02,
+        "system": 0.0
+      },
+      "time_stderr": "        0.04 real         0.02 user         0.00 sys\n            17137664  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1217  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                   4  involuntary context switches\n           314251485  instructions retired\n            90634405  cycles elapsed\n            11518976  peak memory footprint\n"
+    },
+    {
+      "repeat": 4,
+      "start": {
+        "utc": "2026-12-16T18:42:56.641563+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:56.687696+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "values": {
+        "archive_bytes": 253353,
+        "archive_recovery_seconds": 0.006172292,
+        "archive_save_seconds": 0.019093333,
+        "capture_seconds": 0.000480959,
+        "edges": 1000,
+        "index_build_seconds": 0.000194042,
+        "indexed_page_seconds": [
+          1.26125e-06,
+          1.30125e-06,
+          1.23375e-06,
+          1.24042e-06,
+          1.29209e-06
+        ],
+        "ingest_seconds": 0.004104125,
+        "input_seconds": 2.0958e-05,
+        "matching_rows": 10,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          3.04167e-06,
+          2.0862499999999997e-06,
+          2.21917e-06,
+          2.12791e-06,
+          2.1416699999999998e-06
+        ],
+        "nodes": 1000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 7.8792e-05,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.667e-06,
+        "temporal_read_seconds": 0.00161,
+        "update_seconds": 3.8125e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 18743296,
+      "process_seconds": {
+        "wall": 0.04,
+        "user": 0.02,
+        "system": 0.0
+      },
+      "time_stderr": "        0.04 real         0.02 user         0.00 sys\n            18743296  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                1315  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                   9  involuntary context switches\n           315068425  instructions retired\n            91842023  cycles elapsed\n            13124608  peak memory footprint\n"
+    },
+    {
+      "repeat": 4,
+      "start": {
+        "utc": "2026-12-16T18:42:56.687836+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:42:57.006244+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "values": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.073205417,
+        "archive_save_seconds": 0.131498125,
+        "capture_seconds": 0.006329,
+        "edges": 10000,
+        "index_build_seconds": 0.003675958,
+        "indexed_page_seconds": [
+          1.8833399999999999e-06,
+          1.72292e-06,
+          1.73333e-06,
+          1.73459e-06,
+          1.7175e-06
+        ],
+        "ingest_seconds": 0.046749334,
+        "input_seconds": 0.000116,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.0993750000000001e-05,
+          2.18916e-06,
+          2.12667e-06,
+          2.285e-06,
+          2.17875e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002232541,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.583e-06,
+        "temporal_read_seconds": 0.016543417,
+        "update_seconds": 3.6917e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 101433344,
+      "process_seconds": {
+        "wall": 0.31,
+        "user": 0.27,
+        "system": 0.02
+      },
+      "time_stderr": "        0.31 real         0.27 user         0.02 sys\n           101433344  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6628  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 219  involuntary context switches\n          2739314040  instructions retired\n           873306557  cycles elapsed\n            85001472  peak memory footprint\n"
+    },
+    {
+      "repeat": 4,
+      "start": {
+        "utc": "2026-12-16T18:42:57.006375+00:00",
+        "load_average": [
+          94.8056640625,
+          71.25927734375,
+          62.91015625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-16T18:43:00.956010+00:00",
+        "load_average": [
+          95.62158203125,
+          71.8193359375,
+          63.15673828125
+        ]
+      },
+      "values": {
+        "archive_bytes": 26889567,
+        "archive_recovery_seconds": 0.948333541,
+        "archive_save_seconds": 1.4953925,
+        "capture_seconds": 0.105774083,
+        "edges": 100000,
+        "index_build_seconds": 0.061860167,
+        "indexed_page_seconds": [
+          2.1133299999999997e-06,
+          2.2625e-06,
+          2.14667e-06,
+          2.11917e-06,
+          2.11209e-06
+        ],
+        "ingest_seconds": 0.658519,
+        "input_seconds": 0.000990792,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00019821249999999997,
+          2.17125e-06,
+          2.18125e-06,
+          2.18209e-06,
+          2.15791e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031395792,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.959e-06,
+        "temporal_read_seconds": 0.218081083,
+        "update_seconds": 0.000114834,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 897662976,
+      "process_seconds": {
+        "wall": 3.94,
+        "user": 3.52,
+        "system": 0.31
+      },
+      "time_stderr": "        3.94 real         3.52 user         0.31 sys\n           897662976  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               81877  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                2150  involuntary context switches\n         27468873940  instructions retired\n         11059694998  cycles elapsed\n           600083136  peak memory footprint\n"
+    }
+  ]
+}

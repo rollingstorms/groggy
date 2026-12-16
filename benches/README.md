@@ -4,6 +4,17 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Release-core workflow rerun — December 16, 2026
+
+[Current 1k/10k/100k report](results/release-core-workflow-2026-12-16.json) retains
+15 independent process observations using the existing directed-ring ingest,
+captured query/index/traversal, effective-read and archive-recovery harness.
+[Measurements, qualification and limits](../notes/planning/release-storage-inventory-2026-12-16.md)
+include source/binary hashes, host load and whole-process RSS ranges. This is a
+small-scalar, two-version workload; it makes no matched old/new speed, general
+memory budget, large-history or journal-throughput claim. Main README timing
+headlines remain unchanged.
+
 ## Algorithm comparisons
 
 [algorithm_comparison.py](algorithm_comparison.py) compares Groggy, NetworkX,
