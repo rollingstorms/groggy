@@ -12,6 +12,12 @@ supported behavior remains a blocker regardless of a parent's follow-up target.
 Commands build and inspect artifacts without installing a
 Groggy wheel. Publishing is a separate release action.
 
+Latest [exact-source qualification and execution bounds](../../notes/planning/archive-validation-memory-2026-12-17.md)
+use the standard full native suite in CI plus local Mac core/archive/recovery,
+packaged Python and documentation checks. An interrupted local full sweep is
+explicitly excluded from successful full-suite claims. Qualification may span
+recorded environments; each result retains its source and platform boundary.
+
 ## Artifact gates
 
 Use a clean checkout of the intended commit. Python, Rust, Maturin 1.9.0 and the

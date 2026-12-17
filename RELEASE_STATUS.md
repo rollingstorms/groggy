@@ -1,15 +1,39 @@
 # Groggy 0.6.0 release qualification
 
-## Current work — 2026-12-17
+## Current release candidate — 2026-12-17
 
-Two measured archive-validation copy removals are implemented and undergoing
-fresh qualification. [Allocation slice and paired evidence](notes/planning/archive-validation-memory-2026-12-17.md).
-The qualified source below is the prior candidate; its results are not evidence
-for the changed runtime. The new checks must finish before claiming the updated
-candidate is qualified. The prior benchmark's retained-plan explanation is also
-corrected; its original measurements are preserved. No release publication.
+Runtime **8f971e9844907fb3be6054a05a82df1e23d7067e** completes two bounded
+archive-validation copy removals and is freshly qualified for the same four
+implemented-core release gates. No API/format/retention policy changes.
+[Changes, evidence and limits](notes/planning/archive-validation-memory-2026-12-17.md).
 
-## Current release candidate — 2026-12-16
+**1,963 native / 53 ignored on standard exact-source Linux CI; 5,463 packaged
+Python / one skip / 347 examples; 21 required CI jobs / 19 wheels.** Local Mac
+additionally passes 791 core units, focused archive/integrity/persistence,
+eleven Rust docs, serial recovery and strict Clippy/fmt. Its interrupted full
+integration sweep is not counted as a completed full Mac suite. Alternate local
+packaging passes 36 workflow/ownership checks; packaged Python matches 63 files and
+the downloaded source distribution matches 510 production files.
+[Machine-readable qualification](notes/benchmarks/archive-validation-memory-local-qualification-2026-12-17.json),
+[platform qualification](notes/benchmarks/archive-validation-memory-ci-qualification-2026-12-17.json).
+
+At 100k, each save/recovery avoids 236,372 allocation calls / about 42.6 MB allocation
+volume. Save requested peak falls only about 1.3%; recovery peak is unchanged and
+process RSS is mixed. The unchanged million-node/equal-edge workflow has six additional
+plain observations and two allocation diagnostics. Its requested peaks are
+unchanged, and the plain RSS median is higher after the change; all outcomes and
+memory/time/VM bounds are retained. The earlier baseline's
+consumed-plan explanation is corrected without replacing measured samples.
+
+The inventory remains **228 checked / 40 open / 268 stable rows**, allocation
+**22 / 6 / 1 / 11**. This completes the disposable-copy component, not broader
+10.4 / 32.2 / AR6. All four finite 0.6.0 gates remain qualified within their
+recorded contracts, platform and workload bounds. Three preexisting FFI warnings
+remain. Final review/publication is separate; **no release is published**.
+Later documentation-only commits retain these production bytes; new runtime
+changes require fresh qualification. Earlier blocks are source-specific history.
+
+## Qualified baseline — 2026-12-16
 
 The [owner-approved split](notes/planning/release-split-2026-12-15.md) governs:
 0.6.0 qualifies the implemented core through four finite supported-path gates;

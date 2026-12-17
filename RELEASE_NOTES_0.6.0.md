@@ -1,5 +1,14 @@
 # Groggy 0.6.0 — release preparation
 
+## Archive validation allocation cleanup
+
+Archive preparation releases its validation snapshot before constructing detached
+storage/history documents. Recovery compares existing ordered publication keys
+without cloning a disposable second tree. Full semantic and prepublication
+restore validation remain intact, with no API or format change.
+[Matched measurements and qualification](notes/planning/archive-validation-memory-2026-12-17.md)
+retain modest requested-peak savings and mixed whole-process memory outcomes.
+
 ## Ordered typed loop bindings
 
 Compiled aliases now capture values in statement order, preserving exact integers,

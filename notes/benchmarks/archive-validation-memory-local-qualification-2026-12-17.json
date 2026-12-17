@@ -1,0 +1,134 @@
+{
+  "runtime": "8f971e9844907fb3be6054a05a82df1e23d7067e",
+  "date": "2026-12-17",
+  "production_source_file_count": 510,
+  "production_source_tree_sha256": "8fdad139d45a125d8feeb4b4cbe77b54913be1ef7f51be9cf8485172a423d4cd",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "packaged_python_source_files_match": 63,
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "f325111dc9ba20c1bd4eef9f1a25c7ec7b0c250da458b965d08b328d57a30096",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-yecqwi00/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "alternate_artifact": {
+    "entry_point": "python-groggy/pyproject.toml",
+    "artifact": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "sha256": "f504a467068f35ecd616a6231d7bad313cb2a6547a5b9a57891499a24d23212f",
+      "smoke": {
+        "version": "0.6.0",
+        "exports": 105,
+        "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-xen_mfs1/groggy/__init__.py",
+        "workflows": [
+          {
+            "storage": "archive",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          },
+          {
+            "storage": "journal",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          }
+        ]
+      },
+      "tests": "ownership"
+    },
+    "packaged_python_source_files_match": 63
+  },
+  "native": {
+    "passed": 1963,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 286,
+    "doctests_passed": 11,
+    "full_suite_origin": "Exact-source Linux CI native-gates job154627491996: standard cargo test --locked, separate serial recovery and strict Clippy all pass.",
+    "full_suite_job_url": "https://github.com/rollingstorms/groggy/actions/runs/50145096613/job/154627491996",
+    "full_suite_job_head_sha": "8f971e9844907fb3be6054a05a82df1e23d7067e",
+    "focused_passed": 1,
+    "local_core_passed": 791,
+    "local_core_ignored": 6,
+    "local_archive_integrity_persistence_passed": 14,
+    "local_archive_suite_results": 3,
+    "local_doctests_passed": 11,
+    "local_doctests_ignored": 47,
+    "count_boundary": "Headline counts are the completed standard full CI native suite, including doctests. Local Mac core/archive/doc/recovery/focused results are additional checks, not added to that count. The new one-test key-corruption control includes a valid restore and nine rejected alterations; it protects existing correctness, not a before-failing bug.",
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "local_full_sweep_boundary": "Mac full serial cargo test interrupted130 after eight completed targets because newly linked executables paused before initialization in dyld_start. A four-worker remaining-harness attempt was stopped143 when delays still serialized; neither interrupted attempt counts as a successful full Mac suite. Their completed logs remain diagnostic evidence only. Standard CI full suite succeeded independently; local focused core/archive/doctest/serial-recovery and full packaged Python checks supply Mac evidence. No security setting, product code or dependency changed to bypass startup."
+  },
+  "python": {
+    "maintained_passed": 5463,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 347,
+    "alternate_workflow_ownership_passed": 36,
+    "python_38_syntax": "passed",
+    "ffi_python_source": "unchanged; no new Python methods"
+  },
+  "environment_boundary": "Full native suite on exact-source Linux CI; local Mac core791, three focused archive/integrity/persistence suites,11 doctests, separate serial recovery, strict Clippy/fmt, root packaged full Python/docs and alternate packaging ownership. Full Mac native integration sweep is not claimed.",
+  "toolchain": {
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "maturin": "maturin 1.9.0"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "3db6e7f42068f2c84c13f7b31d9303c1a124082b4d8c96836394615da3023a37",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-storage-memory-ci-native.log": "cd88d6db5838e13f8e17b464ed2beabe76d07ef4a53bad8930dfd6a116610d86",
+    "/tmp/groggy-storage-memory-native-serial-prefix.log": "634b29a8cfa5591671ce0ed51d259bd3ea38aafd2f9644893257a6378ebb044f",
+    "/tmp/groggy-storage-memory-native-progress.log": "78cfad862c1cde1bc5e93b113fe242686e3eb8b5861b496411488ace6be0ef60",
+    "/tmp/groggy-storage-memory-native-artifacts.log": "89129c29201d50fde9d5b5ee819d3960513ccc62fce042636c74309497114de0",
+    "/tmp/groggy-storage-memory-archive-tests.log": "1ed64391b3004534125068f4d8ff29418ad5ca426fd595d3a37dc45d908dfbdc",
+    "/tmp/groggy-storage-memory-doctests.log": "9a9cb9c74a54fe7ba5762368aa771930faa8648b9a2851c2c74bdcc052d7d1ec",
+    "/tmp/groggy-storage-memory-focused.log": "46e35e318d5acf0b466d453ec34be4cac98b1ad4da5e64481658fc0b23bbbd20",
+    "/tmp/groggy-storage-memory-recovery.log": "c2928d898169dc9b01a728aa48f09e42e20a84cff4010d5bec1ad0ee9ba68fc5",
+    "/tmp/groggy-storage-memory-clippy-final.log": "11da7445c2b56261d9c9a4f6f53d3445c1252cf05fa84274c4d105213335712b",
+    "/tmp/groggy-storage-memory-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-storage-memory-worker-build.log": "20c46194180b80135f3893245bafaa6c470d82825ba08e96e8d58c03844290a8",
+    "/tmp/groggy-storage-memory-wheel-build.log": "a6fe53faa6da9c7ad6657b3231cccf2d501743bdbd94a9596395152b95c44f0e",
+    "/tmp/groggy-storage-memory-wheel-check.log": "5e6e2642b7577d1c4ab8acb42ec005234487f7f670f6a3a99e66b57b651763b6",
+    "/tmp/groggy-storage-memory-alternate-wheel-build.log": "c38329bc0da90f2476b8c7c75d1e84736c52128baeb244717b4a35045e203418",
+    "/tmp/groggy-storage-memory-alternate-wheel-check.log": "337c0247f87f0c5db0834dd645cd7b3e939ae549fe0c0138e19da35916bd6fe4"
+  },
+  "ci_native_job_metadata_sha256": "946fe4f8767b64b411516750c93a04fcc531aa50b4f4bb8f4232adf11b5fa022",
+  "benchmark_report": "benches/results/archive-validation-memory-2026-12-17.json",
+  "platform_boundary": "Run50145096613 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches510 production files at exact8f971e98. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current archive allocation source, not subsequent runtime changes.",
+  "scope": "Release validation snapshot immediately after selected-state comparison; compare ordered publication keys by reference instead of a disposable cloned second tree. Keep all semantic, timestamp/hash and branch validation, full prepublication decode/restore, storage format and atomic file publication. Paired reports preserve favorable and unfavorable RSS/timing observations, hashes and all samples. Corrected baseline explanation: read_view(self) consumes its plan; raw measured samples unchanged. No public API, FFI, packaged Python, algorithm or storage-format change. Stable268 rows remain228 checked/40 open; allocation22/6/1/11. Two bounded copy removals do not complete broader10.4/32.2/AR6 or set a memory budget.",
+  "platform_receipt": "notes/benchmarks/archive-validation-memory-ci-qualification-2026-12-17.json",
+  "scale_followup_report": "benches/results/archive-validation-million-2026-12-17.json",
+  "scale_followup_report_sha256": "05b722651d12fc9da279b4b4cbc0f962d169643be8d1777ce291524b2f2bb6cb",
+  "benchmark_report_sha256": "5955d226edd0b39cfdc975e6746f19bb50b241ffea1b902c00c001fd2b17e62d",
+  "scale_followup_boundary": "Six plain processes plus two separate allocation-diagnostic processes at1m nodes and equal edges, same before/after binaries and unchanged harness. All assertions pass. Requested save/recovery peaks are unchanged in the one-observation-per-variant diagnostics; allocation calls/volume fall. Plain RSS median is higher after the change. This is allocation-work cleanup, not a general peak-memory or speed guarantee. All samples and host/VM/disk context retained."
+}

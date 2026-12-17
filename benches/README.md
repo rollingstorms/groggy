@@ -4,6 +4,24 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Archive allocation follow-up — December 17, 2026
+
+[Paired allocation/timing report](results/archive-validation-memory-2026-12-17.json)
+uses the unchanged workflow at 10k/100k: 32 independent processes across
+instrumented and plain variants. At 100k, each archive save/recovery avoids
+236,372 allocation calls and about 42.6 MB of allocation volume. Save requested
+peak falls only about 1.3%; recovery peak is unchanged, and whole-process RSS
+results are mixed. [Changes, all samples and limits](../notes/planning/archive-validation-memory-2026-12-17.md).
+This completes two disposable-copy removals, not a general memory-budget goal.
+[Six million-node/equal-edge controls](results/archive-validation-million-2026-12-17.json)
+reuse the same plain binaries, with host/VM pressure and all outcomes retained.
+Two separate allocation diagnostics show unchanged million-scale requested peaks;
+plain RSS medians increase after the change. This is an allocation-work improvement.
+
+The prior report's explanation of a retained temporal plan is corrected:
+`read_view(self)` consumes its plan before save. Original measurements remain
+unchanged, with an explicit interpretation erratum in that report.
+
 ## Release-core workflow rerun — December 16, 2026
 
 [Current 1k/10k/100k report](results/release-core-workflow-2026-12-16.json) retains

@@ -6,6 +6,14 @@ all 29 then-in-scope broad rows before 0.6.0. The original vision, stable checkl
 IDs, existing implementation and previously approved deferrals remain intact.
 This decision changes release allocation; it completes no implementation row.
 
+## Subsequent compatible hardening — 2026-12-17
+
+[Two archive-validation copy removals](archive-validation-memory-2026-12-17.md)
+are qualified at 8f971e98 within the same four finite gates. The paired results
+retain mixed peak-RSS outcomes and larger-scale limits. This does not add a
+release gate, alter the approved allocation, retire a feature or close a broader
+parent. The original decision and initial estimate below remain historical.
+
 ## Implementation checkpoint — 2026-12-16
 
 The [current release status](../../RELEASE_STATUS.md) records bounded exits for

@@ -4269,5 +4269,14 @@
       "process_max_rss_bytes": 874627072,
       "time_stderr": "        3.35 real         3.09 user         0.24 sys\n           874627072  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77769  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 217  involuntary context switches\n         27049208812  instructions retired\n          9975725050  cycles elapsed\n           615205632  peak memory footprint\n"
     }
-  ]
+  ],
+  "candidate_runtime": "8f971e9844907fb3be6054a05a82df1e23d7067e",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "baseline_artifact_match": {
+    "report": "benches/results/release-core-workflow-2026-12-16.json",
+    "plain_binary_sha256_matches": true,
+    "rustc_matches": true,
+    "cargo_manifest_lock_hashes_match": true,
+    "plain_shared_harness_hashes_match": true
+  }
 }

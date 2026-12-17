@@ -34,6 +34,20 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Archive allocation component — 2026-12-17
+
+Existing 10.4 / 32.2 / AR6 hardening now removes two disposable validation
+copies. The [paired report and qualification](archive-validation-
+memory-2026-12-17.md) records fewer allocation calls/volume, modest save
+requested-peak reduction, unchanged recovery peak and mixed whole-process RSS.
+Fresh exact-source qualification passes for the changed source, including the
+standard full CI native suite and local Mac focused/Python gates; no older
+result is credited to it. This completes that bounded component, with no new
+stable rows, release gates, API/format changes or broader scale closure.
+Original 228/40/268 inventory and 22/6/1/11 allocation remain intact. The prior
+baseline's consumed temporal-plan explanation is corrected without replacing
+measured data.
+
 ## Bounded 0.6.0 release gates qualified — 2026-12-16
 
 The supported read, mutation/execution/ownership and storage/workflow inventories

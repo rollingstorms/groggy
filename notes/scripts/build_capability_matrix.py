@@ -9,9 +9,9 @@ import argparse
 import ast
 import hashlib
 import json
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "docs/api/capabilities.json"
@@ -299,12 +299,16 @@ def render(data, rows, export_count, receipt):
     lines += [
         "## Qualification and remaining original vision",
         "",
-        "Pinned local evidence: **"
+        "Pinned qualification evidence: **"
         + str(receipt["native"]["passed"])
         + " native passed / "
         + str(receipt["native"]["ignored"])
         + " ignored**"
-        + (", separate serial checkpoint recovery" if receipt["native"].get("serial_checkpoint_recovery") == "passed" else "")
+        + (
+            ", separate serial checkpoint recovery"
+            if receipt["native"].get("serial_checkpoint_recovery") == "passed"
+            else ""
+        )
         + ", strict Clippy; fresh unpacked wheel **"
         + str(receipt["python"]["maintained_passed"])
         + " Python passed / one skipped**, **"

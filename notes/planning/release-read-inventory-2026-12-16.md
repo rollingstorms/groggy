@@ -1,5 +1,9 @@
 # 0.6.0 supported-read gate inventory — 2026-12-16
 
+**Requalified 2026-12-17 at 8f971e98 under the same finite contract.**
+[Current source evidence and execution/platform bounds](archive-validation-memory-2026-12-17.md).
+The original dc5447d5 exit below remains historical evidence.
+
 **Passed for the bounded 0.6.0 supported-read inventory at dc5447d5.**
 This is a release-gate exit, not a broad original-vision row closure.
 
