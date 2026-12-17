@@ -194,6 +194,9 @@ impl Graph {
         if !same_selected_snapshot(self, &recorded)? {
             return Err(invalid("selected state differs from accepted history"));
         }
+        // Validation is complete. Do not overlap its full reconstructed state
+        // with the detached pool/history documents and their encoded values.
+        drop(recorded);
         let mut nodes = self.node_ids();
         nodes.sort_unstable();
         let mut edges = self.edge_ids();

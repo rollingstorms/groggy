@@ -51,8 +51,12 @@ builds/tests finish. Median operation durations and whole-process RSS ranges:
 Input is a directed ring with one bucket column plus built-in entity_type and two
 accepted versions. Query/neighborhood values are nested medians of five batches
 of 100 calls and favor warm reuse; they do not isolate cold first traversal.
-Whole-process RSS includes setup, all stages, allocator/cache retention and the
-prepared temporal plan still in scope. It is not per-phase or logical-heap usage.
+Whole-process RSS includes setup, all stages and allocator/cache retention.
+It is not per-phase or logical-heap usage. **December 17 correction:** the prepared
+temporal plan is consumed by `read_view(self)`; it is not retained through
+save/recovery. The historical/source views and index are dropped before save.
+The [allocation investigation](archive-validation-memory-2026-12-17.md) records
+this interpretation correction without replacing any raw measurement.
 Raw times, all samples, source/binary/toolchain/configuration hashes and host-load
 observations are retained. No matched old/new artifact comparison or causal speed
 claim is made. Historical numbers retain their own source and environment bounds.

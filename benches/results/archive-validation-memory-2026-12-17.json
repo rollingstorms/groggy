@@ -1,0 +1,4273 @@
+{
+  "date": "2026-12-17",
+  "baseline_runtime": "dc5447d56ddadce12c1af858a6a294ca2eb2da2e",
+  "baseline_checkout": "144ba3805e1a484bf9aa153e7a5d52bec472637e",
+  "candidate_production_source_tree_sha256": "8fdad139d45a125d8feeb4b4cbe77b54913be1ef7f51be9cf8485172a423d4cd",
+  "production_source_files": 510,
+  "candidate_patch": "diff --git a/src/api/graph/archive.rs b/src/api/graph/archive.rs\nindex fe5b50c8..20714dff 100644\n--- a/src/api/graph/archive.rs\n+++ b/src/api/graph/archive.rs\n@@ -194,6 +194,9 @@ impl Graph {\n         if !same_selected_snapshot(self, &recorded)? {\n             return Err(invalid(\"selected state differs from accepted history\"));\n         }\n+        // Validation is complete. Do not overlap its full reconstructed state\n+        // with the detached pool/history documents and their encoded values.\n+        drop(recorded);\n         let mut nodes = self.node_ids();\n         nodes.sort_unstable();\n         let mut edges = self.edge_ids();\ndiff --git a/src/state/history/archive.rs b/src/state/history/archive.rs\nindex bb3bc1eb..a410c371 100644\n--- a/src/state/history/archive.rs\n+++ b/src/state/history/archive.rs\n@@ -240,7 +240,10 @@ impl HistoryDocument {\n                                 .map(|c| ChangeKey::EdgeEndpoints(c.edge_id)),\n                         )\n                         .collect();\n-                if keys != metadata.change_times.keys().cloned().collect()\n+                // Both sides are already ordered and unique. Compare borrowed\n+                // keys instead of cloning every publication key into a second\n+                // tree solely for equality validation.\n+                if !keys.iter().eq(metadata.change_times.keys())\n                     || c.timestamp != (metadata.recorded_at.max(0) as u64) / 1_000_000\n                 {\n                     return Err(invalid(\"publication clocks do not match logical changes\"));\n@@ -313,3 +316,76 @@ impl HistoryDocument {\n         Ok(history)\n     }\n }\n+\n+#[cfg(test)]\n+mod tests {\n+    use super::*;\n+    use crate::{ChangeKey, PublicationMetadata};\n+\n+    #[test]\n+    fn archive_publication_keys_reject_missing_extra_and_equal_length_substitutions() {\n+        let mut pool = GraphPool::new();\n+        let node = pool.add_node();\n+        let edge = pool.add_edge(node, node);\n+        let mut history = HistoryForest::new_with_type(pool.graph_type());\n+        let state = history\n+            .create_commit_with_publication(\n+                ChangeSet {\n+                    nodes_added: vec![node],\n+                    edges_added: vec![(edge, node, node)],\n+                    node_attr_changes: vec![(node, \"value\".into(), None, Some(AttrValue::Null))],\n+                    edge_attr_changes: vec![(edge, \"value\".into(), None, Some(AttrValue::Int(7)))],\n+                    ..ChangeSet::new()\n+                },\n+                \"seed\".into(),\n+                \"test\".into(),\n+                None,\n+                Some(PublicationMetadata {\n+                    recorded_at: 1_234_567,\n+                    effective_at: -10,\n+                    change_times: BTreeMap::new(),\n+                }),\n+            )\n+            .unwrap();\n+        history.update_branch_head(&\"main\".into(), state).unwrap();\n+        let document = history.archive_document().unwrap();\n+        let restored = document.clone().restore(&pool).unwrap();\n+        assert_eq!(\n+            restored.get_commit(state).unwrap().publication,\n+            history.get_commit(state).unwrap().publication\n+        );\n+        let keys: Vec<_> = document.commits[0]\n+            .publication\n+            .as_ref()\n+            .unwrap()\n+            .change_times\n+            .keys()\n+            .cloned()\n+            .collect();\n+        assert_eq!(keys.len(), 4);\n+        for key in keys {\n+            for replace in [false, true] {\n+                let mut bad = document.clone();\n+                let times = &mut bad.commits[0].publication.as_mut().unwrap().change_times;\n+                times.remove(&key);\n+                if replace {\n+                    times.insert(ChangeKey::NodeAttribute(node, \"unexpected\".into()), -10);\n+                }\n+                let error = bad.restore(&pool).unwrap_err().to_string();\n+                assert!(error.contains(\"publication clocks do not match logical changes\"));\n+            }\n+        }\n+        let mut extra = document;\n+        extra.commits[0]\n+            .publication\n+            .as_mut()\n+            .unwrap()\n+            .change_times\n+            .insert(ChangeKey::EdgeRemoved(edge), 20);\n+        assert!(extra\n+            .restore(&pool)\n+            .unwrap_err()\n+            .to_string()\n+            .contains(\"publication clocks do not match logical changes\"));\n+    }\n+}\n",
+  "candidate_patch_sha256": "3dab5cc36369db91c02237a53abc563f42a90877f82669eb38cd4ae6e5e14aa4",
+  "harness_sha256": {
+    "benches/core_workflow_allocations.rs": "2f67a8d9b4e759db4ba88040e7fb0921320fa09987d33699c024bef489c811d0",
+    "benches/core_workflow_scale.rs": "40c80ccf4b19551d8ef1f78cdd66f7fce6874c7c769354c3ec8dd970bbb93534",
+    "benches/support/core_workflow.rs": "47d770ed607fe066993cec0ef16d58b2e8e01aa597ce5ec59704ad1275e90d6f"
+  },
+  "config_sha256": {
+    "Cargo.toml": "3db6e7f42068f2c84c13f7b31d9303c1a124082b4d8c96836394615da3023a37",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+  },
+  "binary_sha256": {
+    "before": "211956c307632f09f7944749b6a591cab07ca3963758bbe409961f9064bd3ad4",
+    "final": "1e29027e2917ea43e05dda3c600f1e304601b9b9023b58ce974ea4ddc53a9621",
+    "before-plain": "cfe021158abb27a7eb43bd795b7e9a841047fb4e7ea21c39bbde96ccae5278a6",
+    "final-plain": "30f8e1a350b4e26e2f68f3a3f1f4b664c62806e622ca00dbb1415d53630e9a0d",
+    "after": "37b16adb18a4eafdee0269285594a436984321bcce9efd9e60c1bed2808e6f15",
+    "borrowed": "1e29027e2917ea43e05dda3c600f1e304601b9b9023b58ce974ea4ddc53a9621"
+  },
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "cpu_count": 8,
+  "thread_environment": {
+    "RAYON_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "VECLIB_MAXIMUM_THREADS": null
+  },
+  "start": {
+    "utc": "2026-12-17T19:59:09.189011+00:00",
+    "load_average": [
+      87.38427734375,
+      70.51708984375,
+      60.06591796875
+    ]
+  },
+  "end": {
+    "utc": "2026-12-17T20:00:09.037587+00:00",
+    "load_average": [
+      72.97900390625,
+      69.25732421875,
+      60.24853515625
+    ]
+  },
+  "observations": 32,
+  "exploratory_samples": {
+    "before": {
+      "phases": [
+        {
+          "allocation_calls": 18,
+          "live_requested_bytes": 9601658,
+          "peak_additional_requested_bytes": 9601046,
+          "phase": "input",
+          "requested_bytes": 9601745,
+          "start_live_requested_bytes": 612
+        },
+        {
+          "allocation_calls": 3833637,
+          "live_requested_bytes": 164970029,
+          "peak_additional_requested_bytes": 167635273,
+          "phase": "ingest",
+          "requested_bytes": 560869898,
+          "start_live_requested_bytes": 9602536
+        },
+        {
+          "allocation_calls": 300042,
+          "live_requested_bytes": 210578552,
+          "peak_additional_requested_bytes": 45607772,
+          "phase": "capture",
+          "requested_bytes": 56355652,
+          "start_live_requested_bytes": 164970780
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 215077482,
+          "peak_additional_requested_bytes": 7394316,
+          "phase": "index",
+          "requested_bytes": 12389512,
+          "start_live_requested_bytes": 210579304
+        },
+        {
+          "allocation_calls": 108218,
+          "live_requested_bytes": 222667502,
+          "peak_additional_requested_bytes": 7589654,
+          "phase": "queries",
+          "requested_bytes": 13011654,
+          "start_live_requested_bytes": 215078232
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 227470053,
+          "peak_additional_requested_bytes": 4801681,
+          "phase": "update",
+          "requested_bytes": 9604023,
+          "start_live_requested_bytes": 222668382
+        },
+        {
+          "allocation_calls": 6,
+          "live_requested_bytes": 227470888,
+          "peak_additional_requested_bytes": 124,
+          "phase": "temporal_prepare",
+          "requested_bytes": 166,
+          "start_live_requested_bytes": 227470804
+        },
+        {
+          "allocation_calls": 800148,
+          "live_requested_bytes": 302439641,
+          "peak_additional_requested_bytes": 117378888,
+          "phase": "temporal_read",
+          "requested_bytes": 255448528,
+          "start_live_requested_bytes": 227471649
+        },
+        {
+          "allocation_calls": 1,
+          "live_requested_bytes": 199201237,
+          "peak_additional_requested_bytes": 6,
+          "phase": "release_reads",
+          "requested_bytes": 6,
+          "start_live_requested_bytes": 302440399
+        },
+        {
+          "allocation_calls": 8306691,
+          "live_requested_bytes": 199202428,
+          "peak_additional_requested_bytes": 395970206,
+          "phase": "archive_save",
+          "requested_bytes": 1467868349,
+          "start_live_requested_bytes": 199202251
+        },
+        {
+          "allocation_calls": 0,
+          "live_requested_bytes": 72727,
+          "peak_additional_requested_bytes": 0,
+          "phase": "release_owner",
+          "requested_bytes": 0,
+          "start_live_requested_bytes": 199203185
+        },
+        {
+          "allocation_calls": 4139819,
+          "live_requested_bytes": 101505313,
+          "peak_additional_requested_bytes": 388197529,
+          "phase": "archive_recovery",
+          "requested_bytes": 805349435,
+          "start_live_requested_bytes": 73485
+        },
+        {
+          "allocation_calls": 900251,
+          "live_requested_bytes": 176874070,
+          "peak_additional_requested_bytes": 117778892,
+          "phase": "recovered_reads",
+          "requested_bytes": 255849144,
+          "start_live_requested_bytes": 101506074
+        }
+      ],
+      "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+      "workflow": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.882171,
+        "archive_save_seconds": 1.573641625,
+        "capture_seconds": 0.112196417,
+        "edges": 100000,
+        "index_build_seconds": 0.062829667,
+        "indexed_page_seconds": [
+          2.33125e-06,
+          2.27209e-06,
+          2.19875e-06,
+          2.25e-06,
+          2.14125e-06
+        ],
+        "ingest_seconds": 0.68304075,
+        "input_seconds": 0.001137625,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00016583541000000002,
+          2.1675e-06,
+          2.1583299999999997e-06,
+          2.18709e-06,
+          2.13959e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.032932208,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 1.6417e-05,
+        "temporal_read_seconds": 0.229533375,
+        "update_seconds": 0.0001075,
+        "versions": 2
+      }
+    },
+    "after": {
+      "phases": [
+        {
+          "allocation_calls": 18,
+          "live_requested_bytes": 9601658,
+          "peak_additional_requested_bytes": 9601046,
+          "phase": "input",
+          "requested_bytes": 9601744,
+          "start_live_requested_bytes": 612
+        },
+        {
+          "allocation_calls": 3833637,
+          "live_requested_bytes": 164970029,
+          "peak_additional_requested_bytes": 167631885,
+          "phase": "ingest",
+          "requested_bytes": 560869898,
+          "start_live_requested_bytes": 9602536
+        },
+        {
+          "allocation_calls": 300042,
+          "live_requested_bytes": 210578552,
+          "peak_additional_requested_bytes": 45607772,
+          "phase": "capture",
+          "requested_bytes": 56355652,
+          "start_live_requested_bytes": 164970780
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 215077482,
+          "peak_additional_requested_bytes": 7394316,
+          "phase": "index",
+          "requested_bytes": 12389512,
+          "start_live_requested_bytes": 210579304
+        },
+        {
+          "allocation_calls": 108288,
+          "live_requested_bytes": 222667502,
+          "peak_additional_requested_bytes": 7589654,
+          "phase": "queries",
+          "requested_bytes": 13013094,
+          "start_live_requested_bytes": 215078232
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 227470053,
+          "peak_additional_requested_bytes": 4801681,
+          "phase": "update",
+          "requested_bytes": 9604023,
+          "start_live_requested_bytes": 222668382
+        },
+        {
+          "allocation_calls": 6,
+          "live_requested_bytes": 227470888,
+          "peak_additional_requested_bytes": 124,
+          "phase": "temporal_prepare",
+          "requested_bytes": 166,
+          "start_live_requested_bytes": 227470804
+        },
+        {
+          "allocation_calls": 800148,
+          "live_requested_bytes": 302439641,
+          "peak_additional_requested_bytes": 117378888,
+          "phase": "temporal_read",
+          "requested_bytes": 255448528,
+          "start_live_requested_bytes": 227471649
+        },
+        {
+          "allocation_calls": 1,
+          "live_requested_bytes": 199201237,
+          "peak_additional_requested_bytes": 6,
+          "phase": "release_reads",
+          "requested_bytes": 6,
+          "start_live_requested_bytes": 302440399
+        },
+        {
+          "allocation_calls": 8306691,
+          "live_requested_bytes": 199202428,
+          "peak_additional_requested_bytes": 388197710,
+          "phase": "archive_save",
+          "requested_bytes": 1467868353,
+          "start_live_requested_bytes": 199202251
+        },
+        {
+          "allocation_calls": 0,
+          "live_requested_bytes": 72727,
+          "peak_additional_requested_bytes": 0,
+          "phase": "release_owner",
+          "requested_bytes": 0,
+          "start_live_requested_bytes": 199203185
+        },
+        {
+          "allocation_calls": 4139819,
+          "live_requested_bytes": 101505313,
+          "peak_additional_requested_bytes": 388197533,
+          "phase": "archive_recovery",
+          "requested_bytes": 805349439,
+          "start_live_requested_bytes": 73485
+        },
+        {
+          "allocation_calls": 900251,
+          "live_requested_bytes": 176874070,
+          "peak_additional_requested_bytes": 117778892,
+          "phase": "recovered_reads",
+          "requested_bytes": 255849144,
+          "start_live_requested_bytes": 101506074
+        }
+      ],
+      "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+      "workflow": {
+        "archive_bytes": 26889563,
+        "archive_recovery_seconds": 0.797504583,
+        "archive_save_seconds": 1.349956084,
+        "capture_seconds": 0.104001875,
+        "edges": 100000,
+        "index_build_seconds": 0.060801959,
+        "indexed_page_seconds": [
+          2.185e-06,
+          2.3025e-06,
+          2.06417e-06,
+          2.16667e-06,
+          2.13834e-06
+        ],
+        "ingest_seconds": 0.641149375,
+        "input_seconds": 0.0011025,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00016933334000000002,
+          2.0975e-06,
+          2.115e-06,
+          2.1666599999999997e-06,
+          2.22458e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031011167,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 1.6709e-05,
+        "temporal_read_seconds": 0.209384333,
+        "update_seconds": 0.000108959,
+        "versions": 2
+      }
+    },
+    "borrowed": {
+      "phases": [
+        {
+          "allocation_calls": 18,
+          "live_requested_bytes": 9601658,
+          "peak_additional_requested_bytes": 9601046,
+          "phase": "input",
+          "requested_bytes": 9601747,
+          "start_live_requested_bytes": 612
+        },
+        {
+          "allocation_calls": 3833637,
+          "live_requested_bytes": 164970029,
+          "peak_additional_requested_bytes": 167625197,
+          "phase": "ingest",
+          "requested_bytes": 560869898,
+          "start_live_requested_bytes": 9602536
+        },
+        {
+          "allocation_calls": 300042,
+          "live_requested_bytes": 210578552,
+          "peak_additional_requested_bytes": 45607772,
+          "phase": "capture",
+          "requested_bytes": 56355652,
+          "start_live_requested_bytes": 164970780
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 215077482,
+          "peak_additional_requested_bytes": 7394316,
+          "phase": "index",
+          "requested_bytes": 12389512,
+          "start_live_requested_bytes": 210579304
+        },
+        {
+          "allocation_calls": 108146,
+          "live_requested_bytes": 222667502,
+          "peak_additional_requested_bytes": 7589654,
+          "phase": "queries",
+          "requested_bytes": 13010726,
+          "start_live_requested_bytes": 215078232
+        },
+        {
+          "allocation_calls": 40,
+          "live_requested_bytes": 227470053,
+          "peak_additional_requested_bytes": 4801681,
+          "phase": "update",
+          "requested_bytes": 9604023,
+          "start_live_requested_bytes": 222668382
+        },
+        {
+          "allocation_calls": 6,
+          "live_requested_bytes": 227470888,
+          "peak_additional_requested_bytes": 124,
+          "phase": "temporal_prepare",
+          "requested_bytes": 166,
+          "start_live_requested_bytes": 227470804
+        },
+        {
+          "allocation_calls": 800148,
+          "live_requested_bytes": 302439641,
+          "peak_additional_requested_bytes": 117378888,
+          "phase": "temporal_read",
+          "requested_bytes": 255448528,
+          "start_live_requested_bytes": 227471649
+        },
+        {
+          "allocation_calls": 1,
+          "live_requested_bytes": 199201237,
+          "peak_additional_requested_bytes": 6,
+          "phase": "release_reads",
+          "requested_bytes": 6,
+          "start_live_requested_bytes": 302440399
+        },
+        {
+          "allocation_calls": 8070319,
+          "live_requested_bytes": 199202428,
+          "peak_additional_requested_bytes": 388197706,
+          "phase": "archive_save",
+          "requested_bytes": 1425293327,
+          "start_live_requested_bytes": 199202251
+        },
+        {
+          "allocation_calls": 0,
+          "live_requested_bytes": 72727,
+          "peak_additional_requested_bytes": 0,
+          "phase": "release_owner",
+          "requested_bytes": 0,
+          "start_live_requested_bytes": 199203185
+        },
+        {
+          "allocation_calls": 3903447,
+          "live_requested_bytes": 101505313,
+          "peak_additional_requested_bytes": 388197529,
+          "phase": "archive_recovery",
+          "requested_bytes": 762774413,
+          "start_live_requested_bytes": 73485
+        },
+        {
+          "allocation_calls": 900251,
+          "live_requested_bytes": 176874070,
+          "peak_additional_requested_bytes": 117778892,
+          "phase": "recovered_reads",
+          "requested_bytes": 255849144,
+          "start_live_requested_bytes": 101506074
+        }
+      ],
+      "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+      "workflow": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.781202542,
+        "archive_save_seconds": 1.306623959,
+        "capture_seconds": 0.102404042,
+        "edges": 100000,
+        "index_build_seconds": 0.038618709,
+        "indexed_page_seconds": [
+          2.22667e-06,
+          2.12125e-06,
+          2.03792e-06,
+          2.03458e-06,
+          2.1312499999999997e-06
+        ],
+        "ingest_seconds": 0.654307458,
+        "input_seconds": 0.002102792,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00015008708,
+          2.0420799999999998e-06,
+          2.21375e-06,
+          2.1595899999999998e-06,
+          2.0916700000000003e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.036289416,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 2.95e-05,
+        "temporal_read_seconds": 0.199421583,
+        "update_seconds": 0.000112417,
+        "versions": 2
+      }
+    }
+  },
+  "scope": "Unchanged directed-ring native workflow with one bucket column plus entity_type and two accepted versions. Paired fresh processes alternate size and variant order; three allocation-instrumented observations and five plain observations per size/variant. Compilation and local tests stopped before measurement. Instrumented requested Rust bytes/calls exclude allocator overhead and retained pages; their timings are not compared with plain runs. Absolute phase peak is baseline live plus incremental peak, not incremental ownership. Whole-process macOS maximum RSS includes all phases, allocator/cache retention. Release-owner phase distinguishes reachable allocations from RSS. Archive bytes vary with engine clocks; assertion-equivalent recovery is checked, no byte-identity claim. Exploratory single runs are separate from formal medians; after means snapshot drop alone, borrowed means both changes before final test-only edits. Baseline plain executable SHA matches the independently recorded2026-12-16 baseline. This is a scalar two-version low-degree fixture, not a general memory budget or deep/payload/hub-heavy/journal certification. EffectiveReadPlan.read_view(self) consumes its plan; source/index/historical reads are explicitly dropped before archive save. The earlier baseline wording about a live prepared plan was incorrect.",
+  "medians": {
+    "instrumented": {
+      "10000": {
+        "before": {
+          "archive_save_seconds": 0.125978875,
+          "archive_recovery_seconds": 0.06561225,
+          "archive_bytes": 2562021,
+          "rss_median_bytes": 92913664,
+          "rss_range_bytes": [
+            92569600,
+            96649216
+          ],
+          "phases": {
+            "input": {
+              "allocation_calls": 18,
+              "requested_bytes": 961744,
+              "live_requested_bytes": 961658,
+              "start_live_requested_bytes": 612,
+              "peak_additional_requested_bytes": 961046,
+              "absolute_peak_requested_bytes": 961658
+            },
+            "ingest": {
+              "allocation_calls": 383592,
+              "requested_bytes": 61097730,
+              "live_requested_bytes": 18017213,
+              "start_live_requested_bytes": 962536,
+              "peak_additional_requested_bytes": 18569445,
+              "absolute_peak_requested_bytes": 19531981
+            },
+            "capture": {
+              "allocation_calls": 30036,
+              "requested_bytes": 6232388,
+              "live_requested_bytes": 22906936,
+              "start_live_requested_bytes": 18017964,
+              "peak_additional_requested_bytes": 4888972,
+              "absolute_peak_requested_bytes": 22906936
+            },
+            "index": {
+              "allocation_calls": 34,
+              "requested_bytes": 1449480,
+              "live_requested_bytes": 23410858,
+              "start_live_requested_bytes": 22907688,
+              "peak_additional_requested_bytes": 844300,
+              "absolute_peak_requested_bytes": 23751988
+            },
+            "queries": {
+              "allocation_calls": 17835,
+              "requested_bytes": 1932918,
+              "live_requested_bytes": 24336174,
+              "start_live_requested_bytes": 23411608,
+              "peak_additional_requested_bytes": 924950,
+              "absolute_peak_requested_bytes": 24336558
+            },
+            "update": {
+              "allocation_calls": 40,
+              "requested_bytes": 964023,
+              "live_requested_bytes": 24818725,
+              "start_live_requested_bytes": 24337054,
+              "peak_additional_requested_bytes": 481681,
+              "absolute_peak_requested_bytes": 24818735
+            },
+            "temporal_prepare": {
+              "allocation_calls": 6,
+              "requested_bytes": 166,
+              "live_requested_bytes": 24819560,
+              "start_live_requested_bytes": 24819476,
+              "peak_additional_requested_bytes": 124,
+              "absolute_peak_requested_bytes": 24819600
+            },
+            "temporal_read": {
+              "allocation_calls": 80124,
+              "requested_bytes": 31763856,
+              "live_requested_bytes": 33379401,
+              "start_live_requested_bytes": 24820321,
+              "peak_additional_requested_bytes": 13750456,
+              "absolute_peak_requested_bytes": 38570777
+            },
+            "release_reads": {
+              "allocation_calls": 1,
+              "requested_bytes": 6,
+              "live_requested_bytes": 22238309,
+              "start_live_requested_bytes": 33380159,
+              "peak_additional_requested_bytes": 6,
+              "absolute_peak_requested_bytes": 33380165
+            },
+            "archive_save": {
+              "allocation_calls": 831139,
+              "requested_bytes": 152837987,
+              "live_requested_bytes": 22239500,
+              "start_live_requested_bytes": 22239323,
+              "peak_additional_requested_bytes": 41023342,
+              "absolute_peak_requested_bytes": 63262665
+            },
+            "release_owner": {
+              "allocation_calls": 0,
+              "requested_bytes": 0,
+              "live_requested_bytes": 72727,
+              "start_live_requested_bytes": 22240257,
+              "peak_additional_requested_bytes": 0,
+              "absolute_peak_requested_bytes": 22240257
+            },
+            "archive_recovery": {
+              "allocation_calls": 414293,
+              "requested_bytes": 81801209,
+              "live_requested_bytes": 11364305,
+              "start_live_requested_bytes": 73485,
+              "peak_additional_requested_bytes": 37020519,
+              "absolute_peak_requested_bytes": 37094004
+            },
+            "recovered_reads": {
+              "allocation_calls": 90227,
+              "requested_bytes": 31804472,
+              "live_requested_bytes": 19964150,
+              "start_live_requested_bytes": 11365066,
+              "peak_additional_requested_bytes": 13790460,
+              "absolute_peak_requested_bytes": 25155526
+            }
+          }
+        },
+        "final": {
+          "archive_save_seconds": 0.113623709,
+          "archive_recovery_seconds": 0.060172583,
+          "archive_bytes": 2562025,
+          "rss_median_bytes": 90898432,
+          "rss_range_bytes": [
+            90865664,
+            92291072
+          ],
+          "phases": {
+            "input": {
+              "allocation_calls": 18,
+              "requested_bytes": 961743,
+              "live_requested_bytes": 961658,
+              "start_live_requested_bytes": 612,
+              "peak_additional_requested_bytes": 961046,
+              "absolute_peak_requested_bytes": 961658
+            },
+            "ingest": {
+              "allocation_calls": 383592,
+              "requested_bytes": 61097730,
+              "live_requested_bytes": 18017213,
+              "start_live_requested_bytes": 962536,
+              "peak_additional_requested_bytes": 18569181,
+              "absolute_peak_requested_bytes": 19531717
+            },
+            "capture": {
+              "allocation_calls": 30036,
+              "requested_bytes": 6232388,
+              "live_requested_bytes": 22906936,
+              "start_live_requested_bytes": 18017964,
+              "peak_additional_requested_bytes": 4888972,
+              "absolute_peak_requested_bytes": 22906936
+            },
+            "index": {
+              "allocation_calls": 34,
+              "requested_bytes": 1449480,
+              "live_requested_bytes": 23410858,
+              "start_live_requested_bytes": 22907688,
+              "peak_additional_requested_bytes": 844300,
+              "absolute_peak_requested_bytes": 23751988
+            },
+            "queries": {
+              "allocation_calls": 17809,
+              "requested_bytes": 1931982,
+              "live_requested_bytes": 24336174,
+              "start_live_requested_bytes": 23411608,
+              "peak_additional_requested_bytes": 924950,
+              "absolute_peak_requested_bytes": 24336558
+            },
+            "update": {
+              "allocation_calls": 40,
+              "requested_bytes": 964023,
+              "live_requested_bytes": 24818725,
+              "start_live_requested_bytes": 24337054,
+              "peak_additional_requested_bytes": 481681,
+              "absolute_peak_requested_bytes": 24818735
+            },
+            "temporal_prepare": {
+              "allocation_calls": 6,
+              "requested_bytes": 166,
+              "live_requested_bytes": 24819560,
+              "start_live_requested_bytes": 24819476,
+              "peak_additional_requested_bytes": 124,
+              "absolute_peak_requested_bytes": 24819600
+            },
+            "temporal_read": {
+              "allocation_calls": 80124,
+              "requested_bytes": 31763856,
+              "live_requested_bytes": 33379401,
+              "start_live_requested_bytes": 24820321,
+              "peak_additional_requested_bytes": 13750456,
+              "absolute_peak_requested_bytes": 38570777
+            },
+            "release_reads": {
+              "allocation_calls": 1,
+              "requested_bytes": 6,
+              "live_requested_bytes": 22238309,
+              "start_live_requested_bytes": 33380159,
+              "peak_additional_requested_bytes": 6,
+              "absolute_peak_requested_bytes": 33380165
+            },
+            "archive_save": {
+              "allocation_calls": 807495,
+              "requested_bytes": 147778825,
+              "live_requested_bytes": 22239500,
+              "start_live_requested_bytes": 22239323,
+              "peak_additional_requested_bytes": 40441910,
+              "absolute_peak_requested_bytes": 62681233
+            },
+            "release_owner": {
+              "allocation_calls": 0,
+              "requested_bytes": 0,
+              "live_requested_bytes": 72727,
+              "start_live_requested_bytes": 22240257,
+              "peak_additional_requested_bytes": 0,
+              "absolute_peak_requested_bytes": 22240257
+            },
+            "archive_recovery": {
+              "allocation_calls": 390649,
+              "requested_bytes": 76742047,
+              "live_requested_bytes": 11364305,
+              "start_live_requested_bytes": 73485,
+              "peak_additional_requested_bytes": 37020523,
+              "absolute_peak_requested_bytes": 37094008
+            },
+            "recovered_reads": {
+              "allocation_calls": 90227,
+              "requested_bytes": 31804472,
+              "live_requested_bytes": 19964150,
+              "start_live_requested_bytes": 11365066,
+              "peak_additional_requested_bytes": 13790460,
+              "absolute_peak_requested_bytes": 25155526
+            }
+          }
+        }
+      },
+      "100000": {
+        "before": {
+          "archive_save_seconds": 1.3524357089999999,
+          "archive_recovery_seconds": 0.776648292,
+          "archive_bytes": 26889567,
+          "rss_median_bytes": 832012288,
+          "rss_range_bytes": [
+            831684608,
+            835190784
+          ],
+          "phases": {
+            "input": {
+              "allocation_calls": 18,
+              "requested_bytes": 9601745,
+              "live_requested_bytes": 9601658,
+              "start_live_requested_bytes": 612,
+              "peak_additional_requested_bytes": 9601046,
+              "absolute_peak_requested_bytes": 9601658
+            },
+            "ingest": {
+              "allocation_calls": 3833637,
+              "requested_bytes": 560869898,
+              "live_requested_bytes": 164970029,
+              "start_live_requested_bytes": 9602536,
+              "peak_additional_requested_bytes": 167631533,
+              "absolute_peak_requested_bytes": 177234069
+            },
+            "capture": {
+              "allocation_calls": 300042,
+              "requested_bytes": 56355652,
+              "live_requested_bytes": 210578552,
+              "start_live_requested_bytes": 164970780,
+              "peak_additional_requested_bytes": 45607772,
+              "absolute_peak_requested_bytes": 210578552
+            },
+            "index": {
+              "allocation_calls": 40,
+              "requested_bytes": 12389512,
+              "live_requested_bytes": 215077482,
+              "start_live_requested_bytes": 210579304,
+              "peak_additional_requested_bytes": 7394316,
+              "absolute_peak_requested_bytes": 217973620
+            },
+            "queries": {
+              "allocation_calls": 108364,
+              "requested_bytes": 13016126,
+              "live_requested_bytes": 222667502,
+              "start_live_requested_bytes": 215078232,
+              "peak_additional_requested_bytes": 7589654,
+              "absolute_peak_requested_bytes": 222667886
+            },
+            "update": {
+              "allocation_calls": 40,
+              "requested_bytes": 9604023,
+              "live_requested_bytes": 227470053,
+              "start_live_requested_bytes": 222668382,
+              "peak_additional_requested_bytes": 4801681,
+              "absolute_peak_requested_bytes": 227470063
+            },
+            "temporal_prepare": {
+              "allocation_calls": 6,
+              "requested_bytes": 166,
+              "live_requested_bytes": 227470888,
+              "start_live_requested_bytes": 227470804,
+              "peak_additional_requested_bytes": 124,
+              "absolute_peak_requested_bytes": 227470928
+            },
+            "temporal_read": {
+              "allocation_calls": 800148,
+              "requested_bytes": 255448528,
+              "live_requested_bytes": 302439641,
+              "start_live_requested_bytes": 227471649,
+              "peak_additional_requested_bytes": 117378888,
+              "absolute_peak_requested_bytes": 344850537
+            },
+            "release_reads": {
+              "allocation_calls": 1,
+              "requested_bytes": 6,
+              "live_requested_bytes": 199201237,
+              "start_live_requested_bytes": 302440399,
+              "peak_additional_requested_bytes": 6,
+              "absolute_peak_requested_bytes": 302440405
+            },
+            "archive_save": {
+              "allocation_calls": 8306691,
+              "requested_bytes": 1467868357,
+              "live_requested_bytes": 199202428,
+              "start_live_requested_bytes": 199202251,
+              "peak_additional_requested_bytes": 395970206,
+              "absolute_peak_requested_bytes": 595172457
+            },
+            "release_owner": {
+              "allocation_calls": 0,
+              "requested_bytes": 0,
+              "live_requested_bytes": 72727,
+              "start_live_requested_bytes": 199203185,
+              "peak_additional_requested_bytes": 0,
+              "absolute_peak_requested_bytes": 199203185
+            },
+            "archive_recovery": {
+              "allocation_calls": 4139819,
+              "requested_bytes": 805349443,
+              "live_requested_bytes": 101505313,
+              "start_live_requested_bytes": 73485,
+              "peak_additional_requested_bytes": 388197537,
+              "absolute_peak_requested_bytes": 388271022
+            },
+            "recovered_reads": {
+              "allocation_calls": 900251,
+              "requested_bytes": 255849144,
+              "live_requested_bytes": 176874070,
+              "start_live_requested_bytes": 101506074,
+              "peak_additional_requested_bytes": 117778892,
+              "absolute_peak_requested_bytes": 219284966
+            }
+          }
+        },
+        "final": {
+          "archive_save_seconds": 1.334538375,
+          "archive_recovery_seconds": 0.773573458,
+          "archive_bytes": 26889563,
+          "rss_median_bytes": 819118080,
+          "rss_range_bytes": [
+            817840128,
+            822050816
+          ],
+          "phases": {
+            "input": {
+              "allocation_calls": 18,
+              "requested_bytes": 9601744,
+              "live_requested_bytes": 9601658,
+              "start_live_requested_bytes": 612,
+              "peak_additional_requested_bytes": 9601046,
+              "absolute_peak_requested_bytes": 9601658
+            },
+            "ingest": {
+              "allocation_calls": 3833637,
+              "requested_bytes": 560869898,
+              "live_requested_bytes": 164970029,
+              "start_live_requested_bytes": 9602536,
+              "peak_additional_requested_bytes": 167629465,
+              "absolute_peak_requested_bytes": 177232001
+            },
+            "capture": {
+              "allocation_calls": 300042,
+              "requested_bytes": 56355652,
+              "live_requested_bytes": 210578552,
+              "start_live_requested_bytes": 164970780,
+              "peak_additional_requested_bytes": 45607772,
+              "absolute_peak_requested_bytes": 210578552
+            },
+            "index": {
+              "allocation_calls": 40,
+              "requested_bytes": 12389512,
+              "live_requested_bytes": 215077482,
+              "start_live_requested_bytes": 210579304,
+              "peak_additional_requested_bytes": 7394316,
+              "absolute_peak_requested_bytes": 217973620
+            },
+            "queries": {
+              "allocation_calls": 108400,
+              "requested_bytes": 13018142,
+              "live_requested_bytes": 222667502,
+              "start_live_requested_bytes": 215078232,
+              "peak_additional_requested_bytes": 7589654,
+              "absolute_peak_requested_bytes": 222667886
+            },
+            "update": {
+              "allocation_calls": 40,
+              "requested_bytes": 9604023,
+              "live_requested_bytes": 227470053,
+              "start_live_requested_bytes": 222668382,
+              "peak_additional_requested_bytes": 4801681,
+              "absolute_peak_requested_bytes": 227470063
+            },
+            "temporal_prepare": {
+              "allocation_calls": 6,
+              "requested_bytes": 166,
+              "live_requested_bytes": 227470888,
+              "start_live_requested_bytes": 227470804,
+              "peak_additional_requested_bytes": 124,
+              "absolute_peak_requested_bytes": 227470928
+            },
+            "temporal_read": {
+              "allocation_calls": 800148,
+              "requested_bytes": 255448528,
+              "live_requested_bytes": 302439641,
+              "start_live_requested_bytes": 227471649,
+              "peak_additional_requested_bytes": 117378888,
+              "absolute_peak_requested_bytes": 344850537
+            },
+            "release_reads": {
+              "allocation_calls": 1,
+              "requested_bytes": 6,
+              "live_requested_bytes": 199201237,
+              "start_live_requested_bytes": 302440399,
+              "peak_additional_requested_bytes": 6,
+              "absolute_peak_requested_bytes": 302440405
+            },
+            "archive_save": {
+              "allocation_calls": 8070319,
+              "requested_bytes": 1425293331,
+              "live_requested_bytes": 199202428,
+              "start_live_requested_bytes": 199202251,
+              "peak_additional_requested_bytes": 388197710,
+              "absolute_peak_requested_bytes": 587399961
+            },
+            "release_owner": {
+              "allocation_calls": 0,
+              "requested_bytes": 0,
+              "live_requested_bytes": 72727,
+              "start_live_requested_bytes": 199203185,
+              "peak_additional_requested_bytes": 0,
+              "absolute_peak_requested_bytes": 199203185
+            },
+            "archive_recovery": {
+              "allocation_calls": 3903447,
+              "requested_bytes": 762774417,
+              "live_requested_bytes": 101505313,
+              "start_live_requested_bytes": 73485,
+              "peak_additional_requested_bytes": 388197533,
+              "absolute_peak_requested_bytes": 388271018
+            },
+            "recovered_reads": {
+              "allocation_calls": 900251,
+              "requested_bytes": 255849144,
+              "live_requested_bytes": 176874070,
+              "start_live_requested_bytes": 101506074,
+              "peak_additional_requested_bytes": 117778892,
+              "absolute_peak_requested_bytes": 219284966
+            }
+          }
+        }
+      }
+    },
+    "plain": {
+      "10000": {
+        "before": {
+          "archive_save_seconds": 0.11829825,
+          "archive_recovery_seconds": 0.064381125,
+          "archive_bytes": 2562025,
+          "rss_median_bytes": 96616448,
+          "rss_range_bytes": [
+            94289920,
+            102219776
+          ]
+        },
+        "final": {
+          "archive_save_seconds": 0.118343958,
+          "archive_recovery_seconds": 0.061192167,
+          "archive_bytes": 2562025,
+          "rss_median_bytes": 96403456,
+          "rss_range_bytes": [
+            95961088,
+            100679680
+          ]
+        }
+      },
+      "100000": {
+        "before": {
+          "archive_save_seconds": 1.334419625,
+          "archive_recovery_seconds": 0.785809334,
+          "archive_bytes": 26889559,
+          "rss_median_bytes": 851984384,
+          "rss_range_bytes": [
+            846692352,
+            886259712
+          ]
+        },
+        "final": {
+          "archive_save_seconds": 1.3310677499999999,
+          "archive_recovery_seconds": 0.762804583,
+          "archive_bytes": 26889559,
+          "rss_median_bytes": 868892672,
+          "rss_range_bytes": [
+            866975744,
+            874627072
+          ]
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "mode": "instrumented",
+      "repeat": 0,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:09.189290+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:09.887812+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961743,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18569181,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17809,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1931982,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 807495,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 40441910,
+            "phase": "archive_save",
+            "requested_bytes": 147778829,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 390649,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020527,
+            "phase": "archive_recovery",
+            "requested_bytes": 76742051,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562029,
+          "archive_recovery_seconds": 0.070618791,
+          "archive_save_seconds": 0.130174875,
+          "capture_seconds": 0.006266167,
+          "edges": 10000,
+          "index_build_seconds": 0.003357709,
+          "indexed_page_seconds": [
+            1.8270800000000001e-06,
+            1.8229199999999999e-06,
+            1.84209e-06,
+            1.82084e-06,
+            1.77625e-06
+          ],
+          "ingest_seconds": 0.062675917,
+          "input_seconds": 0.000233,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            1.144625e-05,
+            2.17334e-06,
+            2.18125e-06,
+            2.15708e-06,
+            2.11791e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.002474167,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 3.025e-05,
+          "temporal_read_seconds": 0.016926125,
+          "update_seconds": 8.7167e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 92291072,
+      "time_stderr": "        0.69 real         0.28 user         0.02 sys\n            92291072  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6040  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 269  involuntary context switches\n          2761729596  instructions retired\n           858964930  cycles elapsed\n            83297600  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 0,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:09.888299+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:10.218527+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18569797,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17835,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1932918,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 831139,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 41023342,
+            "phase": "archive_save",
+            "requested_bytes": 152837995,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 414293,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020527,
+            "phase": "archive_recovery",
+            "requested_bytes": 81801217,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562029,
+          "archive_recovery_seconds": 0.069494041,
+          "archive_save_seconds": 0.139295792,
+          "capture_seconds": 0.006070875,
+          "edges": 10000,
+          "index_build_seconds": 0.003407708,
+          "indexed_page_seconds": [
+            1.6975e-06,
+            1.74625e-06,
+            1.74167e-06,
+            1.75292e-06,
+            1.71333e-06
+          ],
+          "ingest_seconds": 0.047591875,
+          "input_seconds": 0.000577333,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            1.4035420000000001e-05,
+            2.25709e-06,
+            2.19458e-06,
+            2.17792e-06,
+            2.1725e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.002605542,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 2.2792e-05,
+          "temporal_read_seconds": 0.017317375,
+          "update_seconds": 0.00011825,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 96649216,
+      "time_stderr": "        0.32 real         0.27 user         0.03 sys\n            96649216  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6185  page reclaims\n                 105  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 332  involuntary context switches\n          2810383386  instructions retired\n           874831620  cycles elapsed\n            83936512  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 0,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:10.218768+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:13.674481+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601745,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167633469,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108364,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13016126,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8306691,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 395970206,
+            "phase": "archive_save",
+            "requested_bytes": 1467868357,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 4139819,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197537,
+            "phase": "archive_recovery",
+            "requested_bytes": 805349443,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889567,
+          "archive_recovery_seconds": 0.760027417,
+          "archive_save_seconds": 1.362361416,
+          "capture_seconds": 0.089294916,
+          "edges": 100000,
+          "index_build_seconds": 0.049055667,
+          "indexed_page_seconds": [
+            1.9970799999999998e-06,
+            2.2975e-06,
+            2.18208e-06,
+            2.2175e-06,
+            2.07667e-06
+          ],
+          "ingest_seconds": 0.631837083,
+          "input_seconds": 0.000991709,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00013340833,
+            2.14e-06,
+            2.13833e-06,
+            2.14834e-06,
+            2.1670899999999997e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.0209485,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 4.875e-06,
+          "temporal_read_seconds": 0.19956025,
+          "update_seconds": 0.000103917,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 831684608,
+      "time_stderr": "        3.45 real         3.16 user         0.27 sys\n           831684608  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77903  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  14  voluntary context switches\n                 124  involuntary context switches\n         27975358186  instructions retired\n         10200450856  cycles elapsed\n           595430016  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 0,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:13.674664+00:00",
+        "load_average": [
+          87.38427734375,
+          70.51708984375,
+          60.06591796875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:17.058691+00:00",
+        "load_average": [
+          86.31201171875,
+          70.57470703125,
+          60.1474609375
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167636285,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108519,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13021342,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8070319,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 388197714,
+            "phase": "archive_save",
+            "requested_bytes": 1425293335,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 3903447,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197537,
+            "phase": "archive_recovery",
+            "requested_bytes": 762774421,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889567,
+          "archive_recovery_seconds": 0.773938542,
+          "archive_save_seconds": 1.335775583,
+          "capture_seconds": 0.08159425,
+          "edges": 100000,
+          "index_build_seconds": 0.059093333,
+          "indexed_page_seconds": [
+            2.2891599999999998e-06,
+            2.02833e-06,
+            1.94209e-06,
+            1.98791e-06,
+            1.98125e-06
+          ],
+          "ingest_seconds": 0.574155208,
+          "input_seconds": 0.000866875,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00010396624999999999,
+            2.0425e-06,
+            2.00834e-06,
+            2.00875e-06,
+            1.98666e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.031588709,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 5.208e-06,
+          "temporal_read_seconds": 0.186484708,
+          "update_seconds": 8.3333e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 819118080,
+      "time_stderr": "        3.38 real         3.10 user         0.25 sys\n           819118080  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               74379  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  26  voluntary context switches\n                  70  involuntary context switches\n         27589472464  instructions retired\n         10044572065  cycles elapsed\n           571951808  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 1,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:17.058943+00:00",
+        "load_average": [
+          86.31201171875,
+          70.57470703125,
+          60.1474609375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:20.426838+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167629465,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108069,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13008526,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8070319,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 388197706,
+            "phase": "archive_save",
+            "requested_bytes": 1425293327,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 3903447,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197529,
+            "phase": "archive_recovery",
+            "requested_bytes": 762774413,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889559,
+          "archive_recovery_seconds": 0.773573458,
+          "archive_save_seconds": 1.334538375,
+          "capture_seconds": 0.087491708,
+          "edges": 100000,
+          "index_build_seconds": 0.049580417,
+          "indexed_page_seconds": [
+            2.39417e-06,
+            2.3220900000000003e-06,
+            2.1675e-06,
+            2.1075e-06,
+            2.0683299999999997e-06
+          ],
+          "ingest_seconds": 0.557263084,
+          "input_seconds": 0.00100425,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00015927459000000002,
+            2.22375e-06,
+            2.20583e-06,
+            2.24042e-06,
+            2.2416600000000002e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.029951917,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 6.125e-06,
+          "temporal_read_seconds": 0.188378292,
+          "update_seconds": 0.000119042,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 817840128,
+      "time_stderr": "        3.36 real         3.08 user         0.25 sys\n           817840128  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               74299  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 352  involuntary context switches\n         27598676433  instructions retired\n          9985157719  cycles elapsed\n           571886272  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 1,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:20.427090+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:23.855032+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601745,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167631533,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108386,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13017158,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8306691,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 395970206,
+            "phase": "archive_save",
+            "requested_bytes": 1467868349,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 4139819,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197529,
+            "phase": "archive_recovery",
+            "requested_bytes": 805349435,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889559,
+          "archive_recovery_seconds": 0.7822925,
+          "archive_save_seconds": 1.3524357089999999,
+          "capture_seconds": 0.088954,
+          "edges": 100000,
+          "index_build_seconds": 0.048324667,
+          "indexed_page_seconds": [
+            2.21583e-06,
+            2.3716699999999997e-06,
+            2.23e-06,
+            2.14542e-06,
+            2.17709e-06
+          ],
+          "ingest_seconds": 0.57764475,
+          "input_seconds": 0.000991375,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00010981708999999999,
+            2.12792e-06,
+            2.1474999999999998e-06,
+            2.125e-06,
+            2.14708e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.0202155,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 6.041e-06,
+          "temporal_read_seconds": 0.202545417,
+          "update_seconds": 0.000130458,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 832012288,
+      "time_stderr": "        3.42 real         3.13 user         0.26 sys\n           832012288  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77922  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  44  voluntary context switches\n                 117  involuntary context switches\n         28056266186  instructions retired\n         10164048319  cycles elapsed\n           595823296  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 1,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:23.855230+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:24.146278+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18568917,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17843,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1933206,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 831139,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 41023342,
+            "phase": "archive_save",
+            "requested_bytes": 152837983,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 414293,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020515,
+            "phase": "archive_recovery",
+            "requested_bytes": 81801205,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562017,
+          "archive_recovery_seconds": 0.06561225,
+          "archive_save_seconds": 0.125978875,
+          "capture_seconds": 0.005437584,
+          "edges": 10000,
+          "index_build_seconds": 0.003673125,
+          "indexed_page_seconds": [
+            1.76625e-06,
+            1.72458e-06,
+            1.75375e-06,
+            1.69292e-06,
+            1.75792e-06
+          ],
+          "ingest_seconds": 0.036398083,
+          "input_seconds": 9.1458e-05,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            1.153959e-05,
+            2.1416699999999998e-06,
+            2.13917e-06,
+            2.14125e-06,
+            2.13917e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.001992042,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 4.75e-06,
+          "temporal_read_seconds": 0.016434375,
+          "update_seconds": 6.4583e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 92569600,
+      "time_stderr": "        0.28 real         0.25 user         0.02 sys\n            92569600  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6032  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 123  involuntary context switches\n          2799317376  instructions retired\n           821129872  cycles elapsed\n            81806592  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 1,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:24.146571+00:00",
+        "load_average": [
+          83.80419921875,
+          70.31591796875,
+          60.1171875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:24.409717+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961743,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18568521,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17803,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1931766,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 807495,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 40441910,
+            "phase": "archive_save",
+            "requested_bytes": 147778825,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 390649,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020523,
+            "phase": "archive_recovery",
+            "requested_bytes": 76742047,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562025,
+          "archive_recovery_seconds": 0.060172583,
+          "archive_save_seconds": 0.106912042,
+          "capture_seconds": 0.004167375,
+          "edges": 10000,
+          "index_build_seconds": 0.001888209,
+          "indexed_page_seconds": [
+            1.65334e-06,
+            1.5187499999999999e-06,
+            1.57417e-06,
+            1.5875e-06,
+            1.57833e-06
+          ],
+          "ingest_seconds": 0.04451375,
+          "input_seconds": 9.9875e-05,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            9.25667e-06,
+            2.01917e-06,
+            2.01791e-06,
+            2.00416e-06,
+            2.0149999999999998e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.000758209,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 4.083e-06,
+          "temporal_read_seconds": 0.013866166,
+          "update_seconds": 4.0333e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 90865664,
+      "time_stderr": "        0.25 real         0.22 user         0.02 sys\n            90865664  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                5926  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                  86  involuntary context switches\n          2757001758  instructions retired\n           740987445  cycles elapsed\n            81724672  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 2,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:24.409871+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:24.673876+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961743,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18570941,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17821,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1932414,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 807495,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 40441910,
+            "phase": "archive_save",
+            "requested_bytes": 147778817,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 390649,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020515,
+            "phase": "archive_recovery",
+            "requested_bytes": 76742039,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562017,
+          "archive_recovery_seconds": 0.055264958,
+          "archive_save_seconds": 0.113623709,
+          "capture_seconds": 0.005429916,
+          "edges": 10000,
+          "index_build_seconds": 0.002883041,
+          "indexed_page_seconds": [
+            1.79875e-06,
+            1.82875e-06,
+            1.7891700000000002e-06,
+            1.72959e-06,
+            1.7374999999999999e-06
+          ],
+          "ingest_seconds": 0.039890083,
+          "input_seconds": 0.000101541,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            1.1724999999999999e-05,
+            2.17334e-06,
+            2.1225e-06,
+            2.14666e-06,
+            2.115e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.00154075,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 8.625e-06,
+          "temporal_read_seconds": 0.015869875,
+          "update_seconds": 6.4167e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 90898432,
+      "time_stderr": "        0.26 real         0.22 user         0.02 sys\n            90898432  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                5925  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 226  involuntary context switches\n          2757472403  instructions retired\n           758499005  cycles elapsed\n            81790208  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 2,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:24.674037+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:24.962829+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 961658,
+            "peak_additional_requested_bytes": 961046,
+            "phase": "input",
+            "requested_bytes": 961744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 383592,
+            "live_requested_bytes": 18017213,
+            "peak_additional_requested_bytes": 18569445,
+            "phase": "ingest",
+            "requested_bytes": 61097730,
+            "start_live_requested_bytes": 962536
+          },
+          {
+            "allocation_calls": 30036,
+            "live_requested_bytes": 22906936,
+            "peak_additional_requested_bytes": 4888972,
+            "phase": "capture",
+            "requested_bytes": 6232388,
+            "start_live_requested_bytes": 18017964
+          },
+          {
+            "allocation_calls": 34,
+            "live_requested_bytes": 23410858,
+            "peak_additional_requested_bytes": 844300,
+            "phase": "index",
+            "requested_bytes": 1449480,
+            "start_live_requested_bytes": 22907688
+          },
+          {
+            "allocation_calls": 17809,
+            "live_requested_bytes": 24336174,
+            "peak_additional_requested_bytes": 924950,
+            "phase": "queries",
+            "requested_bytes": 1931982,
+            "start_live_requested_bytes": 23411608
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 24818725,
+            "peak_additional_requested_bytes": 481681,
+            "phase": "update",
+            "requested_bytes": 964023,
+            "start_live_requested_bytes": 24337054
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 24819560,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 24819476
+          },
+          {
+            "allocation_calls": 80124,
+            "live_requested_bytes": 33379401,
+            "peak_additional_requested_bytes": 13750456,
+            "phase": "temporal_read",
+            "requested_bytes": 31763856,
+            "start_live_requested_bytes": 24820321
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 22238309,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 33380159
+          },
+          {
+            "allocation_calls": 831139,
+            "live_requested_bytes": 22239500,
+            "peak_additional_requested_bytes": 41023342,
+            "phase": "archive_save",
+            "requested_bytes": 152837987,
+            "start_live_requested_bytes": 22239323
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 22240257
+          },
+          {
+            "allocation_calls": 414293,
+            "live_requested_bytes": 11364305,
+            "peak_additional_requested_bytes": 37020519,
+            "phase": "archive_recovery",
+            "requested_bytes": 81801209,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 90227,
+            "live_requested_bytes": 19964150,
+            "peak_additional_requested_bytes": 13790460,
+            "phase": "recovered_reads",
+            "requested_bytes": 31804472,
+            "start_live_requested_bytes": 11365066
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 2562021,
+          "archive_recovery_seconds": 0.064768083,
+          "archive_save_seconds": 0.121149875,
+          "capture_seconds": 0.004140042,
+          "edges": 10000,
+          "index_build_seconds": 0.001673667,
+          "indexed_page_seconds": [
+            1.71416e-06,
+            1.5224999999999998e-06,
+            1.6004199999999999e-06,
+            1.6200000000000002e-06,
+            1.60917e-06
+          ],
+          "ingest_seconds": 0.045002792,
+          "input_seconds": 0.000118875,
+          "matching_rows": 100,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            1.032625e-05,
+            1.98625e-06,
+            2.0075e-06,
+            1.985e-06,
+            1.98625e-06
+          ],
+          "nodes": 10000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.000780875,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 3.291e-06,
+          "temporal_read_seconds": 0.013918167,
+          "update_seconds": 4.375e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 92913664,
+      "time_stderr": "        0.28 real         0.24 user         0.02 sys\n            92913664  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6053  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                  97  involuntary context switches\n          2794252855  instructions retired\n           812959578  cycles elapsed\n            82150720  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 2,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:24.963054+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:28.325207+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601745,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167630301,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108260,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13013510,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8306691,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 395970206,
+            "phase": "archive_save",
+            "requested_bytes": 1467868357,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 4139819,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197537,
+            "phase": "archive_recovery",
+            "requested_bytes": 805349443,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889567,
+          "archive_recovery_seconds": 0.776648292,
+          "archive_save_seconds": 1.3289738340000001,
+          "capture_seconds": 0.088332125,
+          "edges": 100000,
+          "index_build_seconds": 0.047704084,
+          "indexed_page_seconds": [
+            2.1379099999999997e-06,
+            2.44292e-06,
+            2.22375e-06,
+            2.21084e-06,
+            2.21e-06
+          ],
+          "ingest_seconds": 0.561444625,
+          "input_seconds": 0.000911458,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00014199292,
+            2.14e-06,
+            2.16292e-06,
+            2.1670899999999997e-06,
+            2.19917e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.021367125,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 4.458e-06,
+          "temporal_read_seconds": 0.197340416,
+          "update_seconds": 9.7625e-05,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 835190784,
+      "time_stderr": "        3.35 real         3.08 user         0.25 sys\n           835190784  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               78119  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  50  voluntary context switches\n                 110  involuntary context switches\n         27967249200  instructions retired\n          9990125650  cycles elapsed\n           595512000  peak memory footprint\n"
+    },
+    {
+      "mode": "instrumented",
+      "repeat": 2,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:28.325424+00:00",
+        "load_average": [
+          84.62060546875,
+          70.708984375,
+          60.3154296875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:31.673045+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 18,
+            "live_requested_bytes": 9601658,
+            "peak_additional_requested_bytes": 9601046,
+            "phase": "input",
+            "requested_bytes": 9601744,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 3833637,
+            "live_requested_bytes": 164970029,
+            "peak_additional_requested_bytes": 167628145,
+            "phase": "ingest",
+            "requested_bytes": 560869898,
+            "start_live_requested_bytes": 9602536
+          },
+          {
+            "allocation_calls": 300042,
+            "live_requested_bytes": 210578552,
+            "peak_additional_requested_bytes": 45607772,
+            "phase": "capture",
+            "requested_bytes": 56355652,
+            "start_live_requested_bytes": 164970780
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 215077482,
+            "peak_additional_requested_bytes": 7394316,
+            "phase": "index",
+            "requested_bytes": 12389512,
+            "start_live_requested_bytes": 210579304
+          },
+          {
+            "allocation_calls": 108400,
+            "live_requested_bytes": 222667502,
+            "peak_additional_requested_bytes": 7589654,
+            "phase": "queries",
+            "requested_bytes": 13018142,
+            "start_live_requested_bytes": 215078232
+          },
+          {
+            "allocation_calls": 40,
+            "live_requested_bytes": 227470053,
+            "peak_additional_requested_bytes": 4801681,
+            "phase": "update",
+            "requested_bytes": 9604023,
+            "start_live_requested_bytes": 222668382
+          },
+          {
+            "allocation_calls": 6,
+            "live_requested_bytes": 227470888,
+            "peak_additional_requested_bytes": 124,
+            "phase": "temporal_prepare",
+            "requested_bytes": 166,
+            "start_live_requested_bytes": 227470804
+          },
+          {
+            "allocation_calls": 800148,
+            "live_requested_bytes": 302439641,
+            "peak_additional_requested_bytes": 117378888,
+            "phase": "temporal_read",
+            "requested_bytes": 255448528,
+            "start_live_requested_bytes": 227471649
+          },
+          {
+            "allocation_calls": 1,
+            "live_requested_bytes": 199201237,
+            "peak_additional_requested_bytes": 6,
+            "phase": "release_reads",
+            "requested_bytes": 6,
+            "start_live_requested_bytes": 302440399
+          },
+          {
+            "allocation_calls": 8070319,
+            "live_requested_bytes": 199202428,
+            "peak_additional_requested_bytes": 388197710,
+            "phase": "archive_save",
+            "requested_bytes": 1425293331,
+            "start_live_requested_bytes": 199202251
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 72727,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 199203185
+          },
+          {
+            "allocation_calls": 3903447,
+            "live_requested_bytes": 101505313,
+            "peak_additional_requested_bytes": 388197533,
+            "phase": "archive_recovery",
+            "requested_bytes": 762774417,
+            "start_live_requested_bytes": 73485
+          },
+          {
+            "allocation_calls": 900251,
+            "live_requested_bytes": 176874070,
+            "peak_additional_requested_bytes": 117778892,
+            "phase": "recovered_reads",
+            "requested_bytes": 255849144,
+            "start_live_requested_bytes": 101506074
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 26889563,
+          "archive_recovery_seconds": 0.767290041,
+          "archive_save_seconds": 1.315766042,
+          "capture_seconds": 0.097799666,
+          "edges": 100000,
+          "index_build_seconds": 0.040757833,
+          "indexed_page_seconds": [
+            2.37958e-06,
+            2.2920899999999998e-06,
+            2.0574999999999998e-06,
+            2.14375e-06,
+            2.20917e-06
+          ],
+          "ingest_seconds": 0.559218792,
+          "input_seconds": 0.000835708,
+          "matching_rows": 1000,
+          "neighborhood_hops": 3,
+          "neighborhood_seconds": [
+            0.00016930417,
+            2.175e-06,
+            2.12791e-06,
+            2.185e-06,
+            2.23083e-06
+          ],
+          "nodes": 100000,
+          "page_rows": 10,
+          "profile": "release",
+          "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+          "scan_page_seconds": 0.024372916,
+          "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+          "shape": "directed ring",
+          "temporal_prepare_seconds": 5.584e-06,
+          "temporal_read_seconds": 0.191004292,
+          "update_seconds": 0.000103541,
+          "versions": 2
+        }
+      },
+      "process_max_rss_bytes": 822050816,
+      "time_stderr": "        3.34 real         3.06 user         0.25 sys\n           822050816  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               74556  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  11  voluntary context switches\n                 338  involuntary context switches\n         27591626736  instructions retired\n          9955854617  cycles elapsed\n           571935424  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 0,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:31.673235+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:32.225181+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562029,
+        "archive_recovery_seconds": 0.060499916,
+        "archive_save_seconds": 0.114119917,
+        "capture_seconds": 0.006767792,
+        "edges": 10000,
+        "index_build_seconds": 0.0036055,
+        "indexed_page_seconds": [
+          1.8329100000000001e-06,
+          1.6508300000000001e-06,
+          1.6699999999999999e-06,
+          1.73625e-06,
+          1.7475e-06
+        ],
+        "ingest_seconds": 0.058463833,
+        "input_seconds": 0.000253375,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.2377079999999999e-05,
+          2.09208e-06,
+          2.09209e-06,
+          2.07875e-06,
+          2.17042e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002483417,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 1.825e-05,
+        "temporal_read_seconds": 0.017028833,
+        "update_seconds": 4.1708e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 100679680,
+      "time_stderr": "        0.54 real         0.25 user         0.02 sys\n           100679680  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6575  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 306  involuntary context switches\n          2708441661  instructions retired\n           790241426  cycles elapsed\n            92210496  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 0,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:32.225330+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:32.777647+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562029,
+        "archive_recovery_seconds": 0.053561375,
+        "archive_save_seconds": 0.115921083,
+        "capture_seconds": 0.006220417,
+        "edges": 10000,
+        "index_build_seconds": 0.003719917,
+        "indexed_page_seconds": [
+          1.8529199999999998e-06,
+          1.75916e-06,
+          1.78458e-06,
+          1.71584e-06,
+          1.78083e-06
+        ],
+        "ingest_seconds": 0.059125583,
+        "input_seconds": 0.000214958,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.156e-05,
+          2.29958e-06,
+          2.29417e-06,
+          2.24625e-06,
+          2.31208e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002505584,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 1.95e-05,
+        "temporal_read_seconds": 0.016488666,
+        "update_seconds": 0.000106084,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 102219776,
+      "time_stderr": "        0.54 real         0.24 user         0.02 sys\n           102219776  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6720  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 201  involuntary context switches\n          2740578459  instructions retired\n           780109250  cycles elapsed\n            84854080  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 0,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:32.777788+00:00",
+        "load_average": [
+          81.68798828125,
+          70.33154296875,
+          60.2431640625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:36.160788+00:00",
+        "load_average": [
+          78.75,
+          69.91064453125,
+          60.15380859375
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.780227667,
+        "archive_save_seconds": 1.301987834,
+        "capture_seconds": 0.099854375,
+        "edges": 100000,
+        "index_build_seconds": 0.059640875,
+        "indexed_page_seconds": [
+          2.3041700000000003e-06,
+          2.2575e-06,
+          2.03875e-06,
+          1.99666e-06,
+          2.0008400000000002e-06
+        ],
+        "ingest_seconds": 0.572681875,
+        "input_seconds": 0.00103075,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00015501209,
+          2.0475e-06,
+          1.99083e-06,
+          1.98917e-06,
+          2.00125e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031157584,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 3.292e-06,
+        "temporal_read_seconds": 0.201360708,
+        "update_seconds": 8.675e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 848494592,
+      "time_stderr": "        3.38 real         3.09 user         0.26 sys\n           848494592  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               78873  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  29  voluntary context switches\n                 451  involuntary context switches\n         27404809523  instructions retired\n         10047883691  cycles elapsed\n           596118208  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 0,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:36.161041+00:00",
+        "load_average": [
+          78.75,
+          69.91064453125,
+          60.15380859375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:39.541843+00:00",
+        "load_average": [
+          75.88720703125,
+          69.4638671875,
+          60.05322265625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889543,
+        "archive_recovery_seconds": 0.778281041,
+        "archive_save_seconds": 1.3310677499999999,
+        "capture_seconds": 0.083013291,
+        "edges": 100000,
+        "index_build_seconds": 0.04518775,
+        "indexed_page_seconds": [
+          2.30375e-06,
+          2.13541e-06,
+          2.13167e-06,
+          2.10583e-06,
+          2.1499999999999997e-06
+        ],
+        "ingest_seconds": 0.564168167,
+        "input_seconds": 0.001039292,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00018327791999999998,
+          2.13292e-06,
+          2.19208e-06,
+          2.1975e-06,
+          2.23917e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.031839042,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.833e-06,
+        "temporal_read_seconds": 0.19594725,
+        "update_seconds": 9.7209e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 867090432,
+      "time_stderr": "        3.37 real         3.08 user         0.25 sys\n           867090432  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77360  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 268  involuntary context switches\n         27021792637  instructions retired\n          9930329053  cycles elapsed\n           578407104  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 1,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:39.542060+00:00",
+        "load_average": [
+          75.88720703125,
+          69.4638671875,
+          60.05322265625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:42.970970+00:00",
+        "load_average": [
+          75.88720703125,
+          69.4638671875,
+          60.05322265625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889567,
+        "archive_recovery_seconds": 0.781979417,
+        "archive_save_seconds": 1.349560459,
+        "capture_seconds": 0.069049292,
+        "edges": 100000,
+        "index_build_seconds": 0.057045042,
+        "indexed_page_seconds": [
+          2.26e-06,
+          2.40166e-06,
+          2.16e-06,
+          2.28084e-06,
+          2.16083e-06
+        ],
+        "ingest_seconds": 0.578341125,
+        "input_seconds": 0.000970625,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.000146195,
+          2.19917e-06,
+          2.12334e-06,
+          2.22041e-06,
+          2.10375e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.027924917,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.084e-06,
+        "temporal_read_seconds": 0.207752208,
+        "update_seconds": 0.000144833,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 868892672,
+      "time_stderr": "        3.42 real         3.13 user         0.26 sys\n           868892672  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77410  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   9  voluntary context switches\n                 333  involuntary context switches\n         27061192771  instructions retired\n         10077843783  cycles elapsed\n           578800320  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 1,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:42.971155+00:00",
+        "load_average": [
+          75.88720703125,
+          69.4638671875,
+          60.05322265625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:46.448063+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889567,
+        "archive_recovery_seconds": 0.789599584,
+        "archive_save_seconds": 1.358496459,
+        "capture_seconds": 0.0980775,
+        "edges": 100000,
+        "index_build_seconds": 0.051672625,
+        "indexed_page_seconds": [
+          2.50333e-06,
+          2.30792e-06,
+          2.17916e-06,
+          2.21917e-06,
+          2.17708e-06
+        ],
+        "ingest_seconds": 0.59922625,
+        "input_seconds": 0.000944208,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00016586209,
+          2.1395799999999997e-06,
+          2.1995900000000002e-06,
+          2.1829099999999997e-06,
+          2.23708e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.027157833,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.458e-06,
+        "temporal_read_seconds": 0.193348291,
+        "update_seconds": 0.000103333,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 886259712,
+      "time_stderr": "        3.47 real         3.20 user         0.25 sys\n           886259712  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               81241  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  11  voluntary context switches\n                 245  involuntary context switches\n         27413967332  instructions retired\n         10273611267  cycles elapsed\n           593742464  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 1,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:46.448213+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:46.726433+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.066160875,
+        "archive_save_seconds": 0.116448417,
+        "capture_seconds": 0.005478209,
+        "edges": 10000,
+        "index_build_seconds": 0.003022542,
+        "indexed_page_seconds": [
+          1.62958e-06,
+          1.75625e-06,
+          1.70958e-06,
+          1.63e-06,
+          1.7883299999999999e-06
+        ],
+        "ingest_seconds": 0.040736,
+        "input_seconds": 8.7958e-05,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.043875e-05,
+          2.16416e-06,
+          2.08333e-06,
+          2.10667e-06,
+          2.1170800000000003e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.001505,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.916e-06,
+        "temporal_read_seconds": 0.015660875,
+        "update_seconds": 6.1125e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 96518144,
+      "time_stderr": "        0.27 real         0.24 user         0.01 sys\n            96518144  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6366  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 253  involuntary context switches\n          2734041425  instructions retired\n           785828799  cycles elapsed\n            82199808  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 1,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:46.726558+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:47.013077+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.064799375,
+        "archive_save_seconds": 0.122980208,
+        "capture_seconds": 0.005836875,
+        "edges": 10000,
+        "index_build_seconds": 0.0033765,
+        "indexed_page_seconds": [
+          1.8000000000000001e-06,
+          1.83292e-06,
+          1.63917e-06,
+          1.7475e-06,
+          1.7925e-06
+        ],
+        "ingest_seconds": 0.037790875,
+        "input_seconds": 8.7959e-05,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.155375e-05,
+          2.12959e-06,
+          2.16916e-06,
+          2.16e-06,
+          2.18875e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.001768791,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 5.917e-06,
+        "temporal_read_seconds": 0.016242583,
+        "update_seconds": 5.8542e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 97124352,
+      "time_stderr": "        0.28 real         0.24 user         0.02 sys\n            97124352  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6413  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 285  involuntary context switches\n          2703739861  instructions retired\n           797356623  cycles elapsed\n            86132032  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 2,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:47.013277+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:47.292983+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562029,
+        "archive_recovery_seconds": 0.063536583,
+        "archive_save_seconds": 0.118343958,
+        "capture_seconds": 0.004157958,
+        "edges": 10000,
+        "index_build_seconds": 0.001969166,
+        "indexed_page_seconds": [
+          1.69959e-06,
+          1.565e-06,
+          1.6604200000000001e-06,
+          1.66333e-06,
+          1.6566700000000002e-06
+        ],
+        "ingest_seconds": 0.042098333,
+        "input_seconds": 0.000104125,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.08425e-05,
+          1.9975e-06,
+          2.01542e-06,
+          1.985e-06,
+          2.0775e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.000848584,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 3.417e-06,
+        "temporal_read_seconds": 0.013673,
+        "update_seconds": 4.3958e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 95961088,
+      "time_stderr": "        0.27 real         0.24 user         0.02 sys\n            95961088  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6239  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 131  involuntary context switches\n          2694921137  instructions retired\n           787429751  cycles elapsed\n            82609408  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 2,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T19:59:47.293179+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:47.577633+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.064381125,
+        "archive_save_seconds": 0.11829825,
+        "capture_seconds": 0.0045785,
+        "edges": 10000,
+        "index_build_seconds": 0.002601584,
+        "indexed_page_seconds": [
+          1.78666e-06,
+          1.75834e-06,
+          1.73625e-06,
+          1.73959e-06,
+          2.0675e-06
+        ],
+        "ingest_seconds": 0.043768625,
+        "input_seconds": 0.000109792,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.177333e-05,
+          2.12334e-06,
+          2.1545900000000002e-06,
+          2.14125e-06,
+          2.61e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.001506208,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.166e-06,
+        "temporal_read_seconds": 0.014334,
+        "update_seconds": 5.3417e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 101842944,
+      "time_stderr": "        0.28 real         0.24 user         0.02 sys\n           101842944  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6605  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 157  involuntary context switches\n          2731471549  instructions retired\n           801859285  cycles elapsed\n            87328000  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 2,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:47.577840+00:00",
+        "load_average": [
+          74.61474609375,
+          69.306640625,
+          60.052734375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:51.052983+00:00",
+        "load_average": [
+          74.1650390625,
+          69.30126953125,
+          60.10498046875
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889551,
+        "archive_recovery_seconds": 0.8030055,
+        "archive_save_seconds": 1.344030292,
+        "capture_seconds": 0.0922725,
+        "edges": 100000,
+        "index_build_seconds": 0.058062291,
+        "indexed_page_seconds": [
+          2.39125e-06,
+          2.32041e-06,
+          2.12083e-06,
+          2.1679199999999997e-06,
+          2.15375e-06
+        ],
+        "ingest_seconds": 0.58748275,
+        "input_seconds": 0.000956958,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00017519665999999999,
+          2.1924999999999998e-06,
+          2.09791e-06,
+          2.13917e-06,
+          2.14625e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.036293,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.542e-06,
+        "temporal_read_seconds": 0.182389042,
+        "update_seconds": 0.000104083,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 851984384,
+      "time_stderr": "        3.47 real         3.17 user         0.26 sys\n           851984384  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               79142  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 365  involuntary context switches\n         27417144599  instructions retired\n         10198423526  cycles elapsed\n           599149248  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 2,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:51.053203+00:00",
+        "load_average": [
+          74.1650390625,
+          69.30126953125,
+          60.10498046875
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:54.417843+00:00",
+        "load_average": [
+          73.3505859375,
+          69.212890625,
+          60.12744140625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.752193458,
+        "archive_save_seconds": 1.3138931249999999,
+        "capture_seconds": 0.081131083,
+        "edges": 100000,
+        "index_build_seconds": 0.039237917,
+        "indexed_page_seconds": [
+          2.32208e-06,
+          2.3025e-06,
+          2.03625e-06,
+          2.06708e-06,
+          2.07417e-06
+        ],
+        "ingest_seconds": 0.604770916,
+        "input_seconds": 0.001016708,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00018579249999999998,
+          2.175e-06,
+          2.1762499999999997e-06,
+          2.17791e-06,
+          2.18083e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.028343959,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.958e-06,
+        "temporal_read_seconds": 0.186225667,
+        "update_seconds": 0.000110334,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 866975744,
+      "time_stderr": "        3.36 real         3.09 user         0.24 sys\n           866975744  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77348  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 294  involuntary context switches\n         27050738030  instructions retired\n          9966897877  cycles elapsed\n           577571520  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 3,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:54.418100+00:00",
+        "load_average": [
+          73.3505859375,
+          69.212890625,
+          60.12744140625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T19:59:57.721341+00:00",
+        "load_average": [
+          73.3505859375,
+          69.212890625,
+          60.12744140625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.739110041,
+        "archive_save_seconds": 1.310342458,
+        "capture_seconds": 0.092722291,
+        "edges": 100000,
+        "index_build_seconds": 0.04976425,
+        "indexed_page_seconds": [
+          2.13083e-06,
+          1.95292e-06,
+          1.8658300000000002e-06,
+          1.94667e-06,
+          1.97917e-06
+        ],
+        "ingest_seconds": 0.560190209,
+        "input_seconds": 0.000843792,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          9.532209e-05,
+          2.05292e-06,
+          1.97667e-06,
+          1.97125e-06,
+          1.9825e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.028195666,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 3.833e-06,
+        "temporal_read_seconds": 0.18450775,
+        "update_seconds": 9.75e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 873267200,
+      "time_stderr": "        3.30 real         3.02 user         0.25 sys\n           873267200  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77687  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  44  voluntary context switches\n                 141  involuntary context switches\n         27014165590  instructions retired\n          9809759833  cycles elapsed\n           609848064  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 3,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T19:59:57.721558+00:00",
+        "load_average": [
+          73.3505859375,
+          69.212890625,
+          60.12744140625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:01.077655+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889559,
+        "archive_recovery_seconds": 0.770171125,
+        "archive_save_seconds": 1.3313293339999999,
+        "capture_seconds": 0.073636833,
+        "edges": 100000,
+        "index_build_seconds": 0.047995708,
+        "indexed_page_seconds": [
+          2.09875e-06,
+          2.1525e-06,
+          2.10166e-06,
+          2.0420799999999998e-06,
+          2.07625e-06
+        ],
+        "ingest_seconds": 0.56737575,
+        "input_seconds": 0.001006625,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00015168375,
+          2.13167e-06,
+          2.15875e-06,
+          2.15417e-06,
+          2.15708e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.021139916,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 4.625e-06,
+        "temporal_read_seconds": 0.195794,
+        "update_seconds": 0.000109458,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 870645760,
+      "time_stderr": "        3.35 real         3.06 user         0.26 sys\n           870645760  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               80287  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 121  involuntary context switches\n         27376956372  instructions retired\n          9940423454  cycles elapsed\n           605473472  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 3,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T20:00:01.077812+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:01.365507+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562021,
+        "archive_recovery_seconds": 0.066672041,
+        "archive_save_seconds": 0.12369925,
+        "capture_seconds": 0.0055155,
+        "edges": 10000,
+        "index_build_seconds": 0.003249791,
+        "indexed_page_seconds": [
+          1.99333e-06,
+          1.91958e-06,
+          1.8970799999999999e-06,
+          1.83625e-06,
+          1.8791700000000002e-06
+        ],
+        "ingest_seconds": 0.036370917,
+        "input_seconds": 8.4916e-05,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.4858339999999999e-05,
+          2.1216599999999997e-06,
+          2.03083e-06,
+          2.08791e-06,
+          2.095e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002027875,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 6e-06,
+        "temporal_read_seconds": 0.017145958,
+        "update_seconds": 0.000128709,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 96616448,
+      "time_stderr": "        0.28 real         0.24 user         0.02 sys\n            96616448  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6288  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 286  involuntary context switches\n          2739068668  instructions retired\n           813122243  cycles elapsed\n            85787904  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 3,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T20:00:01.365691+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:01.632367+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562017,
+        "archive_recovery_seconds": 0.056019125,
+        "archive_save_seconds": 0.115503875,
+        "capture_seconds": 0.005452208,
+        "edges": 10000,
+        "index_build_seconds": 0.003487583,
+        "indexed_page_seconds": [
+          1.8358299999999998e-06,
+          1.8295900000000002e-06,
+          1.87334e-06,
+          1.90459e-06,
+          1.72958e-06
+        ],
+        "ingest_seconds": 0.03685775,
+        "input_seconds": 8.4708e-05,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.2816660000000001e-05,
+          2.1670899999999997e-06,
+          2.1670899999999997e-06,
+          2.1875000000000002e-06,
+          2.0954099999999997e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002229458,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 6.5e-06,
+        "temporal_read_seconds": 0.016566292,
+        "update_seconds": 6.1292e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 96321536,
+      "time_stderr": "        0.26 real         0.22 user         0.02 sys\n            96321536  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6266  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 261  involuntary context switches\n          2704446428  instructions retired\n           755206328  cycles elapsed\n            86099136  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 4,
+      "variant": "final",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T20:00:01.632522+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:01.922390+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.061192167,
+        "archive_save_seconds": 0.121556916,
+        "capture_seconds": 0.006064583,
+        "edges": 10000,
+        "index_build_seconds": 0.003253625,
+        "indexed_page_seconds": [
+          1.94875e-06,
+          1.86791e-06,
+          1.8133299999999998e-06,
+          1.8558400000000001e-06,
+          1.7325000000000001e-06
+        ],
+        "ingest_seconds": 0.044236416,
+        "input_seconds": 9.0208e-05,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          1.138833e-05,
+          2.1745799999999998e-06,
+          2.16417e-06,
+          2.14959e-06,
+          2.18917e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.002211417,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 6.166e-06,
+        "temporal_read_seconds": 0.016499667,
+        "update_seconds": 4.8917e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 96403456,
+      "time_stderr": "        0.28 real         0.25 user         0.02 sys\n            96403456  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6271  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                 275  involuntary context switches\n          2703961584  instructions retired\n           827519682  cycles elapsed\n            86492480  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 4,
+      "variant": "before",
+      "nodes": 10000,
+      "start": {
+        "utc": "2026-12-17T20:00:01.922603+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:02.209362+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "result": {
+        "archive_bytes": 2562025,
+        "archive_recovery_seconds": 0.061582583,
+        "archive_save_seconds": 0.1200075,
+        "capture_seconds": 0.005657291,
+        "edges": 10000,
+        "index_build_seconds": 0.003127125,
+        "indexed_page_seconds": [
+          1.6641599999999998e-06,
+          1.5479099999999999e-06,
+          1.57417e-06,
+          1.5645799999999999e-06,
+          1.52542e-06
+        ],
+        "ingest_seconds": 0.046061833,
+        "input_seconds": 0.000134042,
+        "matching_rows": 100,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          9.45833e-06,
+          2.01584e-06,
+          2.01625e-06,
+          2.01625e-06,
+          2.03125e-06
+        ],
+        "nodes": 10000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.001054333,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 7.333e-06,
+        "temporal_read_seconds": 0.013798209,
+        "update_seconds": 4.525e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 94289920,
+      "time_stderr": "        0.28 real         0.24 user         0.02 sys\n            94289920  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6140  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   7  voluntary context switches\n                  47  involuntary context switches\n          2733719803  instructions retired\n           807156276  cycles elapsed\n            82265344  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 4,
+      "variant": "before",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T20:00:02.209594+00:00",
+        "load_average": [
+          72.28125,
+          69.0595703125,
+          60.12646484375
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:05.591971+00:00",
+        "load_average": [
+          72.97900390625,
+          69.25732421875,
+          60.24853515625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889563,
+        "archive_recovery_seconds": 0.785809334,
+        "archive_save_seconds": 1.334419625,
+        "capture_seconds": 0.090482291,
+        "edges": 100000,
+        "index_build_seconds": 0.050888125,
+        "indexed_page_seconds": [
+          2.165e-06,
+          2.10375e-06,
+          1.91833e-06,
+          1.89917e-06,
+          2.0125000000000002e-06
+        ],
+        "ingest_seconds": 0.564387209,
+        "input_seconds": 0.000947084,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00011788791999999999,
+          1.96833e-06,
+          1.95167e-06,
+          1.9495800000000002e-06,
+          1.9537499999999997e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.030576833,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 3.5e-06,
+        "temporal_read_seconds": 0.192252458,
+        "update_seconds": 8.35e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 846692352,
+      "time_stderr": "        3.37 real         3.08 user         0.26 sys\n           846692352  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               78771  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  42  voluntary context switches\n                 183  involuntary context switches\n         27410832713  instructions retired\n         10042878697  cycles elapsed\n           595036864  peak memory footprint\n"
+    },
+    {
+      "mode": "plain",
+      "repeat": 4,
+      "variant": "final",
+      "nodes": 100000,
+      "start": {
+        "utc": "2026-12-17T20:00:05.592141+00:00",
+        "load_average": [
+          72.97900390625,
+          69.25732421875,
+          60.24853515625
+        ]
+      },
+      "end": {
+        "utc": "2026-12-17T20:00:08.954060+00:00",
+        "load_average": [
+          72.97900390625,
+          69.25732421875,
+          60.24853515625
+        ]
+      },
+      "result": {
+        "archive_bytes": 26889563,
+        "archive_recovery_seconds": 0.762804583,
+        "archive_save_seconds": 1.335286417,
+        "capture_seconds": 0.080981209,
+        "edges": 100000,
+        "index_build_seconds": 0.057157209,
+        "indexed_page_seconds": [
+          2.16e-06,
+          1.975e-06,
+          1.9620799999999997e-06,
+          1.9620799999999997e-06,
+          2.02625e-06
+        ],
+        "ingest_seconds": 0.577022042,
+        "input_seconds": 0.000817333,
+        "matching_rows": 1000,
+        "neighborhood_hops": 3,
+        "neighborhood_seconds": [
+          0.00010194750000000001,
+          1.98042e-06,
+          1.93833e-06,
+          1.94e-06,
+          1.93833e-06
+        ],
+        "nodes": 100000,
+        "page_rows": 10,
+        "profile": "release",
+        "properties": "one repeating i64 bucket column plus built-in entity_type; one explicit correction",
+        "scan_page_seconds": 0.020992,
+        "scope": "active owner, explicit transient property index, effective T15 after correction T20; full retained archive recovery, not journal throughput",
+        "shape": "directed ring",
+        "temporal_prepare_seconds": 3.042e-06,
+        "temporal_read_seconds": 0.195272833,
+        "update_seconds": 8.9084e-05,
+        "versions": 2
+      },
+      "process_max_rss_bytes": 874627072,
+      "time_stderr": "        3.35 real         3.09 user         0.24 sys\n           874627072  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               77769  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                   8  voluntary context switches\n                 217  involuntary context switches\n         27049208812  instructions retired\n          9975725050  cycles elapsed\n           615205632  peak memory footprint\n"
+    }
+  ]
+}

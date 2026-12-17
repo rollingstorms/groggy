@@ -240,7 +240,10 @@ impl HistoryDocument {
                                 .map(|c| ChangeKey::EdgeEndpoints(c.edge_id)),
                         )
                         .collect();
-                if keys != metadata.change_times.keys().cloned().collect()
+                // Both sides are already ordered and unique. Compare borrowed
+                // keys instead of cloning every publication key into a second
+                // tree solely for equality validation.
+                if !keys.iter().eq(metadata.change_times.keys())
                     || c.timestamp != (metadata.recorded_at.max(0) as u64) / 1_000_000
                 {
                     return Err(invalid("publication clocks do not match logical changes"));
@@ -311,5 +314,78 @@ impl HistoryDocument {
             crate::state::PinnedReadState::validate_snapshot(&snapshot)?;
         }
         Ok(history)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ChangeKey, PublicationMetadata};
+
+    #[test]
+    fn archive_publication_keys_reject_missing_extra_and_equal_length_substitutions() {
+        let mut pool = GraphPool::new();
+        let node = pool.add_node();
+        let edge = pool.add_edge(node, node);
+        let mut history = HistoryForest::new_with_type(pool.graph_type());
+        let state = history
+            .create_commit_with_publication(
+                ChangeSet {
+                    nodes_added: vec![node],
+                    edges_added: vec![(edge, node, node)],
+                    node_attr_changes: vec![(node, "value".into(), None, Some(AttrValue::Null))],
+                    edge_attr_changes: vec![(edge, "value".into(), None, Some(AttrValue::Int(7)))],
+                    ..ChangeSet::new()
+                },
+                "seed".into(),
+                "test".into(),
+                None,
+                Some(PublicationMetadata {
+                    recorded_at: 1_234_567,
+                    effective_at: -10,
+                    change_times: BTreeMap::new(),
+                }),
+            )
+            .unwrap();
+        history.update_branch_head(&"main".into(), state).unwrap();
+        let document = history.archive_document().unwrap();
+        let restored = document.clone().restore(&pool).unwrap();
+        assert_eq!(
+            restored.get_commit(state).unwrap().publication,
+            history.get_commit(state).unwrap().publication
+        );
+        let keys: Vec<_> = document.commits[0]
+            .publication
+            .as_ref()
+            .unwrap()
+            .change_times
+            .keys()
+            .cloned()
+            .collect();
+        assert_eq!(keys.len(), 4);
+        for key in keys {
+            for replace in [false, true] {
+                let mut bad = document.clone();
+                let times = &mut bad.commits[0].publication.as_mut().unwrap().change_times;
+                times.remove(&key);
+                if replace {
+                    times.insert(ChangeKey::NodeAttribute(node, "unexpected".into()), -10);
+                }
+                let error = bad.restore(&pool).unwrap_err().to_string();
+                assert!(error.contains("publication clocks do not match logical changes"));
+            }
+        }
+        let mut extra = document;
+        extra.commits[0]
+            .publication
+            .as_mut()
+            .unwrap()
+            .change_times
+            .insert(ChangeKey::EdgeRemoved(edge), 20);
+        assert!(extra
+            .restore(&pool)
+            .unwrap_err()
+            .to_string()
+            .contains("publication clocks do not match logical changes"));
     }
 }

@@ -1,5 +1,14 @@
 # Groggy 0.6.0 release qualification
 
+## Current work — 2026-12-17
+
+Two measured archive-validation copy removals are implemented and undergoing
+fresh qualification. [Allocation slice and paired evidence](notes/planning/archive-validation-memory-2026-12-17.md).
+The qualified source below is the prior candidate; its results are not evidence
+for the changed runtime. The new checks must finish before claiming the updated
+candidate is qualified. The prior benchmark's retained-plan explanation is also
+corrected; its original measurements are preserved. No release publication.
+
 ## Current release candidate — 2026-12-16
 
 The [owner-approved split](notes/planning/release-split-2026-12-15.md) governs:
