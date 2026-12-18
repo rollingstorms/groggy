@@ -1,5 +1,12 @@
 # Streamed frozen-source identity — 2026-12-18
 
+## Follow-up — shared archive dependency collection
+
+The [d6959170 follow-up](shared-source-walk-2026-12-18.md) resolves the repeated-root
+dependency-document traversal noted below. The measurements and qualification
+here remain the historical ba425a26 identity-buffer evidence; broader buffer/scale
+limits retain their separate scope.
+
 ## Completed component
 
 Existing **10.4 / 32.2 / AR6 / AR7** hardening now removes the whole-group

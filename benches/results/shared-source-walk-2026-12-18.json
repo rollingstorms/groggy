@@ -1,0 +1,1302 @@
+{
+  "status": "completed",
+  "baseline_production_source_tree_sha256": "1dcd328131a74268d4c3525f6883fff48f07df6aa6cc268067c3816ed655615c",
+  "baseline_runtime": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
+  "candidate_runtime": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+  "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+  "production_source_tree_sha256": "753bad61f6be1f15f242356b2e9513e6f7f865fb9ec6c54d01f96e29960a66c3",
+  "production_files": 510,
+  "fixture_script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+  "measurement_driver_source": "import datetime,hashlib,json,os,platform,re,signal,statistics,subprocess,tempfile,time,zipfile\nfrom pathlib import Path\nroot=Path.cwd();output=root/'benches/results/shared-source-walk-2026-12-18.json';assert not output.exists()\nassert '5463 passed, 1 skipped, 52 warnings' in Path('/tmp/groggy-nested-walk-wheel-check.log').read_text()\nassert '36 passed' in Path('/tmp/groggy-nested-walk-alternate-wheel-check.log').read_text()\nassert Path('/tmp/groggy-nested-walk-format.log').exists() and not Path('/tmp/groggy-nested-walk-format.log').read_text()\npackages={'before':Path('/tmp/groggy-nested-walk-before-package'),'after':Path('/tmp/groggy-nested-walk-after-package')}\nassert not packages['after'].exists()\nafter_wheel=next(Path('/tmp/groggy-nested-walk-wheels').glob('*.whl'))\nwith zipfile.ZipFile(after_wheel) as z:z.extractall(packages['after'])\ndigest=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()\npaths=sorted(p for base in ['src','python-groggy/src','python-groggy/python/groggy'] for p in (root/base).rglob('*') if p.is_file() and p.suffix in ['.rs','.py','.pyi'])\nfingerprint=hashlib.sha256(''.join(str(p.relative_to(root))+'\\0'+digest(p)+'\\n' for p in paths).encode()).hexdigest()\nreport={'status':'running','baseline_production_source_tree_sha256':json.loads(Path('notes/benchmarks/source-identity-streaming-local-qualification-2026-12-18.json').read_text())['production_source_tree_sha256'],'baseline_runtime':subprocess.check_output(['git','rev-parse','ba425a26'],text=True).strip(),'candidate_runtime':subprocess.check_output(['git','rev-parse','d6959170'],text=True).strip(),'checkout':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'production_source_tree_sha256':fingerprint,'production_files':len(paths),'fixture_script_sha256':digest('benches/nested_source_archives.py'),'measurement_driver_source':Path(__file__).read_text(),'measurement_driver_sha256':digest(__file__),'package_extension_sha256':{k:digest(next((p/'groggy').glob('_groggy*.so'))) for k,p in packages.items()},'qualified_wheel_sha256':{'before':digest(next(Path('/tmp/groggy-source-hash-wheels').glob('*.whl'))),'after':digest(after_wheel)},'platform':platform.platform(),'start':datetime.datetime.now(datetime.timezone.utc).isoformat(),'load_before':list(os.getloadavg()),'samples':[],'scope':'Unchanged public nested chain fixture, one selected meta-node per source and final explicit deepest reference. Three fresh processes per variant/depth, alternating variant and depth order. Setup excluded from archive save/reopen timers; all layer/leaf identity/value assertions remain after dropping initial owners. /usr/bin/time RSS spans interpreter/setup/timed/assertion phases and allocator retention, not phase allocations. No local build/test overlaps measurements; other host activity is uncontrolled. Warm cache, random namespaces/clocks, no archive-byte identity, universal complexity/budget, arbitrary depth, service or power-loss claim.'}\ndef save():output.write_text(json.dumps(report,indent=2,allow_nan=False)+'\\n')\nsave()\ntry:\n with tempfile.TemporaryDirectory(prefix='groggy-nested-walk-pair-') as folder:\n  for run in range(3):\n   depths=[8,32,128,512];depths=depths if run%2==0 else list(reversed(depths))\n   for i,depth in enumerate(depths):\n    variants=['before','after'] if (run+i)%2==0 else ['after','before']\n    for variant in variants:\n     result=Path(folder)/f'{run}-{depth}-{variant}.json';env=os.environ.copy();env['PYTHONPATH']=str(packages[variant]);command=['/usr/bin/time','-l',str(root/'python-groggy/.venv/bin/python'),str(root/'benches/nested_source_archives.py'),'--depth',str(depth),'--output',str(result)]\n     proc=subprocess.Popen(command,env=env,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)\n     try:stdout,stderr=proc.communicate(timeout=180)\n     except subprocess.TimeoutExpired:\n      os.killpg(proc.pid,signal.SIGKILL);stdout,stderr=proc.communicate();raise RuntimeError('nested fixture timeout '+str((run,depth,variant)))\n     observation={'variant':variant,'run':run+1,'depth':depth,'command':command,'exit_code':proc.returncode,'stdout':stdout,'stderr':stderr,'result':json.loads(result.read_text()) if result.exists() else None}\n     match=re.search(r'^\\s*(\\d+)\\s+maximum resident set size\\s*$',stderr,re.M);observation['process_peak_rss_bytes']=int(match.group(1)) if match else None\n     report['samples'].append(observation);save();assert proc.returncode==0 and observation['result']['status']=='completed',observation\n     assert observation['result']['extension_sha256']==report['package_extension_sha256'][variant]\n     print(run+1,depth,variant,'passed',flush=True)\n report['medians']=[]\n for depth in [8,32,128,512]:\n  for variant in ['before','after']:\n   samples=[s for s in report['samples'] if s['depth']==depth and s['variant']==variant];assert len(samples)==3\n   row={'depth':depth,'variant':variant,'fresh_processes':3}\n   for k in ['save_seconds','reopen_seconds','post_recovery_validation_seconds','archive_bytes']:row[k]=statistics.median(s['result']['result'][k] for s in samples)\n   rss=[s['process_peak_rss_bytes'] for s in samples];assert None not in rss;row['process_peak_rss_bytes']=statistics.median(rss);row['rss_range_bytes']=[min(rss),max(rss)];report['medians'].append(row)\n report['status']='completed'\nexcept BaseException as e:report.update(status='failed',failure=str(e));raise\nfinally:\n report['end']=datetime.datetime.now(datetime.timezone.utc).isoformat();report['load_after']=list(os.getloadavg());save()\n",
+  "measurement_driver_sha256": "5ea9afbcf621af8a27c7f3d6edd20270f4118e6e8edf5708658790c5233dfbd5",
+  "package_extension_sha256": {
+    "before": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+    "after": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1"
+  },
+  "qualified_wheel_sha256": {
+    "before": "353e52f88dd4397c63cfe03d73ea251c37169fab4295b7dd100df864f41e935e",
+    "after": "750cb72cf7cd96bc9e1c34dc2b3b89e06ef8eb6f7fa413361f89b0a289f11369"
+  },
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "start": "2026-12-18T21:40:56.557040+00:00",
+  "load_before": [
+    19.00146484375,
+    22.955078125,
+    32.29052734375
+  ],
+  "samples": [
+    {
+      "variant": "before",
+      "run": 1,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-8-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        1.14 real         0.36 user         0.15 sys\n            92422144  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               13998  page reclaims\n                 788  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 636  voluntary context switches\n                 520  involuntary context switches\n          3111128936  instructions retired\n          1445147352  cycles elapsed\n            71877696  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 10029,
+          "save_seconds": 0.0193780830000001,
+          "reopen_seconds": 0.00036637500000002987,
+          "post_recovery_validation_seconds": 0.00025970900000005237
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 92422144
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-8-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.85 real         0.33 user         0.10 sys\n            92405760  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14754  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  18  voluntary context switches\n                 155  involuntary context switches\n          3038195319  instructions retired\n          1261572435  cycles elapsed\n            71975936  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 10021,
+          "save_seconds": 0.012148292000000005,
+          "reopen_seconds": 0.0003726250000000153,
+          "post_recovery_validation_seconds": 0.00020779199999998443
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 92405760
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-32-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.40 real         0.29 user         0.09 sys\n            90226688  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14595  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  18  voluntary context switches\n                 128  involuntary context switches\n          2623776871  instructions retired\n          1092021647  cycles elapsed\n            68994048  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34212,
+          "save_seconds": 0.01275420899999996,
+          "reopen_seconds": 0.0004682920000000368,
+          "post_recovery_validation_seconds": 0.00011295899999996806
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 90226688
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-32-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.38 real         0.28 user         0.08 sys\n            90046464  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14570  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  17  voluntary context switches\n                  52  involuntary context switches\n          2631270461  instructions retired\n          1052082366  cycles elapsed\n            68600768  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34204,
+          "save_seconds": 0.010749458999999961,
+          "reopen_seconds": 0.00046912500000001467,
+          "post_recovery_validation_seconds": 0.00010624999999997442
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 90046464
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-128-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.41 real         0.29 user         0.09 sys\n            91897856  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14721  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  19  voluntary context switches\n                  46  involuntary context switches\n          2805157189  instructions retired\n          1104225823  cycles elapsed\n            70419456  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131691,
+          "save_seconds": 0.022054917000000007,
+          "reopen_seconds": 0.0018823749999999917,
+          "post_recovery_validation_seconds": 0.0003482919999999723
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 91897856
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-128-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.41 real         0.30 user         0.09 sys\n            91373568  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14698  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  21  voluntary context switches\n                  48  involuntary context switches\n          2708561514  instructions retired\n          1124028113  cycles elapsed\n            70026240  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131607,
+          "save_seconds": 0.013118916000000036,
+          "reopen_seconds": 0.0018393339999999703,
+          "post_recovery_validation_seconds": 0.000327542000000014
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 91373568
+    },
+    {
+      "variant": "after",
+      "run": 1,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-512-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.44 real         0.34 user         0.08 sys\n            97845248  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15116  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  23  voluntary context switches\n                  30  involuntary context switches\n          3466220949  instructions retired\n          1240440836  cycles elapsed\n            76497920  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526199,
+          "save_seconds": 0.021467334000000005,
+          "reopen_seconds": 0.006805582999999948,
+          "post_recovery_validation_seconds": 0.001128083000000002
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 97845248
+    },
+    {
+      "variant": "before",
+      "run": 1,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/0-512-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.59 real         0.48 user         0.09 sys\n            97796096  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15099  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  24  voluntary context switches\n                  36  involuntary context switches\n          4976196453  instructions retired\n          1670097072  cycles elapsed\n            76334144  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526303,
+          "save_seconds": 0.14454470800000002,
+          "reopen_seconds": 0.0059771249999999165,
+          "post_recovery_validation_seconds": 0.0008166250000000153
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 97796096
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-512-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.44 real         0.34 user         0.08 sys\n            97763328  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15100  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  23  voluntary context switches\n                  34  involuntary context switches\n          3465452539  instructions retired\n          1255855074  cycles elapsed\n            76416000  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526095,
+          "save_seconds": 0.022068832999999954,
+          "reopen_seconds": 0.006963084000000008,
+          "post_recovery_validation_seconds": 0.0010894169999999814
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 97763328
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-512-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.60 real         0.48 user         0.09 sys\n            97910784  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15153  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  15  voluntary context switches\n                  47  involuntary context switches\n          4946393805  instructions retired\n          1681565009  cycles elapsed\n            76432384  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526315,
+          "save_seconds": 0.14140733300000002,
+          "reopen_seconds": 0.006864250000000016,
+          "post_recovery_validation_seconds": 0.001115832999999955
+        },
+        "load_after": [
+          19.6416015625,
+          23.02197265625,
+          32.25927734375
+        ]
+      },
+      "process_peak_rss_bytes": 97910784
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-128-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.40 real         0.29 user         0.08 sys\n            91701248  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14707  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  53  involuntary context switches\n          2802611496  instructions retired\n          1092033950  cycles elapsed\n            70206400  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131671,
+          "save_seconds": 0.01848999999999995,
+          "reopen_seconds": 0.0015287500000000231,
+          "post_recovery_validation_seconds": 0.0002474580000000337
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 91701248
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-128-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.39 real         0.28 user         0.08 sys\n            91488256  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14664  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  44  involuntary context switches\n          2709220206  instructions retired\n          1072393537  cycles elapsed\n            70140928  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131615,
+          "save_seconds": 0.012809583999999985,
+          "reopen_seconds": 0.0014885000000000037,
+          "post_recovery_validation_seconds": 0.00023491700000000115
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 91488256
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-32-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.39 real         0.29 user         0.08 sys\n            89735168  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14526  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  34  involuntary context switches\n          2620705859  instructions retired\n          1086983261  cycles elapsed\n            68551680  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34164,
+          "save_seconds": 0.009802666999999987,
+          "reopen_seconds": 0.0005830840000000115,
+          "post_recovery_validation_seconds": 0.00012604199999999288
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89735168
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-32-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.38 real         0.27 user         0.08 sys\n            89964544  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14560  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  35  involuntary context switches\n          2627275534  instructions retired\n          1033580811  cycles elapsed\n            68649920  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34164,
+          "save_seconds": 0.011160166999999999,
+          "reopen_seconds": 0.00042670799999999787,
+          "post_recovery_validation_seconds": 0.0001067499999999888
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89964544
+    },
+    {
+      "variant": "before",
+      "run": 2,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-8-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.38 real         0.29 user         0.08 sys\n            89227264  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14501  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  26  involuntary context switches\n          2607507599  instructions retired\n          1075133497  cycles elapsed\n            68600768  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 10017,
+          "save_seconds": 0.009600084000000009,
+          "reopen_seconds": 0.00035083299999999484,
+          "post_recovery_validation_seconds": 9.883300000002038e-05
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89227264
+    },
+    {
+      "variant": "after",
+      "run": 2,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/1-8-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.37 real         0.28 user         0.07 sys\n            89030656  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14475  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  30  involuntary context switches\n          2607628079  instructions retired\n          1052243930  cycles elapsed\n            68600832  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 10033,
+          "save_seconds": 0.010887582999999978,
+          "reopen_seconds": 0.0003127500000000283,
+          "post_recovery_validation_seconds": 8.295800000002185e-05
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89030656
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-8-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.39 real         0.29 user         0.08 sys\n            89210880  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14495  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  35  involuntary context switches\n          2606228451  instructions retired\n          1076345525  cycles elapsed\n            68502464  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 10017,
+          "save_seconds": 0.01209879199999997,
+          "reopen_seconds": 0.00036600000000003297,
+          "post_recovery_validation_seconds": 9.391699999999892e-05
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89210880
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "depth": 8,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "8",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-8-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.38 real         0.28 user         0.08 sys\n            89047040  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14460  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  29  involuntary context switches\n          2605324899  instructions retired\n          1068940963  cycles elapsed\n            68502464  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 8,
+          "owner_nodes": 9,
+          "distinct_sources": 9,
+          "archive_bytes": 9993,
+          "save_seconds": 0.008631708000000016,
+          "reopen_seconds": 0.0003377920000000034,
+          "post_recovery_validation_seconds": 7.708299999997781e-05
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89047040
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-32-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.37 real         0.27 user         0.08 sys\n            89882624  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14556  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  32  involuntary context switches\n          2618703392  instructions retired\n          1025490914  cycles elapsed\n            68649920  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34172,
+          "save_seconds": 0.009429915999999983,
+          "reopen_seconds": 0.00044904099999998337,
+          "post_recovery_validation_seconds": 9.42909999999686e-05
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 89882624
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "depth": 32,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "32",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-32-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.39 real         0.28 user         0.08 sys\n            90046464  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14562  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  17  voluntary context switches\n                  62  involuntary context switches\n          2628644429  instructions retired\n          1056368045  cycles elapsed\n            68617152  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 32,
+          "owner_nodes": 33,
+          "distinct_sources": 33,
+          "archive_bytes": 34148,
+          "save_seconds": 0.012584209000000013,
+          "reopen_seconds": 0.0006552079999999627,
+          "post_recovery_validation_seconds": 0.0001559589999999833
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 90046464
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-128-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.41 real         0.30 user         0.08 sys\n            91471872  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14686  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  39  involuntary context switches\n          2799742245  instructions retired\n          1133946200  cycles elapsed\n            69993472  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131691,
+          "save_seconds": 0.020020000000000038,
+          "reopen_seconds": 0.0018524160000000234,
+          "post_recovery_validation_seconds": 0.00032274999999998277
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 91471872
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "depth": 128,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "128",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-128-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.40 real         0.28 user         0.09 sys\n            91701248  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               14706  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                  91  involuntary context switches\n          2708874296  instructions retired\n          1087086886  cycles elapsed\n            70353920  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 128,
+          "owner_nodes": 129,
+          "distinct_sources": 129,
+          "archive_bytes": 131687,
+          "save_seconds": 0.012542458000000034,
+          "reopen_seconds": 0.0015693750000000395,
+          "post_recovery_validation_seconds": 0.0002959590000000123
+        },
+        "load_after": [
+          21.431640625,
+          23.3369140625,
+          32.31591796875
+        ]
+      },
+      "process_peak_rss_bytes": 91701248
+    },
+    {
+      "variant": "after",
+      "run": 3,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-512-after.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.46 real         0.34 user         0.09 sys\n            98254848  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15162  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                 105  involuntary context switches\n          3467457867  instructions retired\n          1285584361  cycles elapsed\n            76907520  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "625eb462061cf2211442c5533775370e7708d3f4a88577c4444f9ac6735e00f1",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          23.39892578125,
+          23.712890625,
+          32.39599609375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526279,
+          "save_seconds": 0.019564875000000037,
+          "reopen_seconds": 0.007059291999999995,
+          "post_recovery_validation_seconds": 0.0010724170000000477
+        },
+        "load_after": [
+          23.39892578125,
+          23.712890625,
+          32.39599609375
+        ]
+      },
+      "process_peak_rss_bytes": 98254848
+    },
+    {
+      "variant": "before",
+      "run": 3,
+      "depth": 512,
+      "command": [
+        "/usr/bin/time",
+        "-l",
+        "/Users/michaelroth/Documents/Code/groggy/python-groggy/.venv/bin/python",
+        "/Users/michaelroth/Documents/Code/groggy/benches/nested_source_archives.py",
+        "--depth",
+        "512",
+        "--output",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-nested-walk-pair-ofepxr0t/2-512-before.json"
+      ],
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": "        0.56 real         0.46 user         0.08 sys\n            98631680  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               15162  page reclaims\n                  27  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  16  voluntary context switches\n                 129  involuntary context switches\n          4976774677  instructions retired\n          1622819526  cycles elapsed\n            77153280  peak memory footprint\n",
+      "result": {
+        "status": "completed",
+        "checkout": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+        "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+        "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+        "python": "3.9.6",
+        "platform": "macOS-26.3.1-arm64-arm-64bit",
+        "package_version": "0.6.0",
+        "load_before": [
+          23.39892578125,
+          23.712890625,
+          32.39599609375
+        ],
+        "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+        "result": {
+          "depth": 512,
+          "owner_nodes": 513,
+          "distinct_sources": 513,
+          "archive_bytes": 526583,
+          "save_seconds": 0.14183812500000004,
+          "reopen_seconds": 0.0061195830000000395,
+          "post_recovery_validation_seconds": 0.0008746660000000794
+        },
+        "load_after": [
+          23.39892578125,
+          23.712890625,
+          32.39599609375
+        ]
+      },
+      "process_peak_rss_bytes": 98631680
+    }
+  ],
+  "scope": "Unchanged public nested chain fixture, one selected meta-node per source and final explicit deepest reference. Three fresh processes per variant/depth, alternating variant and depth order. Setup excluded from archive save/reopen timers; all layer/leaf identity/value assertions remain after dropping initial owners. /usr/bin/time RSS spans interpreter/setup/timed/assertion phases and allocator retention, not phase allocations. No local build/test overlaps measurements; other host activity is uncontrolled. Warm cache, random namespaces/clocks, no archive-byte identity, universal complexity/budget, arbitrary depth, service or power-loss claim.",
+  "medians": [
+    {
+      "depth": 8,
+      "variant": "before",
+      "fresh_processes": 3,
+      "save_seconds": 0.01209879199999997,
+      "reopen_seconds": 0.00036600000000003297,
+      "post_recovery_validation_seconds": 9.883300000002038e-05,
+      "archive_bytes": 10017,
+      "process_peak_rss_bytes": 89227264,
+      "rss_range_bytes": [
+        89210880,
+        92422144
+      ]
+    },
+    {
+      "depth": 8,
+      "variant": "after",
+      "fresh_processes": 3,
+      "save_seconds": 0.010887582999999978,
+      "reopen_seconds": 0.0003377920000000034,
+      "post_recovery_validation_seconds": 8.295800000002185e-05,
+      "archive_bytes": 10021,
+      "process_peak_rss_bytes": 89047040,
+      "rss_range_bytes": [
+        89030656,
+        92405760
+      ]
+    },
+    {
+      "depth": 32,
+      "variant": "before",
+      "fresh_processes": 3,
+      "save_seconds": 0.011160166999999999,
+      "reopen_seconds": 0.00046912500000001467,
+      "post_recovery_validation_seconds": 0.0001067499999999888,
+      "archive_bytes": 34164,
+      "process_peak_rss_bytes": 90046464,
+      "rss_range_bytes": [
+        89964544,
+        90046464
+      ]
+    },
+    {
+      "depth": 32,
+      "variant": "after",
+      "fresh_processes": 3,
+      "save_seconds": 0.009802666999999987,
+      "reopen_seconds": 0.0004682920000000368,
+      "post_recovery_validation_seconds": 0.00011295899999996806,
+      "archive_bytes": 34172,
+      "process_peak_rss_bytes": 89882624,
+      "rss_range_bytes": [
+        89735168,
+        90226688
+      ]
+    },
+    {
+      "depth": 128,
+      "variant": "before",
+      "fresh_processes": 3,
+      "save_seconds": 0.020020000000000038,
+      "reopen_seconds": 0.0018524160000000234,
+      "post_recovery_validation_seconds": 0.00032274999999998277,
+      "archive_bytes": 131691,
+      "process_peak_rss_bytes": 91701248,
+      "rss_range_bytes": [
+        91471872,
+        91897856
+      ]
+    },
+    {
+      "depth": 128,
+      "variant": "after",
+      "fresh_processes": 3,
+      "save_seconds": 0.012809583999999985,
+      "reopen_seconds": 0.0015693750000000395,
+      "post_recovery_validation_seconds": 0.0002959590000000123,
+      "archive_bytes": 131615,
+      "process_peak_rss_bytes": 91488256,
+      "rss_range_bytes": [
+        91373568,
+        91701248
+      ]
+    },
+    {
+      "depth": 512,
+      "variant": "before",
+      "fresh_processes": 3,
+      "save_seconds": 0.14183812500000004,
+      "reopen_seconds": 0.0061195830000000395,
+      "post_recovery_validation_seconds": 0.0008746660000000794,
+      "archive_bytes": 526315,
+      "process_peak_rss_bytes": 97910784,
+      "rss_range_bytes": [
+        97796096,
+        98631680
+      ]
+    },
+    {
+      "depth": 512,
+      "variant": "after",
+      "fresh_processes": 3,
+      "save_seconds": 0.021467334000000005,
+      "reopen_seconds": 0.006963084000000008,
+      "post_recovery_validation_seconds": 0.0010894169999999814,
+      "archive_bytes": 526199,
+      "process_peak_rss_bytes": 97845248,
+      "rss_range_bytes": [
+        97763328,
+        98254848
+      ]
+    }
+  ],
+  "end": "2026-12-18T21:41:08.136496+00:00",
+  "load_after": [
+    23.39892578125,
+    23.712890625,
+    32.39599609375
+  ]
+}

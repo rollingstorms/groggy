@@ -1,15 +1,33 @@
 # Groggy 0.6.0 release qualification
 
-## In progress — shared archive dependency collection
+## Shared archive dependency collection — 2026-12-18
 
-The next existing nested-scale component shares dependency collection across
-retained roots, avoiding repeated serialization of already-emitted sources.
-A new shared-leaf/diamond/root-overlap oracle passes and preserves the previous
-first-occurrence document order. Full native, packaged and platform qualification
-for this changed runtime is pending. The qualified ba425a26 baseline below retains
-its own source boundary; its checks are not inherited by changed code.
+Runtime **d69591703bf73a1a6c7646327b6d99b2fe439fd4** completes shared dependency-document collection across
+sorted archive roots, after the preceding source-identity buffer fix. Each unique
+source document is constructed once, preserving dependency/first-occurrence
+order and full restore validation. Public APIs, formats and retention policy are
+unchanged. [Implementation, matched observations and limits](notes/planning/shared-source-walk-2026-12-18.md).
 
-## Current source — streamed source identity, 2026-12-18
+**1,972 native / 53 ignored on exact-source Linux CI; 5,463 packaged Python /
+one skip / 347 examples; all 21 required platform jobs / 19 wheels.** Local Mac
+passes 795 core, 26 cases across seven relevant suites, eleven docs, serial
+recovery, formatting and old/new reader controls. Strict all-target Clippy passes
+in exact-source CI; its cancelled duplicate local run is excluded. Alternate
+packaging passes 36 cases; both packages match 63 Python files. Downloaded source
+matches 510 production files. Full Mac integration coverage is not claimed.
+Three existing FFI warnings remain. [Source receipt](notes/benchmarks/shared-source-walk-local-qualification-2026-12-18.json),
+[platform receipt](notes/benchmarks/shared-source-walk-ci-qualification-2026-12-18.json).
+
+The unchanged nested fixture passes 24 fresh paired processes at depths
+8/32/128/512. Timings and whole-process RSS retain all outcomes/ranges and host
+bounds; no arbitrary-depth, general budget or out-of-core claim. Full snapshot,
+property and archive buffers and wider workload scope remain in existing parents.
+All four finite supported-path gates are qualified. **228 checked / 40 open /
+268 stable rows**, allocation **22 / 6 / 1 / 11**, remains unchanged. No new gate,
+master row or deferral. Candidate unpublished; no tag/package upload/publication.
+Earlier blocks retain their source-specific evidence.
+
+## Qualified streamed-identity baseline, 2026-12-18
 
 Runtime **ba425a266d730194bd4cc5a92dee2fd7a50db885** removes the whole-group
 legacy JSON tree and byte buffer from frozen-source identity hashing. One shared

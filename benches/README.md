@@ -1,5 +1,15 @@
 # Benchmarks
 
+## Shared archive dependency collection — December 18, 2026
+
+[24 matched nested-source observations](results/shared-source-walk-2026-12-18.json)
+compare frozen ba425a26/current d6959170 wheels using the unchanged maintained
+chain fixture. Three fresh processes per variant/depth alternate order at
+8/32/128/512 levels. Every layer and original leaf identity/value is checked after
+recovery. [All outcomes, timer/RSS bounds and qualification](../notes/planning/shared-source-walk-2026-12-18.md).
+This measures the shared dependency collector; full buffers and wider workloads
+remain. Main README timing headlines stay unchanged.
+
 ## Streamed source identity — December 18, 2026
 
 [Matched 1k sources](results/source-identity-streaming-2026-12-18.json) and

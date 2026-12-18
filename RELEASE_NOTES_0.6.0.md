@@ -1,5 +1,12 @@
 # Groggy 0.6.0 — release preparation
 
+## Shared retained-source collection
+
+Archive preparation now collects nested source documents once across all retained
+roots, preserving dependency/first-occurrence order and old-reader compatibility.
+The one-root journal route shares that collector. [Regression, scoped nested
+measurements and qualification](notes/planning/shared-source-walk-2026-12-18.md).
+
 ## Streamed frozen-source identity
 
 Frozen-source identity hashing now streams its canonical legacy JSON through a

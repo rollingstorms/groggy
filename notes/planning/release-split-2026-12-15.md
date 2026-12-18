@@ -1,5 +1,17 @@
 # Owner-approved release split — 2026-12-15
 
+## Shared archive dependency collection — 2026-12-18
+
+[Shared source dependency collection](shared-source-walk-2026-12-18.md) is complete
+at d6959170: one document per unique source across sorted roots, preserving
+legacy dependency/first-occurrence order and full restore validation. The overlap/
+diamond regression, old/new readers, 24 matched nested-source processes and fresh
+native/Python/platform qualification pass. Native 1,972 / Python 5,463 / examples
+347 and 21 required jobs / 19 wheels qualify this exact source. This resolves the
+previous repeated-root traversal boundary, not the broader snapshot/buffer/scale
+parents. Stable 268 IDs/titles/states and 228/40 inventory, allocation 22/6/1/11,
+remain unchanged. No new API, format, gate, row or feature deferral.
+
 ## Streamed source identity — 2026-12-18
 
 [The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)

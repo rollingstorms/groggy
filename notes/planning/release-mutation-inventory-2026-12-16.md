@@ -1,5 +1,12 @@
 # 0.6.0 supported mutation/execution inventory — 2026-12-16
 
+## Shared archive dependency collection — 2026-12-18
+
+[Current qualification](shared-source-walk-2026-12-18.md) at d6959170 preserves this
+finite contract. Native 1,972 / packaged Python 5,463 / examples 347, all 21
+required jobs / 19 wheels and source rebuild pass; downloaded source matches 510
+production files. Earlier evidence below retains its own source boundary.
+
 ## Streamed source identity — 2026-12-18
 
 The supported contract is unchanged at ba425a26. [Current native/local evidence,

@@ -1,5 +1,12 @@
 # Qualifying the embedded 0.6.0 release
 
+## Shared archive dependency collection — 2026-12-18
+
+[Exact-source collector qualification](../../notes/planning/shared-source-walk-2026-12-18.md)
+at d6959170 passes native/Python/docs, all 21 required platform jobs / 19 wheels
+and source rebuild; downloaded source matches 510 production files. The same four
+finite supported-path contracts apply, without broader scale certification.
+
 ## Streamed source identity — 2026-12-18
 
 [Current source/measurement boundaries](../../notes/planning/source-identity-streaming-2026-12-18.md)
