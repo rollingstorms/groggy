@@ -1,5 +1,8 @@
 # 0.6.0 supported storage/workflow gate — 2026-12-16
 
+[Supplemental repeated journal workflow/checkpoint/request baselines](journal-workflow-baselines-2026-12-18.md)
+use unchanged qualified b6742b0f; measurements add no engine change or gate.
+
 **Requalified at b6742b0f after typed frozen-source consolidation.**
 [Current native, packaged and platform evidence](frozen-source-typed-values-2026-12-18.md).
 Earlier source-specific exits below remain historical.

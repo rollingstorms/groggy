@@ -33,6 +33,15 @@ release gate or feature deferral. The candidate remains unpublished; no tag,
 package upload or release publication. Later reporting/docs commits preserve the
 qualified production bytes. Earlier blocks retain their historical evidence.
 
+### Supplemental current journal baseline
+
+[Existing durable program/checkpoint/request-receipt fixtures](notes/planning/journal-workflow-baselines-2026-12-18.md)
+pass repeated local measurements on the same b6742b0f production source: six fresh
+native processes, twelve public batch cases, thirty exact retries and three
+1k-node frozen vector/text source journal processes. This adds
+baseline evidence within existing storage/scale work, without an engine/manifest
+change, new budget, additional release gate or broader row closure.
+
 ## Qualified pool/history payload baseline — 2026-12-17
 
 Runtime **bf8cff6a2c327d850a55b2525755e83785613eba** completes typed portable

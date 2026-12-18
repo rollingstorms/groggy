@@ -12,6 +12,10 @@ All four finite 0.6.0 gates are source-qualified at b6742b0f. The next bounded
 storage/scale components are complete: [retained workload corpus](retained-archive-corpus-2026-12-18.md)
 and [typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md).
 Old content IDs/readers and the installed API/format policies remain intact.
+[Repeated current journal workflow baselines](journal-workflow-baselines-2026-12-18.md)
+also pass using the existing durable program/checkpoint/request fixtures, without
+engine or manifest changes. Broader sustained/mixed journal workloads remain in
+their existing rows.
 Both storage gains and small-call timing variation are recorded. Existing 32.1 /
 32.2 / AR6 / AR7 still own nested/larger source fanout, residual identity buffers,
 varied workloads, journal throughput and application budgets; these are not new

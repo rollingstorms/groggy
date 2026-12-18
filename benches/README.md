@@ -4,6 +4,20 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Journal workflow baselines — December 18, 2026
+
+[Current results and timer boundaries](../notes/planning/journal-workflow-baselines-2026-12-18.md)
+rerun the existing durable program, explicit checkpoint and optional request-receipt
+fixtures on qualified b6742b0f. Six fresh native processes and twelve public batch
+cases pass, with thirty identical retries. [Native data](results/journal-workflow-baselines-2026-12-18.json)
+and [public data](results/durable-request-receipts-2026-12-18.json) retain provenance
+and scope. These are local warm-cache/scalar baselines, not general budgets or a
+before/after speedup. Current engine source/API/manifests remain unchanged.
+The new `retained_source_journal.py` fixture also passes three fresh 1k-node
+vector/text source processes, verifying every frozen row/reference after recovery.
+Run it with the active in-tree build and a new `--output` path; `--nodes`,
+`--revisions` and `--copies` control its bounded fixture.
+
 ## Frozen-source payloads — December 18, 2026
 
 [12 alternating comparisons](results/frozen-source-typed-values-2026-12-18.json)

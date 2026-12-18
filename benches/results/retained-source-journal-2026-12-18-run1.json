@@ -1,0 +1,191 @@
+{
+  "status": "completed",
+  "checkout": "ee9098ab3637c8fb2eedad8f40879f607be63c01",
+  "script_sha256": "6edce4948bdf320b4cf815f60d602bfa608876937f15eb895d6a14b1cb36e939",
+  "extension_sha256": "a6ae92ccf02f10d6b1b7bc3d54360d1dc56b9c6af32846a770589da48d872559",
+  "extension": "/Users/michaelroth/Documents/Code/groggy/python-groggy/python/groggy/_groggy.cpython-39-darwin.so",
+  "package_version": "0.6.0",
+  "python": "3.9.6",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "load_before": [
+    99.55712890625,
+    103.93115234375,
+    101.40771484375
+  ],
+  "scope": "Current-binary local baseline. One sparse source-node generation correction per revision; all other vector/text data unchanged. First reference per revision installs a new frozen source, following references share it. Each call includes ordinary public parsing/source normalization/collision checks, validation, encoding, append/fsync, acceptance and result conversion. Input construction/source updates/capture are outside call timers. Source owner/capture and initial durable owner drop before timed reopen. Every source node/property/endpoint and reference group is verified after recovery. Reopen is warm OS cache; no cold-boot, power-loss, before/after speedup, general workload budget, memory/RSS, service concurrency or full foreign-history claim.",
+  "result": {
+    "nodes_per_source": 1000,
+    "edges_per_source": 1000,
+    "revisions_after_seed": 16,
+    "frozen_sources": 17,
+    "references_per_source": 4,
+    "evidence_nodes": 68,
+    "vector_width": 256,
+    "text_bytes": 1024,
+    "initial_journal_bytes": 694,
+    "journal_bytes": 59038118,
+    "source_reference_calls": [
+      {
+        "revision": 0,
+        "call_seconds": [
+          0.048330874999999995,
+          0.025257582999999917,
+          0.022937874999999996,
+          0.02308104200000005
+        ]
+      },
+      {
+        "revision": 1,
+        "call_seconds": [
+          0.04286937499999999,
+          0.02326587499999999,
+          0.025071375000000007,
+          0.023929666999999988
+        ]
+      },
+      {
+        "revision": 2,
+        "call_seconds": [
+          0.044127625000000004,
+          0.023337249999999976,
+          0.02394408300000006,
+          0.02556658300000003
+        ]
+      },
+      {
+        "revision": 3,
+        "call_seconds": [
+          0.040395458000000106,
+          0.024328667000000026,
+          0.023976666000000035,
+          0.023019916999999945
+        ]
+      },
+      {
+        "revision": 4,
+        "call_seconds": [
+          0.04411595800000001,
+          0.02136437499999999,
+          0.02281158400000005,
+          0.023127416999999983
+        ]
+      },
+      {
+        "revision": 5,
+        "call_seconds": [
+          0.04696287499999996,
+          0.024345875000000072,
+          0.024962125000000057,
+          0.023978791
+        ]
+      },
+      {
+        "revision": 6,
+        "call_seconds": [
+          0.042068374999999936,
+          0.02431579199999989,
+          0.02607208300000008,
+          0.023903291999999965
+        ]
+      },
+      {
+        "revision": 7,
+        "call_seconds": [
+          0.04212945800000001,
+          0.024273875,
+          0.023943541999999818,
+          0.023025666999999972
+        ]
+      },
+      {
+        "revision": 8,
+        "call_seconds": [
+          0.04215254099999988,
+          0.02333374999999993,
+          0.023931166000000115,
+          0.023024125000000062
+        ]
+      },
+      {
+        "revision": 9,
+        "call_seconds": [
+          0.04299750000000002,
+          0.03239666599999991,
+          0.025431832999999848,
+          0.02455391699999998
+        ]
+      },
+      {
+        "revision": 10,
+        "call_seconds": [
+          0.041912624999999926,
+          0.023452333999999908,
+          0.02384458300000003,
+          0.024100750000000115
+        ]
+      },
+      {
+        "revision": 11,
+        "call_seconds": [
+          0.045149207999999996,
+          0.024220582999999962,
+          0.024012542000000137,
+          0.025020958999999898
+        ]
+      },
+      {
+        "revision": 12,
+        "call_seconds": [
+          0.04313870899999994,
+          0.02375879099999989,
+          0.024441791999999962,
+          0.024010666000000125
+        ]
+      },
+      {
+        "revision": 13,
+        "call_seconds": [
+          0.04200912499999987,
+          0.022805500000000034,
+          0.024453499999999906,
+          0.023002833999999694
+        ]
+      },
+      {
+        "revision": 14,
+        "call_seconds": [
+          0.041077624999999784,
+          0.024300583000000042,
+          0.02504379099999987,
+          0.024939000000000267
+        ]
+      },
+      {
+        "revision": 15,
+        "call_seconds": [
+          0.040884582999999974,
+          0.02334895899999978,
+          0.023003167000000158,
+          0.024016458000000185
+        ]
+      },
+      {
+        "revision": 16,
+        "call_seconds": [
+          0.04209474999999996,
+          0.023844834000000148,
+          0.02435470800000017,
+          0.024017167000000228
+        ]
+      }
+    ],
+    "reopen_seconds": 0.33131458300000016,
+    "post_recovery_validation_seconds": 0.4496555409999998,
+    "checked_source_rows": 17000
+  },
+  "load_after": [
+    99.55712890625,
+    103.93115234375,
+    101.40771484375
+  ]
+}
