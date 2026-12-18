@@ -6,7 +6,7 @@ use serde_json::Value;
 /// Shared portable tags for inline exports and retained storage. Inline exports
 /// explicitly reject group references, whose sources only retained formats carry.
 /// Float bit patterns retain NaNs, infinities and signed zero exactly.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
     content = "value",

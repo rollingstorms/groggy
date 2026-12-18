@@ -1,4 +1,5 @@
 //! Immutable group revisions and explicit portable source payloads.
+use super::value_codec::{self, StoredValue};
 use crate::{
     state::{GraphSnapshot, PinnedReadState},
     types::{GraphType, SubgraphId},
@@ -18,7 +19,7 @@ pub struct RetainedGroup {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct GroupDocument {
+pub(crate) struct GroupDocument<T = StoredValue> {
     version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source_id: Option<crate::SourceId>,
@@ -30,8 +31,8 @@ pub(crate) struct GroupDocument {
     aliases: BTreeMap<SubgraphId, SubgraphId>,
     nodes: Vec<usize>,
     edges: BTreeMap<usize, (usize, usize)>,
-    node_attributes: BTreeMap<usize, BTreeMap<String, Value>>,
-    edge_attributes: BTreeMap<usize, BTreeMap<String, Value>>,
+    node_attributes: BTreeMap<usize, BTreeMap<String, T>>,
+    edge_attributes: BTreeMap<usize, BTreeMap<String, T>>,
 }
 /// Reference tags are accepted only inside formats that carry their source groups.
 pub(crate) fn encode(value: &AttrValue) -> GraphResult<Value> {
@@ -72,7 +73,7 @@ pub(crate) fn references(snapshot: &GraphSnapshot) -> HashSet<SubgraphId> {
         })
         .collect()
 }
-type EncodedAttributes = BTreeMap<usize, BTreeMap<String, Value>>;
+type EncodedAttributes<T = StoredValue> = BTreeMap<usize, BTreeMap<String, T>>;
 fn encode_attrs(
     values: HashMap<usize, HashMap<String, AttrValue>>,
 ) -> GraphResult<EncodedAttributes> {
@@ -81,7 +82,7 @@ fn encode_attrs(
         .map(|(id, row)| {
             let row = row
                 .into_iter()
-                .map(|(name, value)| Ok((name, encode(&value)?)))
+                .map(|(name, value)| Ok((name, value_codec::capture_retained(&value)?)))
                 .collect::<GraphResult<_>>()?;
             Ok((id, row))
         })
@@ -95,7 +96,7 @@ fn decode_attrs(
         .map(|(id, row)| {
             let row = row
                 .into_iter()
-                .map(|(name, value)| Ok((name, decode(value)?)))
+                .map(|(name, value)| Ok((name, value_codec::restore_retained(value)?)))
                 .collect::<GraphResult<_>>()?;
             Ok((id, row))
         })
@@ -126,7 +127,9 @@ impl RetainedGroup {
             view: GraphView::all(state),
             id: 0,
         };
-        let encoded = serde_json::to_vec(&group.document()?)
+        // Content IDs predate typed archive values. Preserve the exact old JSON
+        // representation (including sorted object keys inside temporal values).
+        let encoded = serde_json::to_vec(&group.document()?.into_identity_document()?)
             .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
         group.id = usize::try_from(xxhash_rust::xxh3::xxh3_64(&encoded))
             .map_err(|_| invalid("Group reference exceeds platform ID width"))?;
@@ -190,6 +193,42 @@ impl RetainedGroup {
     }
 }
 impl GroupDocument {
+    /// Legacy JSON object ordering is part of the content-addressed ID contract.
+    /// Only identity hashing needs this adapter; retained documents use typed
+    /// portable values directly and share their capture/restoration authority.
+    fn into_identity_document(self) -> GraphResult<GroupDocument<Value>> {
+        fn canonical(values: EncodedAttributes) -> GraphResult<EncodedAttributes<Value>> {
+            values
+                .into_iter()
+                .map(|(id, row)| {
+                    let row = row
+                        .into_iter()
+                        .map(|(name, value)| {
+                            Ok((
+                                name,
+                                serde_json::to_value(value).map_err(|e| invalid(&e.to_string()))?,
+                            ))
+                        })
+                        .collect::<GraphResult<_>>()?;
+                    Ok((id, row))
+                })
+                .collect()
+        }
+        Ok(GroupDocument {
+            version: self.version,
+            source_id: self.source_id,
+            kind: self.kind,
+            state_id: self.state_id,
+            graph_type: self.graph_type,
+            read_time: self.read_time,
+            aliases: self.aliases,
+            nodes: self.nodes,
+            edges: self.edges,
+            node_attributes: canonical(self.node_attributes)?,
+            edge_attributes: canonical(self.edge_attributes)?,
+        })
+    }
+
     pub(crate) fn has_source_identity(&self) -> bool {
         self.source_id.is_some()
     }

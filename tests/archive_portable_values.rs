@@ -108,10 +108,14 @@ fn fixture() -> Graph {
             V::Date(CalendarDate::new(2024, 2, 29).unwrap()),
         )
         .unwrap();
+    for (name, value) in values() {
+        source.set_node_attr(0, name.into(), value.clone()).unwrap();
+        source.set_edge_attr(0, name.into(), value).unwrap();
+    }
     source.fact_identity(ExternalEntityRef::Edge(0)).unwrap();
     graph
         .create_evidence(
-            &source.read_view().unwrap(),
+            &source.read_view_at(i64::MAX, None).unwrap(),
             HashMap::new(),
             graph.current_state_id(),
             Some(15),
@@ -176,6 +180,16 @@ fn verify(mut graph: Graph) {
         source.node_attr(0, &"date".into()).unwrap(),
         Some(V::Date(CalendarDate::new(2024, 2, 29).unwrap()))
     );
+    for (name, expected) in values() {
+        same_value(
+            &source.node_attr(0, &name.into()).unwrap().unwrap(),
+            &expected,
+        );
+        same_value(
+            &source.edge_attr(0, &name.into()).unwrap().unwrap(),
+            &expected,
+        );
+    }
     graph.checkout_branch("old".into()).unwrap();
     same_value(
         &graph.get_node_attr(0, &"double".into()).unwrap().unwrap(),
@@ -199,6 +213,67 @@ fn retained_archive_preserves_portable_types_history_and_frozen_sources() {
         graph.save_archive(Path::new(&output)).unwrap();
     }
     verify(graph);
+}
+
+#[test]
+fn retained_journal_preserves_nested_portable_sources_across_baseline_and_events() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.ggj");
+    let input = std::env::var_os("GROGGY_GROUP_JOURNAL_COMPAT_READ");
+    let mut store = if let Some(input) = input {
+        std::fs::copy(input, &path).unwrap();
+        groggy::DurableGraph::open(&path).unwrap()
+    } else {
+        let graph = fixture();
+        let mut store = groggy::DurableGraph::create_from_graph(&path, &graph, None).unwrap();
+        let view = store.graph().unwrap().read_view().unwrap();
+        store.retain_group(&view, "journal-source".into()).unwrap();
+        let head = store.graph().unwrap().current_state_id();
+        assert_eq!(
+            store
+                .create_evidence(&view, HashMap::new(), head, Some(30))
+                .unwrap(),
+            3
+        );
+        drop(store);
+        groggy::DurableGraph::open(&path).unwrap()
+    };
+    verify_journal(&mut store);
+    if let Some(output) = std::env::var_os("GROGGY_GROUP_JOURNAL_COMPAT_WRITE") {
+        store.backup(Path::new(&output)).unwrap();
+    }
+}
+
+fn verify_journal(store: &mut groggy::DurableGraph) {
+    store.verify_storage().unwrap();
+    let graph = store.graph().unwrap();
+    assert_eq!(graph.node_count(), 4);
+    let outer = graph.read_view().unwrap().meta_subgraph(3).unwrap();
+    assert_eq!(outer.node_count(), 3);
+    assert_eq!(outer.edge_count(), 2);
+    let source = outer.meta_subgraph(2).unwrap();
+    for (name, expected) in values() {
+        same_value(
+            &source.node_attr(0, &name.into()).unwrap().unwrap(),
+            &expected,
+        );
+        same_value(
+            &source.edge_attr(0, &name.into()).unwrap().unwrap(),
+            &expected,
+        );
+    }
+}
+
+#[test]
+fn legacy_frozen_source_fixtures_preserve_content_ids_and_portable_values() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/retained-portable-legacy");
+    verify(Graph::load_archive(&root.join("graph.gga")).unwrap());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("legacy.ggj");
+    // A durable owner may repair a torn tail; never open the golden fixture for writes.
+    std::fs::copy(root.join("journal.ggj"), &path).unwrap();
+    let mut store = groggy::DurableGraph::open(&path).unwrap();
+    verify_journal(&mut store);
 }
 
 fn field<'a>(value: &'a mut ciborium::Value, name: &str) -> &'a mut ciborium::Value {
@@ -274,6 +349,68 @@ fn retained_archive_still_validates_unselected_pool_values_after_typed_decoding(
             ciborium::Value::Array(vec![bad]),
         ));
         let path = dir.path().join(format!("bad{index}.gga"));
+        std::fs::write(&path, reframe(&original, &document)).unwrap();
+        let error = Graph::load_archive(&path).unwrap_err().to_string();
+        assert!(error.contains(expected), "unexpected rejection: {error}");
+    }
+}
+
+fn frozen_source_row(document: &mut ciborium::Value) -> &mut ciborium::Value {
+    let ciborium::Value::Array(groups) = field(field(document, "pool"), "groups") else {
+        panic!("expected frozen groups");
+    };
+    let ciborium::Value::Array(entry) = &mut groups[0] else {
+        panic!("expected group ID/document pair");
+    };
+    let ciborium::Value::Map(rows) = field(&mut entry[1], "node_attributes") else {
+        panic!("expected frozen node rows");
+    };
+    &mut rows
+        .iter_mut()
+        .find(|(id, _)| *id == ciborium::Value::Integer(0.into()))
+        .unwrap()
+        .1
+}
+
+#[test]
+fn frozen_source_decoding_preserves_field_order_independence_and_rejects_corruption() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("valid.gga");
+    fixture().save_archive(&path).unwrap();
+    let original = std::fs::read(path).unwrap();
+    let mut reordered: ciborium::Value = ciborium::de::from_reader(&original[32..]).unwrap();
+    let ciborium::Value::Map(row) = frozen_source_row(&mut reordered) else {
+        panic!("expected frozen property row");
+    };
+    for (_, value) in row {
+        let ciborium::Value::Map(fields) = value else {
+            panic!("expected tagged frozen property");
+        };
+        fields.reverse();
+    }
+    let path = dir.path().join("reordered.gga");
+    std::fs::write(&path, reframe(&original, &reordered)).unwrap();
+    verify(Graph::load_archive(&path).unwrap());
+    for (index, (bad, expected)) in [
+        (
+            serde_json::json!({"type":"json", "value":"{"}),
+            "Invalid stored property",
+        ),
+        (
+            serde_json::json!({"type":"subgraph_ref", "value":usize::MAX}),
+            "Missing or cyclic retained group dependency",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut document: ciborium::Value = ciborium::de::from_reader(&original[32..]).unwrap();
+        let mut encoded = Vec::new();
+        ciborium::ser::into_writer(&bad, &mut encoded).unwrap();
+        *field(frozen_source_row(&mut document), "json") =
+            ciborium::de::from_reader(encoded.as_slice()).unwrap();
+        let path = dir.path().join(format!("corrupt-group-{index}.gga"));
+        // Keep archive framing/checksum valid, so rejection reaches the value/source validator.
         std::fs::write(&path, reframe(&original, &document)).unwrap();
         let error = Graph::load_archive(&path).unwrap_err().to_string();
         assert!(error.contains(expected), "unexpected rejection: {error}");
