@@ -4,6 +4,41 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Retained-history and payload corpus
+
+`retained_archive_scale` and `retained_archive_allocations` share one fixture with
+three explicit cases: sparse property revisions on a ring (`history`), a hub with
+256-dimensional f64 vectors and 1,024-byte text (`payload`), and independently
+owned frozen source revisions reused by four evidence nodes each (`groups`).
+Every revision updates 10% of source nodes and edges at an explicit effective
+time. The fixtures check retained values, exact vector contents, endpoints,
+immutable initial captures and, for history/payload cases, selected effective
+states and the saved seed branch. The group case checks every reference, source
+identity and frozen source values
+after the source owner is dropped. Archive save includes its existing full
+validation and sync. Recovery checks run separately from the recovery timer.
+
+Run an individual case with the normal benchmark command:
+
+```sh
+cargo bench --locked --bench retained_archive_scale -- history 10000 128
+cargo bench --locked --bench retained_archive_scale -- payload 10000 16
+cargo bench --locked --bench retained_archive_allocations -- groups 1000 16
+```
+
+For repeatable fresh-process measurements, build both targets, then stop local
+builds/tests before running `python3 benches/run_retained_archives.py`. Supply
+`--binary` and `--allocations-binary` with the executable paths from Cargo's build
+output, and a new `--output` report path. `--smoke` selects 20-node fixtures;
+otherwise the maintained six-case corpus uses 100–10,000 source nodes and up to
+128 revisions. The default is three plain observations and one separate allocation
+diagnostic per case. The runner retains failures, raw output, per-process peak
+RSS, source/binary hashes and host context; it refuses to overwrite a report.
+A timeout kills the entire measurement process group before any next attempt.
+Run `python3 benches/test_retained_archive_runner.py -v` for failure/timeout
+controls. No additional Python package is required. A candidate-only corpus
+establishes a baseline, not a before/after speedup or a general memory budget.
+
 ## Typed archive payloads — December 17, 2026
 
 [Matched 10k/100k report](results/archive-typed-values-2026-12-17.json) records

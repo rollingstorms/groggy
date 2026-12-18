@@ -473,3 +473,11 @@ harness = false
 [[bench]]
 name = "related_entities"
 harness = false
+
+[[bench]]
+name = "retained_archive_scale"
+harness = false
+
+[[bench]]
+name = "retained_archive_allocations"
+harness = false
