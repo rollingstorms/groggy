@@ -53,17 +53,10 @@ impl GraphPool {
                 })
                 .collect::<GraphResult<_>>()
         };
-        let mut groups = Vec::new();
-        let mut seen = HashSet::new();
         let mut roots: Vec<_> = self.retained_groups.iter().collect();
         roots.sort_unstable_by_key(|(id, _)| **id);
-        for (_, group) in roots {
-            for (id, document) in retained_group::documents(group)? {
-                if seen.insert(id) {
-                    groups.push((id, document));
-                }
-            }
-        }
+        let groups =
+            retained_group::documents_for_roots(roots.into_iter().map(|(_, group)| group))?;
         Ok(PoolDocument {
             graph_type: self.graph_type,
             node_attributes: encode(&self.node_attributes, "node")?,

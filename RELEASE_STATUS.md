@@ -1,5 +1,14 @@
 # Groggy 0.6.0 release qualification
 
+## In progress — shared archive dependency collection
+
+The next existing nested-scale component shares dependency collection across
+retained roots, avoiding repeated serialization of already-emitted sources.
+A new shared-leaf/diamond/root-overlap oracle passes and preserves the previous
+first-occurrence document order. Full native, packaged and platform qualification
+for this changed runtime is pending. The qualified ba425a26 baseline below retains
+its own source boundary; its checks are not inherited by changed code.
+
 ## Current source — streamed source identity, 2026-12-18
 
 Runtime **ba425a266d730194bd4cc5a92dee2fd7a50db885** removes the whole-group

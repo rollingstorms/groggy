@@ -291,30 +291,39 @@ impl GroupDocument {
 }
 /// Dependency order, without recursion or duplicate group payloads.
 pub(crate) fn documents(root: &RetainedGroup) -> GraphResult<Vec<(SubgraphId, GroupDocument)>> {
-    let mut stack = vec![(root.clone(), false)];
+    documents_for_roots(std::iter::once(root))
+}
+/// Collect a shared dependency closure once, preserving the supplied root order.
+pub(crate) fn documents_for_roots<'a>(
+    roots: impl IntoIterator<Item = &'a RetainedGroup>,
+) -> GraphResult<Vec<(SubgraphId, GroupDocument)>> {
     let mut done = HashSet::new();
-    let mut visiting = HashSet::new();
     let mut output = Vec::new();
-    while let Some((group, expanded)) = stack.pop() {
-        let id = group.id();
-        if done.contains(&id) {
-            continue;
-        }
-        if expanded {
-            visiting.remove(&id);
-            done.insert(id);
-            output.push((id, group.document()?));
-            continue;
-        }
-        if !visiting.insert(id) {
-            return Err(invalid("Cyclic retained group dependency"));
-        }
-        stack.push((group.clone(), true));
-        let mut dependencies: Vec<_> = group.view.read_state().groups().values().cloned().collect();
-        dependencies.sort_by_key(RetainedGroup::id);
-        for child in dependencies.into_iter().rev() {
-            if !done.contains(&child.id()) {
-                stack.push((child, false));
+    for root in roots {
+        let mut stack = vec![(root.clone(), false)];
+        let mut visiting = HashSet::new();
+        while let Some((group, expanded)) = stack.pop() {
+            let id = group.id();
+            if done.contains(&id) {
+                continue;
+            }
+            if expanded {
+                visiting.remove(&id);
+                done.insert(id);
+                output.push((id, group.document()?));
+                continue;
+            }
+            if !visiting.insert(id) {
+                return Err(invalid("Cyclic retained group dependency"));
+            }
+            stack.push((group.clone(), true));
+            let mut dependencies: Vec<_> =
+                group.view.read_state().groups().values().cloned().collect();
+            dependencies.sort_by_key(RetainedGroup::id);
+            for child in dependencies.into_iter().rev() {
+                if !done.contains(&child.id()) {
+                    stack.push((child, false));
+                }
             }
         }
     }
@@ -379,5 +388,62 @@ mod identity_encoding_tests {
             writer.write_all(chunk).unwrap();
         }
         assert_eq!(writer.0.digest(), group.id() as u64);
+    }
+}
+
+#[cfg(test)]
+mod collection_tests {
+    use super::*;
+
+    #[test]
+    fn shared_sources_emit_once_in_dependency_order_across_roots() {
+        let mut leaf_graph = crate::Graph::new();
+        leaf_graph.try_add_node().unwrap();
+        leaf_graph
+            .set_node_attr(0, "value".into(), AttrValue::Text("shared\0λ".into()))
+            .unwrap();
+        let mut owner = crate::Graph::new();
+        let leaf = owner
+            .retain_group(&leaf_graph.read_view().unwrap(), "leaf".into())
+            .unwrap();
+        let mut parents = Vec::new();
+        for kind in ["left", "right"] {
+            let meta = owner.create_meta_node(leaf).unwrap();
+            let view = owner.read_view().unwrap().select_nodes(&[meta]).unwrap();
+            parents.push(owner.retain_group(&view, kind.into()).unwrap());
+        }
+        let top: Vec<_> = parents
+            .iter()
+            .map(|&id| owner.create_meta_node(id).unwrap())
+            .collect();
+        let view = owner.read_view().unwrap().select_nodes(&top).unwrap();
+        let root = owner.retain_group(&view, "root".into()).unwrap();
+        let capture = owner.read_view().unwrap();
+        let groups = capture.read_state().groups();
+        let roots: Vec<_> = [root, parents[1], leaf, parents[0], root]
+            .iter()
+            .map(|id| groups.get(id).unwrap())
+            .collect();
+        let output = documents_for_roots(roots.iter().copied()).unwrap();
+        let ids: Vec<_> = output.iter().map(|(id, _)| *id).collect();
+        assert_eq!(ids.len(), 4);
+        let position = |id| ids.iter().position(|&candidate| candidate == id).unwrap();
+        for parent in parents {
+            assert!(position(leaf) < position(parent));
+            assert!(position(parent) < position(root));
+        }
+        // Preserve the previous archive collector's first-occurrence ordering
+        // and exact document values, even when roots overlap or repeat.
+        let mut legacy = Vec::new();
+        let mut seen = HashSet::new();
+        for group in roots {
+            for (id, document) in documents(group).unwrap() {
+                if seen.insert(id) {
+                    legacy.push((id, document));
+                }
+            }
+        }
+        assert_eq!(output, legacy);
+        assert!(documents_for_roots(std::iter::empty()).unwrap().is_empty());
     }
 }
