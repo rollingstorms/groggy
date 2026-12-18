@@ -9,6 +9,7 @@ Groggy's documentation has four entry points: [learning guides](../NAVIGATION.md
 | A tutorial or complete workflow | `docs/guide/`, `docs/builder/tutorials/` | Teach a task with executable examples. |
 | A concept and its relationships | `docs/concepts/` | Explain the model, especially ownership and effects. |
 | Class reference or behavior contract | `docs/api/` | Specify signatures, return values, domains, mutation, history and restrictions. |
+| Flat API reference | `docs/appendices/current-public-api-inventory.md` | Generated single-page lookup for exports, methods, parameters, descriptions and source links. |
 | Topic overview | `docs/api/topics/` | Generated navigation to the contracts. |
 | Capability status and evidence | `docs/api/capabilities.json` | Maintained evidence rendered into the capability matrix. |
 | An executable feature demonstration | `docs/reviews/` | Show verified examples and record the execution context. |
@@ -43,4 +44,46 @@ Use **staged** in navigation and explanatory prose for changes inside an operati
 
 ## Keep snapshots identifiable
 
+The flat API reference has its own generator so a refresh cannot overwrite a review notebook:
+
+```sh
+PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py
+PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py --check
+```
+
+Python signatures are inspected from the loaded in-tree extension; module definitions and Rust declarations are read from source. The page records its review date, extension version and binary fingerprint. Source presence and runtime availability remain separate from correctness evidence. The check retains the recorded date and detects changes to the generated reference.
+
+Short descriptions missing from thin bindings can be supplied in `notes/documentation/public-api-notes.json`, together with links to the relevant contracts. The generator checks that named exports, members and contracts exist. Keep these notes consistent with implementation and executable examples.
+
 Date historical inventories and reviews. A symbol's presence at runtime, a `pub` declaration, a copied docstring or an old completion percentage does not establish current correctness. Keep implementation status in the capability matrix and the detailed contracts, and place development reports under `notes/`.
+
+## Keep the website synchronized
+
+MkDocs reads the Markdown contracts directly. Its topic catalogue must include every
+API contract; the build rejects uncatalogued or unnavigable contracts.
+
+Release status, 0.6.0 release notes, release scope, the implementation checklist and
+the benchmark index have canonical sources outside `docs/`. The build hook in
+`notes/scripts/mkdocs_mirrors.py` reads those sources for their site pages on every
+build. The files under `docs/releases/`, `docs/roadmap/` and `docs/benchmarks/` are
+source pointers, not separately maintained reports. Edit the canonical document;
+its next site build reflects the change without copying counts or results.
+The canonical files are also watched during `mkdocs serve`.
+
+The hook keeps links to other site pages internal, and points repository source,
+planning records and result files at the build's Git revision. An optional
+`extra.documentation_ref` selects an explicit source revision. Fenced examples
+and inline code remain unchanged.
+
+Validate the catalogue, mirrors and link rewriting before building:
+
+```sh
+python-groggy/.venv/bin/python notes/scripts/build_documentation_reference.py --check
+python-groggy/.venv/bin/python notes/scripts/mkdocs_mirrors.py --check
+python-groggy/.venv/bin/python notes/scripts/test_mkdocs_mirrors.py -v
+PYTHONPATH=python-groggy/python mkdocs build --strict
+```
+
+Use the interpreter matching the in-tree extension when building with API
+inspection. Install site tools from `docs/requirements.txt` into a documentation
+environment if they are not available; this does not require reinstalling Groggy.

@@ -28,6 +28,7 @@ Pages are grouped here by subject. A page's presence does not imply that every e
 - [Label propagation](../label-propagation.md)
 - [PageRank](../pagerank.md)
 - [Checked traversal and weighted algorithms](../pathfinding-validation.md)
+- [Checked raw CSR path readers](../raw-csr-readers.md)
 - [Structural summaries on exact selected topology](../structural-summaries.md)
 - [Node sampling on graph selections](../view-node-sampling.md)
 

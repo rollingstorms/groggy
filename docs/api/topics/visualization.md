@@ -15,6 +15,7 @@ Display and visualization inspect analytical values or an exact captured selecti
 
 Pages are grouped here by subject. A page's presence does not imply that every execution route or numerical domain is supported.
 
+- [Checked visualization readers](../checked-visualization-readers.md)
 - [Composite embedding](../composite-embedding.md)
 - [Native display ownership and compatibility](../display-foundation.md)
 - [N-dimensional spring-electric embedding](../energy-embedding.md)

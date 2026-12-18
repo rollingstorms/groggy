@@ -1,0 +1,184 @@
+{
+  "Graph": {
+    "contracts": ["default-immutable-views.md", "publishing-writes.md", "kinds-schema.md"],
+    "members": {
+      "add_node": "Add one node with optional properties and return its ID.",
+      "add_nodes": "Add nodes from a count or bulk input and return their IDs.",
+      "build_index": "Build a transient secondary index over a capture of the graph.",
+      "build_group_index": "Build a transient index of retained group membership from a capture.",
+      "configuration": "Return the graph's configuration.",
+      "current_state_id": "The currently selected published state ID.",
+      "edge_endpoints": "Return the source and target of an active edge instance.",
+      "prepare_merge": "Prepare a checked three-way merge and expose conflicts for resolution.",
+      "query": "Capture the current graph as an immutable GraphView for queries."
+    }
+  },
+  "GraphView": {
+    "description": "An immutable graph selection retaining captured topology, properties and source context without a write owner.",
+    "contracts": ["default-immutable-views.md", "captured-view-entities.md", "captured-view-algebra.md", "ordered-pinned-queries.md", "captured-view-traversal.md"],
+    "members": {
+      "build_index": "Build a transient property/topology index over this captured selection.",
+      "build_group_index": "Build a transient retained-group membership index over this capture.",
+      "calculate_similarity": "Compare selected membership using the requested supported similarity metric.",
+      "clustering_coefficients": "Return owned local clustering rows in ascending node-ID order; requires the supported undirected domain.",
+      "contains_edge": "Test whether an edge instance belongs to this selection.",
+      "contains_node": "Test whether a node belongs to this selection.",
+      "copy": "Clone the view while sharing its immutable captured state.",
+      "degree": "Count selected incident edge instances for a node; each self-loop counts once.",
+      "density": "Compute density from this selection using Groggy's documented multiplicity and loop conventions.",
+      "edge_attr": "Read an edge property from the capture; a missing property returns None.",
+      "edge_attribute_keys": "List the properties present on a selected edge.",
+      "edge_count": "Return the number of selected edge instances.",
+      "edge_endpoints": "Return the captured source and target of a selected edge instance.",
+      "edge_ids": "Selected edge IDs in ascending order.",
+      "edges": "Immutable edge adapters bound to this captured selection.",
+      "group_by_edges": "Return captured selections grouped by an edge property.",
+      "group_by_nodes": "Return captured selections grouped by a node property.",
+      "has_edge_attribute": "Test property presence separately from an explicit null value.",
+      "has_node_attribute": "Test property presence separately from an explicit null value.",
+      "has_path": "Test reachability within the selected captured topology.",
+      "in_degree": "Count selected incoming edge instances, using the documented undirected convention when applicable.",
+      "incident_edges": "Return selected incoming and outgoing edge IDs in stable order.",
+      "intersect_with": "Return the intersection of compatible captured selections.",
+      "is_connected": "Test connectivity using the requested supported connectivity mode.",
+      "is_directed": "Whether the captured graph uses directed edges.",
+      "neighbors": "Return selected neighbor occurrences, retaining parallel-edge multiplicity.",
+      "node_attr": "Read a node property from the capture; a missing property returns None.",
+      "node_attribute_keys": "List the properties present on a selected node.",
+      "node_count": "Return the number of selected nodes.",
+      "node_ids": "Selected node IDs in ascending order.",
+      "nodes": "Immutable node adapters bound to this captured selection.",
+      "out_degree": "Count selected outgoing edge instances for a node.",
+      "query_edges": "Filter, order and page selected edges, returning their IDs.",
+      "query_nodes": "Filter, order and page selected nodes, returning their IDs.",
+      "select_edges": "Select exact edge instances and their endpoints without adding excluded parallel edges.",
+      "select_nodes": "Select nodes and only those connecting edges already present in the parent selection.",
+      "shortest_path_subgraph": "Return a captured selection containing an unweighted shortest path.",
+      "subtract_from": "Subtract the other compatible selection from this captured selection.",
+      "to_edges": "Return immutable edge adapters for this capture.",
+      "to_nodes": "Return immutable node adapters for this capture.",
+      "transitivity": "Compute transitivity on the supported simple undirected projection.",
+      "within_hops": "Return a captured selection reached from seeds within a bounded number of hops and direction."
+    }
+  },
+  "GraphViewEntity": {
+    "description": "A node or edge adapter reading one entity from an immutable capture.",
+    "contracts": ["captured-view-entities.md"],
+    "members": {
+      "id": "The selected entity's stable ID.",
+      "kind": "Whether this adapter represents a node or an edge.",
+      "keys": "List the entity's present property names.",
+      "endpoints": "The captured source and target for an edge adapter.",
+      "source": "The captured source node ID for an edge adapter.",
+      "target": "The captured target node ID for an edge adapter.",
+      "degree": "The selected incident degree for a node adapter.",
+      "neighbors": "The captured neighbor occurrences for a node adapter.",
+      "meta_subgraph": "Expand the retained group revision referenced by a captured meta-node.",
+      "to_dict": "Export this entity's captured properties as a Python dictionary."
+    }
+  },
+  "GraphViewEntities": {
+    "description": "Immutable node or edge collections with identity-aligned columns and captured property reads.",
+    "contracts": ["captured-view-entities.md", "entity-table-adapters.md"],
+    "members": {
+      "all": "Return this collection as a captured GraphView selection.",
+      "at": "Read an entity by its position in the collection.",
+      "attribute_names": "List property names present in this captured collection.",
+      "by_id": "Read an entity by stable ID within the selection.",
+      "column": "Read an identity-aligned property column from the capture.",
+      "filter": "Filter the captured entity collection with the supported predicate form.",
+      "ids": "Selected entity IDs in stable order.",
+      "kind": "Whether this collection contains nodes or edges.",
+      "presence": "Return a property-presence mask that distinguishes absence from null.",
+      "select": "Select entity IDs within this captured collection."
+    }
+  },
+  "GraphQueryIndex": {
+    "description": "A transient secondary index attached to an immutable captured graph selection.",
+    "contracts": ["query-indexes.md", "ordered-pinned-queries.md", "graph-patterns.md"],
+    "members": {
+      "copy": "Clone the index while retaining its captured source.",
+      "edge_properties": "Edge property names covered by this index.",
+      "node_properties": "Node property names covered by this index.",
+      "has_topology": "Whether topology indexing was requested.",
+      "view": "The immutable captured selection indexed by this object.",
+      "rebuild": "Return a new index rebuilt against the supplied view.",
+      "filter_nodes": "Return a filtered captured selection using indexed predicates and the explicit scan fallback policy.",
+      "filter_edges": "Return a filtered captured selection using indexed predicates and the explicit scan fallback policy.",
+      "find_nodes": "Return matching node IDs with the explicit scan fallback policy.",
+      "find_edges": "Return matching edge IDs with the explicit scan fallback policy.",
+      "query_nodes": "Return filtered, ordered and paged node IDs using the index.",
+      "query_edges": "Return filtered, ordered and paged edge IDs using the index.",
+      "nodes_with_label": "Find indexed nodes carrying the specified semantic label.",
+      "match_pattern": "Match a finite graph pattern using indexed candidates and explicit work limits."
+    }
+  },
+  "EffectiveTimeIndex": {
+    "description": "A detached effective-time index retaining its source branch and captured history head.",
+    "contracts": ["effective-time-indexes.md", "property-intervals.md"],
+    "members": {
+      "branch": "The branch whose history was captured.",
+      "captured_head": "The retained history head used to build this index.",
+      "event_count": "The number of indexed effective-time events.",
+      "copy": "Clone the index while retaining its source history.",
+      "events_between": "Return indexed events in the requested time range with an optional acceptance-time cutoff.",
+      "node_events": "Return time-range events affecting a node.",
+      "edge_events": "Return time-range events affecting an edge.",
+      "node_activation_intervals": "Return effective-time intervals in which a node is active.",
+      "edge_activation_intervals": "Return effective-time intervals in which an edge is active.",
+      "node_property_intervals": "Return effective-time property intervals, distinguishing absence and null.",
+      "edge_property_intervals": "Return effective-time property intervals, distinguishing absence and null.",
+      "read_view_at": "Reconstruct an immutable effective-time selection from the captured history."
+    }
+  },
+  "GraphPattern": {
+    "description": "A finite graph pattern with named node and edge variables and supported predicates.",
+    "contracts": ["graph-patterns.md"],
+    "members": {
+      "copy": "Clone the pattern definition.",
+      "node_variables": "The pattern's named node variables.",
+      "edge_variables": "The pattern's named edge variables."
+    }
+  },
+  "PatternMatches": {
+    "description": "Owned pattern bindings retaining the exact captured source used for matching.",
+    "contracts": ["graph-patterns.md"],
+    "members": {
+      "bindings": "Matching variable-to-entity-ID bindings.",
+      "copy": "Clone the result while retaining its source capture.",
+      "expansions": "The number of candidate expansions performed during matching.",
+      "match_view": "Return the captured graph selection corresponding to one binding row.",
+      "source_view": "The immutable source selection used for matching.",
+      "truncated": "Whether configured matching limits truncated the result.",
+      "node_variables": "The result's named node variables.",
+      "edge_variables": "The result's named edge variables."
+    }
+  },
+  "DurableGraph": {
+    "description": "An embedded graph owner backed by a recoverable journal, with checked publication and recovery operations.",
+    "contracts": ["durable-storage.md", "storage-verification.md", "durable-pipelines.md"]
+  },
+  "GroupMembershipIndex": {
+    "description": "A transient index of retained group revisions, parent/child relationships and entity references.",
+    "contracts": ["group-membership-indexes.md", "retained-subgraphs.md"]
+  },
+  "MergePlan": {
+    "description": "A prepared three-way merge retaining its base, parents, conflicts and source expectations.",
+    "contracts": ["graph-merges.md"]
+  },
+  "MergeOutcome": {
+    "description": "A resolved merge outcome to be validated and accepted through finish_merge.",
+    "contracts": ["graph-merges.md"]
+  },
+  "WriteCoordinate": {
+    "description": "An in-process owner, branch and state expectation used by checked writes.",
+    "contracts": ["write-coordinates.md"]
+  },
+  "TemporalSnapshot": {
+    "description": "A retained historical graph snapshot with explicit ownership and conversion operations.",
+    "contracts": ["owned-snapshots.md"]
+  },
+  "ExistenceIndex": {
+    "description": "A snapshot-bound index of active node and edge membership."
+  }
+}

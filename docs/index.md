@@ -21,6 +21,8 @@ report is not proof that its full contract is implemented.
 - [Views and ownership](concepts/views-and-ownership.md): captures, selections and explicit effects.
 - [Reference by topic](api/index.md): classes and detailed behavior contracts.
 - [Documentation map](NAVIGATION.md): guides, reference, examples and planning.
+- [Release status](releases/status.md) and [0.6.0 notes](releases/0.6.0.md): current qualification and supported scope.
+- [Implementation checklist](roadmap/checklist.md) and [benchmarks](benchmarks/index.md): remaining work, maintained measurements and their limits.
 
 ## Quick Links
 
@@ -83,9 +85,9 @@ Groggy takes this further: every node and edge can have attributes stored in an 
 - **Rust core** for memory-safe, high-performance operations
 - **Columnar storage** for efficient bulk attribute operations
 - **Explicit trait-backed methods** with discoverable signatures and IDE support
-- **Git-like versioning** for time-travel queries
+- **Retained graph history** and effective-time reconstruction
 
-!!! success "v0.5.1+ Performance & Discoverability"
+!!! info "Implementation and release boundaries"
     Groggy uses explicit PyO3 methods backed by Rust traits for discoverable signatures and clearer stack traces. Call cost depends on the operation and ownership/validation work; historical delegation measurements are not a universal current FFI latency guarantee. See [Trait-Backed Delegation](concepts/trait-delegation.md) and the [current capability boundaries](api/capability-matrix.md).
 
 ---

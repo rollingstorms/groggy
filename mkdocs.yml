@@ -7,6 +7,16 @@ repo_name: rollingstorms/groggy
 repo_url: https://github.com/rollingstorms/groggy
 edit_uri: edit/main/docs/
 
+hooks:
+  - notes/scripts/mkdocs_mirrors.py
+watch:
+  - RELEASE_STATUS.md
+  - RELEASE_NOTES_0.6.0.md
+  - notes/planning/release-split-2026-12-15.md
+  - notes/planning/graph-engine-flat-checklist.md
+  - benches/README.md
+  - notes/documentation/reference-topics.json
+
 theme:
   name: material
   palette:
@@ -112,10 +122,13 @@ nav:
   # BEGIN GENERATED REFERENCE
   - API Reference:
       - Find an API: api/index.md
+      - Flat API reference: appendices/current-public-api-inventory.md
       - Support and evidence: api/capability-matrix.md
       - "Graph construction and properties":
           - Overview: api/topics/graph.md
+          - "Accessor column assignment": api/accessor-column-writes.md
           - "Automatic publication for ordinary Python graph mutations": api/automatic-publication.md
+          - "Checked graph export": api/checked-graph-export.md
           - "EdgesAccessor API Reference": api/edgesaccessor.md
           - "Stable edge endpoint revisions": api/endpoint-revisions.md
           - "External identity and upserts": api/external-identity.md
@@ -138,14 +151,17 @@ nav:
           - "Current full-view cache": api/current-full-view-cache.md
           - "Shared current read payloads": api/current-read-sharing.md
           - "Default immutable graph selections": api/default-immutable-views.md
+          - "Entity traversal and neighborhood reads": api/entity-traversal-reads.md
           - "Copy active graphs": api/graph-copy.md
           - "Captured graph patterns": api/graph-patterns.md
           - "Graph query numeric literals": api/graph-query-literals.md
+          - "Native entity conversions": api/native-entity-conversions.md
           - "Ordered pages and bounded captured queries": api/ordered-pinned-queries.md
           - "Checked writes through immutable views": api/pinned-view-writes.md
           - "Python owners, borrowing and finalization": api/python-owner-lifetimes.md
           - "Composable immutable query captures": api/query-capture.md
           - "Explicit indexes over immutable graph views": api/query-indexes.md
+          - "Related entities retain their read source": api/related-entity-reads.md
           - "Independent selected graph copies": api/selected-graph-copy.md
           - "Property access respects selected membership": api/selected-property-scope.md
           - "Specialized graph selections": api/specialized-selections.md
@@ -202,13 +218,16 @@ nav:
           - "Checked matrix arithmetic": api/matrix-arithmetic.md
           - "Shared checked matrix reference kernels": api/matrix-checked-backend.md
           - "Checked real Cholesky": api/matrix-cholesky.md
+          - "Matrix collections": api/matrix-collections.md
           - "General real-input eigendecomposition": api/matrix-complex-eigen.md
           - "Matrix construction and array boundaries": api/matrix-constructor-boundaries.md
           - "Canonical CSR matrix storage": api/matrix-csr.md
+          - "Current factor and derivative contracts": api/matrix-decomposition-contracts.md
           - "Real matrix decompositions": api/matrix-decompositions.md
           - "Floating matrix dot products": api/matrix-dot-products.md
           - "Economy SVD": api/matrix-economy-svd.md
           - "Feature matrices and attribute conversion": api/matrix-feature-conversion.md
+          - "Matrix callbacks and owned Python conversions": api/matrix-functional.md
           - "Checked helper operations": api/matrix-helper-operations.md
           - "Owned positional matrix selection and shape transforms": api/matrix-indexing.md
           - "Checked built-in integer matrix arithmetic": api/matrix-integer-arithmetic.md
@@ -248,6 +267,7 @@ nav:
           - "Label propagation": api/label-propagation.md
           - "PageRank": api/pagerank.md
           - "Checked traversal and weighted algorithms": api/pathfinding-validation.md
+          - "Checked raw CSR path readers": api/raw-csr-readers.md
           - "Structural summaries on exact selected topology": api/structural-summaries.md
           - "Node sampling on graph selections": api/view-node-sampling.md
       - "Builders and atomic execution":
@@ -258,8 +278,15 @@ nav:
           - "Checked builder aggregations": api/builder-aggregations.md
           - "Effective timestamps for direct builder attachments": api/builder-attachment-times.md
           - "Checked community builder helpers": api/builder-community.md
+          - "Builder component labels": api/builder-component-labels.md
+          - "Native bounded convergence loops": api/builder-convergence.md
           - "Checked elementary builder math": api/builder-elementary-math.md
           - "Nested sampler for-each execution": api/builder-foreach.md
+          - "Grouped builder values": api/builder-grouped-values.md
+          - "Mask-selected immutable builder graphs": api/builder-mask-subgraphs.md
+          - "Explicit message-block results": api/builder-message-apply.md
+          - "Builder nearest-source distances": api/builder-multi-source-paths.md
+          - "Builder neighbor-ID lists": api/builder-neighbor-ids.md
           - "Builder optimization and statement order": api/builder-optimization-order.md
           - "Checked path builder helpers": api/builder-paths.md
           - "Checked builder power": api/builder-power.md
@@ -269,6 +296,7 @@ nav:
           - "Retained temporal windows and lifecycle queries": api/builder-temporal-windows.md
           - "Checked temporal builder primitives": api/builder-temporal.md
           - "Checked builder expressions and transformations": api/builder-transformations.md
+          - "Builder update strategy": api/builder-update-strategy.md
           - "Builder DSL API Reference": api/builder.md
           - "Degree tables from captured pipeline inputs": api/captured-pipeline-degrees.md
           - "Checked flow-map computation": api/checked-flow-compute.md
@@ -309,14 +337,20 @@ nav:
           - "Native three-way snapshot merge planning": api/snapshot-merge-planning.md
           - "Restore an explicitly selected retained state": api/state-restoration.md
           - "Temporal properties": api/temporal-properties.md
+          - "Temporal reader coordinates": api/temporal-reader-coordinates.md
       - "Hierarchy and retained groups":
           - Overview: api/topics/hierarchy.md
+          - "Atomic evidence creation": api/atomic-evidence.md
+          - "Evidence corrections and withdrawal": api/evidence-lifecycle.md
           - "Immutable retained group membership indexes": api/group-membership-indexes.md
           - "Atomic meta-node composition": api/meta-composition.md
+          - "Atomic meta-node re-aggregation": api/meta-reaggregation.md
           - "Retained subgraph membership": api/retained-subgraphs.md
+          - "Source-qualified fact identity": api/source-identity.md
           - "SubgraphArray API Reference": api/subgrapharray.md
       - "Persistence and reclamation":
           - Overview: api/topics/storage.md
+          - "Durable batch retry receipts": api/durable-request-receipts.md
           - "Durable checked graphs": api/durable-storage.md
           - "Complete retained graph archives": api/graph-archives.md
           - "Explicit history collection and branch pruning": api/history-retention.md
@@ -328,6 +362,7 @@ nav:
           - "Physical journal verification": api/storage-verification.md
       - "Display and exploration":
           - Overview: api/topics/visualization.md
+          - "Checked visualization readers": api/checked-visualization-readers.md
           - "Composite embedding": api/composite-embedding.md
           - "Native display ownership and compatibility": api/display-foundation.md
           - "N-dimensional spring-electric embedding": api/energy-embedding.md
@@ -352,6 +387,12 @@ nav:
       - Performance Cookbook: appendices/performance-cookbook.md
       - Temporal Extensions: appendices/temporal-extensions-guide.md
       - Graph Maintenance: appendices/graph-maintenance-rollup.md
+  - Release and Roadmap:
+      - Current qualification: releases/status.md
+      - 0.6.0 release notes: releases/0.6.0.md
+      - Release scope: releases/scope.md
+      - Implementation checklist: roadmap/checklist.md
+  - Benchmarks: benchmarks/index.md
   - Documentation:
       - Contributing and organization: contributing/documentation.md
       - Historical reviews: reviews/history.md

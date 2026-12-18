@@ -17,6 +17,7 @@ Embedded persistence records accepted graph changes and retained history. Active
 
 Pages are grouped here by subject. A page's presence does not imply that every execution route or numerical domain is supported.
 
+- [Durable batch retry receipts](../durable-request-receipts.md)
 - [Durable checked graphs](../durable-storage.md)
 - [Complete retained graph archives](../graph-archives.md)
 - [Explicit history collection and branch pruning](../history-retention.md)

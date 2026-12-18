@@ -16,7 +16,9 @@ A Graph owns the working state. Use bulk property operations and checked writes 
 
 Pages are grouped here by subject. A page's presence does not imply that every execution route or numerical domain is supported.
 
+- [Accessor column assignment](../accessor-column-writes.md)
 - [Automatic publication for ordinary Python graph mutations](../automatic-publication.md)
+- [Checked graph export](../checked-graph-export.md)
 - [EdgesAccessor API Reference](../edgesaccessor.md)
 - [Stable edge endpoint revisions](../endpoint-revisions.md)
 - [External identity and upserts](../external-identity.md)

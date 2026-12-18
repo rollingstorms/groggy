@@ -12,7 +12,9 @@
       "api/publishing-writes.md"
     ],
     "pages": [
+      "api/accessor-column-writes.md",
       "api/automatic-publication.md",
+      "api/checked-graph-export.md",
       "api/edgesaccessor.md",
       "api/endpoint-revisions.md",
       "api/external-identity.md",
@@ -48,14 +50,17 @@
       "api/current-full-view-cache.md",
       "api/current-read-sharing.md",
       "api/default-immutable-views.md",
+      "api/entity-traversal-reads.md",
       "api/graph-copy.md",
       "api/graph-patterns.md",
       "api/graph-query-literals.md",
+      "api/native-entity-conversions.md",
       "api/ordered-pinned-queries.md",
       "api/pinned-view-writes.md",
       "api/python-owner-lifetimes.md",
       "api/query-capture.md",
       "api/query-indexes.md",
+      "api/related-entity-reads.md",
       "api/selected-graph-copy.md",
       "api/selected-property-scope.md",
       "api/specialized-selections.md",
@@ -151,13 +156,16 @@
       "api/matrix-arithmetic.md",
       "api/matrix-checked-backend.md",
       "api/matrix-cholesky.md",
+      "api/matrix-collections.md",
       "api/matrix-complex-eigen.md",
       "api/matrix-constructor-boundaries.md",
       "api/matrix-csr.md",
+      "api/matrix-decomposition-contracts.md",
       "api/matrix-decompositions.md",
       "api/matrix-dot-products.md",
       "api/matrix-economy-svd.md",
       "api/matrix-feature-conversion.md",
+      "api/matrix-functional.md",
       "api/matrix-helper-operations.md",
       "api/matrix-indexing.md",
       "api/matrix-integer-arithmetic.md",
@@ -222,6 +230,7 @@
       "api/label-propagation.md",
       "api/pagerank.md",
       "api/pathfinding-validation.md",
+      "api/raw-csr-readers.md",
       "api/structural-summaries.md",
       "api/view-node-sampling.md"
     ]
@@ -245,8 +254,15 @@
       "api/builder-aggregations.md",
       "api/builder-attachment-times.md",
       "api/builder-community.md",
+      "api/builder-component-labels.md",
+      "api/builder-convergence.md",
       "api/builder-elementary-math.md",
       "api/builder-foreach.md",
+      "api/builder-grouped-values.md",
+      "api/builder-mask-subgraphs.md",
+      "api/builder-message-apply.md",
+      "api/builder-multi-source-paths.md",
+      "api/builder-neighbor-ids.md",
       "api/builder-optimization-order.md",
       "api/builder-paths.md",
       "api/builder-power.md",
@@ -256,6 +272,7 @@
       "api/builder-temporal-windows.md",
       "api/builder-temporal.md",
       "api/builder-transformations.md",
+      "api/builder-update-strategy.md",
       "api/builder.md",
       "api/captured-pipeline-degrees.md",
       "api/checked-flow-compute.md",
@@ -308,7 +325,8 @@
       "api/property-intervals.md",
       "api/snapshot-merge-planning.md",
       "api/state-restoration.md",
-      "api/temporal-properties.md"
+      "api/temporal-properties.md",
+      "api/temporal-reader-coordinates.md"
     ]
   },
   {
@@ -323,9 +341,13 @@
       "api/group-membership-indexes.md"
     ],
     "pages": [
+      "api/atomic-evidence.md",
+      "api/evidence-lifecycle.md",
       "api/group-membership-indexes.md",
       "api/meta-composition.md",
+      "api/meta-reaggregation.md",
       "api/retained-subgraphs.md",
+      "api/source-identity.md",
       "api/subgrapharray.md"
     ]
   },
@@ -343,6 +365,7 @@
       "api/pool-compaction.md"
     ],
     "pages": [
+      "api/durable-request-receipts.md",
       "api/durable-storage.md",
       "api/graph-archives.md",
       "api/history-retention.md",
@@ -366,6 +389,7 @@
       "api/energy-embedding.md"
     ],
     "pages": [
+      "api/checked-visualization-readers.md",
       "api/composite-embedding.md",
       "api/display-foundation.md",
       "api/energy-embedding.md",

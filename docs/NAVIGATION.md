@@ -8,11 +8,14 @@ Choose a route based on what you need to do.
 | What can I express in a few lines? | [Executable language atlas](reviews/index.md) |
 | What is a view, and who owns a write? | [Views and ownership](concepts/views-and-ownership.md) |
 | Where is a class, method or detailed contract? | [API reference by topic](api/index.md) |
+| Can I search every signature on one page? | [Flat API reference](appendices/current-public-api-inventory.md) |
 | Which capabilities work, and under what limits? | [Capability matrix](api/capability-matrix.md) |
 | How do I combine steps or find a custom subgraph? | [Builder tutorials](builder/index.md), [sampler tutorial](builder/tutorials/05_sampler.md), [execution reference](api/topics/execution.md) |
 | How do I query or reconstruct past state? | [History and time](api/topics/history.md) |
 | How do I save, recover or reclaim storage? | [Persistence](api/topics/storage.md) |
-| Where do plans and unfinished work live? | The repository's `notes/planning/` directory |
+| Is 0.6.0 qualified, and what does it include? | [Release status](releases/status.md), [release notes](releases/0.6.0.md) and [release scope](releases/scope.md) |
+| Where are maintained benchmarks and measurements? | [Benchmarks](benchmarks/index.md) |
+| Where do plans and unfinished work live? | [Implementation checklist](roadmap/checklist.md); detailed records remain in the repository's `notes/planning/` directory |
 
 ## Learn by working with data
 

@@ -17,4 +17,4 @@ The notebook is available as a downloadable Jupyter file. Open it with the repos
 PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/execute_current_review.py docs/reviews/groggy-language-atlas.ipynb
 ```
 
-The earlier implementation review and large symbol inventory are [historical snapshots](history.md).
+The earlier implementation review is a [historical snapshot](history.md). The [flat API reference](../appendices/current-public-api-inventory.md) is maintained against the current runtime and sources.

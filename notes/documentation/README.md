@@ -1,5 +1,15 @@
 # Documentation maintenance
 
+The MkDocs site renders canonical release, roadmap and benchmark documents at
+build time through `notes/scripts/mkdocs_mirrors.py`; it does not keep separate
+copies of their status or results. See the contributor guide's synchronization
+section. Check source coverage and routing with:
+
+```sh
+python-groggy/.venv/bin/python notes/scripts/mkdocs_mirrors.py --check
+python-groggy/.venv/bin/python notes/scripts/test_mkdocs_mirrors.py -v
+```
+
 The reader entry point is [the documentation map](../../docs/NAVIGATION.md). Contributor instructions live in [documentation maintenance](../../docs/contributing/documentation.md).
 
 `reference-topics.json` assigns each class/reference contract in `docs/api/` to one topic, with a description and suggested starting pages. It drives the topic indexes and the marked API section of `mkdocs.yml`:
@@ -12,3 +22,12 @@ python-groggy/.venv/bin/python notes/scripts/build_documentation_reference.py --
 The check validates full top-level API contract coverage, unique assignments, starting-page membership, generated link destinations and reproducible output. Capability support and evidence remain owned by `docs/api/capabilities.json` and its separate generator.
 
 Historical documentation completion/build reports belong in `archive/`, with dates. They are development records, not current user reference or correctness evidence.
+
+The current [flat API reference](../../docs/appendices/current-public-api-inventory.md) is maintained alongside the topic reference:
+
+```sh
+PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py
+PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py --check
+```
+
+Its generator refreshes the reference independently of historical notebooks. It records runtime signatures and source definitions without treating discovery as correctness certification.

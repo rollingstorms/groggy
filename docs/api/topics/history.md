@@ -29,5 +29,6 @@ Pages are grouped here by subject. A page's presence does not imply that every e
 - [Native three-way snapshot merge planning](../snapshot-merge-planning.md)
 - [Restore an explicitly selected retained state](../state-restoration.md)
 - [Temporal properties](../temporal-properties.md)
+- [Temporal reader coordinates](../temporal-reader-coordinates.md)
 
 <!-- Generated from notes/documentation/reference-topics.json. -->
