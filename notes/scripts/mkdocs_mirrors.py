@@ -121,9 +121,25 @@ def rewrite_markdown(text, source, destination, repo_url, ref, *, strict=False):
     return "".join(result)
 
 
+def check_markdown_navigation(docs_dir, targets):
+    """Every Markdown document must be discoverable, including non-API guides."""
+    actual = {path.relative_to(docs_dir).as_posix() for path in docs_dir.rglob("*.md")}
+    if len(targets) != len(set(targets)):
+        raise ValueError("Duplicate Markdown navigation targets")
+    omitted = actual - set(targets)
+    missing = set(targets) - actual
+    if omitted or missing:
+        raise ValueError(
+            f"Incomplete documentation navigation: omitted={sorted(omitted)}; "
+            f"missing={sorted(missing)}"
+        )
+    return len(actual)
+
+
 def check_sources():
     nav = (ROOT / "mkdocs.yml").read_text()
     targets = re.findall(r":\s*([\w/.-]+\.md)\s*$", nav, re.M)
+    check_markdown_navigation(ROOT / "docs", targets)
     for uri, origin in MIRRORS.items():
         if uri not in targets or not (ROOT / "docs" / uri).is_file():
             raise ValueError(f"Missing site mirror/navigation: {uri}")
@@ -180,6 +196,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", required=True)
     parser.parse_args()
+    contracts = check_sources()
+    pages = len(list((ROOT / "docs").rglob("*.md")))
     print(
-        f"Verified {len(MIRRORS)} live document mirrors and {check_sources()} API contracts"
+        f"Verified all {pages} Markdown pages, {contracts} API contracts "
+        f"and {len(MIRRORS)} live repository mirrors"
     )

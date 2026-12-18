@@ -59,8 +59,12 @@ Date historical inventories and reviews. A symbol's presence at runtime, a `pub`
 
 ## Keep the website synchronized
 
-MkDocs reads the Markdown contracts directly. Its topic catalogue must include every
-API contract; the build rejects uncatalogued or unnavigable contracts.
+MkDocs reads **all Markdown documentation under `docs/` directly**: API reference,
+guides, concepts, tutorials, appendices and historical reports. These are the same
+source files, not website copies. Every Markdown page must appear in navigation;
+the build rejects omitted pages, missing destinations and duplicate entries.
+The API catalogue additionally assigns every API contract to one topic. Notebook
+files remain linked downloads, copied with the site's other assets.
 
 Release status, 0.6.0 release notes, release scope, the implementation checklist and
 the benchmark index have canonical sources outside `docs/`. The build hook in

@@ -89,6 +89,7 @@ nav:
       - Origins & Design: concepts/origins.md
       - Architecture: concepts/architecture.md
       - Views and Ownership: concepts/views-and-ownership.md
+      - Immutable Read Views: immutable-read-views.md
       - Object Relationships: concepts/connected-views.md
       - Trait-Backed Delegation: concepts/trait-delegation.md
   - User Guide:
@@ -106,8 +107,11 @@ nav:
       - Performance: guide/performance.md
   - Builder DSL:
       - Getting Started: builder/index.md
+      - Builder Quickstart: builder/QUICKSTART.md
+      - Native Pipeline Validation: BUILDER_VALIDATION_GUIDE.md
       - Batch Executor: guide/builder.md
       - Tutorials:
+          - Overview: builder/tutorials/README.md
           - Hello World: builder/tutorials/01_hello_world.md
           - PageRank: builder/tutorials/02_pagerank.md
           - LPA: builder/tutorials/03_lpa.md
@@ -396,6 +400,7 @@ nav:
   - Documentation:
       - Contributing and organization: contributing/documentation.md
       - Historical reviews: reviews/history.md
+      - Historical implementation report: reviews/current-implementation-report.md
 
 extra:
   social:

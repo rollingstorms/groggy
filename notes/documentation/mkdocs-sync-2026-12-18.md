@@ -49,3 +49,22 @@ extension. Groggy was not reinstalled and native source was not changed. Existin
 legacy pages outside the navigation remain informational build notices, not new
 API omissions. GitHub Pages has not been deployed by this work; the next normal
 site build/deployment uses these changes.
+
+## Follow-up — complete documentation coverage
+
+The five mirrors above concern documents whose canonical sources live **outside**
+`docs/`. The entire `docs/` tree is the website's source: the API reference, guides,
+concepts, tutorials, appendices and historical reports all render directly from
+those same files. There is no separate website version to synchronize.
+
+The five remaining Markdown pages that were built but absent from navigation now
+have explicit menu entries: native builder validation, immutable read views,
+builder quickstart, tutorial overview and the historical implementation report.
+All **299 Markdown pages**, including **229 API contracts**, are in navigation
+exactly once. Both notebook files remain available as linked downloads. Builds
+now reject any new Markdown page omitted from navigation, including non-API
+pages, as well as missing or duplicate navigation targets.
+
+The mirror/navigation regression suite has nine cases. Full strict builds and
+rendered-page/asset checks validate complete coverage; this verifies publication
+and discovery of documentation, not execution of every historical code example.

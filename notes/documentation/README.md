@@ -1,5 +1,8 @@
 # Documentation maintenance
 
+All Markdown under `docs/` is built directly into the site and must be included
+in navigation, including non-API guides, tutorials and historical reports.
+
 The MkDocs site renders canonical release, roadmap and benchmark documents at
 build time through `notes/scripts/mkdocs_mirrors.py`; it does not keep separate
 copies of their status or results. See the contributor guide's synchronization
