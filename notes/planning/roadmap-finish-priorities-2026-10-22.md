@@ -1,12 +1,25 @@
 # Roadmap finish priorities — 2026-10-22
 
+## Streamed source identity — 2026-12-18
+
+[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+is complete at ba425a26, with exact legacy bytes, old/new reader controls,
+matched 1k/10k memory observations and current corpus/nested/journal baselines.
+Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
+downloaded source matches all 510 production files.
+Owned snapshots, per-property JSON and archive buffers, wider nested workloads
+and budgets remain in existing 32.1 / 32.2 / AR6 / AR7 scope. All 268 stable
+IDs/titles/states and 228/40 inventory, allocation 22/6/1/11, remain unchanged.
+This completes a finite component, not the broader parent rows; no new release
+gate, master row, deferral, API or storage version is introduced.
+
 User direction: add module consolidation to the flat checklist and prioritize
 completion of the existing roadmap while the owner finishes the workbook.
 This is an execution order, not a replacement vision or a claim that unfinished
 items are absent from the existing engine. Original 01–34 numbering is retained;
 AR7 tracks consolidation. Pending workbook suggestions are not accepted decisions.
 
-## Current execution checkpoint — 2026-12-18
+## Previous execution checkpoint — typed source payloads, 2026-12-18
 
 All four finite 0.6.0 gates are source-qualified at b6742b0f. The next bounded
 storage/scale components are complete: [retained workload corpus](retained-archive-corpus-2026-12-18.md)

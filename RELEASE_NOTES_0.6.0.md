@@ -1,5 +1,13 @@
 # Groggy 0.6.0 — release preparation
 
+## Streamed frozen-source identity
+
+Frozen-source identity hashing now streams its canonical legacy JSON through a
+fixed 8 KB output buffer, preserving existing content IDs and old-reader
+compatibility while removing the whole-group JSON tree/byte buffer. Snapshot,
+single-property and archive buffers remain. [Changes, scoped measurements and
+qualification](notes/planning/source-identity-streaming-2026-12-18.md).
+
 ## Frozen-source payloads and retained workload corpus
 
 Frozen source documents now use the same typed portable codec as pool/history

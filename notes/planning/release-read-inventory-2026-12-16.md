@@ -1,5 +1,13 @@
 # 0.6.0 supported-read gate inventory — 2026-12-16
 
+## Streamed source identity — 2026-12-18
+
+The supported contract is unchanged at ba425a26. [Current native/local evidence,
+compatibility and platform collection status](source-identity-streaming-2026-12-18.md)
+record the identity-buffer removal. All 21 required platform jobs / 19 wheels
+and source rebuild pass; downloaded source matches 510 production files. The
+same four finite gates are qualified. Earlier exact-source evidence is historical.
+
 **Requalified at b6742b0f after typed frozen-source consolidation.**
 [Current native, packaged and platform evidence](frozen-source-typed-values-2026-12-18.md).
 Earlier source-specific exits below remain historical.

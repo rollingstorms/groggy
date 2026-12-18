@@ -1,0 +1,1362 @@
+{
+  "status": "completed",
+  "baseline_runtime": "b6742b0fdfb63bb87732732af4a229064bc35523",
+  "baseline_benchmark_source": "b6742b0fdfb63bb87732732af4a229064bc35523",
+  "candidate_runtime": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
+  "candidate_checkout": "ca62e0b09a013f253535ae2f8932071f39383e20",
+  "baseline_production_source_tree_sha256": "2358030a371838edc9d0d45bbb2f80819cdff7aace3c7400746cfd36343a1174",
+  "production_source_tree_sha256": "1dcd328131a74268d4c3525f6883fff48f07df6aa6cc268067c3816ed655615c",
+  "production_files": 510,
+  "fixture_source_hashes": {
+    "benches/support/retained_archive.rs": "f0854f25b51200ed148612d99c5e6131863cd97679063edd43d2c88683ad90f5",
+    "benches/retained_archive_scale.rs": "0421166a97eeb14b86826c4a2fc2b6a6026a0e4fd890f46bb3ee46875e9bb6a7",
+    "benches/retained_archive_allocations.rs": "d199e041b3ca5741897e5d6cd36cdbe7e2b85811eee755e8ca4f019e57242391",
+    "Cargo.toml": "ef9b4137c1a90725e3a47f82e68f24df3a65e75a316fea3147d185cb68cdd389",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+  },
+  "binary_sha256": {
+    "before": {
+      "plain": "6267ffa74a98fc2d4082731e43a324aeb52e94cf00ac65e776cd13bae862db36",
+      "instrumented": "13a425e27811153a5e93c400a93af6ba154e2e6e5dc5bd58721f146cc9b692c4"
+    },
+    "after": {
+      "plain": "15d942dd84e0422b5962b1f8bd5d8c1e70f85148a4106116323ca59b73c1b78d",
+      "instrumented": "79efe6d6c9a2fdf3f651213213617b2a16dd7cbdf6eaab373e5939c0f1583073"
+    }
+  },
+  "measurement_driver_source": "import hashlib,json,os,signal,statistics,subprocess,sys,tempfile,time,shutil\nfrom pathlib import Path\nrepo=Path('/Users/michaelroth/Documents/Code/groggy');sys.path.insert(0,str(repo/'benches'))\nfrom run_retained_archives import context,digest,rss_bytes,write_report\nout=repo/'benches/results/source-identity-streaming-2026-12-18.json'\nassert not out.exists()\nfor kind,name in [('plain','retained_archive_scale-6de71265586e8c5e'),('allocations','retained_archive_allocations-163242e77a8c04f5')]:\n shutil.copy2(repo/'target/release/deps'/name,'/tmp/groggy-source-hash-after-'+kind)\nbinaries={variant:{mode:Path('/tmp/groggy-source-hash-'+variant+'-'+('plain' if mode=='plain' else 'allocations')) for mode in ['plain','instrumented']} for variant in ['before','after']}\nbefore=json.loads((repo/'benches/results/retained-archive-typed-source-corpus-2026-12-18.json').read_text())\nfor mode,path in binaries['before'].items():assert digest(path)==before['binaries'][mode]['sha256']\nfixture={name:digest(repo/name) for name in ['benches/support/retained_archive.rs','benches/retained_archive_scale.rs','benches/retained_archive_allocations.rs','Cargo.toml','Cargo.lock']}\nassert all(fixture[k]==before['fixture_source_hashes'][k] for k in fixture)\nproduction=sorted(p for base in ['src','python-groggy/src','python-groggy/python/groggy'] for p in (repo/base).rglob('*') if p.is_file() and p.suffix in ['.rs','.py','.pyi'])\nsource={str(p.relative_to(repo)):digest(p) for p in production};h=hashlib.sha256()\nfor name,sha in source.items():h.update(name.encode()+b'\\0'+sha.encode()+b'\\n')\nreport={'status':'running','baseline_runtime':'b6742b0fdfb63bb87732732af4a229064bc35523','baseline_benchmark_source':before['runtime_head'],'candidate_runtime':'ba425a266d730194bd4cc5a92dee2fd7a50db885','candidate_checkout':subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip(),'baseline_production_source_tree_sha256':before['production_source_tree_sha256'],'production_source_tree_sha256':h.hexdigest(),'production_files':len(source),'fixture_source_hashes':fixture,'binary_sha256':{v:{m:digest(p) for m,p in rows.items()} for v,rows in binaries.items()},'measurement_driver_source':Path(__file__).read_text(),'measurement_driver_sha256':digest(__file__),'platform':before['platform'],'rustc':subprocess.check_output(['rustc','-vV'],text=True),'thread_environment':{k:os.getenv(k) for k in ['RAYON_NUM_THREADS','OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','VECLIB_MAXIMUM_THREADS']},'start':context(),'samples':[],'medians':{},'scope':'Same unchanged group fixture:1000 source nodes/equal ring edges,16 sparse revisions after seed,256-wide f64 vectors/1024-byte ASCII text,17 frozen groups shared by68 meta nodes. Three independent plain and three independent allocation-instrumented observations per variant; alternate variant order by repeat, plain and instrumented separate. Source owners and captures drop before save; initial owner drops before recovery. Full original fixture assertions retained. No local build/test overlaps measurement. Host activity is uncontrolled; VM/load context retained. Requested Rust allocation excludes allocator overhead/physical residency; whole-process macOS RSS includes every phase. Do not compare instrumented durations with plain durations. One workload/host, no universal latency/RAM budgets; legacy property encoding remains for one property at a time, with a fixed 8 KB hash buffer, not an out-of-core reader.'}\ndef save():\n write_report(out,report)\nsave()\ntry:\n for mode in ['plain','instrumented']:\n  for repeat in range(3):\n   for variant in (['before','after'] if repeat%2==0 else ['after','before']):\n    start=context();t=time.monotonic()\n    with tempfile.TemporaryDirectory(prefix='groggy-source-hash-pair-') as folder:\n     timing=Path(folder)/'time.txt';args=['/usr/bin/time','-l','-o',str(timing),str(binaries[variant][mode]),'groups','1000','16']\n     p=subprocess.Popen(args,cwd=repo,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)\n     timeout=False\n     try:stdout,stderr=p.communicate(timeout=600)\n     except subprocess.TimeoutExpired:\n      os.killpg(p.pid,signal.SIGKILL);stdout,stderr=p.communicate();timeout=True\n     except BaseException:\n      if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)\n      p.communicate();raise\n     item={'variant':variant,'mode':mode,'repeat':repeat,'argv':args,'start':start,'end':context(),'elapsed_seconds':time.monotonic()-t,'returncode':p.returncode,'timeout':timeout,'stdout':stdout,'stderr':stderr,'time_output':timing.read_text() if timing.exists() else ''}\n    report['samples'].append(item);save();assert not timeout and p.returncode==0,stderr\n    item['result']=json.loads(stdout);item['process_peak_rss_bytes']=rss_bytes(item['time_output']);assert item['process_peak_rss_bytes'] is not None\n    save();print(mode,repeat,variant,'passed',flush=True)\n for variant in ['before','after']:\n  plain=[s for s in report['samples'] if s['variant']==variant and s['mode']=='plain'];instrumented=[s for s in report['samples'] if s['variant']==variant and s['mode']=='instrumented']\n  result={key:statistics.median(s['result'][key] for s in plain) for key in ['setup_seconds','source_groups_seconds','archive_save_seconds','archive_recovery_seconds','recovered_validation_seconds','archive_bytes']}\n  rss=[s['process_peak_rss_bytes'] for s in plain];result.update(process_peak_rss_bytes=statistics.median(rss),rss_range_bytes=[min(rss),max(rss)])\n  result['requested_allocation_phases']={}\n  for name in ['revisions_and_groups','archive_save','archive_recovery','release_recovered_owner']:\n   phases=[next(p for p in s['result']['phases'] if p['phase']==name) for s in instrumented]\n   row={key:statistics.median(p[key] for p in phases) for key in ['live_requested_bytes','allocation_calls','requested_bytes','peak_additional_requested_bytes','start_live_requested_bytes']}\n   row['absolute_peak_requested_bytes']=statistics.median(p['start_live_requested_bytes']+p['peak_additional_requested_bytes'] for p in phases)\n   result['requested_allocation_phases'][name]=row\n  report['medians'][variant]=result\n assert all(digest(repo/k)==v for k,v in fixture.items())\n assert all(digest(repo/k)==v for k,v in source.items())\n assert all(digest(p)==report['binary_sha256'][v][m] for v,rows in binaries.items() for m,p in rows.items())\n report['status']='completed'\nexcept BaseException as e:report.update(status='failed',error=str(e));raise\nfinally:report['end']=context();save()\n",
+  "measurement_driver_sha256": "7705771dd2a1f95b733cf4bce3e925bdc82207fbdee7beaf6fd8f03638dea3ae",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+  "thread_environment": {
+    "RAYON_NUM_THREADS": null,
+    "OMP_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "VECLIB_MAXIMUM_THREADS": null
+  },
+  "start": {
+    "utc": "2026-12-18T21:06:43.847906+00:00",
+    "load_average": [
+      25.4130859375,
+      26.52490234375,
+      36.8125
+    ],
+    "disk_free_bytes": 13716725760,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43848.\nPages active:                            312396.\nPages inactive:                          305019.\nPages speculative:                         6618.\nPages throttled:                              0.\nPages wired down:                        120250.\nPages purgeable:                           3469.\n\"Translation faults\":                2599930932.\nPages copy-on-write:                   74656077.\nPages zero filled:                   1066467086.\nPages reactivated:                    543346783.\nPages purged:                           8603003.\nFile-backed pages:                       260330.\nAnonymous pages:                         363703.\nPages stored in compressor:              908073.\nPages occupied by compressor:            220837.\nDecompressions:                       607794334.\nCompressions:                         795334039.\nPageins:                               80386927.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+  },
+  "samples": [
+    {
+      "variant": "before",
+      "mode": "plain",
+      "repeat": 0,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-66p8y61y/time.txt",
+        "/tmp/groggy-source-hash-before-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:43.865098+00:00",
+        "load_average": [
+          25.4130859375,
+          26.52490234375,
+          36.8125
+        ],
+        "disk_free_bytes": 13716701184,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43802.\nPages active:                            312407.\nPages inactive:                          305017.\nPages speculative:                         6616.\nPages throttled:                              0.\nPages wired down:                        120250.\nPages purgeable:                           3469.\n\"Translation faults\":                2599931481.\nPages copy-on-write:                   74656196.\nPages zero filled:                   1066467152.\nPages reactivated:                    543346783.\nPages purged:                           8603003.\nFile-backed pages:                       260332.\nAnonymous pages:                         363708.\nPages stored in compressor:              908073.\nPages occupied by compressor:            220837.\nDecompressions:                       607794334.\nCompressions:                         795334039.\nPageins:                               80386929.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:46.870175+00:00",
+        "load_average": [
+          29.9443359375,
+          27.44580078125,
+          37.0771484375
+        ],
+        "disk_free_bytes": 13716504576,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               39511.\nPages active:                            314270.\nPages inactive:                          307391.\nPages speculative:                         6726.\nPages throttled:                              0.\nPages wired down:                        120270.\nPages purgeable:                           3464.\n\"Translation faults\":                2600029336.\nPages copy-on-write:                   74661239.\nPages zero filled:                   1066539561.\nPages reactivated:                    543346814.\nPages purged:                           8603003.\nFile-backed pages:                       260565.\nAnonymous pages:                         367822.\nPages stored in compressor:              907964.\nPages occupied by compressor:            220817.\nDecompressions:                       607794443.\nCompressions:                         795334039.\nPageins:                               80387161.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 3.005078583024442,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682584,\n  \"archive_recovery_seconds\": 0.348117458,\n  \"archive_save_seconds\": 0.730517292,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.165405458,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.020790042999999998,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.431941042,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.3824284180000002,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.99 real         2.29 user         0.25 sys\n           546537472  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               60861  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 861  voluntary context switches\n                 256  involuntary context switches\n         24054464747  instructions retired\n          7334914428  cycles elapsed\n           514836864  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682584,
+        "archive_recovery_seconds": 0.348117458,
+        "archive_save_seconds": 0.730517292,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.165405458,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.020790042999999998,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.431941042,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.3824284180000002,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 546537472
+    },
+    {
+      "variant": "after",
+      "mode": "plain",
+      "repeat": 0,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-gekc5ku4/time.txt",
+        "/tmp/groggy-source-hash-after-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:46.876334+00:00",
+        "load_average": [
+          29.9443359375,
+          27.44580078125,
+          37.0771484375
+        ],
+        "disk_free_bytes": 13716480000,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               39514.\nPages active:                            314293.\nPages inactive:                          307373.\nPages speculative:                         6727.\nPages throttled:                              0.\nPages wired down:                        120270.\nPages purgeable:                           3464.\n\"Translation faults\":                2600029923.\nPages copy-on-write:                   74661355.\nPages zero filled:                   1066539613.\nPages reactivated:                    543346814.\nPages purged:                           8603003.\nFile-backed pages:                       260566.\nAnonymous pages:                         367827.\nPages stored in compressor:              907964.\nPages occupied by compressor:            220817.\nDecompressions:                       607794443.\nCompressions:                         795334039.\nPageins:                               80387162.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:49.441833+00:00",
+        "load_average": [
+          29.9443359375,
+          27.44580078125,
+          37.0771484375
+        ],
+        "disk_free_bytes": 13714632704,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41791.\nPages active:                            311321.\nPages inactive:                          304185.\nPages speculative:                         6761.\nPages throttled:                              0.\nPages wired down:                        124174.\nPages purgeable:                           3051.\n\"Translation faults\":                2600055556.\nPages copy-on-write:                   74661751.\nPages zero filled:                   1066562727.\nPages reactivated:                    543346816.\nPages purged:                           8603003.\nFile-backed pages:                       260591.\nAnonymous pages:                         361676.\nPages stored in compressor:              907942.\nPages occupied by compressor:            220810.\nDecompressions:                       607794465.\nCompressions:                         795334039.\nPageins:                               80387175.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.565458542027045,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682552,\n  \"archive_recovery_seconds\": 0.280805042,\n  \"archive_save_seconds\": 0.590421791,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.165124958,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.020133580999999998,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.202452292,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.1495072490000002,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.55 real         1.97 user         0.16 sys\n           297926656  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               21999  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 656  voluntary context switches\n                 523  involuntary context switches\n         23156776716  instructions retired\n          6286357341  cycles elapsed\n           191186560  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682552,
+        "archive_recovery_seconds": 0.280805042,
+        "archive_save_seconds": 0.590421791,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.165124958,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.020133580999999998,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.202452292,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.1495072490000002,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 297926656
+    },
+    {
+      "variant": "after",
+      "mode": "plain",
+      "repeat": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-25tyehp1/time.txt",
+        "/tmp/groggy-source-hash-after-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:49.447416+00:00",
+        "load_average": [
+          29.9443359375,
+          27.44580078125,
+          37.0771484375
+        ],
+        "disk_free_bytes": 13714587648,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41789.\nPages active:                            311324.\nPages inactive:                          304186.\nPages speculative:                         6762.\nPages throttled:                              0.\nPages wired down:                        124174.\nPages purgeable:                           3051.\n\"Translation faults\":                2600056105.\nPages copy-on-write:                   74661868.\nPages zero filled:                   1066562772.\nPages reactivated:                    543346816.\nPages purged:                           8603003.\nFile-backed pages:                       260592.\nAnonymous pages:                         361680.\nPages stored in compressor:              907942.\nPages occupied by compressor:            220810.\nDecompressions:                       607794465.\nCompressions:                         795334039.\nPageins:                               80387176.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:51.639602+00:00",
+        "load_average": [
+          32.99169921875,
+          28.11865234375,
+          37.25830078125
+        ],
+        "disk_free_bytes": 13716529152,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41242.\nPages active:                            313379.\nPages inactive:                          306311.\nPages speculative:                         6913.\nPages throttled:                              0.\nPages wired down:                        120405.\nPages purgeable:                           3338.\n\"Translation faults\":                2600082104.\nPages copy-on-write:                   74662314.\nPages zero filled:                   1066585340.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260751.\nAnonymous pages:                         365852.\nPages stored in compressor:              907835.\nPages occupied by compressor:            220783.\nDecompressions:                       607794571.\nCompressions:                         795334039.\nPageins:                               80387185.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.1921475830022246,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682588,\n  \"archive_recovery_seconds\": 0.283965042,\n  \"archive_save_seconds\": 0.511972041,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.166125875,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.020354083000000005,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.162563292,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.1217613749999997,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.18 real         1.95 user         0.15 sys\n           295993344  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               21881  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 223  voluntary context switches\n                 114  involuntary context switches\n         23136676116  instructions retired\n          6163429395  cycles elapsed\n           190744192  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682588,
+        "archive_recovery_seconds": 0.283965042,
+        "archive_save_seconds": 0.511972041,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.166125875,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.020354083000000005,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.162563292,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.1217613749999997,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 295993344
+    },
+    {
+      "variant": "before",
+      "mode": "plain",
+      "repeat": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-m69e4p9t/time.txt",
+        "/tmp/groggy-source-hash-before-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:51.644065+00:00",
+        "load_average": [
+          32.99169921875,
+          28.11865234375,
+          37.25830078125
+        ],
+        "disk_free_bytes": 13716520960,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41177.\nPages active:                            313378.\nPages inactive:                          306316.\nPages speculative:                         6912.\nPages throttled:                              0.\nPages wired down:                        120405.\nPages purgeable:                           3338.\n\"Translation faults\":                2600082647.\nPages copy-on-write:                   74662430.\nPages zero filled:                   1066585385.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260750.\nAnonymous pages:                         365856.\nPages stored in compressor:              907835.\nPages occupied by compressor:            220783.\nDecompressions:                       607794571.\nCompressions:                         795334039.\nPageins:                               80387186.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:54.218564+00:00",
+        "load_average": [
+          32.99169921875,
+          28.11865234375,
+          37.25830078125
+        ],
+        "disk_free_bytes": 13715886080,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41146.\nPages active:                            313554.\nPages inactive:                          306147.\nPages speculative:                         6975.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           3338.\n\"Translation faults\":                2600146415.\nPages copy-on-write:                   74662768.\nPages zero filled:                   1066646752.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260829.\nAnonymous pages:                         365847.\nPages stored in compressor:              907826.\nPages occupied by compressor:            220782.\nDecompressions:                       607794580.\nCompressions:                         795334039.\nPageins:                               80387235.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.5745014999993145,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682592,\n  \"archive_recovery_seconds\": 0.327350583,\n  \"archive_save_seconds\": 0.674534625,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.149393208,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.020084665999999998,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.358514458,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.319143707,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.56 real         2.16 user         0.24 sys\n           546603008  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               60860  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 695  voluntary context switches\n                  93  involuntary context switches\n         24077900458  instructions retired\n          7077860026  cycles elapsed\n           514902400  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682592,
+        "archive_recovery_seconds": 0.327350583,
+        "archive_save_seconds": 0.674534625,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.149393208,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.020084665999999998,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.358514458,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.319143707,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 546603008
+    },
+    {
+      "variant": "before",
+      "mode": "plain",
+      "repeat": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-0q38tlhr/time.txt",
+        "/tmp/groggy-source-hash-before-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:54.224918+00:00",
+        "load_average": [
+          32.99169921875,
+          28.11865234375,
+          37.25830078125
+        ],
+        "disk_free_bytes": 13715865600,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41147.\nPages active:                            313552.\nPages inactive:                          306150.\nPages speculative:                         6975.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           3338.\n\"Translation faults\":                2600146960.\nPages copy-on-write:                   74662885.\nPages zero filled:                   1066646794.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260829.\nAnonymous pages:                         365848.\nPages stored in compressor:              907826.\nPages occupied by compressor:            220782.\nDecompressions:                       607794580.\nCompressions:                         795334039.\nPageins:                               80387236.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:56.791737+00:00",
+        "load_average": [
+          34.833984375,
+          28.5810546875,
+          37.36767578125
+        ],
+        "disk_free_bytes": 13715476480,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43338.\nPages active:                            312559.\nPages inactive:                          305276.\nPages speculative:                         7031.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           3346.\n\"Translation faults\":                2600217206.\nPages copy-on-write:                   74663883.\nPages zero filled:                   1066712092.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260910.\nAnonymous pages:                         363956.\nPages stored in compressor:              906260.\nPages occupied by compressor:            220382.\nDecompressions:                       607794605.\nCompressions:                         795334039.\nPageins:                               80387322.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.5667634160490707,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682532,\n  \"archive_recovery_seconds\": 0.327461041,\n  \"archive_save_seconds\": 0.692517833,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.168056708,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.019784334000000004,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.316778625,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.2766142500000002,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.55 real         2.14 user         0.24 sys\n           546226176  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               60840  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 692  voluntary context switches\n                 101  involuntary context switches\n         24108291900  instructions retired\n          7061198219  cycles elapsed\n           512772480  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682532,
+        "archive_recovery_seconds": 0.327461041,
+        "archive_save_seconds": 0.692517833,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.168056708,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.019784334000000004,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.316778625,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.2766142500000002,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 546226176
+    },
+    {
+      "variant": "after",
+      "mode": "plain",
+      "repeat": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-qm2lmji6/time.txt",
+        "/tmp/groggy-source-hash-after-plain",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:56.795816+00:00",
+        "load_average": [
+          34.833984375,
+          28.5810546875,
+          37.36767578125
+        ],
+        "disk_free_bytes": 13715447808,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43346.\nPages active:                            312558.\nPages inactive:                          305284.\nPages speculative:                         7030.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           3346.\n\"Translation faults\":                2600217762.\nPages copy-on-write:                   74664001.\nPages zero filled:                   1066712145.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       260909.\nAnonymous pages:                         363963.\nPages stored in compressor:              906260.\nPages occupied by compressor:            220382.\nDecompressions:                       607794605.\nCompressions:                         795334039.\nPageins:                               80387323.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:06:59.014375+00:00",
+        "load_average": [
+          34.833984375,
+          28.5810546875,
+          37.36767578125
+        ],
+        "disk_free_bytes": 13715312640,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43470.\nPages active:                            310602.\nPages inactive:                          303204.\nPages speculative:                         7137.\nPages throttled:                              0.\nPages wired down:                        124179.\nPages purgeable:                           3060.\n\"Translation faults\":                2600243864.\nPages copy-on-write:                   74664536.\nPages zero filled:                   1066735452.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       261035.\nAnonymous pages:                         359908.\nPages stored in compressor:              906238.\nPages occupied by compressor:            220374.\nDecompressions:                       607794627.\nCompressions:                         795334039.\nPageins:                               80387405.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.218572582991328,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"archive_bytes\": 59682516,\n  \"archive_recovery_seconds\": 0.287643625,\n  \"archive_save_seconds\": 0.556129833,\n  \"case\": \"groups\",\n  \"changed_fraction_per_revision\": 0.1,\n  \"checked_node_rows\": 69000,\n  \"history_records\": 68,\n  \"owner_edges\": 0,\n  \"owner_nodes\": 68,\n  \"recovered_validation_seconds\": 0.150047083,\n  \"references_per_revision\": 4,\n  \"retained_generation_values_in_source\": 2600,\n  \"retained_groups\": 17,\n  \"revisions\": 16,\n  \"revisions_seconds\": 0.019632291,\n  \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n  \"setup_seconds\": 1.153543042,\n  \"source_edges\": 1000,\n  \"source_groups_seconds\": 1.115332498,\n  \"source_nodes\": 1000,\n  \"text_utf8_bytes\": 1024,\n  \"vector_width\": 256\n}\n",
+      "stderr": "",
+      "time_output": "        2.21 real         1.89 user         0.15 sys\n           297222144  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               21956  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 291  voluntary context switches\n                 536  involuntary context switches\n         23152017595  instructions retired\n          6163562673  cycles elapsed\n           191497856  peak memory footprint\n",
+      "result": {
+        "archive_bytes": 59682516,
+        "archive_recovery_seconds": 0.287643625,
+        "archive_save_seconds": 0.556129833,
+        "case": "groups",
+        "changed_fraction_per_revision": 0.1,
+        "checked_node_rows": 69000,
+        "history_records": 68,
+        "owner_edges": 0,
+        "owner_nodes": 68,
+        "recovered_validation_seconds": 0.150047083,
+        "references_per_revision": 4,
+        "retained_generation_values_in_source": 2600,
+        "retained_groups": 17,
+        "revisions": 16,
+        "revisions_seconds": 0.019632291,
+        "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+        "setup_seconds": 1.153543042,
+        "source_edges": 1000,
+        "source_groups_seconds": 1.115332498,
+        "source_nodes": 1000,
+        "text_utf8_bytes": 1024,
+        "vector_width": 256
+      },
+      "process_peak_rss_bytes": 297222144
+    },
+    {
+      "variant": "before",
+      "mode": "instrumented",
+      "repeat": 0,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-5hp8746p/time.txt",
+        "/tmp/groggy-source-hash-before-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:06:59.021905+00:00",
+        "load_average": [
+          34.833984375,
+          28.5810546875,
+          37.36767578125
+        ],
+        "disk_free_bytes": 13715296256,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               43539.\nPages active:                            310602.\nPages inactive:                          303205.\nPages speculative:                         7136.\nPages throttled:                              0.\nPages wired down:                        124179.\nPages purgeable:                           3060.\n\"Translation faults\":                2600244413.\nPages copy-on-write:                   74664656.\nPages zero filled:                   1066735494.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       261034.\nAnonymous pages:                         359909.\nPages stored in compressor:              906238.\nPages occupied by compressor:            220374.\nDecompressions:                       607794627.\nCompressions:                         795334039.\nPageins:                               80387406.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:01.799753+00:00",
+        "load_average": [
+          37.64990234375,
+          29.2685546875,
+          37.55859375
+        ],
+        "disk_free_bytes": 13715283968,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41629.\nPages active:                            313440.\nPages inactive:                          305777.\nPages speculative:                         7191.\nPages throttled:                              0.\nPages wired down:                        120614.\nPages purgeable:                           3234.\n\"Translation faults\":                2600309917.\nPages copy-on-write:                   74665400.\nPages zero filled:                   1066796459.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       261118.\nAnonymous pages:                         365290.\nPages stored in compressor:              906207.\nPages occupied by compressor:            220363.\nDecompressions:                       607794658.\nCompressions:                         795334039.\nPageins:                               80387461.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.777835458982736,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97751,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7296887,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190848,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6749449,\n      \"live_requested_bytes\": 81061804,\n      \"peak_additional_requested_bytes\": 102968179,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 4137468832,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81062569\n    },\n    {\n      \"allocation_calls\": 1560051,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 164635201,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 1245348467,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1161110,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 164634416,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 944219404,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682528,\n    \"archive_recovery_seconds\": 0.3396705,\n    \"archive_save_seconds\": 0.572185709,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.144266292,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019307753,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.3987241670000001,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.344428918,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.76 real         2.22 user         0.22 sys\n           535281664  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               58886  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 194  voluntary context switches\n                  55  involuntary context switches\n         24256330820  instructions retired\n          7143364398  cycles elapsed\n           503204160  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97751,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7296887,
+            "phase": "seed",
+            "requested_bytes": 22190848,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6749449,
+            "live_requested_bytes": 81061804,
+            "peak_additional_requested_bytes": 102968179,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 4137468832,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81062569
+          },
+          {
+            "allocation_calls": 1560051,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 164635201,
+            "phase": "archive_save",
+            "requested_bytes": 1245348467,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1161110,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 164634416,
+            "phase": "archive_recovery",
+            "requested_bytes": 944219404,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682528,
+          "archive_recovery_seconds": 0.3396705,
+          "archive_save_seconds": 0.572185709,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.144266292,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019307753,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.3987241670000001,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.344428918,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 535281664
+    },
+    {
+      "variant": "after",
+      "mode": "instrumented",
+      "repeat": 0,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-4tvmeuz1/time.txt",
+        "/tmp/groggy-source-hash-after-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:07:01.808861+00:00",
+        "load_average": [
+          37.64990234375,
+          29.2685546875,
+          37.55859375
+        ],
+        "disk_free_bytes": 13715206144,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41632.\nPages active:                            313437.\nPages inactive:                          305780.\nPages speculative:                         7194.\nPages throttled:                              0.\nPages wired down:                        120614.\nPages purgeable:                           3234.\n\"Translation faults\":                2600310462.\nPages copy-on-write:                   74665518.\nPages zero filled:                   1066796502.\nPages reactivated:                    543346817.\nPages purged:                           8603003.\nFile-backed pages:                       261121.\nAnonymous pages:                         365290.\nPages stored in compressor:              906207.\nPages occupied by compressor:            220363.\nDecompressions:                       607794658.\nCompressions:                         795334039.\nPageins:                               80387462.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:04.299552+00:00",
+        "load_average": [
+          37.64990234375,
+          29.2685546875,
+          37.55859375
+        ],
+        "disk_free_bytes": 13715140608,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41509.\nPages active:                            313564.\nPages inactive:                          305922.\nPages speculative:                         7243.\nPages throttled:                              0.\nPages wired down:                        120403.\nPages purgeable:                           3402.\n\"Translation faults\":                2600332057.\nPages copy-on-write:                   74665847.\nPages zero filled:                   1066816282.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261205.\nAnonymous pages:                         365524.\nPages stored in compressor:              906179.\nPages occupied by compressor:            220353.\nDecompressions:                       607794686.\nCompressions:                         795334039.\nPageins:                               80387500.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.49067200004356,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97750,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7296843,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190303,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6462486,\n      \"live_requested_bytes\": 81060716,\n      \"peak_additional_requested_bytes\": 89847267,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 2895449920,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81061481\n    },\n    {\n      \"allocation_calls\": 1488311,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 147339837,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 934844215,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1089370,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 147339052,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 633715152,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682596,\n    \"archive_recovery_seconds\": 0.281676708,\n    \"archive_save_seconds\": 0.523805459,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.149242291,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019370000000000002,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.148280709,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.097450251,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.48 real         1.93 user         0.15 sys\n           254230528  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               19332  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 212  voluntary context switches\n                  40  involuntary context switches\n         23363030994  instructions retired\n          6090741307  cycles elapsed\n           170952256  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97750,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7296843,
+            "phase": "seed",
+            "requested_bytes": 22190303,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6462486,
+            "live_requested_bytes": 81060716,
+            "peak_additional_requested_bytes": 89847267,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 2895449920,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81061481
+          },
+          {
+            "allocation_calls": 1488311,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 147339837,
+            "phase": "archive_save",
+            "requested_bytes": 934844215,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1089370,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 147339052,
+            "phase": "archive_recovery",
+            "requested_bytes": 633715152,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682596,
+          "archive_recovery_seconds": 0.281676708,
+          "archive_save_seconds": 0.523805459,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.149242291,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019370000000000002,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.148280709,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.097450251,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 254230528
+    },
+    {
+      "variant": "after",
+      "mode": "instrumented",
+      "repeat": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-hvahtanl/time.txt",
+        "/tmp/groggy-source-hash-after-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:07:04.307138+00:00",
+        "load_average": [
+          37.64990234375,
+          29.2685546875,
+          37.55859375
+        ],
+        "disk_free_bytes": 13715054592,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41457.\nPages active:                            313565.\nPages inactive:                          305923.\nPages speculative:                         7247.\nPages throttled:                              0.\nPages wired down:                        120403.\nPages purgeable:                           3402.\n\"Translation faults\":                2600332619.\nPages copy-on-write:                   74665964.\nPages zero filled:                   1066816336.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261209.\nAnonymous pages:                         365526.\nPages stored in compressor:              906179.\nPages occupied by compressor:            220353.\nDecompressions:                       607794686.\nCompressions:                         795334039.\nPageins:                               80387501.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:06.429530+00:00",
+        "load_average": [
+          40.240234375,
+          29.9443359375,
+          37.74853515625
+        ],
+        "disk_free_bytes": 13715091456,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               39431.\nPages active:                            314193.\nPages inactive:                          307302.\nPages speculative:                         7274.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           2949.\n\"Translation faults\":                2600360163.\nPages copy-on-write:                   74666851.\nPages zero filled:                   1066839221.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261270.\nAnonymous pages:                         367499.\nPages stored in compressor:              906143.\nPages occupied by compressor:            220337.\nDecompressions:                       607794722.\nCompressions:                         795334039.\nPageins:                               80387554.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.1223576249904,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97750,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7296843,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190303,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6462488,\n      \"live_requested_bytes\": 81061260,\n      \"peak_additional_requested_bytes\": 89847811,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 2895451008,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81062025\n    },\n    {\n      \"allocation_calls\": 1488311,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 147339853,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 934844231,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1089370,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 147339068,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 633715168,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682612,\n    \"archive_recovery_seconds\": 0.270814583,\n    \"archive_save_seconds\": 0.511175791,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.144259875,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019404457999999996,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.119283083,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.079509371,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.11 real         1.88 user         0.14 sys\n           254967808  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               19377  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 172  voluntary context switches\n                  56  involuntary context switches\n         23361647692  instructions retired\n          6019616056  cycles elapsed\n           170444288  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97750,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7296843,
+            "phase": "seed",
+            "requested_bytes": 22190303,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6462488,
+            "live_requested_bytes": 81061260,
+            "peak_additional_requested_bytes": 89847811,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 2895451008,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81062025
+          },
+          {
+            "allocation_calls": 1488311,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 147339853,
+            "phase": "archive_save",
+            "requested_bytes": 934844231,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1089370,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 147339068,
+            "phase": "archive_recovery",
+            "requested_bytes": 633715168,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682612,
+          "archive_recovery_seconds": 0.270814583,
+          "archive_save_seconds": 0.511175791,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.144259875,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019404457999999996,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.119283083,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.079509371,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 254967808
+    },
+    {
+      "variant": "before",
+      "mode": "instrumented",
+      "repeat": 1,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-opgsliud/time.txt",
+        "/tmp/groggy-source-hash-before-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:07:06.436338+00:00",
+        "load_average": [
+          40.240234375,
+          29.9443359375,
+          37.74853515625
+        ],
+        "disk_free_bytes": 13715062784,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               39342.\nPages active:                            314280.\nPages inactive:                          307283.\nPages speculative:                         7274.\nPages throttled:                              0.\nPages wired down:                        120406.\nPages purgeable:                           2949.\n\"Translation faults\":                2600360883.\nPages copy-on-write:                   74666967.\nPages zero filled:                   1066839365.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261270.\nAnonymous pages:                         367567.\nPages stored in compressor:              906143.\nPages occupied by compressor:            220337.\nDecompressions:                       607794722.\nCompressions:                         795334039.\nPageins:                               80387555.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:08.921691+00:00",
+        "load_average": [
+          40.240234375,
+          29.9443359375,
+          37.74853515625
+        ],
+        "disk_free_bytes": 13714935808,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41899.\nPages active:                            311169.\nPages inactive:                          304121.\nPages speculative:                         7299.\nPages throttled:                              0.\nPages wired down:                        124177.\nPages purgeable:                           2945.\n\"Translation faults\":                2600423142.\nPages copy-on-write:                   74667305.\nPages zero filled:                   1066899312.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261304.\nAnonymous pages:                         361285.\nPages stored in compressor:              906121.\nPages occupied by compressor:            220326.\nDecompressions:                       607794744.\nCompressions:                         795334039.\nPageins:                               80387581.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.4853125420049764,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97750,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7296667,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190304,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6749448,\n      \"live_requested_bytes\": 81060716,\n      \"peak_additional_requested_bytes\": 102967091,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 4137468288,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81061481\n    },\n    {\n      \"allocation_calls\": 1560051,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 164635269,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 1245348535,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1161110,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 164634484,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 944219472,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682596,\n    \"archive_recovery_seconds\": 0.335570916,\n    \"archive_save_seconds\": 0.56515925,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.150835959,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019431794,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.355846208,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.3131534170000003,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.47 real         2.16 user         0.21 sys\n           537051136  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               58918  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 173  voluntary context switches\n                 376  involuntary context switches\n         24221736088  instructions retired\n          7137724829  cycles elapsed\n           504973632  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97750,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7296667,
+            "phase": "seed",
+            "requested_bytes": 22190304,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6749448,
+            "live_requested_bytes": 81060716,
+            "peak_additional_requested_bytes": 102967091,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 4137468288,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81061481
+          },
+          {
+            "allocation_calls": 1560051,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 164635269,
+            "phase": "archive_save",
+            "requested_bytes": 1245348535,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1161110,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 164634484,
+            "phase": "archive_recovery",
+            "requested_bytes": 944219472,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682596,
+          "archive_recovery_seconds": 0.335570916,
+          "archive_save_seconds": 0.56515925,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.150835959,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019431794,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.355846208,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.3131534170000003,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 537051136
+    },
+    {
+      "variant": "before",
+      "mode": "instrumented",
+      "repeat": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-bte2hrhu/time.txt",
+        "/tmp/groggy-source-hash-before-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:07:08.927078+00:00",
+        "load_average": [
+          40.240234375,
+          29.9443359375,
+          37.74853515625
+        ],
+        "disk_free_bytes": 13714825216,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               41916.\nPages active:                            311167.\nPages inactive:                          304121.\nPages speculative:                         7304.\nPages throttled:                              0.\nPages wired down:                        124177.\nPages purgeable:                           2945.\n\"Translation faults\":                2600423720.\nPages copy-on-write:                   74667423.\nPages zero filled:                   1066899366.\nPages reactivated:                    543346817.\nPages purged:                           8603011.\nFile-backed pages:                       261309.\nAnonymous pages:                         361283.\nPages stored in compressor:              906121.\nPages occupied by compressor:            220326.\nDecompressions:                       607794744.\nCompressions:                         795334039.\nPageins:                               80387582.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:11.411921+00:00",
+        "load_average": [
+          40.701171875,
+          30.21044921875,
+          37.796875
+        ],
+        "disk_free_bytes": 13714944000,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               44926.\nPages active:                            311850.\nPages inactive:                          304149.\nPages speculative:                         7310.\nPages throttled:                              0.\nPages wired down:                        120355.\nPages purgeable:                           3206.\n\"Translation faults\":                2600486012.\nPages copy-on-write:                   74667747.\nPages zero filled:                   1066959613.\nPages reactivated:                    543346823.\nPages purged:                           8603029.\nFile-backed pages:                       260848.\nAnonymous pages:                         362461.\nPages stored in compressor:              905879.\nPages occupied by compressor:            220272.\nDecompressions:                       607794986.\nCompressions:                         795334039.\nPageins:                               80387601.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.4848319580196403,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97751,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7297019,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190848,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6749447,\n      \"live_requested_bytes\": 81061804,\n      \"peak_additional_requested_bytes\": 102968179,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 4137467744,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81062569\n    },\n    {\n      \"allocation_calls\": 1560051,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 164635221,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 1245348487,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1161110,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 164634436,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 944219424,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682548,\n    \"archive_recovery_seconds\": 0.332035416,\n    \"archive_save_seconds\": 0.574625125,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.1550905,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019017667,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.344823584,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.303340168,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.47 real         2.16 user         0.22 sys\n           535887872  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               59947  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 187  voluntary context switches\n                  69  involuntary context switches\n         24299960428  instructions retired\n          7067059748  cycles elapsed\n           503826752  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97751,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7297019,
+            "phase": "seed",
+            "requested_bytes": 22190848,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6749447,
+            "live_requested_bytes": 81061804,
+            "peak_additional_requested_bytes": 102968179,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 4137467744,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81062569
+          },
+          {
+            "allocation_calls": 1560051,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 164635221,
+            "phase": "archive_save",
+            "requested_bytes": 1245348487,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1161110,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 164634436,
+            "phase": "archive_recovery",
+            "requested_bytes": 944219424,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682548,
+          "archive_recovery_seconds": 0.332035416,
+          "archive_save_seconds": 0.574625125,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.1550905,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019017667,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.344823584,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.303340168,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 535887872
+    },
+    {
+      "variant": "after",
+      "mode": "instrumented",
+      "repeat": 2,
+      "argv": [
+        "/usr/bin/time",
+        "-l",
+        "-o",
+        "/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-source-hash-pair-nmcl9v74/time.txt",
+        "/tmp/groggy-source-hash-after-allocations",
+        "groups",
+        "1000",
+        "16"
+      ],
+      "start": {
+        "utc": "2026-12-18T21:07:11.418564+00:00",
+        "load_average": [
+          40.701171875,
+          30.21044921875,
+          37.796875
+        ],
+        "disk_free_bytes": 13714821120,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               44929.\nPages active:                            311860.\nPages inactive:                          304144.\nPages speculative:                         7316.\nPages throttled:                              0.\nPages wired down:                        120355.\nPages purgeable:                           3206.\n\"Translation faults\":                2600486571.\nPages copy-on-write:                   74667865.\nPages zero filled:                   1066959659.\nPages reactivated:                    543346823.\nPages purged:                           8603029.\nFile-backed pages:                       260854.\nAnonymous pages:                         362466.\nPages stored in compressor:              905879.\nPages occupied by compressor:            220272.\nDecompressions:                       607794986.\nCompressions:                         795334039.\nPageins:                               80387602.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T21:07:13.513179+00:00",
+        "load_average": [
+          40.701171875,
+          30.21044921875,
+          37.796875
+        ],
+        "disk_free_bytes": 13714903040,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               44801.\nPages active:                            312290.\nPages inactive:                          304579.\nPages speculative:                         7364.\nPages throttled:                              0.\nPages wired down:                        120352.\nPages purgeable:                           2940.\n\"Translation faults\":                2600509489.\nPages copy-on-write:                   74668191.\nPages zero filled:                   1066979160.\nPages reactivated:                    543346959.\nPages purged:                           8603221.\nFile-backed pages:                       260960.\nAnonymous pages:                         363273.\nPages stored in compressor:              904857.\nPages occupied by compressor:            219662.\nDecompressions:                       607796008.\nCompressions:                         795334039.\nPageins:                               80387699.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.094584250007756,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"phases\": [\n    {\n      \"allocation_calls\": 97751,\n      \"live_requested_bytes\": 7083403,\n      \"peak_additional_requested_bytes\": 7296755,\n      \"phase\": \"seed\",\n      \"requested_bytes\": 22190847,\n      \"start_live_requested_bytes\": 612\n    },\n    {\n      \"allocation_calls\": 6462486,\n      \"live_requested_bytes\": 81061804,\n      \"peak_additional_requested_bytes\": 89848355,\n      \"phase\": \"revisions_and_groups\",\n      \"requested_bytes\": 2895449920,\n      \"start_live_requested_bytes\": 7084280\n    },\n    {\n      \"allocation_calls\": 19002,\n      \"live_requested_bytes\": 58057722,\n      \"peak_additional_requested_bytes\": 4105,\n      \"phase\": \"release_source_and_reads\",\n      \"requested_bytes\": 8301954,\n      \"start_live_requested_bytes\": 81062569\n    },\n    {\n      \"allocation_calls\": 1488311,\n      \"live_requested_bytes\": 58059276,\n      \"peak_additional_requested_bytes\": 147339873,\n      \"phase\": \"archive_save\",\n      \"requested_bytes\": 934844251,\n      \"start_live_requested_bytes\": 58058491\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 7285,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 58060033\n    },\n    {\n      \"allocation_calls\": 1089370,\n      \"live_requested_bytes\": 74658271,\n      \"peak_additional_requested_bytes\": 147339088,\n      \"phase\": \"archive_recovery\",\n      \"requested_bytes\": 633715188,\n      \"start_live_requested_bytes\": 8171\n    },\n    {\n      \"allocation_calls\": 748505,\n      \"live_requested_bytes\": 74656288,\n      \"peak_additional_requested_bytes\": 56800,\n      \"phase\": \"recovered_checks\",\n      \"requested_bytes\": 492412188,\n      \"start_live_requested_bytes\": 74659032\n    },\n    {\n      \"allocation_calls\": 0,\n      \"live_requested_bytes\": 6621,\n      \"peak_additional_requested_bytes\": 0,\n      \"phase\": \"release_recovered_owner\",\n      \"requested_bytes\": 0,\n      \"start_live_requested_bytes\": 74657049\n    }\n  ],\n  \"scope\": \"Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.\",\n  \"workflow\": {\n    \"archive_bytes\": 59682632,\n    \"archive_recovery_seconds\": 0.274607125,\n    \"archive_save_seconds\": 0.507424875,\n    \"case\": \"groups\",\n    \"changed_fraction_per_revision\": 0.1,\n    \"checked_node_rows\": 69000,\n    \"history_records\": 68,\n    \"owner_edges\": 0,\n    \"owner_nodes\": 68,\n    \"recovered_validation_seconds\": 0.144480416,\n    \"references_per_revision\": 4,\n    \"retained_generation_values_in_source\": 2600,\n    \"retained_groups\": 17,\n    \"revisions\": 16,\n    \"revisions_seconds\": 0.019393582,\n    \"scope\": \"full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget\",\n    \"setup_seconds\": 1.106791,\n    \"source_edges\": 1000,\n    \"source_groups_seconds\": 1.06684625,\n    \"source_nodes\": 1000,\n    \"text_utf8_bytes\": 1024,\n    \"vector_width\": 256\n  }\n}\n",
+      "stderr": "",
+      "time_output": "        2.08 real         1.87 user         0.14 sys\n           254443520  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               19345  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 157  voluntary context switches\n                  43  involuntary context switches\n         23329948126  instructions retired\n          5964038778  cycles elapsed\n           170329600  peak memory footprint\n",
+      "result": {
+        "phases": [
+          {
+            "allocation_calls": 97751,
+            "live_requested_bytes": 7083403,
+            "peak_additional_requested_bytes": 7296755,
+            "phase": "seed",
+            "requested_bytes": 22190847,
+            "start_live_requested_bytes": 612
+          },
+          {
+            "allocation_calls": 6462486,
+            "live_requested_bytes": 81061804,
+            "peak_additional_requested_bytes": 89848355,
+            "phase": "revisions_and_groups",
+            "requested_bytes": 2895449920,
+            "start_live_requested_bytes": 7084280
+          },
+          {
+            "allocation_calls": 19002,
+            "live_requested_bytes": 58057722,
+            "peak_additional_requested_bytes": 4105,
+            "phase": "release_source_and_reads",
+            "requested_bytes": 8301954,
+            "start_live_requested_bytes": 81062569
+          },
+          {
+            "allocation_calls": 1488311,
+            "live_requested_bytes": 58059276,
+            "peak_additional_requested_bytes": 147339873,
+            "phase": "archive_save",
+            "requested_bytes": 934844251,
+            "start_live_requested_bytes": 58058491
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 7285,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 58060033
+          },
+          {
+            "allocation_calls": 1089370,
+            "live_requested_bytes": 74658271,
+            "peak_additional_requested_bytes": 147339088,
+            "phase": "archive_recovery",
+            "requested_bytes": 633715188,
+            "start_live_requested_bytes": 8171
+          },
+          {
+            "allocation_calls": 748505,
+            "live_requested_bytes": 74656288,
+            "peak_additional_requested_bytes": 56800,
+            "phase": "recovered_checks",
+            "requested_bytes": 492412188,
+            "start_live_requested_bytes": 74659032
+          },
+          {
+            "allocation_calls": 0,
+            "live_requested_bytes": 6621,
+            "peak_additional_requested_bytes": 0,
+            "phase": "release_recovered_owner",
+            "requested_bytes": 0,
+            "start_live_requested_bytes": 74657049
+          }
+        ],
+        "scope": "Instrumented shared fixture; process-wide requested Rust allocations, not allocator overhead/RSS. Counter overhead affects timing. Compare timings only with the same instrumented binary configuration.",
+        "workflow": {
+          "archive_bytes": 59682632,
+          "archive_recovery_seconds": 0.274607125,
+          "archive_save_seconds": 0.507424875,
+          "case": "groups",
+          "changed_fraction_per_revision": 0.1,
+          "checked_node_rows": 69000,
+          "history_records": 68,
+          "owner_edges": 0,
+          "owner_nodes": 68,
+          "recovered_validation_seconds": 0.144480416,
+          "references_per_revision": 4,
+          "retained_generation_values_in_source": 2600,
+          "retained_groups": 17,
+          "revisions": 16,
+          "revisions_seconds": 0.019393582,
+          "scope": "full retained archive; release source/captured views before save and original owner before reopen; save includes sync and full validation; recovery validates all retained data; explicit post-recovery checks separate; no journal throughput, power-loss certification or general budget",
+          "setup_seconds": 1.106791,
+          "source_edges": 1000,
+          "source_groups_seconds": 1.06684625,
+          "source_nodes": 1000,
+          "text_utf8_bytes": 1024,
+          "vector_width": 256
+        }
+      },
+      "process_peak_rss_bytes": 254443520
+    }
+  ],
+  "medians": {
+    "before": {
+      "setup_seconds": 1.358514458,
+      "source_groups_seconds": 1.319143707,
+      "archive_save_seconds": 0.692517833,
+      "archive_recovery_seconds": 0.327461041,
+      "recovered_validation_seconds": 0.165405458,
+      "archive_bytes": 59682584,
+      "process_peak_rss_bytes": 546537472,
+      "rss_range_bytes": [
+        546226176,
+        546603008
+      ],
+      "requested_allocation_phases": {
+        "revisions_and_groups": {
+          "live_requested_bytes": 81061804,
+          "allocation_calls": 6749448,
+          "requested_bytes": 4137468288,
+          "peak_additional_requested_bytes": 102968179,
+          "start_live_requested_bytes": 7084280,
+          "absolute_peak_requested_bytes": 110052459
+        },
+        "archive_save": {
+          "live_requested_bytes": 58059276,
+          "allocation_calls": 1560051,
+          "requested_bytes": 1245348487,
+          "peak_additional_requested_bytes": 164635221,
+          "start_live_requested_bytes": 58058491,
+          "absolute_peak_requested_bytes": 222693712
+        },
+        "archive_recovery": {
+          "live_requested_bytes": 74658271,
+          "allocation_calls": 1161110,
+          "requested_bytes": 944219424,
+          "peak_additional_requested_bytes": 164634436,
+          "start_live_requested_bytes": 8171,
+          "absolute_peak_requested_bytes": 164642607
+        },
+        "release_recovered_owner": {
+          "live_requested_bytes": 6621,
+          "allocation_calls": 0,
+          "requested_bytes": 0,
+          "peak_additional_requested_bytes": 0,
+          "start_live_requested_bytes": 74657049,
+          "absolute_peak_requested_bytes": 74657049
+        }
+      }
+    },
+    "after": {
+      "setup_seconds": 1.162563292,
+      "source_groups_seconds": 1.1217613749999997,
+      "archive_save_seconds": 0.556129833,
+      "archive_recovery_seconds": 0.283965042,
+      "recovered_validation_seconds": 0.165124958,
+      "archive_bytes": 59682552,
+      "process_peak_rss_bytes": 297222144,
+      "rss_range_bytes": [
+        295993344,
+        297926656
+      ],
+      "requested_allocation_phases": {
+        "revisions_and_groups": {
+          "live_requested_bytes": 81061260,
+          "allocation_calls": 6462486,
+          "requested_bytes": 2895449920,
+          "peak_additional_requested_bytes": 89847811,
+          "start_live_requested_bytes": 7084280,
+          "absolute_peak_requested_bytes": 96932091
+        },
+        "archive_save": {
+          "live_requested_bytes": 58059276,
+          "allocation_calls": 1488311,
+          "requested_bytes": 934844231,
+          "peak_additional_requested_bytes": 147339853,
+          "start_live_requested_bytes": 58058491,
+          "absolute_peak_requested_bytes": 205398344
+        },
+        "archive_recovery": {
+          "live_requested_bytes": 74658271,
+          "allocation_calls": 1089370,
+          "requested_bytes": 633715168,
+          "peak_additional_requested_bytes": 147339068,
+          "start_live_requested_bytes": 8171,
+          "absolute_peak_requested_bytes": 147347239
+        },
+        "release_recovered_owner": {
+          "live_requested_bytes": 6621,
+          "allocation_calls": 0,
+          "requested_bytes": 0,
+          "peak_additional_requested_bytes": 0,
+          "start_live_requested_bytes": 74657049,
+          "absolute_peak_requested_bytes": 74657049
+        }
+      }
+    }
+  },
+  "scope": "Same unchanged group fixture:1000 source nodes/equal ring edges,16 sparse revisions after seed,256-wide f64 vectors/1024-byte ASCII text,17 frozen groups shared by68 meta nodes. Three independent plain and three independent allocation-instrumented observations per variant; alternate variant order by repeat, plain and instrumented separate. Source owners and captures drop before save; initial owner drops before recovery. Full original fixture assertions retained. No local build/test overlaps measurement. Host activity is uncontrolled; VM/load context retained. Requested Rust allocation excludes allocator overhead/physical residency; whole-process macOS RSS includes every phase. Do not compare instrumented durations with plain durations. One workload/host, no universal latency/RAM budgets; legacy property encoding remains for one property at a time, with a fixed 8 KB hash buffer, not an out-of-core reader.",
+  "end": {
+    "utc": "2026-12-18T21:07:13.547897+00:00",
+    "load_average": [
+      40.701171875,
+      30.21044921875,
+      37.796875
+    ],
+    "disk_free_bytes": 13714890752,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                               44820.\nPages active:                            312296.\nPages inactive:                          305387.\nPages speculative:                         6562.\nPages throttled:                              0.\nPages wired down:                        120352.\nPages purgeable:                           2940.\n\"Translation faults\":                2600510613.\nPages copy-on-write:                   74668309.\nPages zero filled:                   1066979221.\nPages reactivated:                    543346959.\nPages purged:                           8603221.\nFile-backed pages:                       260961.\nAnonymous pages:                         363284.\nPages stored in compressor:              904857.\nPages occupied by compressor:            219662.\nDecompressions:                       607796008.\nCompressions:                         795334039.\nPageins:                               80387700.\nPageouts:                               1545026.\nSwapins:                                 196686.\nSwapouts:                                440947.\n"
+  }
+}

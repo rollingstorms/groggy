@@ -1,6 +1,46 @@
 # Groggy 0.6.0 release qualification
 
-## Current release candidate — frozen source payloads, 2026-12-18
+## Current source — streamed source identity, 2026-12-18
+
+Runtime **ba425a266d730194bd4cc5a92dee2fd7a50db885** removes the whole-group
+legacy JSON tree and byte buffer from frozen-source identity hashing. One shared
+field constructor serves typed archives and a per-property legacy identity
+serializer writing through a fixed 8 KB buffer. Exact content-ID bytes and
+old/new archive/journal reader compatibility remain intact; public API, FFI,
+Python, format versions and retention policy are unchanged.
+[Implementation, all measurements and limits](notes/planning/source-identity-streaming-2026-12-18.md).
+
+Exact-source Linux CI passes **1,971 native / 53 ignored**, including eleven
+doctests. Local Mac passes **794 core / six ignored**, 26 cases across seven
+relevant suites, eleven docs, serial checkpoint recovery, strict all-target
+Clippy/fmt and preserved reader controls. Packaged verification passes **5,463
+Python / one skip / 347 examples**; alternate packaging passes 36 cases and both
+packages match all 63 Python source files. A full Mac integration sweep is not
+claimed. Three existing FFI warnings remain.
+[Source receipt](notes/benchmarks/source-identity-streaming-local-qualification-2026-12-18.json).
+**All 21 required platform jobs / 19 wheels and source rebuild pass.** Downloaded
+source matches all 510 production files and four independent legacy fixture files.
+One Linux 3.9 Python-setup stall required a single-job retry; it passes, preserving
+the other successful results. Full Python/examples run on Linux 3.12, other wheels
+run bounded workflow/ownership checks. Publish is skipped.
+[Platform receipt](notes/benchmarks/source-identity-streaming-ci-qualification-2026-12-18.json).
+
+Two alternating 12-process comparisons retain all source/binary/host metadata.
+At 10k source nodes/equal edges, requested save/reopen peaks fall **818.3/651.6 →
+662.1/495.4 MB**; retained recovered-owner bytes are unchanged. Small scalar call
+ranges overlap. The current six-case corpus passes 24 processes, nested chains
+pass nine processes at depths 8/32/128, and three frozen-source journal processes
+verify every retained row/reference after recovery. These are workload-scoped
+measurements, not universal budgets. Owned snapshot/property/archive buffers and
+broader nested/mixed workload scope remain in their existing rows.
+
+The identity-buffer component is complete; broader parents remain open.
+**228 checked / 40 open / 268 stable rows**, allocation **22 / 6 / 1 / 11**,
+remains unchanged. No added gate, feature deferral or master row. The candidate
+is unpublished; no tag, package upload or release publication. Earlier blocks
+retain their source-specific evidence.
+
+## Qualified frozen-source payload baseline — 2026-12-18
 
 Runtime **b6742b0fdfb63bb87732732af4a229064bc35523** completes the six-case retained workload corpus and typed
 frozen-source document component. Pool, history and source payloads now share

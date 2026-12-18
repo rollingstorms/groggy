@@ -1,5 +1,18 @@
 # Groggy graph engine implementation roadmap
 
+## Streamed source identity — 2026-12-18
+
+[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+is complete at ba425a26, with exact legacy bytes, old/new reader controls,
+matched 1k/10k memory observations and current corpus/nested/journal baselines.
+Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
+downloaded source matches all 510 production files.
+Owned snapshots, per-property JSON and archive buffers, wider nested workloads
+and budgets remain in existing 32.1 / 32.2 / AR6 / AR7 scope. All 268 stable
+IDs/titles/states and 228/40 inventory, allocation 22/6/1/11, remain unchanged.
+This completes a finite component, not the broader parent rows; no new release
+gate, master row, deferral, API or storage version is introduced.
+
 Status: **staged implementation plan; compare each item against the [current-state review](../architecture/current-state-review-2026-10-19.md) and the [decision record](graph-engine-design-responses-2026-10-20.md).** This list originally overstated missing foundations. Many core types, APIs, and architectural choices already exist. Each item should begin by identifying what Groggy already implements; the work is to repair a demonstrated mismatch or add a clearly needed capability, not redesign settled foundations.
 
 ## Current release boundary — owner approved 2026-12-15

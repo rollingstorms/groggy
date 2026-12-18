@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "reviewed_runtime": "b6742b0fdfb63bb87732732af4a229064bc35523",
+  "reviewed_runtime": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
   "updated": "2026-12-18",
   "scope": "Public feature-family capability matrix, with all stable checklist rows mapped. Bounded means only the stated contract is qualified; it never closes an overlapping parent by implication.",
-  "local_receipt": "notes/benchmarks/frozen-source-typed-values-local-qualification-2026-12-18.json",
+  "local_receipt": "notes/benchmarks/source-identity-streaming-local-qualification-2026-12-18.json",
   "features": [
     {
       "id": "graph-model",
@@ -657,11 +657,12 @@
         ]
       },
       "persistence": "Full archives include retained state/identities/value pools. Active interchange is a separate, narrower contract.",
-      "limits": "New destination required; no arbitrary legacy migration. Host sync/replacement mechanisms and pooled-reference export limitations are explicit.",
+      "limits": "New destination required; no arbitrary legacy migration. Host sync/replacement mechanisms and pooled-reference export limitations are explicit. Frozen source identities preserve exact canonical legacy bytes while streaming through an 8 KB output buffer; whole-group identity JSON trees and byte buffers are removed. Owned selected snapshots, per-property JSON and full archive/frame buffers remain; this is not an out-of-core reader or universal memory budget.",
       "evidence": {
         "contracts": [
           "docs/api/graph-archives.md",
-          "docs/api/property-values.md"
+          "docs/api/property-values.md",
+          "notes/planning/source-identity-streaming-2026-12-18.md"
         ],
         "native_tests": [
           "tests/property_persistence.rs",
@@ -669,7 +670,8 @@
           "src/state/history/archive.rs",
           "src/api/graph/archive.rs",
           "src/storage/value_codec.rs",
-          "tests/archive_portable_values.rs"
+          "tests/archive_portable_values.rs",
+          "src/storage/retained_group.rs"
         ],
         "python_tests": [
           "tests/test_property_persistence.py",

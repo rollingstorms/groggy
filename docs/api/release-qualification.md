@@ -1,5 +1,14 @@
 # Qualifying the embedded 0.6.0 release
 
+## Streamed source identity — 2026-12-18
+
+[Current source/measurement boundaries](../../notes/planning/source-identity-streaming-2026-12-18.md)
+record ba425a26's identity-buffer removal and exact legacy-byte oracle. Full native
+CI, local packaged/docs and all 21 required platform jobs / 19 wheels pass;
+downloaded source matches all 510 production files. A single Python-setup stall
+was retried successfully. The same finite supported-path contracts apply. Earlier source-specific
+qualification below remains historical; no new release gate is added.
+
 The [2026-12-18 frozen-source qualification](../../notes/planning/frozen-source-typed-values-2026-12-18.md)
 requalifies the same four finite gates at b6742b0f, including old archive/journal
 fixtures, bidirectional readers and malformed source controls. The existing native

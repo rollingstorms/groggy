@@ -1,5 +1,23 @@
 # Benchmarks
 
+## Streamed source identity — December 18, 2026
+
+[Matched 1k sources](results/source-identity-streaming-2026-12-18.json) and
+[matched 10k sources](results/source-identity-streaming-larger-2026-12-18.json)
+retain 12 fresh alternating observations each. At 10k nodes/equal edges, requested
+save/reopen peaks fall 818.3/651.6 → 662.1/495.4 MB, with unchanged recovered live
+bytes. [Small public-call controls](results/source-identity-small-controls-2026-12-18.json)
+retain overlapping timing ranges. [Current six-case corpus](results/source-identity-corpus-2026-12-18.json)
+passes all 24 fresh processes. [Implementation, all outcomes and limits](../notes/planning/source-identity-streaming-2026-12-18.md).
+
+`nested_source_archives.py` verifies every frozen chain layer after dropping
+original owners and reopening. Nine fresh processes pass at depths 8/32/128.
+Run with the rebuilt in-tree extension, `--depth 128` and a new `--output` path.
+`retained_source_journal.py` also passes three current 1k-source processes, with
+17,000 rows and 68 references checked per process. These are bounded warm-cache
+baselines; no arbitrary-depth, memory-budget or matched journal speedup claim.
+Main README timing headlines remain unchanged.
+
 This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.

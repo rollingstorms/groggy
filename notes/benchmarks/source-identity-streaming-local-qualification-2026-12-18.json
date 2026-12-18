@@ -1,0 +1,218 @@
+{
+  "runtime": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
+  "date": "2026-12-18",
+  "production_source_file_count": 510,
+  "production_source_tree_sha256": "1dcd328131a74268d4c3525f6883fff48f07df6aa6cc268067c3816ed655615c",
+  "production_source_hash_recipe": "Sort pathlib paths componentwise under src,python-groggy/src,python-groggy/python/groggy; .rs/.py/.pyi only; each relative path+NUL+SHA256(file)+newline.",
+  "packaged_python_source_files_match": 63,
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "353e52f88dd4397c63cfe03d73ea251c37169fab4295b7dd100df864f41e935e",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-_ivvrlfc/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "alternate_artifact": {
+    "entry_point": "python-groggy/pyproject.toml",
+    "artifact": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "sha256": "3df1edeba2df6e21a029ae37ac490c0fa9ce105ba86cde5ef20b8b75ab46470f",
+      "smoke": {
+        "version": "0.6.0",
+        "exports": 105,
+        "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-af5z3_su/groggy/__init__.py",
+        "workflows": [
+          {
+            "storage": "archive",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          },
+          {
+            "storage": "journal",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          }
+        ]
+      },
+      "tests": "ownership"
+    },
+    "packaged_python_source_files_match": 63
+  },
+  "native": {
+    "passed": 1971,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 287,
+    "doctests_passed": 11,
+    "full_suite_origin": "Exact-source standard Linux CI; local Mac focused results are separate and not added to this headline.",
+    "full_suite_job_url": "https://github.com/rollingstorms/groggy/actions/runs/50386168414/job/155451718925",
+    "full_suite_job_head_sha": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
+    "local_core_passed": 794,
+    "local_core_ignored": 6,
+    "local_focused_integration_passed": 26,
+    "local_focused_integration_suites": 7,
+    "local_portable_archive_journal_cases": 5,
+    "new_conformance_cases": 1,
+    "local_doctests_passed": 11,
+    "local_doctests_ignored": 47,
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "count_boundary": "One added byte/hash oracle; five existing rich archive/journal cases and preserved reader controls remain. Repeated controls are not added to canonical full-suite counts.",
+    "local_full_sweep_boundary": "A prior Mac full integration sweep was interrupted and is not reused as full-suite evidence. Current source passes 794 core units, 26 cases across seven relevant suites, 11 docs, serial recovery, strict all-target Clippy, packaged Python/docs and bidirectional reader controls. The full 1,971 count is exact-source Linux CI."
+  },
+  "python": {
+    "maintained_passed": 5463,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 347,
+    "alternate_workflow_ownership_passed": 36,
+    "python_38_syntax": "passed",
+    "ffi_python_source": "unchanged"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "maturin": "maturin 1.9.0"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "ef9b4137c1a90725e3a47f82e68f24df3a65e75a316fea3147d185cb68cdd389",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-source-hash-ci-native.log": "99d606c7aef3c7848382128cf966ca45cfe8c0b6ba701e5082c1597cd91f3add",
+    "/tmp/groggy-source-hash-final-native.log": "05de8596cbcd378d4fa498115ef473eba8436abc89a96d1746f364b552d217d3",
+    "/tmp/groggy-source-hash-identity.log": "5917de30a2f6e25fac0e30137e26d70298087ecfe6e542bc2bdf5041e5dd3aa4",
+    "/tmp/groggy-source-hash-new-writer.log": "f65453d780c4511bd625101dabac0dead5eca749a4f22a4d8197a22891be5732",
+    "/tmp/groggy-source-hash-new-reader.log": "5066defd050945f70bafe7fc098776aea3eb26b59c51d42d4db858c881eb1aec",
+    "/tmp/groggy-source-hash-old-reader.log": "c1985ada33b271669edf60835512c541a439e2aee09c3e15c7bb9e031ff32d1e",
+    "/tmp/groggy-source-hash-old-reencoded-reader.log": "8931ab5d0941671b7c3377e5559409e9a138dce72b409d99fc94be725af8d5c6",
+    "/tmp/groggy-source-hash-doctests.log": "070a79c4290e421114fdd73ee5d638f3520f453824ba6a1600d272b4f065b28f",
+    "/tmp/groggy-source-hash-recovery.log": "cde430cf721d765979042f2243fed3bc3472cd30e9a75d21f28a8f0356536de8",
+    "/tmp/groggy-source-hash-clippy.log": "11da1f1bfd7cb72ff8e5d275078ec3e128029e2f6bcb974954fc13fa5c050211",
+    "/tmp/groggy-source-hash-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-source-hash-worker-build.log": "3783e7c2c117126ef6f0b6962113569f3e569a7d8450079769018a1868c4e59c",
+    "/tmp/groggy-source-hash-wheel-build.log": "a55fffc6c669b7d02974d75f87ccd408a51d4928e8d841531f71fabc479ea9d6",
+    "/tmp/groggy-source-hash-wheel-check.log": "2ff787ef2e23fbd0db2306a3145401920f5ef68f0140ef6308c184f9428475ab",
+    "/tmp/groggy-source-hash-alternate-wheel-build.log": "2cca30b7fb95d36027c3482cf0c097921de2f55020a5b9a0d8082166cfd2abf0",
+    "/tmp/groggy-source-hash-alternate-wheel-check.log": "6b8f2e7544c6e53ddda11a6c4fbd4b9c6ea5ae713625bd71dfc71dca584ed8aa",
+    "/tmp/groggy-source-hash-comparison.log": "116098519131b0b84a098200989b1daa03e83a50e2c5972deeb56662448942ae",
+    "/tmp/groggy-source-hash-small-control.log": "d8fb8f17b55128c41cc96e3fca341537832beacedfd2bc5d938590ac81b5e919"
+  },
+  "ci_native_job_metadata_sha256": "a6b033e9bedcf17515da58f2389b0a7b94f6e41583f329b4ddcf8b759038d7f5",
+  "compatibility_control": {
+    "legacy_fixture_production_runtime": "bf8cff6a2c327d850a55b2525755e83785613eba",
+    "legacy_fixture_production_source_tree_sha256": "2d989face995e78e73ef87e10ec79d9297ae0059bba010e30d63b14411be9a0f",
+    "old_reader_binary_sha256": "b072528055a722791d752465d5f8d19358cf6bbad99b18c2b4f9abed861a4f3d",
+    "legacy_fixtures": {
+      "production_runtime": "bf8cff6a2c327d850a55b2525755e83785613eba",
+      "production_source_tree_sha256": "2d989face995e78e73ef87e10ec79d9297ae0059bba010e30d63b14411be9a0f",
+      "fixture_checkout": "c2d8f5f7d37621faca65e0b8028080d935144168",
+      "fixture_test_source_sha256": "803be3fcc9621f9a321c07f7c59ea41a04e46530b1fcce71c7a901ed468a53a0",
+      "preserved_old_reader_sha256": "29feca8c85a78f65c8967dcfcc038e07c2ee507e011ea984ea076731abda7b9c",
+      "files": {
+        "graph.gga": {
+          "bytes": 66785,
+          "sha256": "e7907060ad6dd99578714beefd08374314dc918ce50c8916d94875d446eb6955"
+        },
+        "journal.ggj": {
+          "bytes": 127863,
+          "sha256": "e32eb4a66d59db05ae6b6dd13e968456db8d3151c525d8abaf4cbbec919cdad7"
+        }
+      },
+      "scope": "Synthetic rich portable node/edge values and qualified effective-time foreign source; journal includes imported full retained baseline, retained-group event and nested evidence event. Generated and read before any typed GroupDocument production changes. Content-addressed IDs and payloads are frozen, not regenerated by the current implementation. No user graph content."
+    },
+    "old_reads_new_archive_and_journal": "passed",
+    "new_reads_old_archive_and_journal": "passed",
+    "old_reads_reencoded_archive": "passed",
+    "archive_byte_identity_claim": false,
+    "identity_encoding": "exact legacy JSON bytes retained; streaming and one-shot hashes match",
+    "old_reader_runtime": "b6742b0fdfb63bb87732732af4a229064bc35523"
+  },
+  "benchmark_reports": {
+    "benches/results/source-identity-streaming-2026-12-18.json": "bb7f6c278dc4f1c5d91dfb0b26d5c942da8ac49ca43950239f40af1085fd8de4",
+    "benches/results/source-identity-streaming-larger-2026-12-18.json": "a0a0c42276f6a32ebc29636cde77e79155c7625113e0e0a12fe6eacd19e50052",
+    "benches/results/source-identity-small-controls-2026-12-18.json": "14f2601890bafade85eb218988fc5f729aeb5de42371ce653d86637c89ff6a03",
+    "benches/results/source-identity-corpus-2026-12-18.json": "71146e190bc43c7f7011a68a11943cfdc294dfe6992053e6301151d768580f5e",
+    "benches/results/nested-source-archives-2026-12-18-depth8-run1.json": "da17b7c457146f2e7e32694a8fa489d1a41d36eb9e0af17913ef160bf596de89",
+    "benches/results/nested-source-archives-2026-12-18-depth32-run3.json": "b856dd781b127d50721670a8a8867a32022a655fb8960c992cc6b8648649e1ed",
+    "benches/results/nested-source-archives-2026-12-18-depth128-run1.json": "9fb6696e8ad85c536f9bd924d194f306b6f1ef8661f618161b3b2679df90ff9e",
+    "benches/results/nested-source-archives-2026-12-18-depth32-run2.json": "edb06d2dd60f230a442512985b6ca938da3b9446e7cb83d1c7c5e80ec39fbffc",
+    "benches/results/nested-source-archives-2026-12-18-depth8-run3.json": "45157ea644d9a68f46b2923a71480a631b1c37e67f93870d7eb033765ac09503",
+    "benches/results/nested-source-archives-2026-12-18-depth128-run3.json": "cde7b0048059955a268efd6fea26f9e66f4ccccc6aeec538e84ae6e89d4e6ef3",
+    "benches/results/nested-source-archives-2026-12-18-depth32-run1.json": "7e284ee31b8b7e673a412f652305014e4176df1df11022993554e43d1e74cee2",
+    "benches/results/nested-source-archives-2026-12-18-depth128-run2.json": "82fdf2a7a17e464e84b915309e76b3b7d43e83d82c64ea8b408f8336e7904550",
+    "benches/results/nested-source-archives-2026-12-18-depth8-run2.json": "cb979c11e58eebaae2447cedcaeb4edc18231d18872bd278f86209a6d2cbeaa5",
+    "benches/results/source-identity-journal-2026-12-18-run1.json": "8221f4c0e8208acc40eab5575a0084ac0fb10bea81d02b20595fe0f1427e0a10",
+    "benches/results/source-identity-journal-2026-12-18-run3.json": "35869986f0cc925fb4b4be4960ee77d0e4da50131ebf0b5c466eddfa5bbe9d25",
+    "benches/results/source-identity-journal-2026-12-18-run2.json": "c3c6657a2ec7892a46c719545678457cc2f7dc4657f34c0c27bf7a97a6556b4e"
+  },
+  "platform_boundary": "Run50386168414 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches510 production files at exactba425a26. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current streamed source-identity code, not subsequent runtime changes.",
+  "scope": "Frozen-source identity serialization streams legacy property JSON one value at a time into incremental xxh3 through a fixed8KB buffer, preserving exact ID bytes and old readers. Owned selected snapshots and a single-property JSON tree still exist. Private field construction is shared by typed archive and identity representations. No API/FFI/Python/manifest/dependency/storage-version/retention-policy or broad-row/gate change. One new native identity-byte/hash-chunk oracle plus unchanged five rich archive/journal conformance cases and preserved reader directions. Standard full native suite comes from Linux CI, not a full Mac sweep. Timings remain workload/host scoped, requested allocations differ from RSS. Larger matched controls and candidate-only nested/corpus/journal baselines retain separate scope; old/new sources/namespaces/clocks vary normally. Stable228 checked/40 open/268 rows, allocation22/6/1/11. Candidate unpublished.",
+  "supplementary_baselines": {
+    "corpus_fresh_processes": 24,
+    "nested_fresh_processes": 9,
+    "nested_depths": [
+      8,
+      32,
+      128
+    ],
+    "frozen_source_journal_fresh_processes": 3,
+    "scope": "Candidate-only baselines, separately timed after paired controls with no local build/test overlap; not matched speedup or broad-scale parent completion."
+  },
+  "downloaded_source_distribution": {
+    "runtime": "ba425a266d730194bd4cc5a92dee2fd7a50db885",
+    "sdist_sha256": "15e08bf32848fc92a7508a9440899ef10918c2928413d64adaf1b1d40998eb05",
+    "production_files_matched": 510,
+    "legacy_fixture_files": [
+      "tests/data/retained-portable-legacy/README.md",
+      "tests/data/retained-portable-legacy/graph.gga",
+      "tests/data/retained-portable-legacy/journal.ggj",
+      "tests/data/retained-portable-legacy/provenance.json"
+    ]
+  },
+  "platform_retry": {
+    "workflow_run_id": 50386168414,
+    "initial_attempt": 1,
+    "retry_attempt": 2,
+    "job_name": "Qualify CPython 3.9 (x86_64-unknown-linux-gnu)",
+    "initial_job_id": 155451719629,
+    "reason": "Python setup stalled before building Groggy. Cancelled pending run and reran this single job; other 20 required job results retained.",
+    "initial_attempt_jobs_sha256": "6a1a3fa6d97393f3fb4d93f18ea60681388deac0050915f39bd58cb53489381c",
+    "completion": "passed",
+    "successful_job_url": "https://github.com/rollingstorms/groggy/actions/runs/50386168414/job/155466900077"
+  },
+  "ci_retained_fixture_smoke": {
+    "sha256": "96aabf7e7fe2f0fb025efb2eb4144ad3b3de0ecd189047914e28b3267517de88",
+    "fresh_processes": 6,
+    "source_fingerprint_matches": true,
+    "scope": "Tiny Linux fixture assertion smoke, not a performance threshold or broad workload budget."
+  },
+  "platform_receipt": "notes/benchmarks/source-identity-streaming-ci-qualification-2026-12-18.json"
+}
