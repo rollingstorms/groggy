@@ -31,6 +31,37 @@ jobs:
     - run: cargo test --locked
     - run: cargo test --locked --lib killed_checkpoint_process -- --ignored --test-threads=1
     - run: cargo clippy --locked --all-targets -- -D warnings
+    - name: Verify retained archive measurement fixtures
+      run: |
+        cargo build --release --locked --bench retained_archive_scale --bench retained_archive_allocations --message-format=json > retained-bench-artifacts.jsonl
+        python3 benches/test_retained_archive_runner.py -v
+        python3 - <<'PYTHON'
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        binaries = {}
+        for line in Path("retained-bench-artifacts.jsonl").read_text().splitlines():
+            item = json.loads(line)
+            if item.get("executable"):
+                binaries[item["target"]["name"]] = item["executable"]
+        subprocess.run([
+            sys.executable, "benches/run_retained_archives.py",
+            "--binary", binaries["retained_archive_scale"],
+            "--allocations-binary", binaries["retained_archive_allocations"],
+            "--smoke", "--repeats", "1", "--output", "retained-archive-smoke.json",
+        ], check=True)
+        PYTHON
+    - name: Retain archive fixture observations
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: native-retained-archive-smoke
+        path: |
+          retained-bench-artifacts.jsonl
+          retained-archive-smoke.json
+        if-no-files-found: warn
 
   build-wheels:
     name: Qualify CPython ${{ matrix.python-version }} (${{ matrix.platform.target }})
