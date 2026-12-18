@@ -34,11 +34,24 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Typed archive payload component qualified — 2026-12-17
+
+Pool/history documents now share the native typed portable codec instead of
+retaining complete intermediate JSON trees. [Finite component and
+qualification](archive-typed-values-2026-12-17.md) include old/new reader
+interoperability, strict unselected-value corruption controls, 32 paired
+10k/100k runs and separate million-scale controls. Requested 100k save/recovery
+peaks fall 35.2%/53.3%, with lower process RSS in those runs. Native 1,967 /
+Python 5,463 / docs 347 and 21 required jobs / 19 wheels qualify exact bf8cff6a.
+This completes that bounded 10.4 / 32.2 / AR6 / AR7 component, not its broad
+parents. All 268 IDs/titles/states and 228/40 inventory, allocation 22/6/1/11,
+remain intact. No new API, format version, feature deferral or production-budget
+promise.
+
 ## Archive allocation component — 2026-12-17
 
 Existing 10.4 / 32.2 / AR6 hardening now removes two disposable validation
-copies. The [paired report and qualification](archive-validation-
-memory-2026-12-17.md) records fewer allocation calls/volume, modest save
+copies. The [paired report and qualification](archive-validation-memory-2026-12-17.md) records fewer allocation calls/volume, modest save
 requested-peak reduction, unchanged recovery peak and mixed whole-process RSS.
 Fresh exact-source qualification passes for the changed source, including the
 standard full CI native suite and local Mac focused/Python gates; no older

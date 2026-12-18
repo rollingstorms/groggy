@@ -18,6 +18,11 @@ packaged Python and documentation checks. An interrupted local full sweep is
 explicitly excluded from successful full-suite claims. Qualification may span
 recorded environments; each result retains its source and platform boundary.
 
+The subsequent [typed archive payload qualification](../../notes/planning/archive-typed-values-2026-12-17.md)
+retains the same source/platform bounds and additionally checks old/new archive
+readers, valid map reordering and invalid unselected values. No storage-version
+or performance-budget change is implied.
+
 ## Artifact gates
 
 Use a clean checkout of the intended commit. Python, Rust, Maturin 1.9.0 and the

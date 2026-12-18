@@ -4121,5 +4121,57 @@
       "process_max_rss_bytes": 595918848,
       "time_stderr": "        3.34 real         3.10 user         0.20 sys\n           595918848  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n               62408  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                  14  voluntary context switches\n                 262  involuntary context switches\n         23139086958  instructions retired\n          9527474463  cycles elapsed\n           457017792  peak memory footprint\n"
     }
-  ]
+  ],
+  "candidate_runtime": "bf8cff6a2c327d850a55b2525755e83785613eba",
+  "production_source_hash_recipe": "Sort pathlib.Path objects componentwise; concatenate relative path + NUL + file SHA256 + newline for .rs/.py/.pyi under src, python-groggy/src and python-groggy/python/groggy.",
+  "compatibility_control": {
+    "baseline_runtime": "8f971e9844907fb3be6054a05a82df1e23d7067e",
+    "old_executable_sha256": "6af76352a776b32bb53decd5cc5740293b9ca88ca43abc1ed71810a523b16c89",
+    "baseline_fixture_sha256": "f72a7a617916e839cb31f0ef7a0c1ba229f883c2f4181aba494d40af779bf637",
+    "final_fixture_sha256": "ff9b65520a386dbd744ffe1ee52cb2738b98a1d5b4f9d9d9b96e18331216a0ca",
+    "old_archive_sha256": "41810a8427e752b9b9bd13ddf9b99e6375835abdfea455dbe112130b7290128e",
+    "new_archive_sha256": "446be5a139b89ac1fa3e523a2196b8a78cb2675a8714cfb63a6f126018da3e44",
+    "both_reader_directions": "passed",
+    "boundary": "Old executable statically links qualified8f971e98; baseline fixture compiled before production edits. Final fixture adds map-order and invalid-unselected-column controls. These are conformance controls, not before-failing correctness tests. Tags/fields/versions are preserved, not raw CBOR map byte order."
+  },
+  "short_text_capacity_diagnostic": {
+    "scope": "Local supplemental mechanism check, not a graph timing corpus or a new release gate. Ciborium0.2.2 deserialize_any uses a borrowed scratch-buffer str for short text; deserialize_string grows String::new via push_str. The former JSON-value intermediate reaches the first route; typed String reaches the second. The same bytes yield equal text with different capacities below8 bytes. This explains the observed extra requested capacity for node labels in pool/history, not a semantic value change.",
+    "source": "use serde::Deserialize;\n#[derive(Deserialize)]\n#[serde(tag = \"type\", content = \"value\", rename_all = \"snake_case\")]\nenum TextValue { Text(String) }\nfn main() {\n    for text in [\"n\", \"node\", \"1234567\", \"12345678\", \"longer text\"] {\n        let value=serde_json::json!({\"type\":\"text\",\"value\":text});\n        let mut bytes=Vec::new(); ciborium::ser::into_writer(&value,&mut bytes).unwrap();\n        let tree:serde_json::Value=ciborium::de::from_reader(bytes.as_slice()).unwrap();\n        let TextValue::Text(old)=serde_json::from_value(tree).unwrap();\n        let TextValue::Text(typed)=ciborium::de::from_reader(bytes.as_slice()).unwrap();\n        assert_eq!(old,typed);\n        println!(\"len={} value_tree_capacity={} typed_capacity={}\",text.len(),old.capacity(),typed.capacity());\n    }\n}\n",
+    "source_sha256": "cdbadf289fd175ff05c470a56b280199eeb7b377640d7d5f8c0075750c5abd6a",
+    "stdout": "len=1 value_tree_capacity=1 typed_capacity=8\nlen=4 value_tree_capacity=4 typed_capacity=8\nlen=7 value_tree_capacity=7 typed_capacity=8\nlen=8 value_tree_capacity=8 typed_capacity=8\nlen=11 value_tree_capacity=11 typed_capacity=11\n",
+    "observations": [
+      {
+        "length": 1,
+        "value_tree_capacity": 1,
+        "typed_capacity": 8
+      },
+      {
+        "length": 4,
+        "value_tree_capacity": 4,
+        "typed_capacity": 8
+      },
+      {
+        "length": 7,
+        "value_tree_capacity": 7,
+        "typed_capacity": 8
+      },
+      {
+        "length": 8,
+        "value_tree_capacity": 8,
+        "typed_capacity": 8
+      },
+      {
+        "length": 11,
+        "value_tree_capacity": 11,
+        "typed_capacity": 11
+      }
+    ],
+    "library": "ciborium0.2.2 src/de/mod.rs deserialize_any/deserialize_str/deserialize_string",
+    "observed_live_requested_recovery_delta_bytes": {
+      "10000": 80000,
+      "100000": 800000,
+      "1000000": 8000000
+    },
+    "boundary": "Extra capacity is less than1% of the million-scale recovered owner requested footprint. Requested string capacity is not allocator size-class residency. A borrowed short-text deserializer optimization remains within existing32.2/AR6/AR7 performance work; no public policy or added master row."
+  }
 }

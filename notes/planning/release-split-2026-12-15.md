@@ -6,6 +6,13 @@ all 29 then-in-scope broad rows before 0.6.0. The original vision, stable checkl
 IDs, existing implementation and previously approved deferrals remain intact.
 This decision changes release allocation; it completes no implementation row.
 
+## Typed archive hardening — 2026-12-17
+
+[Typed pool/history payloads](archive-typed-values-2026-12-17.md) are qualified
+at bf8cff6a with lower measured requested peaks and scoped process-RSS results.
+The same finite 0.6.0 gates, complete original vision and approved allocation
+remain. No new gate, feature deferral or broad parent closure is implied.
+
 ## Subsequent compatible hardening — 2026-12-17
 
 [Two archive-validation copy removals](archive-validation-memory-2026-12-17.md)

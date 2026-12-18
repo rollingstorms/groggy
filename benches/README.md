@@ -4,6 +4,18 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Typed archive payloads — December 17, 2026
+
+[Matched 10k/100k report](results/archive-typed-values-2026-12-17.json) records
+32 processes with the unchanged native workflow. At 100k nodes plus 100k edges,
+requested save/recovery peaks fall 35.2%/53.3%; plain process RSS medians fall
+867,532,800 → 595,001,344 bytes. [Six million-scale plain controls and two
+allocation diagnostics](results/archive-typed-values-million-2026-12-17.json)
+retain their own outcomes and host/VM/disk context. [Changes, compatibility and
+qualification](../notes/planning/archive-typed-values-2026-12-17.md). These are
+scoped observations, not general production performance budgets. Main README
+timing headlines remain unchanged.
+
 ## Archive allocation follow-up — December 17, 2026
 
 [Paired allocation/timing report](results/archive-validation-memory-2026-12-17.json)

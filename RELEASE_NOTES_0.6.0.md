@@ -1,5 +1,14 @@
 # Groggy 0.6.0 — release preparation
 
+## Typed portable archive payloads
+
+Pool/history archive payloads now use the shared typed value codec directly,
+removing complete intermediate JSON trees while preserving portable tags,
+versions, frozen source identity and full prepublication restore validation.
+Old and new readers interoperate; strict malformed/unselected-value rejection
+remains. [Measured memory reductions, compatibility and qualification](notes/planning/archive-typed-values-2026-12-17.md)
+retain workload bounds and all performance observations.
+
 ## Archive validation allocation cleanup
 
 Archive preparation releases its validation snapshot before constructing detached

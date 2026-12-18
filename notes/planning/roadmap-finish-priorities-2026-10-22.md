@@ -6,6 +6,17 @@ This is an execution order, not a replacement vision or a claim that unfinished
 items are absent from the existing engine. Original 01–34 numbering is retained;
 AR7 tracks consolidation. Pending workbook suggestions are not accepted decisions.
 
+## Current execution checkpoint — 2026-12-17
+
+The owner-approved [release split](release-split-2026-12-15.md) and current flat
+checklist govern; older dated estimates/counts below are historical. All four
+finite 0.6.0 gates are qualified at bf8cff6a. Existing 10.4 / 32.2 / AR6 / AR7
+compatible hardening now includes [typed archive payloads](archive-typed-values-2026-12-17.md), with measured peak reductions, old-reader compatibility
+and unchanged formats. The next existing storage/scale boundary is varied/deeper
+histories and retained source/payload memory, not a new release gate. Stable 228
+checked/40 open/268 rows and 22/6/1/11 allocation remain. No new question or
+policy is chosen by measuring.
+
 ## Current execution checkpoint
 
 ### Coordinated priority pass — 2026-11-14

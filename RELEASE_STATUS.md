@@ -1,15 +1,41 @@
 # Groggy 0.6.0 release qualification
 
-## Current work — typed archive payloads, 2026-12-17
+## Current release candidate — typed payloads, 2026-12-17
 
-Pool/history documents now use the shared typed portable codec to remove their
-complete intermediate JSON trees. [Implementation, compatibility and paired results](notes/planning/archive-typed-values-2026-12-17.md).
-Focused compatibility/corruption checks and32 paired workflow observations pass;
-fresh source-qualified native/Python/artifact gates are pending. The previously
-qualified runtime below remains identifiable; its results are not attributed to
-changed production bytes. No new API, format version, release gate or publication.
+Runtime **bf8cff6a2c327d850a55b2525755e83785613eba** completes typed portable
+pool/history documents through the shared value codec. Complete intermediate
+JSON trees are removed from those payloads; frozen group identity encoding and
+all semantic/prepublication validation remain. Public APIs and archive versions
+are unchanged. [Implementation, old-reader compatibility and all measured outcomes](notes/planning/archive-typed-values-2026-12-17.md).
 
-## Current release candidate — 2026-12-17
+**1,967 native / 53 ignored on standard exact-source Linux CI; 5,463 packaged
+Python / one skip / 347 examples; 21 required platform jobs / 19 wheels.** Local Mac
+passes 793 core, 33 targeted storage cases, two codec and two new integration cases,
+old/new reader controls, eleven Rust docs, serial recovery and strict Clippy/fmt.
+The full native integration suite is CI evidence; a full Mac sweep is not claimed.
+Alternate packaging passes 36 cases; packaged Python matches 63 files and source
+sdist matches 510 production files. Three existing FFI warnings remain.
+[Source-qualified receipt](notes/benchmarks/archive-typed-values-local-qualification-2026-12-17.json),
+[platform receipt](notes/benchmarks/archive-typed-values-ci-qualification-2026-12-17.json).
+
+The unchanged paired 100k workflow shows requested absolute peak reductions of
+35.2% during save and 53.3% during recovery. Plain process RSS medians fall from
+867,532,800 to 595,001,344 bytes. All 32 small-scale observations plus six million-
+node/equal-edge plain runs and two allocation diagnostics retain source/host and
+workload bounds. See the report for larger-scale outcomes and limits; these are
+not universal production budgets or a promise to eliminate archive buffering.
+A small short-text capacity trade-off adds about 8 MB of requested live storage
+after million-scale recovery; its reproduction and existing follow-up are linked
+in the report. No additional release gate or master row is introduced.
+
+All four finite 0.6.0 gates remain qualified within the existing inventory. Stable
+**228 checked / 40 open / 268 rows**, allocation **22 / 6 / 1 / 11**, remains intact.
+This completes the typed-payload component under 10.4 / 32.2 / AR6 / AR7, not those
+broad parents. No new feature deferral or master row. The candidate remains
+unreleased; publication is separate. Later reporting/docs commits preserve these
+production bytes. Earlier blocks retain their own source-specific evidence.
+
+## Qualified allocation-cleanup baseline — 2026-12-17
 
 Runtime **8f971e9844907fb3be6054a05a82df1e23d7067e** completes two bounded
 archive-validation copy removals and is freshly qualified for the same four
