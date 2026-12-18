@@ -6,6 +6,13 @@ all 29 then-in-scope broad rows before 0.6.0. The original vision, stable checkl
 IDs, existing implementation and previously approved deferrals remain intact.
 This decision changes release allocation; it completes no implementation row.
 
+## Retained source/corpus hardening — 2026-12-18
+
+[Current qualification](frozen-source-typed-values-2026-12-18.md) completes bounded
+retained workload/source components at b6742b0f, preserving old IDs/readers and
+the same finite release gates/allocation. Both gains and small-call variation are
+retained. No broader parent closure, new feature deferral or budget is implied.
+
 ## Typed archive hardening — 2026-12-17
 
 [Typed pool/history payloads](archive-typed-values-2026-12-17.md) are qualified

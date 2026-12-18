@@ -6,7 +6,20 @@ This is an execution order, not a replacement vision or a claim that unfinished
 items are absent from the existing engine. Original 01–34 numbering is retained;
 AR7 tracks consolidation. Pending workbook suggestions are not accepted decisions.
 
-## Current execution checkpoint — 2026-12-17
+## Current execution checkpoint — 2026-12-18
+
+All four finite 0.6.0 gates are source-qualified at b6742b0f. The next bounded
+storage/scale components are complete: [retained workload corpus](retained-archive-corpus-2026-12-18.md)
+and [typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md).
+Old content IDs/readers and the installed API/format policies remain intact.
+Both storage gains and small-call timing variation are recorded. Existing 32.1 /
+32.2 / AR6 / AR7 still own nested/larger source fanout, residual identity buffers,
+varied workloads, journal throughput and application budgets; these are not new
+release gates or master rows. Inventory stays 228 checked / 40 open / 268 rows,
+allocation 22/6/1/11. The candidate is unpublished. Earlier checkpoints below
+retain their own source and measurement boundaries.
+
+## Previous execution checkpoint — 2026-12-17
 
 The owner-approved [release split](release-split-2026-12-15.md) and current flat
 checklist govern; older dated estimates/counts below are historical. All four

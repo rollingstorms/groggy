@@ -1,5 +1,12 @@
 # Qualifying the embedded 0.6.0 release
 
+The [2026-12-18 frozen-source qualification](../../notes/planning/frozen-source-typed-values-2026-12-18.md)
+requalifies the same four finite gates at b6742b0f, including old archive/journal
+fixtures, bidirectional readers and malformed source controls. The existing native
+job also executes the tiny retained-workload/runner conformance cases and uploads
+their observations. Larger timing runs remain separately scoped, without CI
+performance thresholds or an additional release gate.
+
 This runbook qualifies the bounded scope in [the release notes](../../RELEASE_NOTES_0.6.0.md).
 The [current status](../../RELEASE_STATUS.md) separates executed local checks from
 pending CI evidence. The [owner-approved release split](../../notes/planning/release-split-2026-12-15.md)

@@ -1,6 +1,39 @@
 # Groggy 0.6.0 release qualification
 
-## Current release candidate — typed payloads, 2026-12-17
+## Current release candidate — frozen source payloads, 2026-12-18
+
+Runtime **b6742b0fdfb63bb87732732af4a229064bc35523** completes the six-case retained workload corpus and typed
+frozen-source document component. Pool, history and source payloads now share
+portable capture/restoration; legacy identity encoding preserves content IDs.
+Old/new archive and journal readers interoperate, with checked-in old fixtures,
+full value/source validation and unchanged public APIs/storage versions.
+[Implementation, measurements and limits](notes/planning/frozen-source-typed-values-2026-12-18.md).
+
+**1,970 native / 53 ignored on exact-source standard Linux CI; 5,463 packaged
+Python / one skip / 347 examples; 21 required jobs / 19 wheels.** Local Mac passes
+793 core, 26 cases across seven relevant integration suites, 11 docs, serial
+checkpoint recovery, strict all-target Clippy/fmt and preserved old-reader controls.
+A full Mac integration sweep is not claimed. Alternate packaging passes 36 cases;
+both packages match 63 Python source files; downloaded sdist matches 510 production
+files. Three existing FFI warnings remain. [Source receipt](notes/benchmarks/frozen-source-typed-values-local-qualification-2026-12-18.json),
+[platform receipt](notes/benchmarks/frozen-source-typed-values-ci-qualification-2026-12-18.json).
+
+The shared-source matched fixture reduces requested save/recovery peaks about
+40%/48%, with unchanged recovered live requested bytes. All 48 corpus observations,
+12 alternating group controls and 12 corrected one-node scalar controls retain
+source/binary/host bounds. Small-call medians are modestly higher with overlapping
+ranges; all observations and the corrected measurement-harness error are recorded.
+Identity hashing still uses a legacy JSON document per group; full frame/document
+buffers remain. There is no universal speed/RSS budget or out-of-core claim.
+
+All four finite 0.6.0 gates remain qualified within their stated inventory.
+**228 checked / 40 open / 268 stable rows**, allocation **22 / 6 / 1 / 11**,
+remain unchanged. Broader storage/scale/architecture parents remain open. No added
+release gate or feature deferral. The candidate remains unpublished; no tag,
+package upload or release publication. Later reporting/docs commits preserve the
+qualified production bytes. Earlier blocks retain their historical evidence.
+
+## Qualified pool/history payload baseline — 2026-12-17
 
 Runtime **bf8cff6a2c327d850a55b2525755e83785613eba** completes typed portable
 pool/history documents through the shared value codec. Complete intermediate

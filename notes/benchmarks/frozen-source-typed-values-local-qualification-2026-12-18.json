@@ -1,0 +1,176 @@
+{
+  "runtime": "b6742b0fdfb63bb87732732af4a229064bc35523",
+  "date": "2026-12-18",
+  "production_source_file_count": 510,
+  "production_source_tree_sha256": "2358030a371838edc9d0d45bbb2f80819cdff7aace3c7400746cfd36343a1174",
+  "production_source_hash_recipe": "Sort pathlib paths componentwise under src,python-groggy/src,python-groggy/python/groggy; .rs/.py/.pyi only; each relative path+NUL+SHA256(file)+newline.",
+  "packaged_python_source_files_match": 63,
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "78fd7c75982789d50e52d38c4e45d5ca3f8c1f1c184a366aac2aa24613d50de3",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-hma56iss/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "alternate_artifact": {
+    "entry_point": "python-groggy/pyproject.toml",
+    "artifact": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "sha256": "8da9b12379eae872425383da83af606b77f94a5090363471ab3f8e1772740a40",
+      "smoke": {
+        "version": "0.6.0",
+        "exports": 105,
+        "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-42ntaegk/groggy/__init__.py",
+        "workflows": [
+          {
+            "storage": "archive",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          },
+          {
+            "storage": "journal",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          }
+        ]
+      },
+      "tests": "ownership"
+    },
+    "packaged_python_source_files_match": 63
+  },
+  "native": {
+    "passed": 1970,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 287,
+    "doctests_passed": 11,
+    "full_suite_origin": "Exact-source standard Linux CI; local Mac focused results are separate and not added to this headline.",
+    "full_suite_job_url": "https://github.com/rollingstorms/groggy/actions/runs/50314507250/job/155200998518",
+    "full_suite_job_head_sha": "b6742b0fdfb63bb87732732af4a229064bc35523",
+    "local_core_passed": 793,
+    "local_core_ignored": 6,
+    "local_focused_integration_passed": 26,
+    "local_focused_integration_suites": 7,
+    "local_portable_archive_journal_cases": 5,
+    "new_conformance_cases": 3,
+    "local_doctests_passed": 11,
+    "local_doctests_ignored": 47,
+    "serial_checkpoint_recovery": "passed",
+    "strict_all_target_clippy": "passed",
+    "root_format": "passed",
+    "count_boundary": "Three added cases: legacy frozen fixtures, nested baseline/event journal, frozen-source field order/corruption. Two existing cases extended with all24 foreign node/edge properties and effective source metadata. Old/new reader invocations are controls, not added to canonical counts.",
+    "local_full_sweep_boundary": "The earlier unchanged-source full Mac sweep was interrupted after core and partial integration results to free the host. No completed full Mac sweep is claimed. Current source runs793 core units,26 cases across7 relevant suites,11 docs, serial recovery, strict all-target Clippy, packaged Python/docs and bidirectional old-reader controls; full1970 is Linux CI."
+  },
+  "python": {
+    "maintained_passed": 5463,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 347,
+    "alternate_workflow_ownership_passed": 36,
+    "python_38_syntax": "passed",
+    "ffi_python_source": "unchanged"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "maturin": "maturin 1.9.0"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "ef9b4137c1a90725e3a47f82e68f24df3a65e75a316fea3147d185cb68cdd389",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "7c216e6d9f0eef821050fa5b61db81798f9139a6f03fd801b45aa49a4aec3b2f",
+    "python-groggy/pyproject.toml": "fd9f892887f249561b491913d473b48f0ff573e6b28cdf00ba3efce91412c0ef"
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-retained-group-ci-native.log": "699391aaeb4720c6f0a3fd8992467bdd4729390d5b0c686edc4248c9dbe5068d",
+    "/tmp/groggy-retained-group-native.log": "94fd2807069d887f4a948ca2fea01acda3f5fd28ff021aed021ef3d4238bc059",
+    "/tmp/groggy-retained-group-before-tests.log": "cc865c625b9fd70854b648a3d19a5bd5300cdf370672d0fc4a9d96392c8f873d",
+    "/tmp/groggy-retained-group-after-tests.log": "85487beee1d4a9f122952842047c52e3f882377606eb7bc9157deaa4b9514fcc",
+    "/tmp/groggy-retained-group-new-writer.log": "ebc415338949261234f5bad9cb2227146303754a25634ae303ee7c5051c10351",
+    "/tmp/groggy-retained-group-new-reader.log": "ecced8805fcf603623c7701b115d3644e3b895e6cbd0baca346b5bd83d9a7e8b",
+    "/tmp/groggy-retained-group-old-reader.log": "49a14eb1794baed7416382af62ff309b836c387dbfe7dc047c6cad057f0b30d5",
+    "/tmp/groggy-retained-group-old-reencoded-reader.log": "da373f0d0093442343bbc38e74f61786fd8ab029a99b310309c7f5a23ddca4a9",
+    "/tmp/groggy-retained-group-doctests.log": "1c4fb7f99bf650374e8c7fc06cecd5adac527450a299d7b052d111b155958b3d",
+    "/tmp/groggy-retained-group-recovery.log": "1415812aa58bb5924786e7ad34cefdc50f3f4eca6427ae1baa3e6be8a808d9ed",
+    "/tmp/groggy-retained-group-clippy.log": "36bb89f3235423b2315905f7523b6e5fef975b8ef996b5e1979880ba77f99b2a",
+    "/tmp/groggy-retained-group-format.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/groggy-retained-group-worker-build.log": "98e46cf3bd63c24b8915de8a5877301e8ed0e7e032b6fa735cd2b6251478e9d5",
+    "/tmp/groggy-retained-group-wheel-build.log": "0ca9eff00bb848de1605a4a0c8e2ba30f2758be39854d376998dc927e2986c16",
+    "/tmp/groggy-retained-group-wheel-check.log": "b6498fb3e51ae6877d4d63b94533f2cc206e842b663afaafd65058411cd33ad8",
+    "/tmp/groggy-retained-group-alternate-wheel-build.log": "d3b2e711f0d1a5b23f6ba4a69c124ec5d5ec417d6dfcd85fa698a26b9c0add64",
+    "/tmp/groggy-retained-group-alternate-wheel-check.log": "b2cbd05a176138edf399a45c4eed6643b60fb002cd51eb8c54f46a4f3aae0c9c",
+    "/tmp/groggy-retained-group-comparison.log": "116098519131b0b84a098200989b1daa03e83a50e2c5972deeb56662448942ae",
+    "/tmp/groggy-retained-group-corpus-after.log": "16b0317a77a9f61f4cb6aa7ae1677030f70981a4fd9f53f2db8ca26af75b82a8",
+    "/tmp/groggy-retained-group-small-control-corrected.log": "d8fb8f17b55128c41cc96e3fca341537832beacedfd2bc5d938590ac81b5e919"
+  },
+  "ci_native_job_metadata_sha256": "eb5f761d6c86d3354fbcd6140cc49b7f1b72ed8943f6b2d46bc8df550cc79eaf",
+  "compatibility_control": {
+    "baseline_production_runtime": "bf8cff6a2c327d850a55b2525755e83785613eba",
+    "baseline_production_source_tree_sha256": "2d989face995e78e73ef87e10ec79d9297ae0059bba010e30d63b14411be9a0f",
+    "old_reader_binary_sha256": "29feca8c85a78f65c8967dcfcc038e07c2ee507e011ea984ea076731abda7b9c",
+    "legacy_fixtures": {
+      "production_runtime": "bf8cff6a2c327d850a55b2525755e83785613eba",
+      "production_source_tree_sha256": "2d989face995e78e73ef87e10ec79d9297ae0059bba010e30d63b14411be9a0f",
+      "fixture_checkout": "c2d8f5f7d37621faca65e0b8028080d935144168",
+      "fixture_test_source_sha256": "803be3fcc9621f9a321c07f7c59ea41a04e46530b1fcce71c7a901ed468a53a0",
+      "preserved_old_reader_sha256": "29feca8c85a78f65c8967dcfcc038e07c2ee507e011ea984ea076731abda7b9c",
+      "files": {
+        "graph.gga": {
+          "bytes": 66785,
+          "sha256": "e7907060ad6dd99578714beefd08374314dc918ce50c8916d94875d446eb6955"
+        },
+        "journal.ggj": {
+          "bytes": 127863,
+          "sha256": "e32eb4a66d59db05ae6b6dd13e968456db8d3151c525d8abaf4cbbec919cdad7"
+        }
+      },
+      "scope": "Synthetic rich portable node/edge values and qualified effective-time foreign source; journal includes imported full retained baseline, retained-group event and nested evidence event. Generated and read before any typed GroupDocument production changes. Content-addressed IDs and payloads are frozen, not regenerated by the current implementation. No user graph content."
+    },
+    "old_reads_new_archive_and_journal": "passed",
+    "new_reads_old_archive_and_journal": "passed",
+    "old_reads_reencoded_archive": "passed",
+    "no_byte_identity_claim": true
+  },
+  "benchmark_reports": {
+    "benches/results/retained-archive-corpus-2026-12-18.json": "8e240c3bcb06111b8b085529b74abdf82a2c05831f4d9c1f2750b7724ea55702",
+    "benches/results/frozen-source-typed-values-2026-12-18.json": "893729947e8babb1fda6bb3bf1881b347ea956f829d85da95719135fe903d4b0",
+    "benches/results/retained-archive-typed-source-corpus-2026-12-18.json": "03ddc8ed30461d6c26c0a4cb39f14d63287e804c96c7a94ea700d5781adf3d6b",
+    "benches/results/frozen-source-small-controls-2026-12-18.json": "df6eb857242c9545db3e91abef723037b349d6bc95645b0210e3b195119c4285",
+    "benches/results/frozen-source-small-controls-initial-harness-error-2026-12-18.json": "f398abb228f58c84980674844e5de8978664e2bffd817b48ea2d9dab528fde41"
+  },
+  "platform_boundary": "Run50314507250 passed21 required jobs/19 wheels, native gates and source rebuild; publish skipped. Downloaded sdist matches510 production files at exactb6742b0f. Full Python/docs runs only on Linux3.12; other wheels run smoke checks. Cargo locks resolve independently. This qualifies the current typed frozen-source code, not subsequent runtime changes.",
+  "scope": "Frozen source documents use the shared typed portable codec, same fields/tags/versions and old content-addressed IDs. One legacy JSON document remains for identity hashing; complete frame/document buffers remain, no out-of-core reader. Existing read/source/alias/hash/metadata validation and checked acceptance unchanged. New six-case retained corpus has24 before and24 after observations;12 paired vector/text group controls and12 corrected one-node scalar public-Python controls. All favorable/unfavorable samples retained; one initial Python group_ids method/property harness error is preserved separately, not a library defect. No API/FFI/packaged source, retention policy, dependency or master row/gate added. Stable228 checked/40 open/268 rows;22/6/1/11 allocation. Candidate unpublished.",
+  "platform_receipt": "notes/benchmarks/frozen-source-typed-values-ci-qualification-2026-12-18.json",
+  "native_ci_fixture_smoke": {
+    "artifact": "native-retained-archive-smoke",
+    "observations": 6,
+    "result": "completed",
+    "report_sha256": "b536b905d316107114395c0970fcfaea33c16bac75a07885f4930cf8241ba0b9",
+    "production_source_tree_sha256": "2358030a371838edc9d0d45bbb2f80819cdff7aace3c7400746cfd36343a1174",
+    "boundary": "Downloaded Linux native-gates artifact, all six process return codes zero; three separate runner failure controls pass in job log."
+  }
+}

@@ -34,6 +34,21 @@ The concrete integration target is [Graphiti](https://github.com/getzep/graphiti
 
 The stages describe related work, with Graphiti-specific integration and retrieval deferred until the Groggy core is finished. Each item may call for verification, repair, completion, or a new capability. Item numbers remain continuous so individual work items are easy to reference. The owner's "number 25" in the later flat list means the Graphiti ingest adapter, numbered 20 here; its "number 27" means lexical search, numbered 22 here. The related Graphiti driver is numbered 25 here.
 
+## Retained workload/source components qualified — 2026-12-18
+
+The [six-case retained corpus](retained-archive-corpus-2026-12-18.md) now covers
+up to 128 revisions, 256-wide vectors/1,024-byte text, a hub and shared immutable
+foreign sources. All 24 before and 24 after observations pass. [Typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md)
+then remove whole intermediate JSON value trees from retained source documents,
+using the shared codec while preserving old content IDs/readers. Twelve matched
+controls show requested save/recovery peak reductions of 40.3%/47.7%; twelve
+one-node public-Python controls retain modestly higher medians/overlapping ranges.
+Exact b6742b0f qualifies at 1,970 native / 5,463 Python / 347 examples and all
+21 required jobs / 19 wheels. This completes those bounded 10.4/32.1/32.2/AR6/AR7
+components, not their broader parents. All 268 IDs/titles/states, 228/40 inventory
+and 22/6/1/11 allocation remain unchanged. No new API, version, feature deferral,
+master row, release gate or universal production budget.
+
 ## Typed archive payload component qualified — 2026-12-17
 
 Pool/history documents now share the native typed portable codec instead of

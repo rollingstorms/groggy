@@ -1,5 +1,13 @@
 # Groggy 0.6.0 — release preparation
 
+## Frozen-source payloads and retained workload corpus
+
+Frozen source documents now use the same typed portable codec as pool/history
+payloads. Existing content IDs, old readers, public APIs and storage versions are
+preserved. The six-case corpus covers deeper histories, vector/text properties
+and shared frozen sources. [Matched allocation gains, small-call observations and compatibility](notes/planning/frozen-source-typed-values-2026-12-18.md)
+retain all workload/platform bounds; no general speed/RAM budget is claimed.
+
 ## Typed portable archive payloads
 
 Pool/history archive payloads now use the shared typed value codec directly,

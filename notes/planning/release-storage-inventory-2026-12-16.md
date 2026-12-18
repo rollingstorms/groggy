@@ -1,5 +1,9 @@
 # 0.6.0 supported storage/workflow gate — 2026-12-16
 
+**Requalified at b6742b0f after typed frozen-source consolidation.**
+[Current native, packaged and platform evidence](frozen-source-typed-values-2026-12-18.md).
+Earlier source-specific exits below remain historical.
+
 **Requalified at bf8cff6a after typed portable payload consolidation.**
 [Fresh source/platform evidence and limits](archive-typed-values-2026-12-17.md).
 Earlier exits below retain their historical source boundaries.

@@ -4,6 +4,20 @@ This is the home for Groggy's maintained performance tools, run commands and
 recorded results. Python comparisons and native Rust workloads have different
 measurement boundaries; each result should be read with its fixture and metadata.
 
+## Frozen-source payloads — December 18, 2026
+
+[12 alternating comparisons](results/frozen-source-typed-values-2026-12-18.json)
+use an unchanged 1,000-node/equal-edge source, 17 vector/text revisions and 68
+referencing meta-nodes. Requested save/recovery peaks fall 372.8/314.8 → 222.7/164.6
+MB; recovered live requested bytes are unchanged. [12 one-node public-Python controls](results/frozen-source-small-controls-2026-12-18.json)
+retain modestly higher small-call medians with overlapping ranges.
+[Implementation, old-reader compatibility, qualification and limits](../notes/planning/frozen-source-typed-values-2026-12-18.md).
+Both [before](results/retained-archive-corpus-2026-12-18.json) and
+[after](results/retained-archive-typed-source-corpus-2026-12-18.json) six-case corpus
+passes retain 24 observations each. All observations, including the initial
+small-control harness error, are retained. Main README timing headlines stay
+unchanged; requested allocation and process RSS are separate measurements.
+
 ## Retained-history and payload corpus
 
 `retained_archive_scale` and `retained_archive_allocations` share one fixture with
