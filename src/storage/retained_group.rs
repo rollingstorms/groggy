@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
+    io::Write,
     sync::Arc,
 };
 #[derive(Debug, Clone)]
@@ -74,15 +75,16 @@ pub(crate) fn references(snapshot: &GraphSnapshot) -> HashSet<SubgraphId> {
         .collect()
 }
 type EncodedAttributes<T = StoredValue> = BTreeMap<usize, BTreeMap<String, T>>;
-fn encode_attrs(
+fn encode_attrs<T>(
     values: HashMap<usize, HashMap<String, AttrValue>>,
-) -> GraphResult<EncodedAttributes> {
+    encode: fn(AttrValue) -> GraphResult<T>,
+) -> GraphResult<EncodedAttributes<T>> {
     values
         .into_iter()
         .map(|(id, row)| {
             let row = row
                 .into_iter()
-                .map(|(name, value)| Ok((name, value_codec::capture_retained(&value)?)))
+                .map(|(name, value)| Ok((name, encode(value)?)))
                 .collect::<GraphResult<_>>()?;
             Ok((id, row))
         })
@@ -102,6 +104,27 @@ fn decode_attrs(
         })
         .collect()
 }
+/// Only the current property's legacy object is materialized. JSON object key
+/// order is part of the persisted content-ID contract, including temporal parts.
+struct IdentityValue(AttrValue);
+impl Serialize for IdentityValue {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        encode(&self.0)
+            .map_err(serde::ser::Error::custom)?
+            .serialize(serializer)
+    }
+}
+struct IdentityHasher(xxhash_rust::xxh3::Xxh3);
+impl Write for IdentityHasher {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 impl RetainedGroup {
     /// Normalize a frozen selection without retaining its full parent graph.
     pub fn new(view: GraphView, kind: String) -> GraphResult<Self> {
@@ -127,11 +150,20 @@ impl RetainedGroup {
             view: GraphView::all(state),
             id: 0,
         };
-        // Content IDs predate typed archive values. Preserve the exact old JSON
-        // representation (including sorted object keys inside temporal values).
-        let encoded = serde_json::to_vec(&group.document()?.into_identity_document()?)
-            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
-        group.id = usize::try_from(xxhash_rust::xxh3::xxh3_64(&encoded))
+        // Preserve legacy JSON bytes, including property-object key ordering,
+        // without retaining a whole JSON value tree or encoded byte buffer.
+        let document = group.document_with(|value| Ok(IdentityValue(value)))?;
+        let mut writer = IdentityHasher(xxhash_rust::xxh3::Xxh3::new());
+        {
+            // JSON emits many tiny tokens; bound buffering independently of source size.
+            let mut buffered = std::io::BufWriter::with_capacity(8192, &mut writer);
+            serde_json::to_writer(&mut buffered, &document)
+                .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+            buffered
+                .flush()
+                .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        }
+        group.id = usize::try_from(writer.0.digest())
             .map_err(|_| invalid("Group reference exceeds platform ID width"))?;
         Ok(group)
     }
@@ -166,6 +198,12 @@ impl RetainedGroup {
         Ok(self.document()? == other.document()?)
     }
     pub(crate) fn document(&self) -> GraphResult<GroupDocument> {
+        self.document_with(|value| value_codec::capture_retained(&value))
+    }
+    fn document_with<T>(
+        &self,
+        encode: fn(AttrValue) -> GraphResult<T>,
+    ) -> GraphResult<GroupDocument<T>> {
         let snapshot = self.view.to_snapshot();
         Ok(GroupDocument {
             version: if self.view.source_id().is_some() {
@@ -187,48 +225,12 @@ impl RetainedGroup {
                 .collect(),
             nodes: snapshot.active_nodes,
             edges: snapshot.edges.into_iter().collect(),
-            node_attributes: encode_attrs(snapshot.node_attributes)?,
-            edge_attributes: encode_attrs(snapshot.edge_attributes)?,
+            node_attributes: encode_attrs(snapshot.node_attributes, encode)?,
+            edge_attributes: encode_attrs(snapshot.edge_attributes, encode)?,
         })
     }
 }
 impl GroupDocument {
-    /// Legacy JSON object ordering is part of the content-addressed ID contract.
-    /// Only identity hashing needs this adapter; retained documents use typed
-    /// portable values directly and share their capture/restoration authority.
-    fn into_identity_document(self) -> GraphResult<GroupDocument<Value>> {
-        fn canonical(values: EncodedAttributes) -> GraphResult<EncodedAttributes<Value>> {
-            values
-                .into_iter()
-                .map(|(id, row)| {
-                    let row = row
-                        .into_iter()
-                        .map(|(name, value)| {
-                            Ok((
-                                name,
-                                serde_json::to_value(value).map_err(|e| invalid(&e.to_string()))?,
-                            ))
-                        })
-                        .collect::<GraphResult<_>>()?;
-                    Ok((id, row))
-                })
-                .collect()
-        }
-        Ok(GroupDocument {
-            version: self.version,
-            source_id: self.source_id,
-            kind: self.kind,
-            state_id: self.state_id,
-            graph_type: self.graph_type,
-            read_time: self.read_time,
-            aliases: self.aliases,
-            nodes: self.nodes,
-            edges: self.edges,
-            node_attributes: canonical(self.node_attributes)?,
-            edge_attributes: canonical(self.edge_attributes)?,
-        })
-    }
-
     pub(crate) fn has_source_identity(&self) -> bool {
         self.source_id.is_some()
     }
@@ -317,4 +319,65 @@ pub(crate) fn documents(root: &RetainedGroup) -> GraphResult<Vec<(SubgraphId, Gr
         }
     }
     Ok(output)
+}
+
+#[cfg(test)]
+mod identity_encoding_tests {
+    use super::*;
+    use crate::types::{CalendarDate, FixedDuration, UtcInstant};
+
+    #[test]
+    fn streamed_identity_matches_legacy_json_bytes_and_one_shot_hash() {
+        let mut graph = crate::Graph::new_directed();
+        graph.try_add_node().unwrap();
+        for (name, value) in [
+            ("large", AttrValue::Text("quoted\"\0λ".repeat(64 * 1024))),
+            (
+                "date",
+                AttrValue::Date(CalendarDate::new(2024, 2, 29).unwrap()),
+            ),
+            (
+                "instant",
+                AttrValue::UtcInstant(UtcInstant::new(-1, 999_999).unwrap()),
+            ),
+            (
+                "duration",
+                AttrValue::Duration(FixedDuration::new(-1, 86_399, 999_999).unwrap()),
+            ),
+            (
+                "vector",
+                AttrValue::Float64Vec(vec![-0.0, f64::from_bits(0x7ff8_0000_0000_007b)]),
+            ),
+        ] {
+            graph.set_node_attr(0, name.into(), value).unwrap();
+        }
+        graph
+            .set_node_attr(
+                0,
+                "vector".into(),
+                AttrValue::Float64Vec(
+                    (0..8192)
+                        .map(|i| f64::from_bits(0x7ff8_0000_0000_0000 + i))
+                        .collect(),
+                ),
+            )
+            .unwrap();
+        let group = RetainedGroup::new(
+            graph.read_view_at(i64::MAX, None).unwrap(),
+            "identity".into(),
+        )
+        .unwrap();
+        let legacy = group.document_with(|value| encode(&value)).unwrap();
+        let legacy_bytes = serde_json::to_vec(&legacy).unwrap();
+        let streamed = group
+            .document_with(|value| Ok(IdentityValue(value)))
+            .unwrap();
+        assert_eq!(serde_json::to_vec(&streamed).unwrap(), legacy_bytes);
+        assert_eq!(group.id() as u64, xxhash_rust::xxh3::xxh3_64(&legacy_bytes));
+        let mut writer = IdentityHasher(xxhash_rust::xxh3::Xxh3::new());
+        for chunk in legacy_bytes.chunks(7) {
+            writer.write_all(chunk).unwrap();
+        }
+        assert_eq!(writer.0.digest(), group.id() as u64);
+    }
 }
