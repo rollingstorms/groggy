@@ -1,5 +1,14 @@
 # Groggy 0.6.0 release qualification
 
+## Current work — typed archive payloads, 2026-12-17
+
+Pool/history documents now use the shared typed portable codec to remove their
+complete intermediate JSON trees. [Implementation, compatibility and paired results](notes/planning/archive-typed-values-2026-12-17.md).
+Focused compatibility/corruption checks and32 paired workflow observations pass;
+fresh source-qualified native/Python/artifact gates are pending. The previously
+qualified runtime below remains identifiable; its results are not attributed to
+changed production bytes. No new API, format version, release gate or publication.
+
 ## Current release candidate — 2026-12-17
 
 Runtime **8f971e9844907fb3be6054a05a82df1e23d7067e** completes two bounded

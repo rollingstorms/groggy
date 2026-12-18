@@ -1,16 +1,16 @@
 //! Portable raw column positions and retained source closure; caches are rebuilt.
 use super::*;
 use crate::storage::retained_group::{self, GroupDocument};
+use crate::storage::value_codec::{self, StoredValue};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PoolDocument {
     graph_type: GraphType,
-    node_attributes: BTreeMap<String, Vec<Value>>,
-    edge_attributes: BTreeMap<String, Vec<Value>>,
+    node_attributes: BTreeMap<String, Vec<StoredValue>>,
+    edge_attributes: BTreeMap<String, Vec<StoredValue>>,
     edge_sources: Vec<NodeId>,
     edge_targets: Vec<NodeId>,
     edge_alive: Vec<bool>,
@@ -42,7 +42,7 @@ impl GraphPool {
                             .iter()
                             .enumerate()
                             .map(|(index, value)| {
-                                retained_group::encode(value).map_err(|error| {
+                                value_codec::capture_retained(value).map_err(|error| {
                                     invalid(&format!(
                                         "{kind} column {name:?} value {index}: {error}"
                                     ))
@@ -106,7 +106,7 @@ impl PoolDocument {
         edges: &super::compaction::Columns,
     ) -> GraphResult<()> {
         let encode =
-            |columns: &super::compaction::Columns| -> GraphResult<BTreeMap<String, Vec<Value>>> {
+            |columns: &super::compaction::Columns| -> GraphResult<BTreeMap<String, Vec<StoredValue>>> {
                 columns
                     .iter()
                     .map(|(name, values)| {
@@ -114,7 +114,7 @@ impl PoolDocument {
                             name.clone(),
                             values
                                 .iter()
-                                .map(retained_group::encode)
+                                .map(value_codec::capture_retained)
                                 .collect::<GraphResult<_>>()?,
                         ))
                     })
@@ -187,14 +187,14 @@ impl PoolDocument {
                 return Err(invalid("stored membership exceeds entity allocation"));
             }
         }
-        let decode = |columns: BTreeMap<String, Vec<Value>>| {
+        let decode = |columns: BTreeMap<String, Vec<StoredValue>>| {
             columns
                 .into_iter()
                 .map(|(name, values)| {
                     let mut column = AttributeColumn::new();
                     column.values = values
                         .into_iter()
-                        .map(retained_group::decode)
+                        .map(value_codec::restore_retained)
                         .collect::<GraphResult<_>>()?;
                     Ok((name, column))
                 })

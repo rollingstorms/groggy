@@ -1,11 +1,13 @@
 //! Versioned archive representation; never serialize derived indexes or owner pins.
 use super::*;
-use crate::storage::{pool::GraphPool, retained_group};
+use crate::storage::{
+    pool::GraphPool,
+    value_codec::{self, StoredValue},
+};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::BTreeMap;
 
-type StoredChange = (usize, String, Option<Value>, Option<Value>);
+type StoredChange = (usize, String, Option<StoredValue>, Option<StoredValue>);
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StoredCommit {
@@ -47,8 +49,12 @@ fn encode_changes(
             Ok((
                 *id,
                 name.clone(),
-                old.as_ref().map(retained_group::encode).transpose()?,
-                new.as_ref().map(retained_group::encode).transpose()?,
+                old.as_ref()
+                    .map(value_codec::capture_retained)
+                    .transpose()?,
+                new.as_ref()
+                    .map(value_codec::capture_retained)
+                    .transpose()?,
             ))
         })
         .collect()
@@ -70,8 +76,8 @@ fn decode_changes(
             {
                 return Err(invalid("duplicate or unallocated property target"));
             }
-            let old = old.map(retained_group::decode).transpose()?;
-            let new = new.map(retained_group::decode).transpose()?;
+            let old = old.map(value_codec::restore_retained).transpose()?;
+            let new = new.map(value_codec::restore_retained).transpose()?;
             for value in old.iter().chain(new.iter()) {
                 pool.validate_archive_value(value)?;
             }
