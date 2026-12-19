@@ -102,7 +102,7 @@ nav:
       - Matrices: guide/matrices.md
       - Pipelines: guide/pipeline.md
       - Algorithms: guide/algorithms.md
-      - Neural Networks: guide/neural.md
+      - Neural Primitives: guide/neural.md
       - Integration: guide/integration.md
       - Performance: guide/performance.md
   - Builder DSL:

@@ -1,0 +1,15 @@
+{
+  "status": "independent receipt supplied; reviewed, not rerun on Mac",
+  "receipt_sha256": "b31ae012f95572721987ffa38860ee468795623a72d36d98e9455a18aae769cb",
+  "script_sha256": "a23b9baf046995bacc7f92adebc50f45fcf46f5135cfebf2c847a01d6a49d172",
+  "wheel_052_reported_sha256": "ca9cd0811e4d9bdade952a71dec9e09b514dfb138828aa160e30723df62e54f8",
+  "wheel_060_sha256_matches_committed_ci_receipt": "06062a79fea28d71bc39ce54630d3a2a66aafee642d9db42b918e1ec4adcb845",
+  "old_wheel_bytes_not_downloaded_by_this_local_review": true,
+  "platform": "Linux x86_64 / CPython3.12.16",
+  "limits": [
+    "small v2 bundle only",
+    "no general legacy JSON/meta-node/retained-history migration guarantee"
+  ],
+  "wheel_052_sha256_matches_pypi_metadata": "ca9cd0811e4d9bdade952a71dec9e09b514dfb138828aa160e30723df62e54f8",
+  "pypi_metadata_url": "https://pypi.org/pypi/groggy/0.5.2/json"
+}

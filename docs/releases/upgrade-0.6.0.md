@@ -57,9 +57,10 @@ An independent Linux/CPython 3.12 smoke was reported using separate published
 0.5.2 and qualified 0.6 environments, with wheel hashes checked by its author.
 It covered a small v2 bundle's nodes, endpoints and scalar types, explicit
 `to_graph(directed=True)`, conversion to a 0.6 archive and fresh-process reopen.
-This review also checks the committed v2 fixture locally. These are separate
-sources of evidence; development-series archive fixtures alone do not establish
-the 0.5.2 upgrade path.
+The [original test script and receipt](../../notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/groggy-upgrade-smoke-receipt.md)
+retain the exact wheel hashes and observations. This review also checks the
+committed v2 fixture locally. These are separate sources of evidence;
+development-series archive fixtures alone do not establish the 0.5.2 upgrade path.
 
 This is not general certification for old JSON exports, meta-nodes, retained
 history, all scalar/vector domains or every platform. Run your own representative
