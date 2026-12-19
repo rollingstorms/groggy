@@ -93,8 +93,10 @@ Ordinary mutation records retain the **256 MiB per-record limit**.
 The framing buffers are bounded; decoded graph/archive/history memory still scales
 with retained data. Recovery requires scratch-disk capacity for the serialized
 baseline. Current readers accept old single-frame baselines; older readers reject
-the new chunk markers. Format migrations, non-Unix replacement, raw pool
-reclamation and optimized/automatic checkpoint policy remain open.
+the new chunk markers. Format migrations, non-Unix replacement and optimized/automatic checkpoint
+policy remain open. Explicit [pool compaction](pool-compaction.md) and
+[retained-storage purge](retained-purge.md) provide their own checked reclamation
+contracts; a storage checkpoint by itself does not reclaim raw pool values.
 
 Release evidence in `notes/benchmarks/large-storage-baseline-2026-10-26.json` covers
 1/16/270 MiB of retained text. The largest journal was 566,301,921 bytes: isolated

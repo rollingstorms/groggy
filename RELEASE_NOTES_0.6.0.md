@@ -191,6 +191,11 @@ for an executable example across the supported surfaces.
 
 ## Migration from the 0.5 series
 
+**Default selections now keep their captured values after edits.** Refresh or
+reselect deliberately when upgrading code that expected a held selection to stay
+live. The [0.5.2 upgrade guide](docs/releases/upgrade-0.6.0.md) explains the tested
+v2 table-bundle path, explicit direction and the limits of that evidence.
+
 | Area | 0.6.0 direction | Application action |
 | --- | --- | --- |
 | Ordinary Python writes | Supported mutations publish checked changes automatically. | Remove commits used solely to make writes visible; retain intentional checkpoint labels. `Graph(manual=True)` is explicit compatibility. |
@@ -207,6 +212,11 @@ reports the loaded extension version. Both Cargo crates must advance together.
 The standard Maturin backend builds distributions without importing the extension
 or regenerating stubs during the build. Stub updates are an explicit maintainer
 step; checked-in stubs and the typing marker are included in the wheel.
+
+The `docs` extra now installs the maintained MkDocs stack in both packaging
+entry points. Distribution metadata points to the canonical documentation site
+and reflects the qualified CPython interpreter family; it does not advertise
+a qualified PyPy build. Base runtime dependencies remain unchanged.
 
 The release targets CPython 3.8–3.12 (macOS arm64: 3.9–3.12). Both package
 entry points now declare `>=3.8,<3.13`, matching the current PyO3 0.20.3 build
