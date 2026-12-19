@@ -1,282 +1,110 @@
 # Installation
 
-## Quick Install
+## Release status
 
-The easiest way to install Groggy is via pip:
+The 0.6.0 candidate is not published yet. `pip install groggy` installs the latest
+**published** version, which may not have the APIs shown in the 0.6.0 documentation.
+Use the reviewed source checkout to try this candidate. See [release status](releases/status.md)
+and [release notes](releases/0.6.0.md) before choosing a version.
 
-```bash
-pip install groggy
+```sh
+python -m pip install groggy
 ```
 
-This installs the latest stable release from PyPI with pre-built wheels for major platforms.
+## Qualified interpreters and wheel targets
 
----
+The 0.6.0 package declares **CPython >=3.8,<3.13**. Its release workflow qualifies:
 
-## Supported Platforms
+| Platform | Architecture | CPython versions |
+| --- | --- | --- |
+| Linux | x86_64 | 3.8–3.12 |
+| Windows | x86_64 | 3.8–3.12 |
+| macOS | Intel x86_64 | 3.8–3.12 |
+| macOS | Apple Silicon arm64 | 3.9–3.12 |
 
-Groggy provides pre-built wheels for:
+There is no native CPython 3.8 macOS arm64 wheel target. Linux arm64, PyPy and
+Python 3.13+ are outside this release's qualified matrix. A source build on another
+platform is not evidence that the platform is supported. See the
+[artifact qualification contract](api/release-qualification.md).
 
-- **Linux**: x86_64, aarch64 (Python 3.8+)
-- **macOS**: x86_64 (Intel), arm64 (Apple Silicon) (Python 3.8+)
-- **Windows**: x86_64 (Python 3.8+)
+## Build the candidate from source
 
-If a wheel isn't available for your platform, pip will attempt to build from source (requires Rust toolchain).
+Use a virtual environment with a qualified interpreter. Release qualification uses
+**Rust 1.96.1** and **Maturin 1.9.0**; this is the tested toolchain, not a claim that
+all other compiler/backend versions are incompatible.
 
----
+From the repository root:
 
-## Install from Source
-
-### Prerequisites
-
-To build Groggy from source, you need:
-
-1. **Python 3.8+**
-2. **Rust toolchain** (stable)
-3. **maturin** (Python-Rust build tool)
-
-### Step 1: Install Rust
-
-If you don't have Rust installed:
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
-
-Follow the prompts to complete installation. Then update your PATH:
-
-```bash
-source $HOME/.cargo/env
-```
-
-Verify installation:
-
-```bash
-rustc --version
-cargo --version
-```
-
-### Step 2: Clone the Repository
-
-```bash
+```sh
 git clone https://github.com/rollingstorms/groggy.git
 cd groggy
-```
-
-### Step 3: Install maturin
-
-```bash
-pip install maturin
-```
-
-### Step 4: Build and Install
-
-For development (editable install):
-
-```bash
-cd python-groggy
-maturin develop
-```
-
-For production (optimized build):
-
-```bash
-cd python-groggy
+git switch <reviewed-branch-or-tag>
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install maturin==1.9.0
 maturin develop --release
 ```
 
-The `--release` flag enables Rust optimizations (much faster, but slower to compile).
+On Windows activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
+Select the reviewed branch or tag rather than assuming `main` contains an
+unpublished candidate. Rust and the platform linker must be available.
 
----
+Both the root and `python-groggy/` packaging entry points build `groggy._groggy`.
+Run local workflows against the in-tree build. Rebuild with `maturin develop
+--release` after Rust/FFI changes; a wheel reinstall is unnecessary.
 
-## Verify Installation
-
-Test that Groggy is installed correctly:
+## Verify the loaded build
 
 ```python
 import groggy as gr
 
-# Create a simple graph
-g = gr.Graph()
-g.add_node(name="Test")
-
-print(f"Groggy {gr.__version__} installed successfully!")
+graph = gr.Graph()
+node = graph.add_node(score=1.0)
+frozen = graph.read_view()
+graph.set_node_attr(node, "score", 2.0)
+assert frozen.node_attr(node, "score") == 1.0
+assert graph.read_view().node_attr(node, "score") == 2.0
+print("Loaded Groggy", gr.__version__)
 ```
 
-Expected output:
-```
-Groggy 0.5.1 installed successfully!
-```
+The reported version comes from the loaded extension. Check the interpreter and
+rebuild if it is importing a different checkout or an older installed extension.
 
----
+## Optional dependencies
 
-## Optional Dependencies
+Native graph and matrix operations do not require the packages used for Python
+interchange. Install optional libraries for the helpers you use, for example
+NumPy conversions, pandas tables, NetworkX export or matplotlib plots:
 
-Groggy has minimal required dependencies, but some features require additional packages:
-
-### Visualization
-
-For graph visualization:
-
-```bash
-pip install matplotlib networkx
+```sh
+python -m pip install numpy pandas networkx matplotlib
 ```
 
-### Data Import/Export
+There is no `groggy[all]` extra. Available extras are declared in the selected
+packaging entry point; do not assume an optional integration is installed or
+certified merely because another package is present.
 
-For working with various file formats:
+For documentation from a source checkout, use the maintained site requirements:
 
-```bash
-pip install pandas pyarrow
+```sh
+python -m pip install -r docs/requirements.txt
+PYTHONPATH=python-groggy/python mkdocs build --strict
 ```
 
-### Neural Networks
-
-For graph neural network functionality:
-
-```bash
-pip install torch
-```
-
-### All Optional Dependencies
-
-Install everything at once:
-
-```bash
-pip install groggy[all]
-```
-
----
-
-## Development Installation
-
-If you're contributing to Groggy, install development dependencies:
-
-```bash
-git clone https://github.com/rollingstorms/groggy.git
-cd groggy
-
-# Install Python dev dependencies
-pip install -r requirements-dev.txt
-
-# Build in development mode
-cd python-groggy
-maturin develop
-
-# Run tests
-cd ..
-python -m pytest tests/
-```
-
-### Running Tests
-
-```bash
-# Python tests
-python -m pytest tests/
-
-# Rust tests
-cargo test
-
-# All tests
-cargo test && python -m pytest tests/
-```
-
-### Code Formatting
-
-```bash
-# Format Rust code
-cargo fmt
-
-# Check Rust lints
-cargo clippy
-
-# Format Python code
-black python-groggy/python/
-```
-
----
+The 0.6.0 `docs` extra supplies these same MkDocs dependencies. It does not install
+a legacy Sphinx site. See [documentation maintenance](contributing/documentation.md).
 
 ## Troubleshooting
 
-### "No matching distribution found"
+- **No matching wheel:** check the interpreter and architecture against the table.
+  On a qualified target you can build from source with the tested toolchain.
+- **Missing `_groggy` extension:** activate the intended environment and run
+  `maturin develop --release` from the checkout.
+- **Unexpected API or version:** inspect `groggy.__file__` and `groggy.__version__`;
+  the latest published package and the unpublished candidate can differ.
+- **Performance:** use an optimized build and the maintained
+  [benchmark fixtures](benchmarks/index.md); there is no universal debug/release
+  speed ratio or per-call latency guarantee.
 
-If pip can't find a wheel for your platform, you'll need to build from source. Make sure you have the Rust toolchain installed (see above).
-
-### "maturin: command not found"
-
-Install maturin:
-
-```bash
-pip install maturin
-```
-
-### "rustc: command not found"
-
-Install the Rust toolchain:
-
-```bash
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-source $HOME/.cargo/env
-```
-
-### Build Errors on macOS
-
-If you encounter linker errors on macOS, ensure Xcode Command Line Tools are installed:
-
-```bash
-xcode-select --install
-```
-
-### "ModuleNotFoundError: No module named '_groggy'"
-
-This usually means the Rust extension didn't compile. Try rebuilding:
-
-```bash
-cd python-groggy
-maturin develop --release
-```
-
-### Performance Issues
-
-If Groggy feels slow, make sure you're using a release build:
-
-```bash
-cd python-groggy
-maturin develop --release  # Note the --release flag
-```
-
-Debug builds are 10-100x slower than release builds.
-
----
-
-## Updating Groggy
-
-### From PyPI
-
-```bash
-pip install --upgrade groggy
-```
-
-### From Source
-
-```bash
-cd groggy
-git pull origin main
-cd python-groggy
-maturin develop --release
-```
-
----
-
-## Uninstalling
-
-```bash
-pip uninstall groggy
-```
-
----
-
-## Next Steps
-
-Now that Groggy is installed, try the [Quickstart Guide](quickstart.md) to build your first graph!
-
-For more advanced usage, check out the [User Guide](guide/graph-core.md).
+Next: [quickstart](quickstart.md), [language atlas](reviews/index.md), and
+[capabilities and restrictions](api/capability-matrix.md).

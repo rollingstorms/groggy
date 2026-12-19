@@ -4,7 +4,7 @@ The Groggy Algorithm Builder is a powerful Domain-Specific Language (DSL) for co
 
 - **Natural mathematical syntax** with operator overloading
 - **Trait-based organization** (Core, Graph, Attribute, Iteration)
-- **Zero FFI overhead** through IR compilation
+- **Native execution** for supported recorded operations
 - **Decorator-based definitions** for clean, readable code
 
 ## Quick Start

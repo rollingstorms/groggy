@@ -413,12 +413,13 @@ result = sg.apply(algo)  # NOW execution happens in Rust
 
 ### Chaining Efficiency
 
-Long chains are fine - they're compiled, not interpreted:
+Chains record operations that supported native plans execute. This does not
+promise automatic fusion or machine-code JIT compilation:
 
 ```python
 # This is efficient:
 result = ((x * 2.0 + 1.0) / y).normalize()
-# Single FFI call, fused execution in Rust
+# Build and execute the plan; crossings and fusion depend on the supported route.
 ```
 
 ## Advanced Usage

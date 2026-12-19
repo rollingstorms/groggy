@@ -143,14 +143,14 @@ samples = graph.view().sample(b.build_sampler())
 
 ## Compatibility and Pitfalls
 
-- Batch Executor only activates for loops created via `builder.iterate()` and supported steps; incompatible steps run correctly but without batching.
+- The automatic loop compiler handles supported `builder.iterate()` bodies. Supported ordinary bodies retain their native execution path when register lowering is unavailable; unsupported atomic/durable effects still reject.
 - Supported loop body steps today include core arithmetic (`core.add`, `core.sub`, `core.mul`, `core.div`, `core.constant`, `core.min`, `core.max`, `core.abs`, `core.clip`, `core.recip`, `core.sqrt`, `core.exp`, `core.log`, `core.pow`, `core.compare`, `core.where`, `core.reduce_scalar`, `core.broadcast_scalar`).
 - Supported graph steps include `graph.neighbor_sum`, `graph.neighbor_mean`, `graph.neighbor_min`, `graph.neighbor_max`, `graph.neighbor_agg`, `core.collect_neighbor_values`, `core.mode_list`, `core.neighbor_mode_update`.
-- Supported load/store steps include `init_nodes_with_index`, `init_nodes`, `init_scalar`, `load_attr`, `load_edge_attr`, `attach_attr`, `alias`, plus `node_degree`, `graph_node_count`, `graph_edge_count`, and `normalize` / `normalize_sum`.
+- Register loads/stores operate on working values and named exports; they do not themselves publish graph properties. Automatic loop compilation refuses graph attachment effects; supported ordinary native bodies retain explicit attachments and their clocks. See [checked numeric loop plans](../api/checked-numeric-loop-plans.md) and [attachment times](../api/builder-attachment-times.md).
 - `map_nodes` is supported when `async_update=False` and the expression is composed of arithmetic and neighbor aggregations.
 - For diagnostics, set `GROGGY_DEBUG_BATCH=1` to see why a loop was not batched.
 - To force fallback execution (for benchmarking), set `GROGGY_DISABLE_BATCH=1`.
-- JIT compilation is disabled on ARM64; Batch Executor remains the portable fast path.
+- Machine-code JIT is deferred on every platform. Native batch/register-plan execution is a separate implemented path.
 - Keep loop bodies deterministic and attribute-centric (no Python-side state mutation inside the loop).
 - Default values matter: set `default` when loading attrs to avoid missing-data surprises.
 - Prefer scalar literals in `core.*` ops; they’re converted to constants inside the plan.

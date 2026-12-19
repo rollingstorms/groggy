@@ -10,19 +10,17 @@ Groggy's performance comes from:
 
 1. **Rust core**: Zero-cost abstractions, memory safety without garbage collection
 2. **Columnar storage**: Cache-friendly data layout for bulk operations
-3. **Lazy evaluation**: Views and deferred computation where beneficial
-4. **Parallel algorithms**: Multi-threaded execution for large graphs
+3. **Captured reads**: Reuse one immutable selection for repeated analysis
+4. **Native execution**: Supported kernels run in Rust; parallelism is operation-specific
 5. **Attribute-first design**: Fast filtering and queries on node/edge attributes
-6. **Explicit trait-backed delegation**: Direct PyO3 methods (100ns FFI budget) instead of dynamic lookups
+6. **Explicit trait-backed delegation**: Direct PyO3 methods with operation-specific capture, validation and execution costs
 
-!!! info "Trait-Backed Delegation (v0.5.1+)"
-    Starting in v0.5.1, Groggy uses explicit PyO3 methods backed by Rust traits rather than dynamic `__getattr__` delegation. This provides:
-    
-    - **20x faster method calls**: ~100ns per FFI call vs ~2000ns for dynamic lookup
-    - **Better IDE support**: All methods discoverable via autocomplete
-    - **Clear stack traces**: Direct method names in debugging
-    
-    See [Trait-Backed Delegation](../concepts/trait-delegation.md) for architectural details.
+!!! info "Measure the operation you use"
+    The 100 ns FFI budget is an engineering target, not a guarantee for a public
+    call. Source capture, validation, Python conversion and execution add work.
+    Use the [maintained benchmarks](../benchmarks/index.md) and their workload,
+    timing and allocation boundaries. Historical delegation comparisons are not
+    a whole-library speedup claim.
 
 ---
 
@@ -36,7 +34,7 @@ Measure operation performance:
 import groggy as gr
 import time
 
-g = gr.generators.erdos_renyi(n=10000, p=0.01)
+g = gr.generators.erdos_renyi(n=1000, p=0.01)
 
 # Time an operation
 start = time.perf_counter()
@@ -54,7 +52,7 @@ For more accurate measurements:
 import timeit
 
 def benchmark():
-    g = gr.generators.erdos_renyi(n=10000, p=0.01)
+    g = gr.generators.erdos_renyi(n=1000, p=0.01)
     return g.connected_components()
 
 # Run multiple times
@@ -64,16 +62,18 @@ avg_time = min(times) / 10
 print(f"Average: {avg_time*1000:.2f} ms")
 ```
 
-### Memory Profiling
+### Python allocation tracing
 
-Track memory usage:
+`tracemalloc` measures Python-traced allocations. It does not report total Rust
+heap use or process RSS. Use the native allocation and process-memory fixtures
+in the [benchmark index](../benchmarks/index.md) for those separate measurements:
 
 ```python
 import tracemalloc
 
 tracemalloc.start()
 
-g = gr.generators.erdos_renyi(n=100000, p=0.001)
+g = gr.generators.erdos_renyi(n=10000, p=0.001)
 components = g.connected_components()
 
 current, peak = tracemalloc.get_traced_memory()
@@ -89,7 +89,7 @@ tracemalloc.stop()
 
 ### Pattern 0: Batch Executor for Loops
 
-If you use `builder.iterate()`, Groggy will attempt to compile the loop body into a Batch Plan and execute it in Rust with a single FFI call per loop. This is the portable fast path and works on macOS ARM64 where JIT compilation is not available.
+If you use `builder.iterate()`, Groggy will attempt to compile the loop body into a Batch Plan and execute it in Rust with a single FFI call per loop. This is native register-plan execution, not machine-code JIT. The `@compiled` machine-code decorator remains deferred on every platform. Supported ordinary bodies retain their documented fallback; unsupported effects still reject.
 
 Tips:
 - Set `GROGGY_DEBUG_BATCH=1` to see why a loop was not batched.
@@ -135,28 +135,23 @@ young = g.nodes[g.nodes['age'] < 30]
 - Only matching data crosses FFI boundary
 - Columnar storage optimized for attribute queries
 
-### Pattern 3: Views vs Materialization
+### Pattern 3: Capture once and reuse
 
-Understand when to materialize:
+Capturing and filtering can scan data and allocate. A captured selection keeps its
+membership and values; later counts do not rerun its original filter against the
+working graph.
 
 ```python
-# Views are free
-sub = g.nodes[g.nodes['age'] < 30]  # O(1) view creation
-
-# But repeated access on views can be costly
+snapshot = g.read_view()
+selected = snapshot.filter_nodes("age < 30")
 for _ in range(1000):
-    count = sub.node_count()  # Recomputes filter each time
+    count = selected.node_count()  # Same captured selection each time.
 
-# Materialize for repeated access
-sub_graph = sub.to_graph()  # O(n) materialization
-for _ in range(1000):
-    count = sub_graph.node_count()  # O(1) cached result
+owned = selected.to_graph()  # Explicit independent working graph when needed.
 ```
 
-**Guidelines:**
-- Use views for single-pass operations
-- Materialize for repeated access
-- Profile to find the crossover point
+Use an owned graph when you need independent mutations, not as an assumed speedup
+for every read. Measure first capture separately from repeated captured access.
 
 ### Pattern 4: Avoid Unnecessary Conversions
 
@@ -453,7 +448,7 @@ Check for memory growth:
 import gc
 
 for i in range(100):
-    g = gr.generators.erdos_renyi(n=10000, p=0.01)
+    g = gr.generators.erdos_renyi(n=1000, p=0.01)
     components = g.connected_components()
 
     if i % 10 == 0:

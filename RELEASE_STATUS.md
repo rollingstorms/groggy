@@ -1,5 +1,15 @@
 # Groggy 0.6.0 release qualification
 
+## Final pre-human review in progress — 2026-12-18
+
+The two documentation drafts are resolved. Review found release-facing metadata
+and guide discrepancies: documentation URL/extras, an unqualified PyPy classifier,
+installation targets/versions, and unsupported blanket performance/JIT claims.
+These are being corrected without changing native/FFI/Python runtime source.
+Fresh wheel/source/platform qualification for the corrected packaging metadata
+is pending; earlier artifact receipts below retain their original manifest scope.
+No merge, tag, site deployment, package upload or release publication is performed.
+
 ## Shared archive dependency collection — 2026-12-18
 
 Runtime **d69591703bf73a1a6c7646327b6d99b2fe439fd4** completes shared dependency-document collection across
