@@ -150,5 +150,5 @@ User-created property indexes keep their explicit build/rebuild lifecycle.
 The explicit `GraphView` neighbor, incident and degree adapters release the GIL
 during native reads, including first-use preparation. First traversal therefore
 has a preparation cost; repeated bare native row reads have measured synchronization
-overhead. See the [captured-read corpus](../../notes/planning/captured-read-indexes-2026-12-13.md)
+overhead. See the [captured-read corpus](../../notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md)
 for combined capture/traversal controls, allocation peaks and the bounded trade-offs.

@@ -2,7 +2,7 @@
 
 ## Shared archive dependency collection — 2026-12-18
 
-[Shared source dependency collection](shared-source-walk-2026-12-18.md) is complete
+[Shared source dependency collection](history/2026-12/shared-source-walk-2026-12-18.md) is complete
 at d6959170: one document per unique source across sorted roots, preserving
 legacy dependency/first-occurrence order and full restore validation. The overlap/
 diamond regression, old/new readers, 24 matched nested-source processes and fresh
@@ -14,7 +14,7 @@ remain unchanged. No new API, format, gate, row or feature deferral.
 
 ## Streamed source identity — 2026-12-18
 
-[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+[The whole-group identity-buffer component](history/2026-12/source-identity-streaming-2026-12-18.md)
 is complete at ba425a26, with exact legacy bytes, old/new reader controls,
 matched 1k/10k memory observations and current corpus/nested/journal baselines.
 Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
@@ -55,9 +55,9 @@ requirements no longer govern 0.6.0.
 
 ## Retained workload/source components qualified — 2026-12-18
 
-The [six-case retained corpus](retained-archive-corpus-2026-12-18.md) now covers
+The [six-case retained corpus](history/2026-12/retained-archive-corpus-2026-12-18.md) now covers
 up to 128 revisions, 256-wide vectors/1,024-byte text, a hub and shared immutable
-foreign sources. All 24 before and 24 after observations pass. [Typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md)
+foreign sources. All 24 before and 24 after observations pass. [Typed frozen-source payloads](history/2026-12/frozen-source-typed-values-2026-12-18.md)
 then remove whole intermediate JSON value trees from retained source documents,
 using the shared codec while preserving old content IDs/readers. Twelve matched
 controls show requested save/recovery peak reductions of 40.3%/47.7%; twelve
@@ -72,7 +72,7 @@ master row, release gate or universal production budget.
 
 Pool/history documents now share the native typed portable codec instead of
 retaining complete intermediate JSON trees. [Finite component and
-qualification](archive-typed-values-2026-12-17.md) include old/new reader
+qualification](history/2026-12/archive-typed-values-2026-12-17.md) include old/new reader
 interoperability, strict unselected-value corruption controls, 32 paired
 10k/100k runs and separate million-scale controls. Requested 100k save/recovery
 peaks fall 35.2%/53.3%, with lower process RSS in those runs. Native 1,967 /
@@ -87,7 +87,7 @@ promise.
 Two disposable validation copies are removed at 8f971e98, with exact-source
 standard CI native qualification, local Mac core/archive/recovery/Python/docs
 checks and 21 required platform jobs / 19 wheels. [Finite component and all
-measured outcomes](archive-validation-memory-2026-12-17.md). Paired 10k/100k
+measured outcomes](history/2026-12/archive-validation-memory-2026-12-17.md). Paired 10k/100k
 runs show fewer allocation calls/volume, modest save requested-peak reduction
 and mixed RSS; six additional million-scale plain runs and two allocation
 diagnostics preserve their own bounds, including unchanged requested peaks and
@@ -126,7 +126,7 @@ successful neighbor prefix. Both wrappers recognize compact legacy integer group
 references; hierarchical fallback no longer filters away construction errors.
 Seven new cases preserve pinned contents, foreign-source identity/write rejection,
 legacy large IDs, absent/live neighbors and ordered live edge endpoints.
-[Exact-source closeout and remaining gate](composite-entity-reads-2026-12-15.md).
+[Exact-source closeout and remaining gate](history/2026-12/composite-entity-reads-2026-12-15.md).
 
 Runtime 0fe26eda passes **1,954 native / 5,463 packaged Python / 347 examples**,
 strict Clippy/fmt, serial recovery and **21 required platform jobs / 19 wheels**.
@@ -144,7 +144,7 @@ share canonical captured entity reads, preserve explicit live behavior and retai
 checked scalar writes. Source-aware membership rejects foreign integer-ID
 collisions and unqualified-owner inference. Seven baseline failures are repaired;
 ten integration cases and one legacy-history unit control cover the boundary.
-[Implementation, exact-source qualification and remaining gate](related-entity-reads-2026-12-15.md).
+[Implementation, exact-source qualification and remaining gate](history/2026-12/related-entity-reads-2026-12-15.md).
 
 Master remains **228 checked / 40 open / 268 rows**, allocated 22/6/1/11. This completes the
 four-adapter component, not the full supported-read gate or its broad parent rows.
@@ -160,7 +160,7 @@ adapters. Receiver capture avoids mutable-owner reborrows; canonical GraphView
 traversal replaces duplicate BFS/induced-edge loops. Whole-seed preflight, direct
 IDs/metadata/order/duplicates/zero-hop/counters and actual shared-owner writes are
 preserved. Python retains the native pin directly.
-[Finite exit, qualification, costs and remaining scope](neighborhood-sampler-reads-2026-12-15.md).
+[Finite exit, qualification, costs and remaining scope](history/2026-12/neighborhood-sampler-reads-2026-12-15.md).
 
 Exact243c9f0c passes **1,936 native /5,463 packaged Python /347 examples**,
 strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
@@ -180,7 +180,7 @@ active source/target validation, shared owner reads and frozen selected outputs.
 Neighborhood metadata/IDs and existing path kernel/ties/target order/duplicates remain;
 one weak-cached immutable source serves each path batch. Four reproduced regressions
 are repaired, plus handle compatibility and the executable Rust example.
-[Contract, source-qualified gates, costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+[Contract, source-qualified gates, costs and remaining scope](history/2026-12/entity-traversal-reads-2026-12-15.md).
 
 Exact 61b2edd5 passes **1,929 native /5,456 packaged Python /346 examples**,
 strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
@@ -198,35 +198,35 @@ Latest performance component: **29.6/29.26 callback worker copies** — native o
 payloads remove intermediate owners/output recapture, move actual metadata and
 reuse filter values. Qualified native allocation and isolated Python callback/
 consumer controls retain all cases and remaining copy costs. [Implementation,
-exact-source gates and all results](matrix-callback-wire-2026-12-14.md).
+exact-source gates and all results](history/2026-12/matrix-callback-wire-2026-12-14.md).
 Parent performance rows remain open; counts/stable rows/deferrals are unchanged.
 
 Latest major-row closeout: **29.5 current decomposition/derivative contracts** —
 finite real factor/JVP/VJP, seeded output and saved-input composition exit, with
 explicit unsupported tracking for inverse/solve/refinement/least squares.
-[Source-qualified gates and boundaries](matrix-decomposition-closeout-2026-12-14.md).
+[Source-qualified gates and boundaries](history/2026-12/matrix-decomposition-closeout-2026-12-14.md).
 No new stable rows or feature deferrals. Next numerical priority: existing 29.6/
 29.26's measured callback/wire copy costs and representative performance gates.
 
 Previous major-row closeout: **29.4 current matrix operations** — finite native/Python
 method/domain reconciliation, real collection computations, shared pools, checked
 callback shape/identity and conversion authority, symmetry/property consistency
-and empty CSR validity. [Source-qualified exit and measured transfer costs](matrix-direct-closeout-2026-12-14.md).
+and empty CSR validity. [Source-qualified exit and measured transfer costs](history/2026-12/matrix-direct-closeout-2026-12-14.md).
 Decomposition/tracking now has its own qualified 29.5 exit; broader performance
 and graph/FFI obligations retain their separate scopes.
 
 Earlier major-row closeout: **29.3 current array operators/reductions** —
-[finite exit and measured accuracy/time/allocation trade-offs](array-summary-exit-2026-12-14.md).
+[finite exit and measured accuracy/time/allocation trade-offs](history/2026-12/array-summary-exit-2026-12-14.md).
 
 Earlier major-row closeout: **32.3 analytics timing/allocation corpus**, with its
-[qualified finite exit](captured-read-indexes-2026-12-13.md). Previous closeout:
+[qualified finite exit](history/2026-12/captured-read-indexes-2026-12-13.md). Previous closeout:
 **09.4 ordinary mutation migration**, with its
-[qualified finite exit](ordinary-mutation-closeout-2026-12-13.md). Earlier major
+[qualified finite exit](history/2026-12/ordinary-mutation-closeout-2026-12-13.md). Earlier major
 closeouts: **17.1 first-class provenance and 17.2 evidence correction/withdrawal**. Source-qualified identity, exact supporting versions and
-atomic initial evidence creation have a [17.1 exit](atomic-evidence-exit-2026-12-09.md).
+atomic initial evidence creation have a [17.1 exit](history/2026-12/atomic-evidence-exit-2026-12-09.md).
 Existing explicit bulk property/reference deltas preserve corrected/withdrawn
 content and sources through history, recovery and reclamation; the
-[17.2 exit](evidence-lifecycle-exit-2026-12-09.md) adds no implicit validity policy.
+[17.2 exit](history/2026-12/evidence-lifecycle-exit-2026-12-09.md) adds no implicit validity policy.
 
 Fixture `86ec398a` uses production `6b6feb5b` unchanged: **1,861 Rust passes**
 including ten doctests / **53 ignored**, strict Clippy/fmt; fresh unpacked wheel
@@ -241,15 +241,15 @@ incident indexes now initialize independently after eager topology validation;
 first-use Python reads release the GIL. The 55-case numerical corpus and complete
 native graph-kernel allocations pass, with public-call observations about 31–46%
 shorter across 1k/10k/100k fixtures under load. First-use costs and slower bare warm
-row lookups remain explicit. [Closeout and receipts](captured-read-indexes-2026-12-13.md).
+row lookups remain explicit. [Closeout and receipts](history/2026-12/captured-read-indexes-2026-12-13.md).
 No new rows or deferrals. Representative budgets remain 32.1; ingest/history and
-larger scale targets remain 32.2. **10.4 optional durable retry receipts are implemented** at `0a0ca70f`; [finite exit and qualification](durable-request-receipts-2026-12-13.md). Broader storage lifecycle, migration and recovery-memory work remain in that existing parent.
+larger scale targets remain 32.2. **10.4 optional durable retry receipts are implemented** at `0a0ca70f`; [finite exit and qualification](history/2026-12/durable-request-receipts-2026-12-13.md). Broader storage lifecycle, migration and recovery-memory work remain in that existing parent.
 
 Earlier qualified ordinary-write source **f544c375** repairs native import defaults
 and accessor column atomicity: **1,863 native / 5,285 packaged Python / 340 examples**,
 strict Clippy/fmt/serial recovery and **506 source / 63 packaged-file** matches.
-[Earlier slice and its then-remaining 09.4 exit](ordinary-mutation-slice-2026-12-09.md).
-Its [21-job / 19-wheel platform gate now passes](../benchmarks/ordinary-mutation-ci-qualification-2026-12-09.json).
+[Earlier slice and its then-remaining 09.4 exit](history/2026-12/ordinary-mutation-slice-2026-12-09.md).
+Its [21-job / 19-wheel platform gate now passes](../benchmarks/history/2026-12/ordinary-mutation-ci-qualification-2026-12-09.json).
 The newer December 13 source has a separate gate below.
 
 **09.4 closed — 2026-12-13:** source **1c7a905e** passes
@@ -258,8 +258,8 @@ serial recovery and **506 production / 63 packaged-file** comparisons. Scoped
 Python column forms and post-conversion source checks share native selected
 writers; existing native owner-wide temporal writeback is preserved. Meta-node
 re-aggregation now uses one retained-source bulk update through both wrappers.
-The finite caller map is complete. [Closeout](ordinary-mutation-closeout-2026-12-13.md);
-[verified final-source matrix](../benchmarks/ordinary-mutation-ci-qualification-2026-12-13.json)
+The finite caller map is complete. [Closeout](history/2026-12/ordinary-mutation-closeout-2026-12-13.md);
+[verified final-source matrix](../benchmarks/history/2026-12/ordinary-mutation-ci-qualification-2026-12-13.json)
 passes **21 qualification jobs / 19 wheels**; source rebuilding passed and
 publication was skipped. Broader 09.4b.2/30.1 execution obligations remain open.
 
@@ -268,14 +268,14 @@ retain deferred widths, branch schemas, service deployment and broadcasting.
 Remaining execution/custom/streaming/cache, numerical and scale work stays visible
 in existing rows. No new rows or deferrals were added.
 
-Earlier completed component: [shared manual/writer creation batches](manual-creation-closeout-2026-12-05.md).
+Earlier completed component: [shared manual/writer creation batches](history/2026-12/manual-creation-closeout-2026-12-05.md).
 Source `1765e7f8` passes **1,785 Rust / 4,405 packaged Python / 315 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 [Final-source platform qualification](https://github.com/rollingstorms/groggy/actions/runs/47527530459) passes all 21 required jobs /
 19 wheels / 500 source comparisons; its verified receipt is in the closeout. Initial/final costs are recorded;
 final bounded manual bulk-call ratios are 0.90–1.15x. No broad parent is closed.
 
-Preceding completed slices: [path output and scalar builder compatibility](path-output-scalar-closeout-2026-12-05.md).
+Preceding completed slices: [path output and scalar builder compatibility](history/2026-12/path-output-scalar-closeout-2026-12-05.md).
 Source `72e28be5` passes **1,783 Rust / 4,399 packaged Python / 314 examples**,
 strict Clippy, crash recovery and **500 source / 62 packaged-file** checks.
 Python path order and explicit cumulative weights now publish through one bulk
@@ -285,9 +285,9 @@ substitutes Python arithmetic. [Final platform qualification](https://github.com
 Broader reader, publication, property/schema/provenance and scale parents remain
 open; this finishes concrete components without adding stable rows.
 
-[Latest working handoff](priority-execution-block-2026-12-02.md) ·
-[Expanded release scope](release-060-expanded-scope-2026-11-15.md) ·
-[Archived progress ledger](checklist-progress-ledger-2026-12-03.md).
+[Latest working handoff](history/2026-12/priority-execution-block-2026-12-02.md) ·
+[Expanded release scope](history/2026-11/release-060-expanded-scope-2026-11-15.md) ·
+[Archived progress ledger](history/2026-12/checklist-progress-ledger-2026-12-03.md).
 Historical milestone commentary has moved to the ledger; every stable row and
 its current checkbox/detail below is retained unchanged by this cleanup.
 
@@ -442,7 +442,7 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **10.1 — Recoverable checked journal.** Versioned checksummed CBOR preserves supported inline checked writes, IDs/reservations, schema/configuration, branches, typed history, and original clocks; restart/corruption/truncation/subprocess tests exist.
 - [x] **10.2 — Verified full-journal backup.** Sync and verify a temporary backup, publish without overwriting, and restore through ordinary recovery. Active graph export remains a separate narrower format.
 - [x] **10.3 — Persist all retained contents.** Complete versioned binary graph archives and existing-graph journal initialization preserve raw column positions/values, inactive allocations and identity reservations, all retained history/branches/clocks/checkpoints/configuration, and legacy/frozen nested source scopes. Dirty/inconsistent input and corruption reject; continued writes, schema, reopen and backup are verified. Active JSON export remains separate. See `retained-archive-import-2026-10-26.md`; bounded recovery, physical compaction and migrations remain 10.4.
-- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15. Owner-approved A16.2 optional request receipts are implemented for durable `apply_batch` and its Python writer: exact typed-payload replay returns original results without publication, conflicting reuse rejects, the same synced frame recovers effects and result, and checkpoints/compaction/backup retain keys until explicit `forget_request`. No graph/history pins or automatic expiry; graph-only exports do not copy durable metadata. Failure injection, real older-reader compatibility, bulk/chunked baselines and bounded overhead have a [finite exit](durable-request-receipts-2026-12-13.md). This completes that component, not the broader lifecycle parent.
+- [ ] **10.4 — Partial: bounded storage lifecycle.** Explicit full retained recovery baselines and locked atomic Unix journal replacement are implemented, with schema revision, continued writes, backup, tail recovery and five injected failure boundaries verified. See `storage-checkpoint-2026-10-26.md`. Chunked baselines beyond the frame limit are implemented with streaming framing, scratch-backed verified recovery and 566 MB release evidence (`chunked-storage-baselines-2026-10-26.md`). Borrowed current-column validation reduces measured large-fixture reopen RSS by ~30% (`borrowed-archive-validation-2026-10-26.md`); broader decoded-memory targets, future format migrations and non-Unix/power-loss corpora remain. Six actual SIGKILL/reopen checkpoint boundaries now pass (`checkpoint-process-recovery-2026-10-26.md`). Automatic schedule/budget stays deferred per A02; core raw pool reclamation is complete under 15. Owner-approved A16.2 optional request receipts are implemented for durable `apply_batch` and its Python writer: exact typed-payload replay returns original results without publication, conflicting reuse rejects, the same synced frame recovers effects and result, and checkpoints/compaction/backup retain keys until explicit `forget_request`. No graph/history pins or automatic expiry; graph-only exports do not copy durable metadata. Failure injection, real older-reader compatibility, bulk/chunked baselines and bounded overhead have a [finite exit](history/2026-12/durable-request-receipts-2026-12-13.md). This completes that component, not the broader lifecycle parent.
 - [x] **11.1 — Typed recorded property states.** Historical recorded snapshots resolve typed node/edge values and typed before/after changes instead of placeholder representations.
 - [x] **11.2 — Complete property history.** Explicit node/edge unsets span scalar/bulk/mixed checked operations, optional typed old/new deltas, schema validation, recorded/effective reconstruction and durable replay. Absence remains distinct from Null, clocks/ties remain exact, pending scalar/bulk sequences coalesce correctly, and old views/all typed representations/frozen references remain readable. Existing assignment-only hashes and older journal records remain compatible. Exit: `property-history-exit-review-2026-10-26.md`; value-byte diffs are a separate encoding concern.
 - [x] **12.1 — Recorded state switching foundations.** Preserve direction, ID allocation, retained membership/endpoints, and backing column references through branch switches/reset; reject missing referents.
@@ -513,10 +513,10 @@ Opening-time baseline work does not close checkpoint/lifecycle or scale gates.
 - [x] **28.28 — Stage embedding/projection controls and expose unsupported quality updates.** Prepare candidate configuration, missing/fresh embeddings, layout/derived settings and timestamp before publication; failures preserve prior state/queues and successes publish coherent configuration/position envelopes. Unknown string embedding names and ignored parameter maps reject; WebSocket embedding requests execute immediately and acknowledge actual results. Quality-only recomputation now rejects explicitly instead of reporting a no-op success. Native cached/uncached failure snapshots, successful typed/string updates and server/bridge acknowledgements cover the slice; quality computation and other controls remain open.
 - [x] **29.1 — Matrix identity and axis statistics.** Repair eye construction, axis sample variance/std, stable accumulation, and empty/invalid shape behavior, with Rust/Python reference checks.
 - [x] **29.2 — Real SVD and symmetric eigendecomposition.** Implement bounded in-house Jacobi kernels with reconstruction, orthogonality/residual checks, and NumPy comparisons; reject unsupported nonsymmetric eigen inputs explicitly.
-- [x] **29.3 — Current vector/array arithmetic and reductions.** The finite provided-method map reconciles checked arithmetic/scalars, comparisons, typed/logical/legacy reductions, selection/masks, conversion/IDs, null/identity metadata, ragged groups, windows and table numeric consumers with their canonical paths and current domain regressions. Compact integers/cancellation and numeric NaN extrema are repaired in legacy native describe; property metadata/unique share native authority and detached owned preparation; explicit scalar zero rejects even for empty typed arrays. [Finite exit and source-qualified gates](array-summary-exit-2026-12-14.md), [provided-method inventory](array-operator-exit-inventory-2026-12-14.md). Exact summary avoids projected input allocation but is slower in matched controls. Broader broadcasting/additional property widths remain owner-deferred; matrix/decomposition/performance and broad FFI/graph reader/ownership obligations retain their existing rows. This closes the finite current-array contract, not every possible arithmetic domain or a universal acceleration promise.
-- [x] **29.4 — Current matrix operations.** Finite native GraphMatrix/UnifiedMatrix and Python spelling/domain reconciliation covers multiplication, checked arithmetic/comparison, indexing/layout/labels, canonical dense/CSR behavior, reductions, solves/refinement/least squares, conditioning and PCA/spectral consumers. Shared typed pools, actual native MatrixArray numerical operations, owner-approved pairwise Pearson matrices and coordinate captures replace old duplicated/placeholder authority. Final native callback results preserve empty shapes/identity/order, checked owned conversions replace silent-zero FFI loops, symmetry/property metadata agree and empty CSR extrema/trace validate before returning identities. [Finite exit, source-qualified gates and measured native callback/transfer costs](matrix-direct-closeout-2026-12-14.md), [provided-method inventory](matrix-direct-exit-inventory-2026-12-14.md). Explicit unsupported representations/interpreters and typed/rank/range/expansion limits remain documented; arbitrary malformed raw wrappers, decomposition/tracking 29.5 and throughput 29.6/29.26 retain separate scope. No new feature deferral or universal performance claim.
-- [x] **29.5 — Current decomposition and derivative contracts.** Finite real/general-real-input factors, explicit Cholesky/QR/fixed-pivot-LU/symmetric-eigen/thin-SVD JVP/VJP, seeded factor outputs and supported saved-input arithmetic composition are implemented and source-qualified. The final tracked inverse/solve/refined/least-squares silent-detach gap is fixed by one native preflight guard on either coefficient/RHS, with explicit detachment and original binding/gradient preservation. [Finite exit and full native/Python/docs gates](matrix-decomposition-closeout-2026-12-14.md), [provided-family inventory](matrix-decomposition-exit-inventory-2026-12-14.md). Repeated-spectrum/rank/pivot/sign-chart and finite/range/convergence limits remain explicit; complex-input/universal/nonunique-null-basis derivatives and unrelated convolution/interpreters are not inferred. No new feature deferral, solver derivative or production performance promise.
-- [ ] **29.6 — Open: numerical throughput evidence.** Measure allocations, memory, and throughput against representative workloads after correctness; optimize in-house kernels without silently changing precision or API promises. Typed numeric predicate lowering now dispatches once per column, reuses exact scalar conversion/comparison, and improves the bounded million-row i64 chain 21.453 → 8.497 ms without growing peak live requested bytes (`typed-scalar-lowering-2026-11-05.md`). Broader throughput certification and interpreter/direct-kernel gaps remain open. [Concrete next callback copy/metadata target and acceptance](matrix-callback-performance-followup-2026-12-14.md) uses eight matched cases/168 observations; preserve its higher requested allocation and empty-wire overhead rather than claiming universal speedups. Native callback wire elimination, metadata moves and in-place mask reuse are implemented; [qualified native/Python/consumer controls](matrix-callback-wire-2026-12-14.md) retain lower requested allocation traffic alongside remaining copies and workload limits. This completes that component, not the broad throughput parent.
+- [x] **29.3 — Current vector/array arithmetic and reductions.** The finite provided-method map reconciles checked arithmetic/scalars, comparisons, typed/logical/legacy reductions, selection/masks, conversion/IDs, null/identity metadata, ragged groups, windows and table numeric consumers with their canonical paths and current domain regressions. Compact integers/cancellation and numeric NaN extrema are repaired in legacy native describe; property metadata/unique share native authority and detached owned preparation; explicit scalar zero rejects even for empty typed arrays. [Finite exit and source-qualified gates](history/2026-12/array-summary-exit-2026-12-14.md), [provided-method inventory](history/2026-12/array-operator-exit-inventory-2026-12-14.md). Exact summary avoids projected input allocation but is slower in matched controls. Broader broadcasting/additional property widths remain owner-deferred; matrix/decomposition/performance and broad FFI/graph reader/ownership obligations retain their existing rows. This closes the finite current-array contract, not every possible arithmetic domain or a universal acceleration promise.
+- [x] **29.4 — Current matrix operations.** Finite native GraphMatrix/UnifiedMatrix and Python spelling/domain reconciliation covers multiplication, checked arithmetic/comparison, indexing/layout/labels, canonical dense/CSR behavior, reductions, solves/refinement/least squares, conditioning and PCA/spectral consumers. Shared typed pools, actual native MatrixArray numerical operations, owner-approved pairwise Pearson matrices and coordinate captures replace old duplicated/placeholder authority. Final native callback results preserve empty shapes/identity/order, checked owned conversions replace silent-zero FFI loops, symmetry/property metadata agree and empty CSR extrema/trace validate before returning identities. [Finite exit, source-qualified gates and measured native callback/transfer costs](history/2026-12/matrix-direct-closeout-2026-12-14.md), [provided-method inventory](history/2026-12/matrix-direct-exit-inventory-2026-12-14.md). Explicit unsupported representations/interpreters and typed/rank/range/expansion limits remain documented; arbitrary malformed raw wrappers, decomposition/tracking 29.5 and throughput 29.6/29.26 retain separate scope. No new feature deferral or universal performance claim.
+- [x] **29.5 — Current decomposition and derivative contracts.** Finite real/general-real-input factors, explicit Cholesky/QR/fixed-pivot-LU/symmetric-eigen/thin-SVD JVP/VJP, seeded factor outputs and supported saved-input arithmetic composition are implemented and source-qualified. The final tracked inverse/solve/refined/least-squares silent-detach gap is fixed by one native preflight guard on either coefficient/RHS, with explicit detachment and original binding/gradient preservation. [Finite exit and full native/Python/docs gates](history/2026-12/matrix-decomposition-closeout-2026-12-14.md), [provided-family inventory](history/2026-12/matrix-decomposition-exit-inventory-2026-12-14.md). Repeated-spectrum/rank/pivot/sign-chart and finite/range/convergence limits remain explicit; complex-input/universal/nonunique-null-basis derivatives and unrelated convolution/interpreters are not inferred. No new feature deferral, solver derivative or production performance promise.
+- [ ] **29.6 — Open: numerical throughput evidence.** Measure allocations, memory, and throughput against representative workloads after correctness; optimize in-house kernels without silently changing precision or API promises. Typed numeric predicate lowering now dispatches once per column, reuses exact scalar conversion/comparison, and improves the bounded million-row i64 chain 21.453 → 8.497 ms without growing peak live requested bytes (`typed-scalar-lowering-2026-11-05.md`). Broader throughput certification and interpreter/direct-kernel gaps remain open. [Concrete next callback copy/metadata target and acceptance](history/2026-12/matrix-callback-performance-followup-2026-12-14.md) uses eight matched cases/168 observations; preserve its higher requested allocation and empty-wire overhead rather than claiming universal speedups. Native callback wire elimination, metadata moves and in-place mask reuse are implemented; [qualified native/Python/consumer controls](history/2026-12/matrix-callback-wire-2026-12-14.md) retain lower requested allocation traffic alongside remaining copies and workload limits. This completes that component, not the broad throughput parent.
 - [x] **29.7 — Checked logical-column sum/mean/median/sample variance/std.** Share kernels between generic BaseArray and legacy sum/mean; preserve null-skipping and i64/f32/f64 outputs. Exact checked integer subtotal, compensated float/high-residual accumulation, centered integer differences and numeric median ordering repair overflow/cancellation/high-offset variance. Reject nonfinite/nonnumeric/empty/insufficient input and nonfinite narrowed sums. Native permutation/exact-residual/order/domain and rebuilt Python Fraction references cover the slice. Other numerical reductions/operators and throughput remain open; see [array reductions](../../docs/api/array-reductions.md).
 - [x] **29.8 — Exact logical-column min/max.** Compare mixed integer/floating values without narrowing first, preserve the selected original type and first ties, skip nulls and reject invalid/nonfinite singleton or later values. Share numeric selection while preserving legacy text/compact-text/boolean domains. Native boundary/permutation/domain and rebuilt Python exact-order/type references cover the slice; NumArray and other numerical work remain open.
 - [x] **29.9 — Shared typed NumArray reductions.** Move Python statistics into typed native slice kernels; preserve integer subtotal/difference information, scale floating sums/means/dispersion, and use safe median midpoint/selection. Define empty/singleton/NaN/infinity behavior consistently across core, Python and historical SIMD/auto entry points. Python median is exposed through thin dispatch. Historical SIMD names currently use reference kernels; acceleration/performance remain open. Native typed/extreme/dispatch/selection and rebuilt Python dtype/rational/IEEE tests cover the slice. Percentile/correlation repairs follow in 29.10–29.11; ArrayArray, arithmetic and broader matrix behavior remain open; see [NumArray reductions](../../docs/api/numarray-reductions.md).

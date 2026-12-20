@@ -103,4 +103,4 @@ assert before.edge_endpoints(0) == (0, 1)
 
 New edge IDs allocated in this same atomic batch are valid targets too. Birth
 endpoints and the later endpoint edit remain separate retained events; equal times
-apply birth before revision. See [qualified scope and limits](../../notes/planning/provisional-edge-revisions-2026-12-03.md).
+apply birth before revision. See [qualified scope and limits](../../notes/planning/history/2026-12/provisional-edge-revisions-2026-12-03.md).

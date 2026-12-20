@@ -1,46 +1,32 @@
-# 📚 Groggy Notes
+# Project notes
 
-Welcome to the comprehensive documentation for the Groggy project.
+User documentation and API contracts live in [docs](../docs/index.md). This folder
+contains planning decisions, development records and supporting release evidence.
 
-## 📁 Documentation Structure
+## Current work
 
-### Core Documentation
-- **`architecture/`** - System architecture and design documents
-- **`development/`** - Development guides and workflows
-- **`testing/`** - Testing strategies and documentation
-- **`releases/`** - Release notes and changelogs
+- [0.6.0 status](../RELEASE_STATUS.md) and [human-review packet](planning/release-060-human-review-2026-12-18.md).
+- [Flat checklist](planning/graph-engine-flat-checklist.md) — the stable implementation inventory.
+- [Release split](planning/release-split-2026-12-15.md) — 0.6.0 gates and follow-up scope.
+- [Planning index](planning/README.md) — roadmap, decisions and workbook answers.
+- [Benchmark evidence](benchmarks/README.md) and [maintained benchmark suite](../benches/README.md).
+- [Release index](releases/README.md) — current notes and historical releases.
 
-### Feature Documentation
-- **`viz_module/`** - 🎨 **Visualization system and template prototyping tools**
-- **`meta_api_discovery/`** - Meta API discovery and analysis
-- **`examples/`** - Usage examples and tutorials
+## Supporting material
 
-### Planning & Vision
-- **`planning/`** - Project planning and roadmaps
-- **`dreams/`** - Future vision and aspirational features
+[Architecture](architecture/), [development](development/), [testing](testing/),
+[documentation maintenance](documentation/) and [maintenance scripts](scripts/)
+remain in their existing folders. These records can describe earlier behavior;
+the current API contracts and release scope take precedence.
 
-## 🎯 Quick Access
+## Historical records
 
-### For Developers
-- [Visualization Template System](viz_module/) - Prototype table styles and themes
-- [Architecture Overview](architecture/) - System design and structure
-- [Development Setup](development/) - Getting started with development
+Completed dated planning reports and raw benchmark receipts are grouped by month
+under their respective `history/` folders. Generated repository scans are kept
+in [generated inventories](history/generated-inventories/). They are snapshots,
+not a current API reference or work queue.
 
-### For Users
-- [Examples](examples/) - How to use Groggy features
-- [API Discovery](meta_api_discovery/) - Understanding the data model
-
-## 🔄 Contributing
-
-Documentation is a living part of the project. Please:
-1. Keep docs updated with code changes
-2. Add examples for new features
-3. Update architecture docs for significant changes
-4. Follow the established directory structure
-
-## 📖 Writing Guidelines
-
-- Use clear, concise language
-- Include practical examples
-- Keep diagrams and visuals up to date
-- Cross-reference related documentation
+The [relocation map](history/relocated-paths.json) maps old repository paths to
+their current locations. Frozen evidence files retain their original bytes,
+including capture-time paths; resolve those paths through the map or the recorded
+Git revision. New runs should use a dated subfolder rather than add loose files.

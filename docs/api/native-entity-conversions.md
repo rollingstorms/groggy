@@ -41,4 +41,4 @@ therefore remains central-only for that specialized shape. Both wrappers share
 native source resolution; captured reads and owner write authority stay separate.
 No new Python API, persistent representation or property-validation policy is added.
 
-[Implementation and qualification](../../notes/planning/entity-conversion-reads-2026-12-16.md).
+[Implementation and qualification](../../notes/planning/history/2026-12/entity-conversion-reads-2026-12-16.md).

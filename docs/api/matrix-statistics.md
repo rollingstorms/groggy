@@ -49,7 +49,7 @@ and rejects finite f64 inputs outside the f32 range.
 Earlier coverage remains in `tests/matrix_statistics.rs` and
 `tests/test_matrix_statistics.py`. The development timing fixture
 `benches/matrix_statistics_profile.py` and
-[initial benchmark notes](../../notes/benchmarks/matrix-statistics-2026-10-20.md)
+[initial benchmark notes](../../notes/benchmarks/history/2026-10/matrix-statistics-2026-10-20.md)
 report process RSS/debug measurements, not release allocation guarantees.
 Legacy infallible constructor fallback policies and broader autodiff/performance
 gates remain separate work.

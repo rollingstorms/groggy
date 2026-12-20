@@ -110,4 +110,4 @@ edges for each selected node. Loops/shared/parallel edge instances are removed
 once. Implicit edge-removal time is the earliest removed endpoint time; an
 explicit edge-removal override wins. Empty removals leave history and caches
 unchanged. Isolated-node changes also invalidate the internal CSR cache. See
-[the matched release comparison](../../notes/planning/bulk-removal-2026-10-25.md).
+[the matched release comparison](../../notes/planning/history/2026-10/bulk-removal-2026-10-25.md).

@@ -63,5 +63,5 @@ this ownership repair does not implement matrix View operations.
   variant remain unsupported.
 
 Python method signatures and checked publication/history semantics are unchanged.
-See the [qualification receipt](../../notes/planning/python-owner-lifetime-2026-11-14.md)
+See the [qualification receipt](../../notes/planning/history/2026-11/python-owner-lifetime-2026-11-14.md)
 for lifetime regressions and measured access costs.

@@ -31,10 +31,10 @@ class MirrorLinks(unittest.TestCase):
 
     def test_multiline_labels_and_inline_code_in_labels_rebase(self):
         result = self.render(
-            "[Current `source` and\nlimits](notes/planning/shared-source-walk-2026-12-18.md#remaining-scope)"
+            "[Current `source` and\nlimits](notes/planning/history/2026-12/shared-source-walk-2026-12-18.md#remaining-scope)"
         )
         self.assertIn(
-            "[Current `source` and\nlimits](https://github.com/rollingstorms/groggy/blob/review-sha/notes/planning/shared-source-walk-2026-12-18.md#remaining-scope)",
+            "[Current `source` and\nlimits](https://github.com/rollingstorms/groggy/blob/review-sha/notes/planning/history/2026-12/shared-source-walk-2026-12-18.md#remaining-scope)",
             result,
         )
 

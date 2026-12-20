@@ -2,7 +2,7 @@
 
 ## Shared archive dependency collection — 2026-12-18
 
-[Shared source dependency collection](shared-source-walk-2026-12-18.md) is complete
+[Shared source dependency collection](history/2026-12/shared-source-walk-2026-12-18.md) is complete
 at d6959170: one document per unique source across sorted roots, preserving
 legacy dependency/first-occurrence order and full restore validation. The overlap/
 diamond regression, old/new readers, 24 matched nested-source processes and fresh
@@ -14,7 +14,7 @@ remain unchanged. No new API, format, gate, row or feature deferral.
 
 ## Streamed source identity — 2026-12-18
 
-[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+[The whole-group identity-buffer component](history/2026-12/source-identity-streaming-2026-12-18.md)
 is complete at ba425a26, with exact legacy bytes, old/new reader controls,
 matched 1k/10k memory observations and current corpus/nested/journal baselines.
 Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
@@ -25,7 +25,7 @@ IDs/titles/states and 228/40 inventory, allocation 22/6/1/11, remain unchanged.
 This completes a finite component, not the broader parent rows; no new release
 gate, master row, deferral, API or storage version is introduced.
 
-Status: **staged implementation plan; compare each item against the [current-state review](../architecture/current-state-review-2026-10-19.md) and the [decision record](graph-engine-design-responses-2026-10-20.md).** This list originally overstated missing foundations. Many core types, APIs, and architectural choices already exist. Each item should begin by identifying what Groggy already implements; the work is to repair a demonstrated mismatch or add a clearly needed capability, not redesign settled foundations.
+Status: **staged implementation plan; compare each item against the [current-state review](../architecture/current-state-review-2026-10-19.md) and the [decision record](history/2026-10/graph-engine-design-responses-2026-10-20.md).** This list originally overstated missing foundations. Many core types, APIs, and architectural choices already exist. Each item should begin by identifying what Groggy already implements; the work is to repair a demonstrated mismatch or add a clearly needed capability, not redesign settled foundations.
 
 ## Current release boundary — owner approved 2026-12-15
 
@@ -51,7 +51,7 @@ requirements no longer govern 0.6.0.
 
 The [flat implementation checklist](graph-engine-flat-checklist.md) breaks these items into individually checkable slices, including completed foundations, remaining core work, deferred integrations, and architecture changes.
 
-The owner's first-pass answers, accepted recommendations, and remaining open choices are recorded in the [2026-10-20 design responses](graph-engine-design-responses-2026-10-20.md). The companion [open-questions appendix](open-questions-appendix-2026-10-20.md) collects remaining choices as A01-A17, with provisional suggestions and the staged roadmap references.
+The owner's first-pass answers, accepted recommendations, and remaining open choices are recorded in the [2026-10-20 design responses](history/2026-10/graph-engine-design-responses-2026-10-20.md). The companion [open-questions appendix](open-questions-appendix-2026-10-20.md) collects remaining choices as A01-A17, with provisional suggestions and the staged roadmap references.
 
 Groggy's original vision is a Rust graph engine with a Python API, separate topology and columnar properties, tracked changes, connected graph and table views, and graph analytics. See [Origins & Design](../../docs/concepts/origins.md), [Design Decisions](../../docs/appendices/design-decisions.md), and the [temporal extensions plan](temporal-extensions-plan.md).
 
@@ -61,9 +61,9 @@ The stages describe related work, with Graphiti-specific integration and retriev
 
 ## Retained workload/source components qualified — 2026-12-18
 
-The [six-case retained corpus](retained-archive-corpus-2026-12-18.md) now covers
+The [six-case retained corpus](history/2026-12/retained-archive-corpus-2026-12-18.md) now covers
 up to 128 revisions, 256-wide vectors/1,024-byte text, a hub and shared immutable
-foreign sources. All 24 before and 24 after observations pass. [Typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md)
+foreign sources. All 24 before and 24 after observations pass. [Typed frozen-source payloads](history/2026-12/frozen-source-typed-values-2026-12-18.md)
 then remove whole intermediate JSON value trees from retained source documents,
 using the shared codec while preserving old content IDs/readers. Twelve matched
 controls show requested save/recovery peak reductions of 40.3%/47.7%; twelve
@@ -78,7 +78,7 @@ master row, release gate or universal production budget.
 
 Pool/history documents now share the native typed portable codec instead of
 retaining complete intermediate JSON trees. [Finite component and
-qualification](archive-typed-values-2026-12-17.md) include old/new reader
+qualification](history/2026-12/archive-typed-values-2026-12-17.md) include old/new reader
 interoperability, strict unselected-value corruption controls, 32 paired
 10k/100k runs and separate million-scale controls. Requested 100k save/recovery
 peaks fall 35.2%/53.3%, with lower process RSS in those runs. Native 1,967 /
@@ -91,7 +91,7 @@ promise.
 ## Archive allocation component — 2026-12-17
 
 Existing 10.4 / 32.2 / AR6 hardening now removes two disposable validation
-copies. The [paired report and qualification](archive-validation-memory-2026-12-17.md) records fewer allocation calls/volume, modest save
+copies. The [paired report and qualification](history/2026-12/archive-validation-memory-2026-12-17.md) records fewer allocation calls/volume, modest save
 requested-peak reduction, unchanged recovery peak and mixed whole-process RSS.
 Fresh exact-source qualification passes for the changed source, including the
 standard full CI native suite and local Mac focused/Python gates; no older
@@ -131,7 +131,7 @@ successful neighbor prefix. Both wrappers recognize compact legacy integer group
 references; hierarchical fallback no longer filters away construction errors.
 Seven new cases preserve pinned contents, foreign-source identity/write rejection,
 legacy large IDs, absent/live neighbors and ordered live edge endpoints.
-[Exact-source closeout and remaining gate](composite-entity-reads-2026-12-15.md).
+[Exact-source closeout and remaining gate](history/2026-12/composite-entity-reads-2026-12-15.md).
 
 Runtime 0fe26eda passes **1,954 native / 5,463 packaged Python / 347 examples**,
 strict Clippy/fmt, serial recovery and **21 required platform jobs / 19 wheels**.
@@ -149,7 +149,7 @@ share canonical captured entity reads, preserve explicit live behavior and retai
 checked scalar writes. Source-aware membership rejects foreign integer-ID
 collisions and unqualified-owner inference. Seven baseline failures are repaired;
 ten integration cases and one legacy-history unit control cover the boundary.
-[Implementation, exact-source qualification and remaining gate](related-entity-reads-2026-12-15.md).
+[Implementation, exact-source qualification and remaining gate](history/2026-12/related-entity-reads-2026-12-15.md).
 
 Master remains **228 checked / 40 open / 268 rows**, allocated 22/6/1/11. This completes the
 four-adapter component, not the full supported-read gate or its broad parent rows.
@@ -165,7 +165,7 @@ adapters. Receiver capture avoids mutable-owner reborrows; canonical GraphView
 traversal replaces duplicate BFS/induced-edge loops. Whole-seed preflight, direct
 IDs/metadata/order/duplicates/zero-hop/counters and actual shared-owner writes are
 preserved. Python retains the native pin directly.
-[Finite exit, qualification, costs and remaining scope](neighborhood-sampler-reads-2026-12-15.md).
+[Finite exit, qualification, costs and remaining scope](history/2026-12/neighborhood-sampler-reads-2026-12-15.md).
 
 Exact243c9f0c passes **1,936 native /5,463 packaged Python /347 examples**,
 strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
@@ -186,7 +186,7 @@ active source/target validation, shared owner reads and frozen selected outputs.
 Neighborhood metadata/IDs and existing path kernel/ties/target order/duplicates remain;
 one weak-cached immutable source serves each path batch. Four reproduced regressions
 are repaired, plus handle compatibility and the executable Rust example.
-[Contract, source-qualified gates, costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+[Contract, source-qualified gates, costs and remaining scope](history/2026-12/entity-traversal-reads-2026-12-15.md).
 
 Exact 61b2edd5 passes **1,929 native /5,456 packaged Python /346 examples**,
 strict Clippy/fmt and serial recovery; **21 platform jobs /19 wheels** pass.
@@ -201,7 +201,7 @@ the existing parents. No new stable rows, policy decisions or feature deferrals.
 
 ## Latest measured numerical component — 2026-12-14
 
-Existing 29.6/29.26 now has [native callback wire/metadata copy reduction](matrix-callback-wire-2026-12-14.md)
+Existing 29.6/29.26 now has [native callback wire/metadata copy reduction](history/2026-12/matrix-callback-wire-2026-12-14.md)
 at 7b8383c4, with 1,924 native/5,456 packaged Python/346 maintained examples, strict
 Clippy/fmt, serial recovery and 509 production/63 packaged-file matches passing.
 Native allocation, real Python callbacks and apply-to-list controls retain all
@@ -213,7 +213,7 @@ Master 228 checked/40 open,29 release-scope/11 deferred; no new rows or deferral
 
 **29.3 current arrays, 29.4 current matrix operations and 29.5 current factor/
 derivative contracts are complete** within their source-qualified finite exits.
-The latest [decomposition closeout](matrix-decomposition-closeout-2026-12-14.md)
+The latest [decomposition closeout](history/2026-12/matrix-decomposition-closeout-2026-12-14.md)
 at 2b6f63fe passes 1,921 native, 5,454 packaged Python and 346 maintained examples,
 strict Clippy/fmt, serial recovery and 509 production/63 packaged-file matches.
 Unsupported tracked solvers reject before numerical work; explicit detachment
@@ -221,7 +221,7 @@ preserves original bindings/gradients. Existing factor derivatives compose withi
 their documented domains. Cross-platform qualification remains separately pinned.
 
 Inventory **228 checked /40 open;29 release-scope /11 deferred**. Next finite numerical
-priority is existing 29.6/29.26's [measured callback/wire copy-cost target](matrix-callback-performance-followup-2026-12-14.md),
+priority is existing 29.6/29.26's [measured callback/wire copy-cost target](history/2026-12/matrix-callback-performance-followup-2026-12-14.md),
 without changing shape, precision, ownership or tracking contracts. Broader
 workload/peak-memory/SIMD/GIL budgets retain 29.6/29.26 and 32.1/32.2. No new stable
 rows or feature deferrals. Earlier execution checkpoints below are historical.
@@ -230,7 +230,7 @@ rows or feature deferrals. Earlier execution checkpoints below are historical.
 
 The owner requested progress through major milestones. **07.4, 07.3, 08.3,
 17.1, 17.2, 09.4 and 32.3 are complete** within their documented finite exits.
-The latest [32.3 analytics closeout](captured-read-indexes-2026-12-13.md) at
+The latest [32.3 analytics closeout](history/2026-12/captured-read-indexes-2026-12-13.md) at
 **4c2a7de5** combines the existing 55-case numerical corpus with captured-read and
 complete native graph-kernel allocation/timing controls, public reference checks,
 and a measured lazy-index repair. All **1,875 native / 5,342 packaged Python tests /
@@ -238,7 +238,7 @@ and a measured lazy-index repair. All **1,875 native / 5,342 packaged Python tes
 Observed public call reductions about 31–46% apply only to the loaded synthetic
 fixtures; first-use and warm-row costs are explicit. The preceding
 [regression investigation](algorithm-regression-investigation-2026-12-13.md) and
-[09.4 ordinary mutation closeout](ordinary-mutation-closeout-2026-12-13.md) retain
+[09.4 ordinary mutation closeout](history/2026-12/ordinary-mutation-closeout-2026-12-13.md) retain
 their exact historical sources and boundaries.
 
 Current inventory: **225 checked / 43 open**, including **32 release-scope and
@@ -256,7 +256,7 @@ compatible migration stages and keep historical states readable. **Branch-specif
 schema policies are deferred beyond 0.6.0**, retained as future work rather than
 a release blocker. Switching to an incompatible branch still requires explicitly
 installing a compatible policy. The finite 08.3 enforcement review is now complete; see
-[schema evolution exit](schema-evolution-exit-2026-12-08.md).
+[schema evolution exit](history/2026-12/schema-evolution-exit-2026-12-08.md).
 
 ## Earlier checkpoint — 2026-11-18 (historical)
 
@@ -286,7 +286,7 @@ contracts. Certified outer pipelines/import baselines complete components of
 15.1/15.2/06.3. Rewiring/reversals and merge planning are next; raw native
 escapes/defaults and wider storage platform/migration/scale work remain. Full retained archive/import (10.3) is complete; explicit locked
 Unix recovery baselines and journal replacement complete part of 10.4. Graphiti remains deferred. See
-[the current priority slice record](priority-slices-2026-10-26.md) for commits,
+[the current priority slice record](history/2026-10/priority-slices-2026-10-26.md) for commits,
 verification, measured costs and the fixed next-work inventory.
 
 ## Publication foundations already implemented
@@ -333,7 +333,7 @@ Preserve Groggy's established graph model and make its behavior consistent acros
 4. **Edge instance identity verified on this branch.** Parallel edges and self-loops retain distinct stable IDs across storage and recorded snapshots. Shortest path now returns the edge instance selected by its weight, and all simple paths retain parallel edge instances rather than reconstructing an arbitrary edge afterward. Rust and Python checks cover these rules. Explicit edge relationship types belong to item 8; endpoint rewiring belongs to item 13.
 5. **Mutation validation repaired on this branch.** Creation parses properties and checks reserved node fields before allocating IDs. Bulk property writes and removals reject inactive, unknown, and duplicate targets before writing. Conversion and semantic errors aggregate across decodable rows and columns, retaining original input positions. Rust/Python tests verify rejected calls preserve state and IDs. Zero-count Rust node allocation now returns an empty list without changing IDs or activating nodes; the pool also handles zero explicitly. External-ID uniqueness, schema, and automatic publication follow in items 6, 8, and 9. See the [conformance record](engine-contract-conformance.md).
 6. **Managed external identities implemented on this branch.** Rust/Python node and edge upserts preserve IDs, reject conflicts before allocation, and make identical payloads a no-op. One namespace spans entity kinds, groups and retained branches. Renames/removal retain reservations; snapshots read pinned identities. Legacy UID mappings reject ambiguity. See the [identity API](../../docs/api/external-identity.md). Durable reservations and purge remain items 10 and 15.
-7. **Complete the 0.6.0 property model — current types and value-change semantics complete; additional widths deferred.** Row 07.4 now verifies all 23 current variants through typed node/edge replacements, null/absence/unsets, exact upsert identity, recorded/effective history, retained archive, journal replay, backup and explicit compaction. Malformed compact/compressed/JSON inputs reject before mutation. F64 defaults and native UTC instant/date/duration are implemented. Row 07.3 is complete within the owner-approved current numeric-width scope and qualified portability exit; additional unsigned/other widths are deferred beyond 0.6.0. See [07.4 closeout](value-change-semantics-exit-2026-12-08.md); active JSON export remains narrower than retained graph storage.
+7. **Complete the 0.6.0 property model — current types and value-change semantics complete; additional widths deferred.** Row 07.4 now verifies all 23 current variants through typed node/edge replacements, null/absence/unsets, exact upsert identity, recorded/effective history, retained archive, journal replay, backup and explicit compaction. Malformed compact/compressed/JSON inputs reject before mutation. F64 defaults and native UTC instant/date/duration are implemented. Row 07.3 is complete within the owner-approved current numeric-width scope and qualified portability exit; additional unsigned/other widths are deferred beyond 0.6.0. See [07.4 closeout](history/2026-12/value-change-semantics-exit-2026-12-08.md); active JSON export remains narrower than retained graph storage.
 8. **Semantic kinds and explicit schema audit implemented; enforcement open.** Multiple versioned node labels remain independent of base/meta storage identity; edges carry an optional named relationship type. Shape checks run before checked creation, bulk updates, upserts and mixed batches. Optional schema auditing reports required/nullable/type violations for every matching label/type without mutating state. See [kinds/schema API](../../docs/api/kinds-schema.md). Item 9 adds schema-controlled batch publication; graph-wide enforcement still needs a compatible checked direct-write path; schema policy versioning and ontology migration remain open.
 
 ## Stage 2 — Durable writes and graph history
@@ -375,7 +375,7 @@ Complete Groggy's broader structural-computing vision on top of a correct graph 
 26. **Make connected views trustworthy.** Implement the agreed immutable, state-pinned view contract. Current subgraphs can retain IDs while reading live parent values; audit and migrate those paths. Writes routed through a view must check its expected version and return a new view or conflict.
 27. **Complete graph-to-table and table-to-graph operations.** Preserve the structural-computing vision: columnar filtering, joins, aggregations, bulk updates, and conversions should remain connected to graph identity and history rather than becoming disconnected copies.
 28. **Correct core traversal and graph algorithms.** Validate start and end nodes, respect direction and active state, handle weights correctly, and reject unsupported inputs. Core BFS/DFS/path methods now reject inactive/unknown starts and endpoints. Checked Dijkstra paths reject invalid weights, decode compact integers, preserve reverse/parallel minimum distances, and retain tiny improvements. Algorithm/pipeline Dijkstra and weighted closeness share validation; f32 result overflow rejects before persistence. A* now shares weight/selection validation, rejects ambiguous markers and invalid/inconsistent heuristics, and preserves tiny improvements. Node betweenness now validates strictly positive weights, preserves shortest edge-instance multiplicity, fixes directed raw scaling, and rejects numerical overflow. Girvan–Newman now validates its undirected/positive-length domain, removes individual edge instances, and scores every visited partition against original topology, including the final allowed removal. Louvain/Leiden local moves now use actual modularity resolution, retain loops/parallel instances, and validate undirected/live selections and parameters. Leiden seeded ordering is repeatable without global RNG changes. Louvain now executes bounded multilevel aggregation with count-weighted coarse edges/loops, original-ID projection and objective-preservation checks; registry/Python defaults allow ten levels, with explicit one-level mode preserved. Leiden now runs bounded fast moves, constrained stochastic refinement and refined aggregation while carrying the broader partition into each quotient; connected output, preserved objective and visit bounds are tested. Scalar Python algorithm configuration now preserves f64 precision. Infomap now evaluates the two-level map equation with recorded uniform-node teleportation, bounded stationary flow, real seeded trials and independent entropy checks; hierarchical Infomap/acceleration remain open. LPA now uses immutable interned label values, real neighbor votes, explicit tie/direction rules, local seeded order, checked controls/live selections and nonpersistent component output, with exhaustive small-graph references. Connected components now uses consistent weak/undirected and strong direction policies, validates before cache reads, supports cancellation and verifies iterative kernels against exhaustive reachability. PageRank now honors undirected reversal and personalized dangling mass, checks controls/personalization/live selections, preserves explicit bounded-approximation diagnostics and returns nonpersistent f64 scores, with exhaustive small-graph linear-solve references. Closeness now handles undirected traversal consistently, exposes outgoing/incoming and harmonic/classic normalized/raw options, validates strictly positive lengths, preserves cache direction and returns nonpersistent f64 rows; exhaustive Floyd-Warshall references cover all supported variants. BFS/DFS wrappers now validate a unique selected presence marker and live/closed inputs, support cancellation, return exact nonpersistent integer rows and define deterministic DFS order independently of shared CSR history. Dijkstra now also validates one source marker before cache access, checks cancellation in heap traversal/before output and returns ordered nonpersistent f64 distances; exhaustive all-source zero-weight multigraph references cover its wrapper. A* now also returns exact nonpersistent path rows and f64 cost diagnostics, validates state/weights before cache reads and honors cancellation for trivial paths; exhaustive endpoint-pair references cover the follow-up. PCA now shares one checked matrix/visualization caller with scaled preprocessing/scatter, explicit singleton/constant behavior, retained labels and a thin Python projection method; analytic/NumPy SVD geometry checks cover its supported domain. Spectral now accumulates loop/parallel adjacency, preserves isolate zero modes, rejects directed input, separates threshold from normalization and enforces component-null-space/dimension rules with sorted native/Python row identity. Native operator and NumPy eigenpair references cover the slice. Flat layout now uses every real active edge with checked row identity and a native finite-difference-tested objective/gradient solver, replacing fabricated/truncated edges, detached gradients and placeholder forces/clipping. A thin Python method returns owned coordinates. Composite interleaving now alternates all child columns in checked chunks, with row-ID alignment, shape/control validation and stable weighted-average accumulation; the factory and thin Python matrix combiner share one native component. N-dimensional energy/force-directed layout now uses actual all-edge spring/all-pair repulsion energy and analytic gradients, checked controls/identity, owned warm starts, seeded factory initialization and bounded monotonic backtracking; independent derivative/topology tests replace placeholders. Dense t-SNE now fits entropy-calibrated symmetric affinities and normalized Student-t probabilities, applies exaggeration to attraction rather than learning rate, and checks analytic gradients/seeded row-preserving output with bounded descent. The native UMAP-inspired solver now checks exact neighbors and sample budgets, uses local distance weights and balanced derivatives, and preserves seeded owned identity with bounded finite step acceptance; its documented neighbor/spring model does not claim full UMAP fuzzy-set/cross-entropy equivalence. Realtime flat preprocessing now propagates failures through the owned matrix helper with row labels and strict supplied controls, and unknown layout names reject instead of broadcasting success. WebSocket layout acknowledgements now reflect actual engine completion/failure rather than premature success. Layout-change requests now prepare all fallible computation and timestamp work before publishing configuration, controllers, caches, animation and coordinates; failures preserve prior state and queues, while successful switches retain queued property/structural changes and emit a coherent envelope. Embedding/projection controls now also stage candidate configuration and computation before publication; string embedding requests reject unknown/ignored controls and acknowledge actual execution. Quality-only updates explicitly reject the previous no-op behavior. Other visualization/step-caller audits, quality computation, remaining realtime controls/visual error presentation and composite child-seed policy, plus external/stochastic/scale verification remain open. See [realtime layout errors](../../docs/api/realtime-layout-errors.md). See [UMAP-inspired projection](../../docs/api/umap-inspired-projection.md). See [t-SNE projection](../../docs/api/tsne-projection.md). See [energy embedding](../../docs/api/energy-embedding.md). See [composite embedding](../../docs/api/composite-embedding.md). See [flat layout](../../docs/api/flat-embedding.md). See [spectral embedding](../../docs/api/spectral-embedding.md). See [PCA projection](../../docs/api/pca-projection.md). See [Dijkstra wrapper](../../docs/api/dijkstra.md). See [BFS/DFS](../../docs/api/bfs-dfs.md). See [closeness](../../docs/api/closeness.md). See [PageRank](../../docs/api/pagerank.md). See [connected components](../../docs/api/connected-components.md). See [label propagation](../../docs/api/label-propagation.md). See [Infomap domains and limits](../../docs/api/infomap.md). See [community modularity](../../docs/api/community-modularity.md). See [pathfinding validation](../../docs/api/pathfinding-validation.md).
-29. **Complete and optimize Groggy's vector and matrix libraries.** Keep the existing API design rather than pursuing NumPy syntax parity. Current arrays 29.3 and matrix operations 29.4 meet their finite provided-method/type/shape exits: checked arithmetic, reductions, dense/CSR storage, indexing/identity, real factors, general real-input complex results, solve/refinement/conditioning and PCA/spectral consumers have implemented native authority and independent regressions. [Matrix closeout](matrix-direct-closeout-2026-12-14.md) retains exact gates and measured callback/transfer costs. Current 29.5 also meets its finite real factor/derivative exit, with unsupported tracked solvers explicitly rejected and original gradients preserved. Existing 29.6/29.26 owns production workloads, allocations/peak memory, SIMD and GIL/copy costs. Broader broadcasting/additional widths remain owner-deferred; original features are not retired.
+29. **Complete and optimize Groggy's vector and matrix libraries.** Keep the existing API design rather than pursuing NumPy syntax parity. Current arrays 29.3 and matrix operations 29.4 meet their finite provided-method/type/shape exits: checked arithmetic, reductions, dense/CSR storage, indexing/identity, real factors, general real-input complex results, solve/refinement/conditioning and PCA/spectral consumers have implemented native authority and independent regressions. [Matrix closeout](history/2026-12/matrix-direct-closeout-2026-12-14.md) retains exact gates and measured callback/transfer costs. Current 29.5 also meets its finite real factor/derivative exit, with unsupported tracked solvers explicitly rejected and original gradients preserved. Existing 29.6/29.26 owns production workloads, allocations/peak memory, SIMD and GIL/copy costs. Broader broadcasting/additional widths remain owner-deferred; original features are not retired.
 30. **Finish the algorithm builder around corrected primitives.** Support repeatable graph and table pipelines, typed intermediate results, cancellation, and historical inputs. This fulfills the analytics vision after underlying computations are dependable.
 
 ## Stage 6 — Verification and operations
@@ -2061,7 +2061,7 @@ priorities; large retained reconstruction/recovery memory remains 10.4/32.2.
 the exact pinned fact version supported by that source. Later edits do not retarget
 old evidence. This answers the core link question; it does not choose an external
 adapter contract or close 17.1/17.2. See the
-[finite provenance exit](provenance-exit-inventory-2026-12-08.md). Implementation
+[finite provenance exit](history/2026-12/provenance-exit-inventory-2026-12-08.md). Implementation
 must preserve identity through explicit renames and distinguish independent owner
 namespaces. Reserved identity aliases, frozen property names and source revision
 IDs have different roles. No automatic recorded_by, read publication, permanent
@@ -2072,10 +2072,10 @@ audit pins or implicit retention policy is added.
 `create_meta_node(attrs=...)` now publishes/stages initial content, semantic labels
 and the managed source reference together, using shared native preparation in
 memory/durable owners. Source e43cb8fb passes the complete local gates recorded in
-[the component exit](meta-creation-properties-2026-12-08.md). This advances existing
+[the component exit](history/2026-12/meta-creation-properties-2026-12-08.md). This advances existing
 17.1 without closing it or adding rows. Continuing identity, exact supported-version
 links, combined source-retention acceptance and their complete recovery exit remain
-in [the finite provenance inventory](provenance-exit-inventory-2026-12-08.md).
+in [the finite provenance inventory](history/2026-12/provenance-exit-inventory-2026-12-08.md).
 
 
 ## Optional durable request receipts — 2026-12-13
@@ -2085,7 +2085,7 @@ mixed `apply_batch` and its writer. Same typed payload returns the original IDs
 and state without a new write; conflicting reuse rejects. One synced frame owns
 effects and receipt recovery. Explicit forgetting ends the retry guarantee;
 checkpoints/compaction/backup retain receipts without graph-history pins.
-[Finite exit, compatibility and cost boundaries](durable-request-receipts-2026-12-13.md).
+[Finite exit, compatibility and cost boundaries](history/2026-12/durable-request-receipts-2026-12-13.md).
 No new checklist rows or deferrals: **225 checked / 43 open**, with 32 release-scope
 rows and 11 deferred. Broader 10.4 memory, migration and platform failure obligations
 remain open; optional receipt completion does not claim universal retry semantics
@@ -2099,7 +2099,7 @@ and table-collection reductions. Explicit Nulls no longer count as observations;
 entirely absent meta properties retain their established no-output behavior.
 Native Boolean `&`/`|` now produce checked errors for mismatched lengths, and typed
 `nunique()` delegates to native unique equality instead of Python representations.
-[Finite slice, API correction and qualification](array-count-shape-contracts-2026-12-14.md).
+[Finite slice, API correction and qualification](history/2026-12/array-count-shape-contracts-2026-12-14.md).
 The queued Count/Null todo is completed; prior accepted counters remain readable
 in immutable/history/recovered states. No new master row or deferment; broader
 29.3/29.4/29.5/29.6/29.26 exits remain open.
@@ -2113,7 +2113,7 @@ cancellation/finite means through shared exact accumulation. Native property
 metadata/unique replace the two duplicated FFI loops and release the GIL; their
 metadata/null/identity outputs stay distinct from numeric summaries. Empty typed
 arrays reject explicit zero scalar divisors. [Provided-method reconciliation and
-qualification](array-summary-exit-2026-12-14.md) records the accuracy/time/allocation
+qualification](history/2026-12/array-summary-exit-2026-12-14.md) records the accuracy/time/allocation
 trade-off without claiming general acceleration. Master: **226 checked / 42 open**,
 **31 release-scope / 11 deferred**, with no added stable rows or deferrals. Broad
 AR5, matrix 29.4, decomposition 29.5 and performance 29.6/29.26 remain open.
@@ -2123,7 +2123,7 @@ AR5, matrix 29.4, decomposition 29.5 and performance 29.6/29.26 remain open.
 
 Generic pool access shares concrete typed instances instead of always panicking;
 reuse/clear preserve actual outstanding bytes and invalid size arithmetic rejects
-before cache/stat changes. [Contract and qualification](matrix-pool-contract-2026-12-14.md).
+before cache/stat changes. [Contract and qualification](history/2026-12/matrix-pool-contract-2026-12-14.md).
 GraphMatrix's ordinary allocator/backend selection is unchanged. 29.4 remains
 open for the finite complete provided-method/domain map; no new stable row or
 deferral. Pool counters are explicit checkout accounting, not RSS.
@@ -2137,6 +2137,6 @@ approved an owned pairwise element Pearson matrix with undefined NaNs; it replac
 the old scalar dimension proxy. Shared coordinate capture preserves f64 values
 and checked i64 positions through collection and streaming tables; callback errors
 propagate and missing graph interpretation explicitly rejects. [Implementation,
-qualification and remaining finite exit](matrix-collections-closeout-2026-12-14.md).
+qualification and remaining finite exit](history/2026-12/matrix-collections-closeout-2026-12-14.md).
 Broader 29.4 remains open for direct-matrix alias/domain reconciliation; no new
 stable row or feature deferral. Current inventory remains 226 checked / 42 open.

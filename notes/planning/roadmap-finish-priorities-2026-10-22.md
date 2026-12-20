@@ -2,7 +2,7 @@
 
 ## Shared archive dependency collection — 2026-12-18
 
-[Shared source dependency collection](shared-source-walk-2026-12-18.md) is complete
+[Shared source dependency collection](history/2026-12/shared-source-walk-2026-12-18.md) is complete
 at d6959170: one document per unique source across sorted roots, preserving
 legacy dependency/first-occurrence order and full restore validation. The overlap/
 diamond regression, old/new readers, 24 matched nested-source processes and fresh
@@ -14,7 +14,7 @@ remain unchanged. No new API, format, gate, row or feature deferral.
 
 ## Streamed source identity — 2026-12-18
 
-[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+[The whole-group identity-buffer component](history/2026-12/source-identity-streaming-2026-12-18.md)
 is complete at ba425a26, with exact legacy bytes, old/new reader controls,
 matched 1k/10k memory observations and current corpus/nested/journal baselines.
 Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
@@ -34,10 +34,10 @@ AR7 tracks consolidation. Pending workbook suggestions are not accepted decision
 ## Previous execution checkpoint — typed source payloads, 2026-12-18
 
 All four finite 0.6.0 gates are source-qualified at b6742b0f. The next bounded
-storage/scale components are complete: [retained workload corpus](retained-archive-corpus-2026-12-18.md)
-and [typed frozen-source payloads](frozen-source-typed-values-2026-12-18.md).
+storage/scale components are complete: [retained workload corpus](history/2026-12/retained-archive-corpus-2026-12-18.md)
+and [typed frozen-source payloads](history/2026-12/frozen-source-typed-values-2026-12-18.md).
 Old content IDs/readers and the installed API/format policies remain intact.
-[Repeated current journal workflow baselines](journal-workflow-baselines-2026-12-18.md)
+[Repeated current journal workflow baselines](history/2026-12/journal-workflow-baselines-2026-12-18.md)
 also pass using the existing durable program/checkpoint/request fixtures, without
 engine or manifest changes. Broader sustained/mixed journal workloads remain in
 their existing rows.
@@ -53,7 +53,7 @@ retain their own source and measurement boundaries.
 The owner-approved [release split](release-split-2026-12-15.md) and current flat
 checklist govern; older dated estimates/counts below are historical. All four
 finite 0.6.0 gates are qualified at bf8cff6a. Existing 10.4 / 32.2 / AR6 / AR7
-compatible hardening now includes [typed archive payloads](archive-typed-values-2026-12-17.md), with measured peak reductions, old-reader compatibility
+compatible hardening now includes [typed archive payloads](history/2026-12/archive-typed-values-2026-12-17.md), with measured peak reductions, old-reader compatibility
 and unchanged formats. The next existing storage/scale boundary is varied/deeper
 histories and retained source/payload memory, not a new release gate. Stable 228
 checked/40 open/268 rows and 22/6/1/11 allocation remain. No new question or
@@ -1321,7 +1321,7 @@ policy preserved. Durable removal receipts, rollback/replay/reopen/backup and a
 Raw pool/identity reclamation, complete referent closure and physical compaction/
 replacement remain open under 15/10.4. **200 checked / 68 open**, no new rows.
 
-The [consolidated priority pass](priority-slices-2026-10-26.md) is the current
+The [consolidated priority pass](history/2026-10/priority-slices-2026-10-26.md) is the current
 handoff: commits, verified scopes, costs/limits and the fixed next-work inventory.
 
 ## 2026-10-26 — priority 10.3 completed

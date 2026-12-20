@@ -10,7 +10,7 @@ answered questions change status. Unanswered or qualified choices remain visible
 The owner accepted A14.1: generated stable stage IDs, optional readable names,
 and typed outputs. Callers need not name every intermediate. This settles the
 naming choice. The bounded implementation is now recorded in
-[stage identity closeout](stage-identity-edge-insertion-2026-12-05.md). It does not select a
+[stage identity closeout](history/2026-12/stage-identity-edge-insertion-2026-12-05.md). It does not select a
 new persistent cache policy or promise identical IDs across independently rebuilt
 plans. A14.2 still governs transient runs and explicit persistence.
 
@@ -27,7 +27,7 @@ cumulative_weight; default property names are path_order and
 path_cumulative_weight, with attr_name overrides. The complete selected column
 uses one bulk setter under the owner's publication mode. Earlier views stay
 immutable and errors/no path publish nothing. Native preparation returns owned
-rows without publication. [Contracts and qualification](path-output-scalar-closeout-2026-12-05.md).
+rows without publication. [Contracts and qualification](history/2026-12/path-output-scalar-closeout-2026-12-05.md).
 
 A14.1 naming is now confirmed above; A15 workload/service budgets remain open. Runtime scalar arithmetic in 72e28be5 is a compatibility repair using
 existing native rules; it does not settle those policies.
@@ -145,7 +145,7 @@ one atomic batch. This is the condition used to interpret A10.1.
 ## Initial opening-time measurement
 
 A bounded warm-cache baseline now exists in
-[`notes/benchmarks/journal-open-development-2026-10-22.md`](../benchmarks/journal-open-development-2026-10-22.md).
+[`notes/benchmarks/journal-open-development-2026-10-22.md`](../benchmarks/history/2026-10/journal-open-development-2026-10-22.md).
 With one live node, median open wall time is approximately 0.130 / 5.684 / 56.260 ms
 for 1 / 101 / 1,001 accepted batches. Seven samples per case; process CPU is
 recorded separately. The current in-tree development extension replays the whole
@@ -158,7 +158,7 @@ budget. Checkpoint scheduling and maximum-log limits remain deferred as requeste
 duration properties. Rust/Python share exact microseconds, calendar years 1..9999
 and the full Python timedelta domain. Aware datetimes normalize to UTC; naive
 datetimes reject. Versioned payloads retain values through history, export and
-checked journal recovery. See [implementation and verification](temporal-properties-2026-10-23.md).
+checked journal recovery. See [implementation and verification](history/2026-10/temporal-properties-2026-10-23.md).
 Local/zoned calendar types and temporal arithmetic remain separate future scope.
 
 ## A03.1 checkpoint boundary — 2026-10-23
@@ -168,7 +168,7 @@ writer sessions and durable recovery. Clean `commit()` labels that state without
 a duplicate mutation delta. Dirty legacy `commit()` retains a publication
 compatibility path. 09.4a adds native fallible checked constructors; switching
 ordinary Rust/Python defaults and auditing pooled/meta/compound mutations remains
-09.4b under the existing authorization. See [implementation record](explicit-checkpoints-2026-10-23.md).
+09.4b under the existing authorization. See [implementation record](history/2026-10/explicit-checkpoints-2026-10-23.md).
 
 ## A03.1 ordinary Python defaults — 2026-10-23
 
@@ -177,7 +177,7 @@ Bulk calls publish once, ordinary time defaults use the acceptance clock, and
 explicit writer/batch effective timestamps remain available. `commit()` records
 an explicit checkpoint. `Graph(manual=True)` names the legacy deferred path.
 Remaining native infallible/default compatibility and multi-stage operation audits
-are 09.4b.2, already authorized. See [implementation record](automatic-publication-2026-10-23.md).
+are 09.4b.2, already authorized. See [implementation record](history/2026-10/automatic-publication-2026-10-23.md).
 
 ## 2026-10-23 — atomic compound meta/collapse publication (09.4b.2a)
 
@@ -1321,7 +1321,7 @@ and nine deferred; no added rows. Evidence: `capability-matrix-closeout-2026-11-
 the exact pinned fact version supported by that source. Later edits do not retarget
 old evidence. This answers the core link question; it does not choose an external
 adapter contract or close 17.1/17.2. See the
-[finite provenance exit](provenance-exit-inventory-2026-12-08.md). Implementation
+[finite provenance exit](history/2026-12/provenance-exit-inventory-2026-12-08.md). Implementation
 must preserve identity through explicit renames and distinguish independent owner
 namespaces. Reserved identity aliases, frozen property names and source revision
 IDs have different roles. No automatic recorded_by, read publication, permanent
@@ -1333,7 +1333,7 @@ audit pins or implicit retention policy is added.
 The December 8 accepted optional durable request-key decision is implemented for
 mixed `apply_batch` and its Python writer. Identical typed retries return the
 original result; conflicting reuse rejects; same-frame recovery and explicit key
-forgetting are qualified. [Finite exit](durable-request-receipts-2026-12-13.md)
+forgetting are qualified. [Finite exit](history/2026-12/durable-request-receipts-2026-12-13.md)
 records exact identity, retained-byte costs, backup/export boundaries and evidence.
 Broader 10.4 remains partial; this introduces no owner policy change or new row.
 
@@ -1345,7 +1345,7 @@ null-versus-absence or immutable-source decisions. Explicit re-aggregation write
 all-null zero counts together, leaves entirely absent properties without outputs,
 and preserves prior accepted counters in history. Native Boolean mask operators
 now reject unequal lengths through checked results, and typed distinct counts
-share native unique equality. [Slice and qualification](array-count-shape-contracts-2026-12-14.md).
+share native unique equality. [Slice and qualification](history/2026-12/array-count-shape-contracts-2026-12-14.md).
 Broader broadcasting remains deferred; these are implementation corrections, not
 new owner answers or checklist rows.
 
@@ -1356,7 +1356,7 @@ new owner answers or checklist rows.
 numeric-summary blocker and empty scalar-zero validation are repaired. Property
 metadata/unique now use shared native authority and detached owned reads, without
 changing property identity or making Python metadata describe a numeric summary.
-[Reconciliation, source-qualified gates and measured trade-offs](array-summary-exit-2026-12-14.md).
+[Reconciliation, source-qualified gates and measured trade-offs](history/2026-12/array-summary-exit-2026-12-14.md).
 This records implementation completion, not a new owner answer. Broader
 broadcasting/additional widths remain deferred; matrix/decomposition/throughput
 and broad AR5 remain separate existing obligations. No new rows or deferrals.
@@ -1367,7 +1367,7 @@ and broad AR5 remain separate existing obligations. No new rows or deferrals.
 Existing 29.4 now has shared generic/typed pool instances, checked actual-capacity
 reuse, balanced explicit checkout counters across clear and invalid-size rejection
 before cache/stat changes. [Contract, source-qualified local gates and pending
-platform boundary](matrix-pool-contract-2026-12-14.md). GraphMatrix allocator/backend
+platform boundary](history/2026-12/matrix-pool-contract-2026-12-14.md). GraphMatrix allocator/backend
 selection is unchanged; this adds no owner policy or stable row. Broad 29.4 remains
 open for its provided-method/domain exit; array 29.3 remains closed.
 
@@ -1390,7 +1390,7 @@ feature deferral. [Collection API](../../docs/api/matrix-collections.md).
 payloads preserve empty shapes, identity and visit order; arbitrary tracked
 callbacks reject explicitly. Owned list/dict/flatten conversion shares checked
 logical transfer, and symmetry/empty CSR validity is consistent. [Qualified exit,
-method inventory and measured transfer costs](matrix-direct-closeout-2026-12-14.md).
+method inventory and measured transfer costs](history/2026-12/matrix-direct-closeout-2026-12-14.md).
 This records implementation/evidence, not a new owner answer or feature deferral.
 29.5 retains the demonstrated tracked solver silent-detach correction;29.6/29.26
 retains throughput/copy budgets. Master 227 checked/41 open,30 release-scope/11 deferred.
@@ -1403,7 +1403,7 @@ Tracked inverse/solve/refined/least-squares now reject unsupported gradients on
 either coefficient/RHS before work, with an explicit detached solve path that
 preserves the original binding and saved gradients. Existing factor derivatives,
 seeded outputs and supported arithmetic composition meet their finite exit.
-[Qualified implementation, complete example and domain boundaries](matrix-decomposition-closeout-2026-12-14.md).
+[Qualified implementation, complete example and domain boundaries](history/2026-12/matrix-decomposition-closeout-2026-12-14.md).
 This enforces explicit unsupported behavior; it adds no owner policy, solver
 derivative, stable row or feature deferral. Master 228 checked/40 open,29 release-
 scope/11 deferred. Existing performance rows retain the measured copy-cost target.
@@ -1417,7 +1417,7 @@ without regenerating defaults, use physical column-major output and mask capture
 filter values in place. Public Python contracts remain the same; logical readers
 and gradient composition are checked. Aligned receiver storage and dense input
 snapshot/order buffers still cost copies; this is not universal zero-copy.
-[Exact-source gates, all native and isolated Python/consumer measurements](matrix-callback-wire-2026-12-14.md).
+[Exact-source gates, all native and isolated Python/consumer measurements](history/2026-12/matrix-callback-wire-2026-12-14.md).
 This is implementation/evidence, not a new owner answer, stable row or feature
 deferral. Counts stay 228 checked/40 open,29 release-scope/11 deferred.
 
@@ -1430,7 +1430,7 @@ mutable read borrows; zero-hop/empty-target calls validate the source, explicit
 targets validate before search and returned selected values/topology stay pinned.
 Existing path search/ties/order/duplicate behavior and transient selection IDs are
 preserved. Compatibility bodies delegate to the shared NodeOperations defaults.
-[Qualification, first-capture costs and remaining scope](entity-traversal-reads-2026-12-15.md).
+[Qualification, first-capture costs and remaining scope](history/2026-12/entity-traversal-reads-2026-12-15.md).
 This is implementation evidence, not a new owner answer or a new Python surface.
 Master unchanged:228 checked/40 open,29 release-scope/11 deferred.
 Final-source qualification:1,929 native /5,456 packaged Python /346 examples,
@@ -1449,7 +1449,7 @@ seed preflight preserves failure atomicity; direct metadata/IDs, seed order and
 successful counter structure remain. Legacy k=0 excludes edges; unified k=0 is
 induced. Shared-owner explicit writes remain checked; raw snapshots infer none.
 Python no longer rebuilds a selection after the native capture.
-[Final source, gates, actual costs and remaining scope](neighborhood-sampler-reads-2026-12-15.md).
+[Final source, gates, actual costs and remaining scope](history/2026-12/neighborhood-sampler-reads-2026-12-15.md).
 This records implementation, not new owner answers. Master stays228 checked/
 40 open,29 release-scope/11 deferred; broader reader/conversion scopes remain open.
 Final gates:1,936 native /5,463 packaged Python /347 examples, strict Clippy/fmt,
@@ -1489,7 +1489,7 @@ explicit live handles and checked captured scalar writes. Base Subgraph no longe
 returns an empty placeholder. Generic containment checks logical namespaces,
 verified legacy history or exact anonymous captures; compatibility owners grant
 no identity or authority. The optional captured_view Rust trait accessor keeps
-source introspection explicit. [Implementation and qualification](related-entity-reads-2026-12-15.md).
+source introspection explicit. [Implementation and qualification](history/2026-12/related-entity-reads-2026-12-15.md).
 This is implementation evidence, not a new owner answer, feature deferral or
 full read-gate closeout. Stable 268 states remain 228 checked / 40 open; allocation
 22/6/1/11 is unchanged. Composite-reader failure propagation remains the next
@@ -1498,7 +1498,7 @@ bounded read obligation before the mutation/execution gate inventory.
 
 ## 2026-12-16 — Composite-reader implementation evidence
 
-[Composite-reader closeout](composite-entity-reads-2026-12-15.md) records failed
+[Composite-reader closeout](history/2026-12/composite-entity-reads-2026-12-15.md) records failed
 expansion propagation, compact integer-reference compatibility and retained/live
 source controls. Exact 0fe26eda passes native, packaged Python, documentation,
 serial recovery and all 21 required platform jobs. This resolves the previously
@@ -1509,7 +1509,7 @@ Stable checklist states and the approved 0.6.0/0.6.1 allocation are unchanged.
 
 ## 2026-12-16 — Supported-core release gate evidence
 
-[Native conversion qualification](entity-conversion-reads-2026-12-16.md) records
+[Native conversion qualification](history/2026-12/entity-conversion-reads-2026-12-16.md) records
 captured edge selection, direction-aware parallel lookup, canonical/legacy node
 group expansion and preserved specialized metadata. A primary null differs from
 absence; membership-only groups require explicit source pinning. These enforce

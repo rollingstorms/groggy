@@ -148,7 +148,7 @@ Earlier immutable views remain unchanged.
 Filtering may scan active columns/edges before traversal; unfiltered traversal
 keeps its adjacency snapshot fast path. Sorting rows adds deterministic-order
 cost. Other option consumers retain separate certification requirements.
-[Implementation and boundaries](../../notes/planning/direct-traversal-closeout-2026-12-04.md).
+[Implementation and boundaries](../../notes/planning/history/2026-12/direct-traversal-closeout-2026-12-04.md).
 
 ## Remaining audit
 

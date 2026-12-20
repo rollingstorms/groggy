@@ -459,7 +459,7 @@ See [RELEASE_NOTES_v0.4.0.md](documentation/releases/RELEASE_NOTES_v0.4.0.md) fo
 
 ## [0.3.0] - 2025-08-15
 
-See [upcoming_release_notes_draft.md](documentation/releases/upcoming_release_notes_draft.md) for details.
+See [upcoming_release_notes_draft.md](notes/releases/history/upcoming_release_notes_draft.md) for details.
 
 **Key achievements**:
 - GraphArray analytics system

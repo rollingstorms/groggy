@@ -78,7 +78,7 @@ publishing and manual modes. It validates retained-reference existence before
 allocating an ID; membership may include inactive entities. Reference validation
 checks storage membership without cloning the group's node/edge sets. This does
 not make global `get_meta_nodes()` selection constant time: that API still scans
-active nodes. See [creation evidence](../../notes/planning/prepared-meta-creation-2026-10-25.md).
+active nodes. See [creation evidence](../../notes/planning/history/2026-10/prepared-meta-creation-2026-10-25.md).
 
 ## Frozen temporal source reads
 

@@ -2,7 +2,7 @@
 
 ## Shared archive dependency collection — 2026-12-18
 
-[Current qualification](shared-source-walk-2026-12-18.md) at d6959170 preserves this
+[Current qualification](history/2026-12/shared-source-walk-2026-12-18.md) at d6959170 preserves this
 finite contract. Native 1,972 / packaged Python 5,463 / examples 347, all 21
 required jobs / 19 wheels and source rebuild pass; downloaded source matches 510
 production files. Earlier evidence below retains its own source boundary.
@@ -10,21 +10,21 @@ production files. Earlier evidence below retains its own source boundary.
 ## Streamed source identity — 2026-12-18
 
 The supported contract is unchanged at ba425a26. [Current native/local evidence,
-compatibility and platform collection status](source-identity-streaming-2026-12-18.md)
+compatibility and platform collection status](history/2026-12/source-identity-streaming-2026-12-18.md)
 record the identity-buffer removal. All 21 required platform jobs / 19 wheels
 and source rebuild pass; downloaded source matches 510 production files. The
 same four finite gates are qualified. Earlier exact-source evidence is historical.
 
 **Requalified at b6742b0f after typed frozen-source consolidation.**
-[Current native, packaged and platform evidence](frozen-source-typed-values-2026-12-18.md).
+[Current native, packaged and platform evidence](history/2026-12/frozen-source-typed-values-2026-12-18.md).
 Earlier source-specific exits below remain historical.
 
 **Requalified at bf8cff6a after typed portable payload consolidation.**
-[Fresh source/platform evidence and limits](archive-typed-values-2026-12-17.md).
+[Fresh source/platform evidence and limits](history/2026-12/archive-typed-values-2026-12-17.md).
 Earlier exits below retain their historical source boundaries.
 
 **Requalified 2026-12-17 at 8f971e98 under the same finite contract.**
-[Current source evidence and execution/platform bounds](archive-validation-memory-2026-12-17.md).
+[Current source evidence and execution/platform bounds](history/2026-12/archive-validation-memory-2026-12-17.md).
 The original dc5447d5 exit below remains historical evidence.
 
 **Passed for the bounded 0.6.0 supported mutation/execution inventory at dc5447d5.**
@@ -79,7 +79,7 @@ root wheel passes 5,463 maintained Python tests / one skip / 347 documentation
 examples; the alternate package entry point passes 36 workflow/ownership cases.
 All 21 required platform jobs / 19 wheels pass, and downloaded source matches all
 510 production files. Full Python/docs run on Linux 3.12; other wheels run the
-bounded workflow/ownership gate. [Exact-source qualification](entity-conversion-reads-2026-12-16.md).
+bounded workflow/ownership gate. [Exact-source qualification](history/2026-12/entity-conversion-reads-2026-12-16.md).
 This evidence qualifies the listed supported domains, not every future option,
 raw history configuration or original-vision parent.
 

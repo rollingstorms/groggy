@@ -2,7 +2,7 @@
 
 ## Shared archive dependency collection — 2026-12-18
 
-[Shared source dependency collection](shared-source-walk-2026-12-18.md) is complete
+[Shared source dependency collection](history/2026-12/shared-source-walk-2026-12-18.md) is complete
 at d6959170: one document per unique source across sorted roots, preserving
 legacy dependency/first-occurrence order and full restore validation. The overlap/
 diamond regression, old/new readers, 24 matched nested-source processes and fresh
@@ -14,7 +14,7 @@ remain unchanged. No new API, format, gate, row or feature deferral.
 
 ## Streamed source identity — 2026-12-18
 
-[The whole-group identity-buffer component](source-identity-streaming-2026-12-18.md)
+[The whole-group identity-buffer component](history/2026-12/source-identity-streaming-2026-12-18.md)
 is complete at ba425a26, with exact legacy bytes, old/new reader controls,
 matched 1k/10k memory observations and current corpus/nested/journal baselines.
 Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
@@ -33,21 +33,21 @@ This decision changes release allocation; it completes no implementation row.
 
 ## Retained source/corpus hardening — 2026-12-18
 
-[Current qualification](frozen-source-typed-values-2026-12-18.md) completes bounded
+[Current qualification](history/2026-12/frozen-source-typed-values-2026-12-18.md) completes bounded
 retained workload/source components at b6742b0f, preserving old IDs/readers and
 the same finite release gates/allocation. Both gains and small-call variation are
 retained. No broader parent closure, new feature deferral or budget is implied.
 
 ## Typed archive hardening — 2026-12-17
 
-[Typed pool/history payloads](archive-typed-values-2026-12-17.md) are qualified
+[Typed pool/history payloads](history/2026-12/archive-typed-values-2026-12-17.md) are qualified
 at bf8cff6a with lower measured requested peaks and scoped process-RSS results.
 The same finite 0.6.0 gates, complete original vision and approved allocation
 remain. No new gate, feature deferral or broad parent closure is implied.
 
 ## Subsequent compatible hardening — 2026-12-17
 
-[Two archive-validation copy removals](archive-validation-memory-2026-12-17.md)
+[Two archive-validation copy removals](history/2026-12/archive-validation-memory-2026-12-17.md)
 are qualified at 8f971e98 within the same four finite gates. The paired results
 retain mixed peak-RSS outcomes and larger-scale limits. This does not add a
 release gate, alter the approved allocation, retire a feature or close a broader
@@ -105,12 +105,12 @@ NeighborhoodSubgraph.related_entities, ComponentSubgraph.related_entities and
 FilteredSubgraph.related_entities**. The empty Subgraph placeholder is not a
 valid implementation for a nonempty selection. Preserve neighborhood central-only
 semantics and explicit live behavior while reconciling frozen sources. The
-[four-adapter inventory](neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
+[four-adapter inventory](history/2026-12/neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
 records the starting behavior; it is not proof that this work is finished.
 
-Implementation update: the [four-adapter component](related-entity-reads-2026-12-15.md),
-[composite readers](composite-entity-reads-2026-12-15.md) and
-[native conversions](entity-conversion-reads-2026-12-16.md) now have their own
+Implementation update: the [four-adapter component](history/2026-12/related-entity-reads-2026-12-15.md),
+[composite readers](history/2026-12/composite-entity-reads-2026-12-15.md) and
+[native conversions](history/2026-12/entity-conversion-reads-2026-12-16.md) now have their own
 exact-source qualification. The [finite read inventory](release-read-inventory-2026-12-16.md)
 records the subsequent bounded gate exit. The target above remains the original
 specification; no broad original-vision parent is closed by these gate exits.
@@ -201,7 +201,7 @@ blockers in the follow-up allocation.
 
 This is a planning/owner-decision update. It changes no runtime implementation,
 test result, supported-platform guarantee or release publication state. The latest
-sampler [implementation and qualification](neighborhood-sampler-reads-2026-12-15.md)
+sampler [implementation and qualification](history/2026-12/neighborhood-sampler-reads-2026-12-15.md)
 remain pinned to runtime 243c9f0c: 1,936 native tests, 5,463 packaged Python tests,
 347 examples and 21 required platform jobs/19 wheels. That evidence is not proof
 that the remaining release gates are closed.

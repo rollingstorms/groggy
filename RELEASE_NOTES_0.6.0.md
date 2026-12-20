@@ -1,90 +1,12 @@
 # Groggy 0.6.0 — release preparation
 
-## Shared retained-source collection
+**Current candidate; awaiting human review.** Start with the scope and migration
+changes below. [Qualification status](RELEASE_STATUS.md) and the
+[human-review packet](notes/planning/release-060-human-review-2026-12-18.md)
+record what has passed and what remains before publication.
 
-Archive preparation now collects nested source documents once across all retained
-roots, preserving dependency/first-occurrence order and old-reader compatibility.
-The one-root journal route shares that collector. [Regression, scoped nested
-measurements and qualification](notes/planning/shared-source-walk-2026-12-18.md).
-
-## Streamed frozen-source identity
-
-Frozen-source identity hashing now streams its canonical legacy JSON through a
-fixed 8 KB output buffer, preserving existing content IDs and old-reader
-compatibility while removing the whole-group JSON tree/byte buffer. Snapshot,
-single-property and archive buffers remain. [Changes, scoped measurements and
-qualification](notes/planning/source-identity-streaming-2026-12-18.md).
-
-## Frozen-source payloads and retained workload corpus
-
-Frozen source documents now use the same typed portable codec as pool/history
-payloads. Existing content IDs, old readers, public APIs and storage versions are
-preserved. The six-case corpus covers deeper histories, vector/text properties
-and shared frozen sources. [Matched allocation gains, small-call observations and compatibility](notes/planning/frozen-source-typed-values-2026-12-18.md)
-retain all workload/platform bounds; no general speed/RAM budget is claimed.
-
-## Typed portable archive payloads
-
-Pool/history archive payloads now use the shared typed value codec directly,
-removing complete intermediate JSON trees while preserving portable tags,
-versions, frozen source identity and full prepublication restore validation.
-Old and new readers interoperate; strict malformed/unselected-value rejection
-remains. [Measured memory reductions, compatibility and qualification](notes/planning/archive-typed-values-2026-12-17.md)
-retain workload bounds and all performance observations.
-
-## Archive validation allocation cleanup
-
-Archive preparation releases its validation snapshot before constructing detached
-storage/history documents. Recovery compares existing ordered publication keys
-without cloning a disposable second tree. Full semantic and prepublication
-restore validation remain intact, with no API or format change.
-[Matched measurements and qualification](notes/planning/archive-validation-memory-2026-12-17.md)
-retain modest requested-peak savings and mixed whole-process memory outcomes.
-
-## Ordered typed loop bindings
-
-Compiled aliases now capture values in statement order, preserving exact integers,
-scalar/edge/node domains and immutable values through later source redefinitions.
-The compiler no longer postpones copies until the end of the body. Supported edge
-calculations and both legacy/IR binary spellings share checked native kernels.
-Loop validation recognizes executed named exports without exposing temporary
-registers. New serialized `load_value` / `store_value` instructions extend the
-inventory to 40; exhaustive Rust `BatchInstruction` matches need corresponding
-arms. Graph publication and storage formats are unchanged. Edge/opaque pointer
-projection remains refused; numeric column projection retains selected node order.
-
-
-Newly allocated edges can be revised inside the same native atomic operation.
-Their birth endpoints and later revisions retain separate history and timestamps;
-immutable captures, indexes, archive/journal recovery and ordinary net diffs keep
-consistent meanings. This completes the native scoped topology component under
-canonical batch domains. [Qualification and API limits](notes/planning/provisional-edge-revisions-2026-12-03.md).
-The [endpoint lookup follow-up](notes/planning/endpoint-payload-lookups-2026-12-03.md)
-records matched creation controls and the additional cost of retained revisions.
-
-Selected provisional entities can now be removed inside native atomic root/child
-programs, retaining their IDs, lifecycle clocks and immutable output pins. Shared
-history rejects same-publication death before birth and correctly orders transient
-edge creation/removal at one timestamp. Canonical conflicting assignments and
-invalid endpoint/removal combinations still reject; [scope and qualification](notes/planning/provisional-removal-2026-12-03.md).
-
-Append-only pending geometry now extends after validation and preserves retained readers through copy-on-write, reducing repeated reconstruction in child creation. Destructive/source/root changes retain full rebuilding; [matched controls and limits](notes/planning/append-geometry-2026-12-03.md) are recorded.
-
-Native child loops/foreach now stage creation, accepted-entity removal and endpoint
-revisions through one checked publication. Working membership follows original
-surviving inputs plus subtree creations; immutable outputs keep prior captures,
-and invalidating a later child's required input rolls back the operation. See
-[scope, qualification and measured limits](notes/planning/working-child-topology-2026-12-03.md).
-
-Automatic batch fusion now preserves runtime integer arithmetic instead of silently rounding through float-only fused kernels. Proven float fusion remains available; shape guards and in-place use tracking prevent unsafe substitutions. See [verification and bounded controls](notes/planning/typed-batch-fusion-2026-12-02.md).
-
-Status: unreleased. The [owner-approved 0.6.0 / 0.6.1 split](notes/planning/release-split-2026-12-15.md)
-is the current release allocation: a dependable implemented core and finite
-supported-path gates for 0.6.0; compatible hardening, wider coverage and internal/
-performance work for 0.6.1. Larger new capabilities remain later-feature work.
-The [earlier expanded target](notes/planning/release-060-expanded-scope-2026-11-15.md)
-remains historical planning context; completing every original-vision parent is
-no longer a 0.6.0 prerequisite. Known supported-path defects still block release.
+Earlier versions and unreleased drafts are indexed under
+[historical releases](notes/releases/README.md).
 
 ## Scope
 
@@ -321,7 +243,7 @@ Costs are measured rather than assumed: small inputs can retain bridge overhead
 and higher Python traced peaks, while the large-table fixture avoids whole-input
 stringification. These are bounded display measurements, not graph-query/RSS or
 production guarantees. See [display contract](docs/api/display-foundation.md) and
-[closeout evidence](notes/planning/display-closeout-2026-11-18.md).
+[closeout evidence](notes/planning/history/2026-11/display-closeout-2026-11-18.md).
 
 
 ## Explicit support and incomplete scope
@@ -333,3 +255,91 @@ Partial, native-only, unsupported and deferred functionality is labeled explicit
 exported names and historical method-count reports are not completion evidence.
 The matrix is pinned to its recorded runtime; later source changes do not inherit
 that qualification automatically. Original unfinished scope remains on the roadmap.
+
+## Additional implementation detail
+
+## Shared retained-source collection
+
+Archive preparation now collects nested source documents once across all retained
+roots, preserving dependency/first-occurrence order and old-reader compatibility.
+The one-root journal route shares that collector. [Regression, scoped nested
+measurements and qualification](notes/planning/history/2026-12/shared-source-walk-2026-12-18.md).
+
+## Streamed frozen-source identity
+
+Frozen-source identity hashing now streams its canonical legacy JSON through a
+fixed 8 KB output buffer, preserving existing content IDs and old-reader
+compatibility while removing the whole-group JSON tree/byte buffer. Snapshot,
+single-property and archive buffers remain. [Changes, scoped measurements and
+qualification](notes/planning/history/2026-12/source-identity-streaming-2026-12-18.md).
+
+## Frozen-source payloads and retained workload corpus
+
+Frozen source documents now use the same typed portable codec as pool/history
+payloads. Existing content IDs, old readers, public APIs and storage versions are
+preserved. The six-case corpus covers deeper histories, vector/text properties
+and shared frozen sources. [Matched allocation gains, small-call observations and compatibility](notes/planning/history/2026-12/frozen-source-typed-values-2026-12-18.md)
+retain all workload/platform bounds; no general speed/RAM budget is claimed.
+
+## Typed portable archive payloads
+
+Pool/history archive payloads now use the shared typed value codec directly,
+removing complete intermediate JSON trees while preserving portable tags,
+versions, frozen source identity and full prepublication restore validation.
+Old and new readers interoperate; strict malformed/unselected-value rejection
+remains. [Measured memory reductions, compatibility and qualification](notes/planning/history/2026-12/archive-typed-values-2026-12-17.md)
+retain workload bounds and all performance observations.
+
+## Archive validation allocation cleanup
+
+Archive preparation releases its validation snapshot before constructing detached
+storage/history documents. Recovery compares existing ordered publication keys
+without cloning a disposable second tree. Full semantic and prepublication
+restore validation remain intact, with no API or format change.
+[Matched measurements and qualification](notes/planning/history/2026-12/archive-validation-memory-2026-12-17.md)
+retain modest requested-peak savings and mixed whole-process memory outcomes.
+
+## Ordered typed loop bindings
+
+Compiled aliases now capture values in statement order, preserving exact integers,
+scalar/edge/node domains and immutable values through later source redefinitions.
+The compiler no longer postpones copies until the end of the body. Supported edge
+calculations and both legacy/IR binary spellings share checked native kernels.
+Loop validation recognizes executed named exports without exposing temporary
+registers. New serialized `load_value` / `store_value` instructions extend the
+inventory to 40; exhaustive Rust `BatchInstruction` matches need corresponding
+arms. Graph publication and storage formats are unchanged. Edge/opaque pointer
+projection remains refused; numeric column projection retains selected node order.
+
+
+Newly allocated edges can be revised inside the same native atomic operation.
+Their birth endpoints and later revisions retain separate history and timestamps;
+immutable captures, indexes, archive/journal recovery and ordinary net diffs keep
+consistent meanings. This completes the native scoped topology component under
+canonical batch domains. [Qualification and API limits](notes/planning/history/2026-12/provisional-edge-revisions-2026-12-03.md).
+The [endpoint lookup follow-up](notes/planning/history/2026-12/endpoint-payload-lookups-2026-12-03.md)
+records matched creation controls and the additional cost of retained revisions.
+
+Selected provisional entities can now be removed inside native atomic root/child
+programs, retaining their IDs, lifecycle clocks and immutable output pins. Shared
+history rejects same-publication death before birth and correctly orders transient
+edge creation/removal at one timestamp. Canonical conflicting assignments and
+invalid endpoint/removal combinations still reject; [scope and qualification](notes/planning/history/2026-12/provisional-removal-2026-12-03.md).
+
+Append-only pending geometry now extends after validation and preserves retained readers through copy-on-write, reducing repeated reconstruction in child creation. Destructive/source/root changes retain full rebuilding; [matched controls and limits](notes/planning/history/2026-12/append-geometry-2026-12-03.md) are recorded.
+
+Native child loops/foreach now stage creation, accepted-entity removal and endpoint
+revisions through one checked publication. Working membership follows original
+surviving inputs plus subtree creations; immutable outputs keep prior captures,
+and invalidating a later child's required input rolls back the operation. See
+[scope, qualification and measured limits](notes/planning/history/2026-12/working-child-topology-2026-12-03.md).
+
+Automatic batch fusion now preserves runtime integer arithmetic instead of silently rounding through float-only fused kernels. Proven float fusion remains available; shape guards and in-place use tracking prevent unsafe substitutions. See [verification and bounded controls](notes/planning/history/2026-12/typed-batch-fusion-2026-12-02.md).
+
+Status: unreleased. The [owner-approved 0.6.0 / 0.6.1 split](notes/planning/release-split-2026-12-15.md)
+is the current release allocation: a dependable implemented core and finite
+supported-path gates for 0.6.0; compatible hardening, wider coverage and internal/
+performance work for 0.6.1. Larger new capabilities remain later-feature work.
+The [earlier expanded target](notes/planning/history/2026-11/release-060-expanded-scope-2026-11-15.md)
+remains historical planning context; completing every original-vision parent is
+no longer a 0.6.0 prerequisite. Known supported-path defects still block release.

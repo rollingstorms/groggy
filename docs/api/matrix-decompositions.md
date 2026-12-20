@@ -45,4 +45,4 @@ Verification: Rust tests check reconstruction, orthogonality, scaling, rank defi
 
 Method reference: [LAPACK DGESVJ documentation](https://www.netlib.org/lapack/explore-html/d9/deb/group__gesvj_ga7aec05d2a1523bbeee77ece21b12187c.html) describes the one-sided Jacobi SVD family. Groggy's implementation and stopping/rank rules are defined above; no LAPACK runtime backend was added.
 
-Initial debug timings and residuals are available in the [decomposition baseline](../../notes/benchmarks/matrix-decompositions-2026-10-21.md).
+Initial debug timings and residuals are available in the [decomposition baseline](../../notes/benchmarks/history/2026-10/matrix-decompositions-2026-10-21.md).

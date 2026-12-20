@@ -123,7 +123,7 @@ assert graph.get_edge_attr(0, "weight") == 2.5
   graph/table methods with no source metadata do not capture a graph implicitly.
   The original `update_graph` mapping API and its behavior remain available.
 
-See [implementation inventory, verification and bounded costs](../../notes/planning/table-source-pins-2026-10-25.md).
+See [implementation inventory, verification and bounded costs](../../notes/planning/history/2026-10/table-source-pins-2026-10-25.md).
 
 See [table joins](table-joins.md) for typed/composite keys, stable output ordering,
 column naming and unmatched-row behavior.

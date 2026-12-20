@@ -47,7 +47,7 @@ The original arithmetic slice did not certify every backend or dtype. Current
 products use [accurate floating dots](matrix-dot-products.md) and checked integer
 arithmetic; [sparse operations](matrix-sparse-operations.md) describe CSR domains
 and explicit expansion limits. Current native and Python spellings are reconciled
-in the [finite matrix exit inventory](../../notes/planning/matrix-direct-exit-inventory-2026-12-14.md).
+in the [finite matrix exit inventory](../../notes/planning/history/2026-12/matrix-direct-exit-inventory-2026-12-14.md).
 General broadcasting, mixed-dtype promotion and universal acceleration are not
 introduced by these methods.
 

@@ -6,7 +6,7 @@
 compare frozen ba425a26/current d6959170 wheels using the unchanged maintained
 chain fixture. Three fresh processes per variant/depth alternate order at
 8/32/128/512 levels. Every layer and original leaf identity/value is checked after
-recovery. [All outcomes, timer/RSS bounds and qualification](../notes/planning/shared-source-walk-2026-12-18.md).
+recovery. [All outcomes, timer/RSS bounds and qualification](../notes/planning/history/2026-12/shared-source-walk-2026-12-18.md).
 This measures the shared dependency collector; full buffers and wider workloads
 remain. Main README timing headlines stay unchanged.
 
@@ -18,7 +18,7 @@ retain 12 fresh alternating observations each. At 10k nodes/equal edges, request
 save/reopen peaks fall 818.3/651.6 → 662.1/495.4 MB, with unchanged recovered live
 bytes. [Small public-call controls](results/source-identity-small-controls-2026-12-18.json)
 retain overlapping timing ranges. [Current six-case corpus](results/source-identity-corpus-2026-12-18.json)
-passes all 24 fresh processes. [Implementation, all outcomes and limits](../notes/planning/source-identity-streaming-2026-12-18.md).
+passes all 24 fresh processes. [Implementation, all outcomes and limits](../notes/planning/history/2026-12/source-identity-streaming-2026-12-18.md).
 
 `nested_source_archives.py` verifies every frozen chain layer after dropping
 original owners and reopening. Nine fresh processes pass at depths 8/32/128.
@@ -34,7 +34,7 @@ measurement boundaries; each result should be read with its fixture and metadata
 
 ## Journal workflow baselines — December 18, 2026
 
-[Current results and timer boundaries](../notes/planning/journal-workflow-baselines-2026-12-18.md)
+[Current results and timer boundaries](../notes/planning/history/2026-12/journal-workflow-baselines-2026-12-18.md)
 rerun the existing durable program, explicit checkpoint and optional request-receipt
 fixtures on qualified b6742b0f. Six fresh native processes and twelve public batch
 cases pass, with thirty identical retries. [Native data](results/journal-workflow-baselines-2026-12-18.json)
@@ -53,7 +53,7 @@ use an unchanged 1,000-node/equal-edge source, 17 vector/text revisions and 68
 referencing meta-nodes. Requested save/recovery peaks fall 372.8/314.8 → 222.7/164.6
 MB; recovered live requested bytes are unchanged. [12 one-node public-Python controls](results/frozen-source-small-controls-2026-12-18.json)
 retain modestly higher small-call medians with overlapping ranges.
-[Implementation, old-reader compatibility, qualification and limits](../notes/planning/frozen-source-typed-values-2026-12-18.md).
+[Implementation, old-reader compatibility, qualification and limits](../notes/planning/history/2026-12/frozen-source-typed-values-2026-12-18.md).
 Both [before](results/retained-archive-corpus-2026-12-18.json) and
 [after](results/retained-archive-typed-source-corpus-2026-12-18.json) six-case corpus
 passes retain 24 observations each. All observations, including the initial
@@ -103,7 +103,7 @@ requested save/recovery peaks fall 35.2%/53.3%; plain process RSS medians fall
 867,532,800 → 595,001,344 bytes. [Six million-scale plain controls and two
 allocation diagnostics](results/archive-typed-values-million-2026-12-17.json)
 retain their own outcomes and host/VM/disk context. [Changes, compatibility and
-qualification](../notes/planning/archive-typed-values-2026-12-17.md). These are
+qualification](../notes/planning/history/2026-12/archive-typed-values-2026-12-17.md). These are
 scoped observations, not general production performance budgets. Main README
 timing headlines remain unchanged.
 
@@ -114,7 +114,7 @@ uses the unchanged workflow at 10k/100k: 32 independent processes across
 instrumented and plain variants. At 100k, each archive save/recovery avoids
 236,372 allocation calls and about 42.6 MB of allocation volume. Save requested
 peak falls only about 1.3%; recovery peak is unchanged, and whole-process RSS
-results are mixed. [Changes, all samples and limits](../notes/planning/archive-validation-memory-2026-12-17.md).
+results are mixed. [Changes, all samples and limits](../notes/planning/history/2026-12/archive-validation-memory-2026-12-17.md).
 This completes two disposable-copy removals, not a general memory-budget goal.
 [Six million-node/equal-edge controls](results/archive-validation-million-2026-12-17.json)
 reuse the same plain binaries, with host/VM pressure and all outcomes retained.
@@ -189,7 +189,7 @@ and distinguish a fresh capture from reuse. They do not measure process RSS.
 
 ### Captured-read repair and analytics closeout: December 13, 2026
 
-[Qualified corpus and full trade-offs](../notes/planning/captured-read-indexes-2026-12-13.md)
+[Qualified corpus and full trade-offs](../notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md)
 complete checklist **32.3** within its finite measurement scope. Source **4c2a7de5**
 passes local/native/packaged checks and all **21 release qualification jobs / 19
 wheels**. The existing 55-case numerical corpus is rerun (385 finite checksum
@@ -313,9 +313,9 @@ APIs. They do not require another graph library.
 
 | Workload | Command | What it measures / result context |
 | --- | --- | --- |
-| Captured-read and complete native kernels | `cargo bench --bench captured_read_kernels` | Capture, first/repeated indexes, full traversals and complete consuming PageRank/components calls; [matched timing/allocation/peak controls and qualification](../notes/planning/captured-read-indexes-2026-12-13.md). |
-| Dense/sparse/vector numerical corpus | `GROGGY_NUMERICAL_PROFILE=/tmp/groggy-numerical.json cargo bench --bench numerical_completion` | Operation timing and requested Rust allocations. [Recorded 55-case analysis](../notes/planning/priority-numerical-2026-11-14.md). |
-| Graph application workflow | `cargo bench --bench core_workflow_scale -- 10000` | Bulk ingest, indexed/scanned pages, neighborhoods, temporal reads and archive recovery. [Recorded 1k/100k/1m fixtures](../notes/planning/core-workflow-scale-2026-10-28.md). |
+| Captured-read and complete native kernels | `cargo bench --bench captured_read_kernels` | Capture, first/repeated indexes, full traversals and complete consuming PageRank/components calls; [matched timing/allocation/peak controls and qualification](../notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md). |
+| Dense/sparse/vector numerical corpus | `GROGGY_NUMERICAL_PROFILE=/tmp/groggy-numerical.json cargo bench --bench numerical_completion` | Operation timing and requested Rust allocations. [Recorded 55-case analysis](../notes/planning/history/2026-11/priority-numerical-2026-11-14.md). |
+| Graph application workflow | `cargo bench --bench core_workflow_scale -- 10000` | Bulk ingest, indexed/scanned pages, neighborhoods, temporal reads and archive recovery. [Recorded 1k/100k/1m fixtures](../notes/planning/history/2026-10/core-workflow-scale-2026-10-28.md). |
 | Workflow allocations | `cargo bench --bench core_workflow_allocations -- 10000` | Per-phase requested allocations/peaks for the same workflow; these are not process RSS. |
 | Retained archive costs | `cargo bench --bench graph_archive` | Explicit save/restore costs for 1k/10k/100k-node fixtures; separate from ordinary mutation throughput. |
 
@@ -355,7 +355,7 @@ forgotten checkpoint size and original-result retry time. Three repeats alternat
 execution order; fixture construction is excluded. This measures public-call/file
 costs, not RSS or a universal throughput budget.
 [Recorded receipt](results/durable-request-receipts-2026-12-13.json) and
-[interpretation](../notes/planning/durable-request-receipts-2026-12-13.md).
+[interpretation](../notes/planning/history/2026-12/durable-request-receipts-2026-12-13.md).
 
 
 ## Non-null value-count controls
@@ -368,12 +368,12 @@ coercion. Distinct counts, Boolean true-counts and whole meta/table publication
 have separate boundaries. The prior incorrect meta count used O(1) list length;
 these controls make no before/after speedup or RSS claim.
 [Recorded observations](results/non-null-count-2026-12-14.json) and
-[interpretation/qualification](../notes/planning/array-count-shape-contracts-2026-12-14.md).
+[interpretation/qualification](../notes/planning/history/2026-12/array-count-shape-contracts-2026-12-14.md).
 
 The same harness now also runs matched former/current native numeric-summary
 controls for 0/1k/100k/1m integer and fractional values (seven samples each), with
 identical output assertions on these fixtures. [Raw summary/count observations](results/native-array-summary-2026-12-14.json)
-and [interpretation](../notes/planning/array-summary-exit-2026-12-14.md) retain the
+and [interpretation](../notes/planning/history/2026-12/array-summary-exit-2026-12-14.md) retain the
 accuracy/allocation/time trade-off: the exact summary avoids the projected input
 allocation but is slower than the former naive sum. Requested bytes are not RSS;
 this is not a universal speed claim or an additional release performance budget.
@@ -385,7 +385,7 @@ this is not a universal speed claim or an additional release performance budget.
 repeated correct native concatenation, using dense/CSR 32×32 inputs at 1/10/100
 matrices. Seven observations per algorithm alternate order; output shape, storage,
 values and checksum match. [Raw observations](results/matrix-collections-2026-12-14.json)
-and [interpretation](../notes/planning/matrix-collections-closeout-2026-12-14.md)
+and [interpretation](../notes/planning/history/2026-12/matrix-collections-closeout-2026-12-14.md)
 record requested allocations/time, excluding fixture construction/checks/drop.
 This measures native output construction, not Python/GIL cost, RSS or a speedup
 over the former invalid placeholder.
@@ -439,7 +439,7 @@ baseline or a universal performance guarantee.
 
 The [2026-12-15 raw sampler-adapter timing receipt](results/entity-traversal-reads-2026-12-15.json)
 contains all eight cases / 112 observations and source/toolchain/host-load hashes.
-[Analysis and immutable capture boundaries](../notes/planning/entity-traversal-reads-2026-12-15.md)
+[Analysis and immutable capture boundaries](../notes/planning/history/2026-12/entity-traversal-reads-2026-12-15.md)
 keep cold acquisition distinct from explicit source reuse.
 
 ## Graph neighborhood sampler controls
@@ -459,7 +459,7 @@ retains8 cases/112 observations. For steady retained-source use, run
 Its [four-case/56-observation receipt](results/neighborhood-primed-reads-2026-12-15.json)
 compares first and repeated queries on the same captured source. Both exclude
 capture; prepared mode also excludes its earlier query/index/cache preparation.
-[All costs and qualification](../notes/planning/neighborhood-sampler-reads-2026-12-15.md)
+[All costs and qualification](../notes/planning/history/2026-12/neighborhood-sampler-reads-2026-12-15.md)
 keep startup, repeated calls and workload budgets distinct.
 
 ## Related-entity compatibility controls
@@ -471,6 +471,6 @@ warmup,full checks and final destruction are excluded. This measures compatibili
 boxing/validation/dispatch costs, not an old-empty-result speedup or memory budget.
 
 [Two-size / 28-observation receipt](results/related-entity-reads-2026-12-15.json)
-and [qualification and measured costs](../notes/planning/related-entity-reads-2026-12-15.md)
+and [qualification and measured costs](../notes/planning/history/2026-12/related-entity-reads-2026-12-15.md)
 record this bounded comparison. Additional complete per-ID/value/source checks
 strengthen the harness outside timing; its hash is separate from production source.
