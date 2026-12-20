@@ -1,213 +1,59 @@
 # Groggy
 
-**A graph analytics library for Python with a Rust core**
+**An embedded graph engine for Python, built in Rust.**
 
----
+Use Groggy when the relationships in your data matter as much as the properties:
+a workflow with dependencies, a network with changing connections, or an
+experiment whose inputs and results you need to revisit. Build a graph inside
+your Python process and work with it as a graph, a table, or a matrix.
 
-## Welcome
+## A quick taste
 
-Groggy is a modern graph analytics library that combines **graph topology** with **tabular data operations**. Built with a high-performance Rust core and intuitive Python API, Groggy lets you seamlessly work with graph data using familiar table-like operations.
+A captured view gives you a consistent state to inspect while the graph keeps
+changing. This example uses the 0.6 API.
+
+```python
+import groggy as gr
+
+graph = gr.Graph(directed=True)
+draft = graph.add_node(name="Draft", done=False)
+review = graph.add_node(name="Review", done=False)
+graph.add_edge(draft, review)
+
+before = graph.read_view()
+graph.set_node_attr(draft, "done", True)
+
+assert before.node_attr(draft, "done") is False
+assert graph.read_view().node_attr(draft, "done") is True
+```
+
+The edit did not require a separate commit, and it did not rewrite the old
+view. The [quickstart](quickstart.md) takes the same graph through a query and
+an archive round trip.
+
+## What you can do
+
+| If you want to… | Start here |
+| --- | --- |
+| Install Groggy and build a small graph | [Installation](install.md) and [Quickstart](quickstart.md) |
+| Understand which objects read live data and which keep a capture | [Views and ownership](concepts/views-and-ownership.md) |
+| Filter, traverse, group or compute over a graph | [User guides](NAVIGATION.md#learn-by-working-with-data) and [Language atlas](reviews/index.md) |
+| Save a retained snapshot, or record writes in a recoverable journal | [Persistence](api/topics/storage.md) |
+| Look up a method or check its supported cases | [API reference](api/index.md) and [Capability matrix](api/capability-matrix.md) |
 
 ## Current support
 
-The [capability matrix](api/capability-matrix.md) separates verified bounded
-features, native-only/partial support, persistence and unimplemented/deferred
-work, with source and correctness evidence. A public method or old completion
-report is not proof that its full contract is implemented.
+These docs describe the 0.6.0 release scope. Check [release status](releases/status.md)
+before installing: the latest package on PyPI may not match the documentation
+you are reading. If you are coming from 0.5.2, start with the
+[upgrade guide](releases/upgrade-0.6.0.md).
 
-## Find your way
+The [implementation checklist](roadmap/checklist.md) separates complete
+components from broader work still open. See the
+[maintained benchmarks](benchmarks/index.md) for measured workloads and limits.
 
-- [Executable language atlas](reviews/index.md): small expressions spanning the library.
-- [Views and ownership](concepts/views-and-ownership.md): captures, selections and explicit effects.
-- [Reference by topic](api/index.md): classes and detailed behavior contracts.
-- [Documentation map](NAVIGATION.md): guides, reference, examples and planning.
-- [Release status](releases/status.md) and [0.6.0 notes](releases/0.6.0.md): current qualification and supported scope.
-- [Implementation checklist](roadmap/checklist.md) and [benchmarks](benchmarks/index.md): remaining work, maintained measurements and their limits.
+## Community & support
 
-## Quick Links
-
-### :material-clock-fast: Get Started in 5 Minutes
-Install Groggy and build your first graph
-→ [Quickstart](quickstart.md)
-
-### :material-book-open-variant: User Guide
-Comprehensive tutorials and examples
-→ [User Guide](guide/graph-core.md)
-
-### :material-flowchart: Pipelines
-Compose and reuse algorithm sequences
-→ [Pipeline Guide](guide/pipeline.md)
-
-### :material-hammer-wrench: Builder DSL
-Compose custom pipelines that execute in Rust
-→ [Builder Guide](guide/builder.md)
-
-### :material-api: API Reference
-Detailed API documentation with theory and examples
-→ [API Reference by Topic](api/index.md)
-
-### History and mutation contracts
-
-- [Effective-time graph reconstruction](api/effective-time-reads.md)
-- [Property history, null and unsets](api/property-history.md)
-- [Owned snapshots and restoration](api/owned-snapshots.md)
-- [Branch state reads and manual reset](api/branch-state-reads.md)
-- [Atomic property pipelines](api/atomic-pipelines.md)
-- [Durable pipelines](api/durable-pipelines.md)
-- [Durable computed writeback and topology](api/durable-pipeline-writeback.md)
-- [Checked numeric loop plans](api/checked-numeric-loop-plans.md)
-- [Explicit history pruning](api/history-retention.md)
-- [Durable storage and recovery](api/durable-storage.md)
-
-### :material-lightbulb: Core Concepts
-Understand Groggy's architecture and design philosophy
-→ [Concepts](concepts/overview.md)
-
----
-
-## Why Groggy?
-
-### Everything is Connected
-
-At its core, **a graph is a network** - a collection of entities (nodes) and the relationships (edges) between them. But connections carry meaning: interactions, flows, dependencies, influence. When you map those connections, entire hidden structures reveal themselves.
-
-### Graphs + Tables + Arrays + Matrices
-
-Groggy takes this further: every node and edge can have attributes stored in an efficient columnar format. Your "graph" isn't just dots and lines — it's a rich, living dataset where you can:
-
-- **Query** like a database
-- **Transform** like pandas
-- **Analyze** like NetworkX
-- **Compute** like NumPy
-
-### High Performance, Intuitive API
-
-- **Rust core** for memory-safe, high-performance operations
-- **Columnar storage** for efficient bulk attribute operations
-- **Explicit trait-backed methods** with discoverable signatures and IDE support
-- **Retained graph history** and effective-time reconstruction
-
-!!! info "Implementation and release boundaries"
-    Groggy uses explicit PyO3 methods backed by Rust traits for discoverable signatures and clearer stack traces. Call cost depends on the operation and ownership/validation work; historical delegation measurements are not a universal current FFI latency guarantee. See [Trait-Backed Delegation](concepts/trait-delegation.md) and the [current capability boundaries](api/capability-matrix.md).
-
----
-
-## A Quick Taste
-
-```python
-# Example: Build → Inspect → Query → Algorithm → Views → Viz
-# Goal: demonstrate connected views and common ops in ~20 lines.
-# Remember: everything is a graph.
-
-import groggy as gr
-from groggy.algorithms.centrality import pagerank
-from groggy.algorithms.community import label_propagation
-
-# ───────────────────────────────────────────────
-# 1. Build a tiny graph
-# ───────────────────────────────────────────────
-g = gr.Graph()
-
-# add nodes
-alice = g.add_node(name="Alice", age=29)
-bob   = g.add_node(name="Bob",   club="Purple", active=True, age=55)
-carol = g.add_node(name="Carol", club="Blue",   active=True, age=31)
-
-# add edges
-g.add_edge(alice, bob,   weight=5)
-g.add_edge(alice, carol, weight=2)
-g.add_edge(bob,   carol, weight=1)
-
-# ───────────────────────────────────────────────
-# 2. Inspect (Graph → Table)
-# ───────────────────────────────────────────────
-nodes_tbl = g.nodes.table()
-edges_tbl = g.edges.table()
-
-print("Nodes table:")
-print(nodes_tbl.head())   # columns: [id, name, age, club, active, ...]
-print("\nEdges table:")
-print(edges_tbl.head())   # columns: [src, dst, weight, ...]
-
-# ───────────────────────────────────────────────
-# 3. Query / Slice → returns Subgraph
-# ───────────────────────────────────────────────
-purple_nodes  = g.nodes[g.nodes["club"] == "Purple"]
-younger_nodes = g.nodes[g.nodes["age"]  <  30]
-
-print(f"\nPurple nodes:  {len(purple_nodes)}")
-print(f"Younger nodes: {len(younger_nodes)}")
-
-# ───────────────────────────────────────────────
-# 4. Algorithm → Connected Components
-# ───────────────────────────────────────────────
-g.connected_components(inplace=True, label="component")
-num_components = len(g.nodes["component"].unique())
-print(f"\nConnected components: {num_components}")
-
-# ───────────────────────────────────────────────
-# 5. Pipeline algorithms with g.apply()
-# ───────────────────────────────────────────────
-g.apply(pagerank(max_iter=10, output_attr="score"))
-print(g.nodes.table().sort_by("score").tail(10))
-
-g.apply(label_propagation(output_attr="label"))
-
-# ───────────────────────────────────────────────
-# 6. Views → Array → Matrix
-# ───────────────────────────────────────────────
-ages = g.nodes["age"]
-mean_age = ages.mean()
-print(f"\nMean age: {mean_age:.1f}")
-
-L = g.laplacian_matrix()
-print(f"Laplacian shape: {L.shape}")
-
-# ───────────────────────────────────────────────
-# 7. Viz → view the graph, color by computed attribute
-# ───────────────────────────────────────────────
-print("\nRendering visualization...")
-g.viz.show(node_color="label")
-```
-
----
-
-## Everything is a Graph
-
-Even the Groggy library itself can be thought of as a graph:
-
-- **Nodes** = Object types (Graph, Subgraph, Table, Array, Matrix)
-- **Edges** = Methods that transform one type into another
-
-```
-Graph → connected_components() → SubgraphArray
-SubgraphArray → table() → GraphTable
-GraphTable → agg() → AggregationResult
-```
-
-This design makes it easy to learn: once you understand the transformation patterns, the entire API becomes intuitive.
-
----
-
-## Next Steps
-
-!!! tip "New to Groggy?"
-    Start with the [Quickstart Guide](quickstart.md) to get up and running in minutes.
-
-!!! info "Want to understand the design?"
-    Read the [Concepts & Architecture](concepts/overview.md) to learn how Groggy works under the hood.
-
-!!! example "Ready to build?"
-    Jump into the [User Guide](guide/graph-core.md) for comprehensive tutorials.
-
----
-
-## Community & Support
-
-- **GitHub**: [rollingstorms/groggy](https://github.com/rollingstorms/groggy)
-- **Issues**: [Report bugs or request features](https://github.com/rollingstorms/groggy/issues)
-- **Discussions**: [Ask questions and share ideas](https://github.com/rollingstorms/groggy/discussions)
-
----
-
-*Built with performance in mind. Designed for humans.*
+Groggy is open source. Browse the [repository](https://github.com/rollingstorms/groggy),
+[report an issue](https://github.com/rollingstorms/groggy/issues), or read the
+[documentation maintenance guide](contributing/documentation.md).

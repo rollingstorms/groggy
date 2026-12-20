@@ -1,34 +1,41 @@
 # Find your way around Groggy
 
-Choose a route based on what you need to do.
+## Start here
 
-| Your question | Start here |
-| --- | --- |
-| How do I install Groggy and build a graph? | [Installation](install.md), then [quickstart](quickstart.md) |
-| What can I express in a few lines? | [Executable language atlas](reviews/index.md) |
-| What is a view, and who owns a write? | [Views and ownership](concepts/views-and-ownership.md) |
-| Where is a class, method or detailed contract? | [API reference by topic](api/index.md) |
-| Can I search every signature on one page? | [Flat API reference](appendices/current-public-api-inventory.md) |
-| Which capabilities work, and under what limits? | [Capability matrix](api/capability-matrix.md) |
-| How do I combine steps or find a custom subgraph? | [Builder tutorials](builder/index.md), [sampler tutorial](builder/tutorials/05_sampler.md), [execution reference](api/topics/execution.md) |
-| How do I query or reconstruct past state? | [History and time](api/topics/history.md) |
-| How do I save, recover or reclaim storage? | [Persistence](api/topics/storage.md) |
-| Is 0.6.0 qualified, and what does it include? | [Release status](releases/status.md), [release notes](releases/0.6.0.md) and [release scope](releases/scope.md) |
-| Where are maintained benchmarks and measurements? | [Benchmarks](benchmarks/index.md) |
-| Where do plans and unfinished work live? | [Implementation checklist](roadmap/checklist.md); detailed records remain in the repository's `notes/planning/` directory |
+1. [Install a matching version](install.md), then [build your first graph](quickstart.md).
+2. Read [views and ownership](concepts/views-and-ownership.md) before mixing
+   graph writes with captured reads.
+3. Use the [language atlas](reviews/index.md) when you want to see how several
+   operations fit together.
 
 ## Learn by working with data
 
-The guides introduce [graphs](guide/graph-core.md), [subgraphs](guide/subgraphs.md), [accessors](guide/accessors.md), [subgraph arrays](guide/subgraph-arrays.md), [tables](guide/tables.md), [arrays](guide/arrays.md), [matrices](guide/matrices.md), [algorithms](guide/algorithms.md), [pipelines](guide/pipeline.md), [neural computation](guide/neural.md), and [integration](guide/integration.md).
-
-Use the reference contracts alongside older guide examples when ownership or execution details matter. The [immutable-selection contract](api/default-immutable-views.md) describes the current defaults; explicitly connected compatibility views have a different read model.
+| I want to… | Start here |
+| --- | --- |
+| Create a graph and update it | [Graph core](guide/graph-core.md) · [Accessors](guide/accessors.md) |
+| Select a region or compare several regions | [Subgraphs](guide/subgraphs.md) · [Subgraph arrays](guide/subgraph-arrays.md) |
+| Inspect, join, or compute with attributes | [Tables](guide/tables.md) · [Arrays](guide/arrays.md) · [Matrices](guide/matrices.md) |
+| Analyze structure or build a custom computation | [Algorithms](guide/algorithms.md) · [Pipelines](guide/pipeline.md) · [Builder tutorials](builder/index.md) |
+| Prepare numerical inputs or exchange data | [Neural primitives](guide/neural.md) · [Integration](guide/integration.md) |
+| Reconstruct an earlier state or reopen saved data | [History and time](api/topics/history.md) · [Persistence](api/topics/storage.md) |
 
 ## Look up precise behavior
 
-The API reference groups class pages and detailed contracts into graph properties, views and queries, columns, tables, matrices, differentiation, algorithms, execution, history, hierarchy, storage and visualization. Each topic offers a short starting route and a complete list of its contracts. The site menu follows the same structure.
+Use the [API reference by topic](api/index.md) for signatures and per-operation
+contracts, the [flat API reference](appendices/current-public-api-inventory.md)
+to search public names in one page, and the
+[capability matrix](api/capability-matrix.md) to check which cases are supported.
 
-A contract whose filename contains `pending` documents **staged state before publication**. Read its supported operations and limits; the filename does not mark planned work.
+A contract whose filename contains `pending` documents staged state before
+publication. The filename does not mark an unimplemented feature.
 
 ## Read context or contribute
 
-[Concepts](concepts/overview.md) explain the design. [Appendices](appendices/index.md) collect terminology and supporting reference. [Historical reviews](reviews/history.md) preserve dated inspections. [Documentation maintenance](contributing/documentation.md) explains where to put new pages and how to regenerate the catalogue.
+- [Concepts](concepts/overview.md) explain why the interfaces are organized this way.
+- [Release status](releases/status.md), [release notes](releases/0.6.0.md), and the
+  [upgrade guide](releases/upgrade-0.6.0.md) distinguish qualification from availability.
+- [Implementation checklist](roadmap/checklist.md) and
+  [benchmarks](benchmarks/index.md) show unfinished work and measured results.
+- [Historical reviews](reviews/history.md) preserve earlier inspections; follow
+  the [documentation maintenance guide](contributing/documentation.md) to add
+  or update a page.
