@@ -1,275 +1,95 @@
 # Concepts & Architecture Overview
 
-This section explains the core concepts and architectural decisions that make Groggy unique.
-
----
+Groggy is an embedded graph engine: your Python process owns the graph, and the
+Rust core stores and operates on it. Use it when you want to work with the same
+connected data as topology, property columns, tables, or matrices without
+treating every representation as a separate database.
 
 ## The Big Ideas
 
 ### 1. Structure vs. Signal
 
-The foundational insight of Groggy's design: **graph structure** and **graph data** are stored separately.
-
-- **Structure** (topology): Which nodes and edges exist, and how they're connected
-- **Signal** (attributes): The data associated with each node and edge
-
-This separation enables:
-- Efficient bulk attribute operations
-- Version control without duplicating data
-- Clear conceptual model for reasoning about graphs
+**Topology** tells you which nodes and edge instances are present and how they
+connect. **Properties** carry values such as a task status, an edge weight, or a
+timestamp. Groggy keeps those concerns separate so that looking up neighbors and
+working over a whole property column do not have to use the same storage path.
+Changing a property need not change topology; rewiring an edge need not recreate
+its properties.
 
 ### 2. Everything is a View
 
-When you work with a graph in Groggy, you're usually working with an **immutable view**:
+Think **view by default**, not “every object is a view.” A `Graph` is the
+working owner. A default selection captures the topology and values it reads. A
+table or matrix is an analytical result, not a live window onto the graph. Some
+operations share source storage; others allocate, materialize, or copy data.
 
-- **Subgraphs** are views into the main graph
-- **Tables** are snapshots of graph state
-- **Arrays** are columnar views of attributes
-- **Matrices** represent graph structure or embeddings
+```python
+import groggy as gr
 
-Views are cheap to create and enable powerful composition without copying data.
+graph = gr.Graph(directed=True)
+draft = graph.add_node(name="Draft", done=False)
+review = graph.add_node(name="Review", done=False)
+graph.add_edge(draft, review)
+
+before = graph.read_view()
+graph.set_node_attr(draft, "done", True)
+
+assert before.node_attr(draft, "done") is False
+assert graph.read_view().node_attr(draft, "done") is True
+```
+
+The edit is accepted by the graph without an extra `commit()` in the default
+mode. The earlier view still answers the earlier question. To learn about
+explicit writeback, manual mode and historical reads, see
+[Views and ownership](views-and-ownership.md).
 
 ### 3. Delegation & Transformation
 
-Objects in Groggy know how to transform into other objects. This creates an intuitive **transformation graph**:
+Start with the data and choose the representation that fits the next operation:
 
-```
-Graph → Subgraph → SubgraphArray → Table → Array
-  ↓         ↓           ↓              ↓       ↓
-Matrix    Matrix      Table         Matrix  Table
-```
+| Question | Representation |
+| --- | --- |
+| Which tasks are connected to this one? | Graph view or subgraph |
+| Which records match these values? | Property column or table |
+| What are the selected relationships as a numerical operator? | Matrix |
+| What was visible before the edit? | A previously captured view or an explicit history query |
 
-Once you learn the transformation patterns, the entire API becomes predictable.
+The [object map](connected-views.md) shows when those conversions keep a source
+and when they produce independent data.
 
 ### 4. Columnar Thinking
 
-Groggy optimizes for **bulk operations** over single-item loops:
-
-```python
-# Fast: operate on entire columns
-ages = g.nodes["age"]
-mean_age = ages.mean()
-
-# Slower: iterate node by node
-total = 0
-for node in g.nodes:
-    total += node["age"]
-mean_age = total / len(g.nodes)
-```
-
-This design enables SIMD, parallelization, and cache-friendly access patterns.
-
----
+A bulk operation over a property column avoids repeatedly asking Python to
+retrieve individual values. Prefer a supported column or batch operation when
+it expresses what you need. Allocation and execution costs still depend on the
+operation, the selected scope and the property types.
 
 ## Three-Tier Architecture
 
-Groggy is built in three layers, each with a specific purpose:
-
-```
-┌──────────────────────────────────────┐
-│        Python API Layer              │  User-facing
-│          (Thin Wrapper)              │  Intuitive, chainable
-├──────────────────────────────────────┤
-│          FFI Bridge                  │  Translation only
-│         (PyO3 bindings)              │  No business logic
-├──────────────────────────────────────┤
-│         Rust Core                    │  Performance
-│  (Storage, State, Algorithms)        │  Memory-safe
-└──────────────────────────────────────┘
-```
-
-### Rust Core
-- All algorithms and data structures
-- Columnar storage backend
-- State management and history
-- Performance-critical operations
-
-### FFI Bridge
-- Pure translation layer (PyO3)
-- No business logic
-- Safe error handling
-- GIL management for parallelism
-
-### Python API
-- User-facing interface
-- Integration with PyData ecosystem
-- Notebook-friendly display
-
-**Why this separation?**
-- **Performance**: Rust handles compute-intensive operations
-- **Safety**: Rust's memory model prevents entire classes of bugs
-- **Ergonomics**: Python provides a friendly, familiar API
-- **Maintainability**: Clear boundaries make the codebase easier to reason about
-
----
+The Rust core owns topology, properties, history, and computation. PyO3 bindings
+translate arguments, results, lifetimes and errors at the Python boundary. The
+Python interface presents graph operations and integrations. The
+[architecture deep dive](architecture.md) explains what each layer is
+responsible for.
 
 ## Core Objects
 
-Groggy provides five main object types:
-
-### 1. Graph
-The foundational object representing a complete graph.
-
-```python
-g = gr.Graph()
-node_id = g.add_node(name="Alice")
-edge_id = g.add_edge(node1, node2)
-```
-
-**Internally:**
-- **GraphSpace**: Which nodes/edges are alive (topology)
-- **GraphPool**: Where attributes are stored (columnar)
-
-### 2. Subgraph
-A view into a subset of a graph.
-
-```python
-sub = g.nodes[:10]          # First 10 nodes
-filtered = g.nodes[mask]    # Boolean filter
-```
-
-**Key insight:** Subgraphs don't copy data—they reference the parent graph.
-
-### 3. Table
-Tabular view of graph data (nodes, edges, or both).
-
-```python
-nodes_table = g.nodes.table()
-edges_table = g.edges.table()
-graph_table = g.table()  # Both
-```
-
-**Types:**
-- **NodesTable**: Node attributes + node IDs
-- **EdgesTable**: Edge attributes + src/dst
-- **GraphTable**: Complete graph as two tables
-
-### 4. Array
-Columnar view of a single attribute or collection of values.
-
-```python
-ages = g.nodes["age"]        # BaseArray
-ids = g.nodes.node_ids()     # NodesArray
-components = g.connected_components()  # SubgraphArray
-```
-
-**Types:**
-- **BaseArray**: Generic array of values
-- **NumArray**: Numeric array with statistical operations
-- **NodesArray**: Array of node IDs
-- **EdgesArray**: Array of edge IDs
-- **SubgraphArray**: Array of subgraphs (enables delegation chains)
-
-### 5. Matrix
-Matrix representation of graph structure or embeddings.
-
-```python
-A = g.to_matrix()                  # Adjacency matrix
-L = g.laplacian_matrix()           # Laplacian
-embedding = g.spectral().compute(8)  # Spectral embedding
-```
-
-**Use cases:**
-- Linear algebra operations
-- Spectral analysis
-- Machine learning features
-
----
-
-## The Object Transformation Graph
-
-Groggy itself is a graph! Here's how objects transform:
-
-```
-                    ┌─────────┐
-                    │  Graph  │
-                    └────┬────┘
-                         │
-        ┌────────────────┼────────────────┐
-        │                │                │
-        ↓                ↓                ↓
-   ┌────────┐      ┌──────────┐     ┌────────┐
-   │Subgraph│      │GraphTable│     │ Array  │
-   └────┬───┘      └────┬─────┘     └────┬───┘
-        │               │                 │
-        ↓               ↓                 ↓
-  ┌───────────┐    ┌────────┐       ┌────────┐
-  │SubgraphArr│    │ Table  │       │ Matrix │
-  └─────┬─────┘    └────────┘       └────────┘
-        │
-        ↓
-   ┌──────────┐
-   │ TableArr │
-   └──────────┘
-```
-
-**Example transformation path:**
-```python
-result = (
-    g                            # Graph
-     .connected_components()     # → SubgraphArray
-     .sample(5)                  # → SubgraphArray (filtered)
-     .table()                    # → GraphTable
-     .agg({"weight": "mean"})    # → AggregationResult
-)
-```
-
----
-
-## Design Principles
-
-### 1. Attribute-First Optimization
-Structure and attributes are separate, with attributes stored in columnar format for efficient bulk operations.
-
-### 2. Immutable Views
-Operations return views when possible, avoiding unnecessary data copying.
-
-### 3. Explicit Materialization
-You control when data is materialized (e.g., `to_graph()`, `to_pandas()`).
-
-### 4. Composition Over Inheritance
-Objects compose via delegation rather than deep inheritance hierarchies.
-
-### 5. Performance by Default
-O(1) amortized complexity for core operations, with linear memory scaling.
-
----
-
-## Key Innovations
-
-### Delegation Chains
-Objects forward methods to enable expressive pipelines:
-
-```python
-g.connected_components().filter(lambda c: len(c.nodes) > 5).table()
-```
-
-### Columnar Attribute Storage
-Attributes stored separately from structure in columnar format:
-- Fast bulk reads/writes
-- Efficient compression
-- Cache-friendly access patterns
-
-### Git-Like Versioning
-Graph states can be committed, branched, and merged:
-- Time-travel queries
-- A/B testing on graph structure
-- Reproducible experiments
-
-### Zero-Copy Views
-Subgraphs and tables are views—no data duplication:
-- Low memory overhead
-- Fast creation
-- Safe (immutable views prevent accidental modification)
-
----
+- `Graph` owns the working graph. `DurableGraph` provides an embedded,
+  single-writer journal at an explicit persistence boundary.
+- `GraphView` captures a read without holding a write owner. A default
+  `Subgraph` captures a read and can offer explicit checked writes through its
+  associated owner.
+- `NodesTable`, `EdgesTable`, and `GraphTable` organize entities into rows for
+  analysis. Supported writeback checks source and row identity rather than
+  treating the table as a mutable graph.
+- Arrays represent values or entity collections; a `GraphMatrix` represents
+  numerical data or graph-derived structure with its own row and column
+  coordinate rules.
 
 ## Next Steps
 
-Now that you understand the core concepts:
-
-- **[Origins & Design](origins.md)**: Learn how the ultralight example informed Groggy's architecture
-- **[Architecture Deep Dive](architecture.md)**: Detailed look at the three-tier system
-- **[Connected Views](connected-views.md)**: Master the transformation graph
-
-Or jump straight into the [User Guide](../guide/graph-core.md) to start building!
+- [Origins & design](origins.md) explains why topology, values and history are separate.
+- [Views and ownership](views-and-ownership.md) distinguishes captures from writes.
+- [Graph core](../guide/graph-core.md) starts with graph construction in Python.
+- [Capability matrix](../api/capability-matrix.md) records which operations and
+  domains are qualified.

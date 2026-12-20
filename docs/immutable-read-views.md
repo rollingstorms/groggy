@@ -1,8 +1,11 @@
 # Immutable read views
 
-`Graph.read_view()` captures the current graph, including changes since the last
-checkpoint. It returns an immutable `GraphView`. Creating or reading a view does
-not create a checkpoint or record a property change.
+`Graph.read_view()` captures the current working graph. It returns an immutable
+`GraphView` without a write owner. Creating or reading a view does not publish a
+change or create a checkpoint. In default mode, accepted ordinary edits are
+already visible to a fresh read; in manual mode, a working capture may also see
+unpublished edits. For the distinction between working, accepted and captured
+state, see [Views and ownership](concepts/views-and-ownership.md).
 
 ```python
 import groggy as gr
