@@ -1,46 +1,17 @@
-# 📚 Groggy Notes
+# Maintainer notes
 
-Welcome to the comprehensive documentation for the Groggy project.
+User guides, examples and API contracts belong in [docs](../docs/index.md).
+This folder contains only current planning, accepted decisions, release evidence
+and the tools that maintain them.
 
-## 📁 Documentation Structure
+- [Planning](planning/README.md): checklist, roadmap, release scope and workbook decisions.
+- [Release evidence](benchmarks/README.md): the receipts supporting the current candidate.
+- [Release notes](releases/README.md): current status and migration information.
+- [Documentation maintenance](documentation/README.md): catalogue inputs and generation commands.
+- [Scripts](scripts/): documentation, qualification and focused diagnostic utilities.
 
-### Core Documentation
-- **`architecture/`** - System architecture and design documents
-- **`development/`** - Development guides and workflows
-- **`testing/`** - Testing strategies and documentation
-- **`releases/`** - Release notes and changelogs
-
-### Feature Documentation
-- **`viz_module/`** - 🎨 **Visualization system and template prototyping tools**
-- **`meta_api_discovery/`** - Meta API discovery and analysis
-- **`examples/`** - Usage examples and tutorials
-
-### Planning & Vision
-- **`planning/`** - Project planning and roadmaps
-- **`dreams/`** - Future vision and aspirational features
-
-## 🎯 Quick Access
-
-### For Developers
-- [Visualization Template System](viz_module/) - Prototype table styles and themes
-- [Architecture Overview](architecture/) - System design and structure
-- [Development Setup](development/) - Getting started with development
-
-### For Users
-- [Examples](examples/) - How to use Groggy features
-- [API Discovery](meta_api_discovery/) - Understanding the data model
-
-## 🔄 Contributing
-
-Documentation is a living part of the project. Please:
-1. Keep docs updated with code changes
-2. Add examples for new features
-3. Update architecture docs for significant changes
-4. Follow the established directory structure
-
-## 📖 Writing Guidelines
-
-- Use clear, concise language
-- Include practical examples
-- Keep diagrams and visuals up to date
-- Cross-reference related documentation
+Superseded reports, speculative designs, generated scans and abandoned prototypes
+are available in [Git history](https://github.com/rollingstorms/groggy/tree/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes),
+rather than retained as another archive in the checkout. Historical citations
+point to an exact commit. Keep new notes only while they inform a current decision
+or workflow; put settled behavior in the documentation and executable tests.

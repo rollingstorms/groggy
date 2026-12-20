@@ -83,18 +83,17 @@ pub trait MetaNodeOperations: NodeOperations {
     ///
     /// # Returns
     /// Ok(()) if re-aggregation succeeded, GraphError otherwise
-    fn re_aggregate(&self, _agg_functions: HashMap<AttrName, String>) -> GraphResult<()> {
-        // TODO: Implement re-aggregation logic
-        // This would need to:
-        // 1. Get the original subgraph
-        // 2. Re-run aggregation with new functions
-        // 3. Update the meta-node's attributes
-
-        // For now, return a placeholder
-        Err(crate::errors::GraphError::NotImplemented {
-            feature: "Meta-node re-aggregation".to_string(),
-            tracking_issue: None,
-        })
+    fn re_aggregate(&self, agg_functions: HashMap<AttrName, String>) -> GraphResult<()> {
+        let functions = agg_functions
+            .into_iter()
+            .map(|(name, function)| {
+                crate::subgraphs::hierarchical::AggregationFunction::from_string(&function)
+                    .map(|function| (name, function))
+            })
+            .collect::<GraphResult<HashMap<_, _>>>()?;
+        // Both public meta-node wrappers share the retained-source bulk updater.
+        crate::subgraphs::hierarchical::MetaNode::new(self.node_id(), self.graph_ref())?
+            .re_aggregate(functions)
     }
 }
 

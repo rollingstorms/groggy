@@ -1,8 +1,9 @@
 """
 IR optimization passes for the builder DSL.
 
-Implements dead code elimination, constant folding, common subexpression
-elimination, and operation fusion to reduce IR size and improve execution efficiency.
+Provides dead code elimination, common subexpression elimination and operation
+fusion. The constant-folding pass name is retained, but evaluation stays in the
+native typed runtime until a shared native folding API exists.
 """
 
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
@@ -75,11 +76,8 @@ class IROptimizer:
                 dead_nodes.append(node)
 
         if dead_nodes:
-            for node in dead_nodes:
-                self.ir.nodes.remove(node)
-                del self.ir.node_map[node.id]
-                if node.output in self.ir.var_defs:
-                    del self.ir.var_defs[node.output]
+            self.ir.nodes[:] = [node for node in self.ir.nodes if node.id in live_nodes]
+            self.ir._rebuild_indexes()
             return True
 
         return False
@@ -98,10 +96,11 @@ class IROptimizer:
                 live.add(node.id)
                 worklist.append(node)
 
+        dependencies = self.ir._binding_maps()[0]
         # Backward traversal to mark dependencies
         while worklist:
             current = worklist.pop()
-            deps = self.ir.get_dependencies(current)
+            deps = dependencies[current.id]
             for dep in deps:
                 if dep.id not in live:
                     live.add(dep.id)
@@ -115,73 +114,20 @@ class IROptimizer:
         if node.domain == IRDomain.ATTR and node.op_type in ("attach", "store"):
             return True
         # Control flow operations have side effects
-        if node.domain == IRDomain.CONTROL:
+        if node.domain in {IRDomain.CONTROL, IRDomain.EXECUTION, IRDomain.UNKNOWN}:
             return True
         return False
 
     def constant_folding(self) -> bool:
+        """Retain the pass name without evaluating native arithmetic in Python.
+
+        Python operators differ from the native typed kernels for logical
+        values, integer overflow and mixed numeric inputs. Keep constants and
+        their operations in the ordered program until a native folding API can
+        preserve those domains and errors. Runtime scalar arithmetic shares the
+        same Rust kernels as node/edge arithmetic.
         """
-        Evaluate constant expressions at compile time.
-
-        Folds operations like:
-        - scalar + scalar -> scalar
-        - scalar * scalar -> scalar
-        - constant broadcasts
-
-        Returns:
-            True if any constants were folded
-        """
-        modified = False
-
-        for node in list(self.ir.nodes):
-            folded = self._try_fold_constant(node)
-            if folded is not None:
-                # Update node to be a constant
-                node.op_type = "constant"
-                node.inputs = []
-                node.metadata["value"] = folded
-                modified = True
-
-        return modified
-
-    def _try_fold_constant(self, node: AnyIRNode) -> Optional[Any]:
-        """Try to fold a node into a constant value."""
-        # Only fold pure arithmetic on core domain
-        if node.domain != IRDomain.CORE:
-            return None
-
-        if node.op_type not in {"add", "mul", "sub", "div"}:
-            return None
-
-        # Check if all inputs are constants
-        input_values = []
-        for input_var in node.inputs:
-            def_node = self.ir.get_defining_node(input_var)
-            if def_node and def_node.op_type == "constant":
-                input_values.append(def_node.metadata.get("value"))
-            else:
-                return None  # Not all inputs are constant
-
-        if len(input_values) < 2:
-            return None
-
-        # Perform the operation
-        try:
-            lhs, rhs = input_values[0], input_values[1]
-            if node.op_type == "add":
-                return lhs + rhs
-            elif node.op_type == "mul":
-                return lhs * rhs
-            elif node.op_type == "sub":
-                return lhs - rhs
-            elif node.op_type == "div":
-                if rhs == 0:
-                    return None  # Don't fold division by zero
-                return lhs / rhs
-        except Exception:
-            return None
-
-        return None
+        return False
 
     def common_subexpression_elimination(self) -> bool:
         """
@@ -203,6 +149,37 @@ class IROptimizer:
         for node in self.ir.nodes:
             # Skip nodes with side effects
             if self._has_side_effects(node):
+                seen_ops.clear()
+                continue
+
+            # Only certified value operations are reusable. Graph/property reads
+            # and opaque/custom operations require effects and source-version
+            # identity that this IR does not yet represent.
+            if node.domain != IRDomain.CORE or node.op_type not in {
+                "constant",
+                "scalar",
+                "add",
+                "sub",
+                "mul",
+                "div",
+                "pow",
+                "neg",
+                "recip",
+                "sqrt",
+                "abs",
+                "exp",
+                "log",
+                "sum",
+                "mean",
+                "min",
+                "max",
+                "norm",
+                "compare",
+                "where",
+                "broadcast_scalar",
+                "reduce_scalar",
+            }:
+                seen_ops.clear()
                 continue
 
             # Skip nodes without outputs
@@ -231,22 +208,15 @@ class IROptimizer:
         Create a unique signature for an operation.
         Two nodes with the same signature compute the same result.
         """
-        # Include domain and operation type
-        sig_parts = [f"{node.domain.value}.{node.op_type}"]
-
-        # Include sorted inputs
-        input_str = ",".join(sorted(node.inputs))
-        sig_parts.append(input_str)
-
-        # Include relevant metadata (skip output names)
-        meta_parts = []
-        for key in sorted(node.metadata.keys()):
-            if key not in {"output", "name", "id", "line"}:
-                meta_parts.append(f"{key}={node.metadata[key]}")
-        if meta_parts:
-            sig_parts.append(",".join(meta_parts))
-
-        return "::".join(sig_parts)
+        # Operand positions matter for subtraction, division, powers, comparisons
+        # and conditional branches. Preserve them even for commutative operators;
+        # a future canonicalization must prove its dtype/numeric semantics.
+        metadata = tuple(
+            (key, node.metadata[key])
+            for key in sorted(node.metadata)
+            if key not in {"output", "name", "id", "line", "stage_label"}
+        )
+        return repr((node.domain.value, node.op_type, tuple(node.inputs), metadata))
 
     def _apply_replacements(self, replacements: Dict[str, str]):
         """Replace all uses of old variable names with new ones."""
@@ -364,22 +334,18 @@ class IROptimizer:
         Fuse graph neighbor operations with arithmetic.
 
         Patterns detected:
-        1. neighbor_agg(values) -> mul(scalars) -> FusedNeighborMulAgg
-        2. mul(a, x) -> add(mul(b, y)) -> FusedAXPY (a*x + b*y)
-        3. mul(a, b) -> add(c) -> FusedMADD (a*b + c)
+        1. mul(a, x) -> add(mul(b, y)) -> FusedAXPY (a*x + b*y)
+        2. mul(a, b) -> add(c) -> FusedMADD (a*b + c)
+
+        Neighbor aggregation followed by output scaling remains ordered: the
+        fused neighbor kernel multiplies contributor values before aggregation.
 
         Returns:
             True if any operations were fused
         """
         modified = False
 
-        # Pattern 1: neighbor_agg -> mul -> fused_neighbor_mul_agg
-        if self._fuse_neighbor_mul_pattern():
-            modified = True
-            # Rebuild tracking immediately so next pass sees updated graph
-            self.ir.rebuild_var_tracking()
-
-        # Pattern 2 & 3: arithmetic chains
+        # Fuse the remaining arithmetic chains
         if self._fuse_arithmetic_chains():
             modified = True
             # Rebuild tracking after arithmetic fusion too
@@ -400,6 +366,10 @@ class IROptimizer:
         if not def_node:
             return False
 
+        # Element-wise min/max preserve map kind; only scalar pairs are scalar.
+        if def_node.op_type in {"min", "max"} and len(def_node.inputs) == 2:
+            return all(self._is_scalar_variable(value) for value in def_node.inputs)
+
         # Check for operations that produce scalars
         scalar_ops = {
             "constant",
@@ -417,11 +387,14 @@ class IROptimizer:
             return True
 
         # Recip of a scalar is also scalar
-        if def_node.op_type == "recip" and len(def_node.inputs) >= 1:
+        if (
+            def_node.op_type in {"recip", "abs", "sqrt", "exp", "log"}
+            and len(def_node.inputs) >= 1
+        ):
             return self._is_scalar_variable(def_node.inputs[0])
 
         # Division/multiplication of scalars produces scalar
-        if def_node.op_type in ["div", "mul"] and len(def_node.inputs) >= 2:
+        if def_node.op_type in ["div", "mul", "pow"] and len(def_node.inputs) >= 2:
             return self._is_scalar_variable(
                 def_node.inputs[0]
             ) and self._is_scalar_variable(def_node.inputs[1])
@@ -451,16 +424,16 @@ class IROptimizer:
 
         # Make broadcast variable name unique by including a counter
         # This is critical for loops where the same scalar may be broadcast multiple times
-        broadcast_var = f"{var_name}_bcast_{self.ir._node_counter}"
+        stage_id = self.ir.new_node_id("bcast")
+        broadcast_var = f"{var_name}_{stage_id}"
 
         broadcast_node = CoreIRNode(
-            node_id=f"bcast_{self.ir._node_counter}",
+            node_id=stage_id,
             op_type="broadcast_scalar",
             inputs=[var_name, reference_var],
             output=broadcast_var,
             metadata={"broadcast_from": var_name},
         )
-        self.ir._node_counter += 1
 
         # Insert broadcast node right before the node that will use it
         insert_pos = self.ir.nodes.index(insert_before_node)
@@ -470,81 +443,6 @@ class IROptimizer:
         # Tracking will be rebuilt after fusion completes
 
         return broadcast_var
-
-    def _fuse_neighbor_mul_pattern(self) -> bool:
-        """
-        Detect: neighbor_agg(values) -> mul(result, scalars) -> fused_neighbor_mul_agg(values, scalars)
-        This is the critical PageRank/LPA pattern.
-
-        If scalars is a scalar value, insert a broadcast before fusion.
-        """
-        modified = False
-
-        for node in list(self.ir.nodes):
-            if node.domain != IRDomain.GRAPH or node.op_type != "neighbor_agg":
-                continue
-
-            if not node.output:
-                continue
-
-            # Check if result is used by a multiplication
-            uses = self.ir.var_uses.get(node.output, [])
-            if len(uses) != 1:
-                continue
-
-            mul_node = uses[0]
-            if mul_node.domain != IRDomain.CORE or mul_node.op_type != "mul":
-                continue
-
-            # mul_node.inputs should be [neighbor_agg_output, scalars]
-            # Find the scalar input (the one that's not the neighbor_agg output)
-            scalar_var = None
-            for inp in mul_node.inputs:
-                if inp != node.output:
-                    scalar_var = inp
-                    break
-
-            if not scalar_var:
-                continue
-
-            # CRUCIAL FIX: Ensure scalar operand is a node-map (broadcast if needed)
-            # The fused kernel expects both operands to be node-maps
-            # Use the VALUES input as reference (it's stable and won't change during fusion)
-            reference_var = node.inputs[0] if len(node.inputs) >= 1 else node.output
-            scalar_var = self._ensure_node_map(scalar_var, reference_var, node)
-
-            # Update mul_node's inputs to use the broadcast variable
-            # This is important so when we remove mul_node later, references are correct
-            for i, inp in enumerate(mul_node.inputs):
-                if inp != node.output and inp != scalar_var:
-                    mul_node.inputs[i] = scalar_var
-
-            # Replace with fused operation
-            # Track the rename: old neighbor_agg output -> mul's output
-            # This is important for alias steps that reference intermediate variables
-            old_output = node.output
-            new_output = mul_node.output
-            if old_output != new_output:
-                self.variable_renames[old_output] = new_output
-
-            # Change neighbor_agg node to fused_neighbor_mul_agg
-            node.op_type = "fused_neighbor_mul_agg"
-            # inputs[0] is values, add scalars as second input
-            if len(node.inputs) >= 1:
-                node.inputs = [node.inputs[0], scalar_var]
-            node.output = new_output  # Take over mul's output
-            node.metadata["fused"] = True
-            node.metadata["direction"] = node.metadata.get("direction", "in")
-
-            # Remove the mul node
-            if mul_node in self.ir.nodes:
-                self.ir.nodes.remove(mul_node)
-                if mul_node.id in self.ir.node_map:
-                    del self.ir.node_map[mul_node.id]
-
-            modified = True
-
-        return modified
 
     def _fuse_arithmetic_chains(self) -> bool:
         """

@@ -1,6 +1,6 @@
 [package]
 name = "groggy"
-version = "0.5.2"
+version = "0.6.0"
 edition = "2021"
 description = "Groggy - High-performance graph analytics engine with unified storage views (Arrays, Matrices, Tables)"
 license = "MIT"
@@ -13,6 +13,7 @@ name = "groggy"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+tempfile = "3.8"
 fastrand = "2.0"
 pyo3 = { version = "0.20", features = ["extension-module"], optional = true }
 petgraph = "0.6"
@@ -25,7 +26,8 @@ cranelift-jit = "0.102"
 cranelift-module = "0.102"
 cranelift-native = "0.102"
 cranelift-codegen = "0.102"
-serde_json = "1.0"
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+ciborium = "=0.2.2" # Versioned binary transaction journal
 rayon = "1.7"
 parking_lot = "0.12"  # High-performance locks
 dashmap = "5.4"       # Concurrent HashMap
@@ -61,4 +63,421 @@ integration_tests_disabled = []
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
-tempfile = "3.8"
+
+[[bench]]
+name = "numerical_completion"
+harness = false
+
+[[bench]]
+name = "read_state"
+harness = false
+
+[[bench]]
+name = "automatic_publication"
+harness = false
+
+[[bench]]
+name = "meta_composition"
+harness = false
+
+[[bench]]
+name = "subgraph_bulk_writes"
+harness = false
+
+[[bench]]
+name = "table_materialization"
+harness = false
+
+[[bench]]
+name = "atomic_builder_properties"
+harness = false
+
+[[bench]]
+name = "atomic_builder_blocks"
+harness = false
+
+[[bench]]
+name = "structural_builder_steps"
+harness = false
+
+[[bench]]
+name = "filtering_builder_steps"
+harness = false
+
+[[bench]]
+name = "aggregation_builder_steps"
+harness = false
+
+[[bench]]
+name = "transformation_builder_steps"
+harness = false
+
+[[bench]]
+name = "sampling_builder_steps"
+harness = false
+
+[[bench]]
+name = "community_builder_steps"
+harness = false
+
+[[bench]]
+name = "subgraph_sampler_steps"
+harness = false
+
+[[bench]]
+name = "foreach_sampler_steps"
+harness = false
+
+[[bench]]
+name = "path_builder_steps"
+harness = false
+
+[[bench]]
+name = "temporal_builder_steps"
+harness = false
+
+[[bench]]
+name = "temporal_diff_steps"
+harness = false
+
+[[bench]]
+name = "temporal_window_steps"
+harness = false
+
+[[bench]]
+name = "composer_completion"
+harness = false
+
+[[bench]]
+name = "graph_copy"
+harness = false
+
+[[bench]]
+name = "meta_creation"
+harness = false
+
+[[bench]]
+name = "current_property_reads"
+harness = false
+
+[[bench]]
+name = "pinned_view_writes"
+harness = false
+
+[[bench]]
+name = "table_source_pins"
+harness = false
+
+[[bench]]
+name = "table_joins"
+harness = false
+
+[[bench]]
+name = "table_rows"
+harness = false
+
+[[bench]]
+name = "table_collections"
+harness = false
+
+[[bench]]
+name = "graph_table_merge"
+harness = false
+
+[[bench]]
+name = "table_collection_context"
+harness = false
+
+[[bench]]
+name = "graph_table_features"
+harness = false
+
+[[bench]]
+name = "table_reshaping"
+harness = false
+
+[[bench]]
+name = "graph_table_bundles"
+harness = false
+
+[[bench]]
+name = "entity_table_adapters"
+harness = false
+
+[[bench]]
+name = "graph_table_bulk_reads"
+harness = false
+
+[[bench]]
+name = "table_export_capture"
+harness = false
+
+[[bench]]
+name = "graph_table_component_sharing"
+harness = false
+[[bench]]
+name = "table_visualization"
+harness = false
+
+[[bench]]
+name = "viz_snapshot_sharing"
+harness = false
+[[bench]]
+name = "effective_time_reads"
+harness = false
+[[bench]]
+name = "effective_topology_publication"
+harness = false
+[[bench]]
+name = "owned_snapshot_restoration"
+harness = false
+[[bench]]
+name = "history_collection"
+harness = false
+
+[[bench]]
+name = "graph_archive"
+harness = false
+
+[[bench]]
+name = "storage_checkpoint"
+harness = false
+
+[[bench]]
+name = "large_storage_baseline"
+harness = false
+
+[[bench]]
+name = "recorded_reconstruction"
+harness = false
+
+[[bench]]
+name = "retained_integrity"
+harness = false
+
+[[bench]]
+name = "json_property_validation"
+harness = false
+
+[[bench]]
+name = "pool_compaction"
+harness = false
+
+[[bench]]
+name = "storage_compaction"
+harness = false
+
+[[bench]]
+name = "pool_value_reclamation"
+harness = false
+
+[[bench]]
+name = "storage_verification"
+harness = false
+
+[[bench]]
+name = "retained_purge"
+harness = false
+
+[[bench]]
+name = "recorded_diff"
+harness = false
+
+[[bench]]
+name = "endpoint_revisions"
+harness = false
+
+[[bench]]
+name = "state_restore"
+harness = false
+
+[[bench]]
+name = "snapshot_merge"
+harness = false
+
+[[bench]]
+name = "merge_publication"
+harness = false
+
+[[bench]]
+name = "canonical_state_changes"
+harness = false
+
+[[bench]]
+name = "topology_integrity"
+harness = false
+
+[[bench]]
+name = "query_indexes"
+harness = false
+
+[[bench]]
+name = "ordered_queries"
+harness = false
+
+[[bench]]
+name = "graph_patterns"
+harness = false
+
+[[bench]]
+name = "builder_power"
+harness = false
+
+[[bench]]
+name = "builder_unary_math"
+harness = false
+
+[[bench]]
+name = "effective_time_index"
+harness = false
+
+[[bench]]
+name = "property_intervals"
+harness = false
+
+[[bench]]
+name = "group_membership_index"
+harness = false
+
+[[bench]]
+name = "query_capture"
+harness = false
+
+[[bench]]
+name = "selected_property_scope"
+harness = false
+
+[[bench]]
+name = "current_read_reuse"
+harness = false
+
+[[bench]]
+name = "pinned_read_adjacency"
+harness = false
+
+[[bench]]
+name = "core_workflow_scale"
+harness = false
+
+[[bench]]
+name = "query_page_postings"
+harness = false
+
+[[bench]]
+name = "captured_communities"
+harness = false
+
+[[bench]]
+name = "captured_view_algebra"
+harness = false
+
+[[bench]]
+name = "captured_view_traversal"
+harness = false
+
+[[bench]]
+name = "structural_summaries"
+harness = false
+
+[[bench]]
+name = "captured_view_entities"
+harness = false
+
+[[bench]]
+name = "connected_column_alignment"
+harness = false
+
+[[bench]]
+name = "connected_degree_reads"
+harness = false
+
+[[bench]]
+name = "specialized_selection_scope"
+harness = false
+
+[[bench]]
+name = "view_batch_publication"
+harness = false
+
+[[bench]]
+name = "view_node_sampling"
+harness = false
+
+[[bench]]
+name = "view_adjacency_export"
+harness = false
+
+[[bench]]
+name = "display_rendering"
+harness = false
+
+[[bench]]
+name = "core_workflow_allocations"
+harness = false
+
+[target.'cfg(windows)'.dependencies]
+same-file = "1.0" # Safe handle identity for non-repairing Windows journal verification
+
+[[bench]]
+name = "pending_frame_allocations"
+harness = false
+
+[[bench]]
+name = "durable_pipeline"
+harness = false
+
+[[bench]]
+name = "checked_batch"
+harness = false
+
+[[bench]]
+name = "retained_temporal"
+harness = false
+
+[[bench]]
+name = "durable_sampler_frames"
+harness = false
+
+[[bench]]
+name = "legacy_path_helpers"
+harness = false
+
+[[bench]]
+name = "export_readers"
+harness = false
+
+[[bench]]
+name = "legacy_viz_readers"
+harness = false
+
+[[bench]]
+name = "table_viz_validation"
+harness = false
+
+[[bench]]
+name = "full_scope_preparation"
+harness = false
+
+[[bench]]
+name = "captured_read_kernels"
+harness = false
+
+[[bench]]
+name = "non_null_count"
+harness = false
+
+[[bench]]
+name = "matrix_collections"
+harness = false
+
+[[bench]]
+name = "related_entities"
+harness = false
+
+[[bench]]
+name = "retained_archive_scale"
+harness = false
+
+[[bench]]
+name = "retained_archive_allocations"
+harness = false

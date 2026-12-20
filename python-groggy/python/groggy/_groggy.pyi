@@ -4,9 +4,16 @@
 # Generated WITH experimental-delegation feature enabled
 
 from __future__ import annotations  # Enable forward references
-from typing import Any, List, Dict, Optional, Tuple, Union, Iterator
+from .writer import GraphWriter
+from typing import Any, List, Dict, Optional, Tuple, Union, Iterator, Iterable
 
 # Module-level functions
+
+__version__: str
+
+def detect_display_type(data: Dict[str, Any]) -> str: ...
+
+def format_data_structure(data: Dict[str, Any], data_type: Optional[str] = None, config: Optional[DisplayConfig] = None) -> str: ...
 
 def array(*args, **kwargs) -> Any:
     """
@@ -447,6 +454,44 @@ class AttrValue:
         Return str(self).
         """
         ...
+
+    @staticmethod
+    def subgraph_ref(id: int) -> AttrValue:
+        """Construct a typed reference to an explicitly retained group."""
+        ...
+
+    @staticmethod
+    def bool_vec(*args, **kwargs) -> AttrValue:
+        """
+        Explicit boolean vector constructor.
+        """
+        ...
+
+
+    @staticmethod
+    def float_vec(*args, **kwargs) -> AttrValue:
+        """
+        Explicit float32 vector constructor, including empty vectors and numeric casts.
+        """
+        ...
+
+
+    @staticmethod
+    def int_vec(*args, **kwargs) -> AttrValue:
+        """
+        Explicit int64 vector constructor.
+        """
+        ...
+
+
+    @staticmethod
+    def text_vec(*args, **kwargs) -> AttrValue:
+        """
+        Explicit text vector constructor.
+        """
+        ...
+
+
 
 
 class AttributeFilter:
@@ -1244,6 +1289,14 @@ class BaseTable:
     """
     Python wrapper for BaseTable
     """
+    def to_nodes(self, uid_key: str = "node_id") -> NodesTable:
+        """Checked data-only conversion; rename the explicit integer ID column."""
+        ...
+
+    def to_edges(self) -> EdgesTable:
+        """Checked data-only edge conversion using existing structural aliases."""
+        ...
+
     @property
     def column_names(self) -> Any:
         """
@@ -1259,6 +1312,12 @@ class BaseTable:
         ...
 
     @property
+    def concat(self, other: BaseTable) -> BaseTable:
+        """
+        Combine columns by row position, padding with nulls and rejecting name collisions.
+        """
+        ...
+
     def ncols(self) -> Any:
         """
         Get number of columns
@@ -1965,7 +2024,7 @@ class BaseTable:
         """
         ...
 
-    def intersect(self, *args, **kwargs) -> Any:
+    def intersect(self, other: BaseTable) -> BaseTable:
         """
         Intersect with another table (returns common rows)
 
@@ -2019,7 +2078,7 @@ class BaseTable:
         """
         ...
 
-    def join(self, *args, **kwargs) -> Any:
+    def join(self, other: BaseTable, on: Any, how: Optional[str] = None) -> BaseTable:
         """
         Unified join method with pandas-style interface
 
@@ -2064,28 +2123,8 @@ class BaseTable:
         """
         ...
 
-    def melt(self, *args, **kwargs) -> Any:
-        """
-        Melt operation for data unpivoting (pandas-style melt)
-
-        # Arguments
-        * `id_vars` - Column(s) to use as identifier variables
-        * `value_vars` - Column(s) to unpivot (if None, uses all columns except id_vars)
-        * `var_name` - Name for the variable column (default: "variable")
-        * `value_name` - Name for the value column (default: "value")
-
-        # Returns
-        Unpivoted table in long format
-
-        # Examples
-        ```python
-        # Basic melt
-        melted = table.melt(["id"], ["col1", "col2"])
-
-        # Custom column names
-        melted = table.melt(["id"], ["col1", "col2"], "metric", "score")
-        ```
-        """
+    def melt(self, value_vars: Union[str, List[str]], var_name: Optional[str] = None, value_name: Optional[str] = None, *, id_vars: Optional[List[str]] = None) -> "BaseTable":
+        """Unpivot selected columns, retaining explicitly selected identifier columns."""
         ...
 
     def nlargest(self, *args, **kwargs) -> Any:
@@ -2512,6 +2551,12 @@ class BaseTable:
         """
         ...
 
+    def stack(self, other: BaseTable) -> BaseTable:
+        """
+        Append rows with identical ordered columns, retaining read-only sources.
+        """
+        ...
+
     def std(self, *args, **kwargs) -> Any:
         """
         Calculate standard deviation for a specific column
@@ -2613,7 +2658,7 @@ class BaseTable:
         """
         ...
 
-    def union(self, *args, **kwargs) -> Any:
+    def union(self, other: BaseTable) -> BaseTable:
         """
         Union with another table (removes duplicates)
 
@@ -2682,6 +2727,29 @@ class BaseTable:
         # Get variance of prices column
         var_prices = table.var("prices")
         ```
+        """
+        ...
+
+
+
+    @property
+    def source_state_id(self) -> Optional[int]:
+        ...
+
+    @property
+    def source_entity_ids(self) -> Optional[List[int]]:
+        ...
+
+    @property
+    def source_entity_kind(self) -> Optional[str]:
+        ...
+
+    def source_views(self, *args, **kwargs) -> List[GraphView]:
+        ...
+
+    def update_source_graph(self, graph: Any, columns: List[str], *, effective_at: Optional[int] = None, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Publish selected columns through the retained source pin; graph may be Graph or DurableGraph.
         """
         ...
 
@@ -2847,6 +2915,10 @@ class ComponentSubgraph:
     """
     Python wrapper for ComponentSubgraph - Pure delegation to existing traits
     """
+    def pin_view(self) -> GraphView:
+        """Freeze the current selected state independently of later owner changes."""
+        ...
+
     @property
     def component_id(self) -> Any:
         ...
@@ -3151,6 +3223,268 @@ class DisplayConfig:
         """
         Create DisplayConfig with default values
         """
+        ...
+
+
+class WriteCoordinate:
+    @property
+    def state_id(self) -> int: ...
+    @property
+    def branch(self) -> str: ...
+    def _advance(self, state: int) -> WriteCoordinate: ...
+
+class MergePlan:
+    @property
+    def is_consumed(self) -> bool: ...
+    @property
+    def parents(self) -> list[int]: ...
+    @property
+    def base_state(self) -> int: ...
+    @property
+    def conflicts(self) -> list[dict]: ...
+    def resolve(self, resolver: Optional[Any] = None) -> MergeOutcome: ...
+
+class MergeOutcome:
+    @property
+    def is_consumed(self) -> bool: ...
+    @property
+    def parents(self) -> list[int]: ...
+    @property
+    def base_state(self) -> int: ...
+    @property
+    def branch(self) -> str: ...
+
+class DurableGraph:
+    @property
+    def source_id(self) -> Optional[str]:
+        """Persistent logical source UUID; None means legacy unqualified data."""
+        ...
+
+    def node_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def edge_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def initialize_source_identity(self) -> str:
+        ...
+
+    def create_evidence(self, source: GraphView, *, attrs: Optional[Dict[str, Any]] = None, expected_state: Optional[int] = None, effective_at: Optional[int] = None) -> int:
+        """Atomically retain a qualified source and create its evidence meta-node."""
+        ...
+
+    def query(self) -> GraphView: ...
+    def build_group_index(self) -> GroupMembershipIndex: ...
+    def build_effective_index(self, *, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> EffectiveTimeIndex: ...
+    def build_index(self, *, node_properties: List[str] = [], edge_properties: List[str] = [], topology: bool = True) -> GraphQueryIndex:
+        """Capture selected state and explicitly build transient immutable indexes."""
+        ...
+
+    def write_coordinate(self) -> WriteCoordinate: ...
+    def checkpoint(self, message: str, author: str, *, expected_state: Optional[int] = None, schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> int: ...
+
+    def prepare_merge(self, right: int, *, base: Optional[int] = None, expected_state: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> MergePlan: ...
+    def finish_merge(self, outcome: MergeOutcome, *, effective_at: Optional[int] = None, change_times: Optional[list[dict]] = None, message: str = "merge", author: str = "writer", schema: Optional[dict] = None) -> int: ...
+
+    def restore_state(self, state: int, *, mode: str, expected_state: Optional[int] = None, effective_at: Optional[int] = None, change_times: Optional[list] = None, message: str = "restore", author: str = "writer", schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> int:
+        """Restore with required tracked (new delta) or switch (reference-only) mode."""
+        ...
+
+    def check_integrity(self) -> Dict[str, Any]:
+        """Verify all retained graph states and return counts; no mutation."""
+        ...
+
+    @staticmethod
+    def create_from_graph(path: str, graph: Graph, *, schema: Optional[dict] = None) -> DurableGraph:
+        """Start a journal with complete retained graph storage/history."""
+        ...
+
+    def verify_storage(self) -> Dict[str, Any]:
+        """Read-only verification of physical journal bytes and retained graph (Unix)."""
+        ...
+
+    def preview_purge(self) -> Dict[str, Any]: ...
+    def purge_unreferenced(self, *, expected_state: Optional[int] = None) -> Dict[str, Any]: ...
+    def is_node_allocated(self, id: int) -> bool: ...
+    def is_edge_allocated(self, id: int) -> bool: ...
+
+    def compact_storage(self, *, expected_state: Optional[int] = None, reclaim_unreferenced: bool = False) -> Dict[str, Any]:
+        """Deduplicate exact pool values and replace the retained baseline (Unix)."""
+        ...
+
+    def checkpoint_storage(self, *, expected_state: Optional[int] = None) -> Dict[str, int]:
+        """Replace the operation log with a complete retained baseline (Unix)."""
+        ...
+
+    @property
+    def current_state_id(self) -> int:
+        ...
+
+    @property
+    def is_closed(self) -> bool:
+        ...
+
+    @property
+    def is_directed(self) -> bool:
+        ...
+
+    @property
+    def recovered_tail_bytes(self) -> int:
+        ...
+
+    @property
+    def schema_revision(self) -> int:
+        ...
+
+    def __enter__(self, *args, **kwargs) -> DurableGraph:
+        ...
+
+    def __eq__(self, other: Any) -> bool:
+        """
+        Return self==value.
+        """
+        ...
+
+    def __exit__(self, *args, **kwargs) -> bool:
+        ...
+
+    def __hash__(self) -> int:
+        """
+        Return hash(self).
+        """
+        ...
+
+    def __init__(self, *args, **kwargs) -> None:
+        """
+        Initialize self.  See help(type(self)) for accurate signature.
+        """
+        ...
+
+    def __repr__(self) -> str:
+        """
+        Return repr(self).
+        """
+        ...
+
+    def __str__(self) -> str:
+        """
+        Return str(self).
+        """
+        ...
+
+    def allocated_entity_for_external_id(self, *args, **kwargs) -> Optional[Tuple[str, int]]:
+        ...
+
+    def forget_request(self, request_id: str, expected_state: int) -> bool:
+        """Explicitly end a durable request key's replay guarantee."""
+        ...
+
+    def apply_batch(self, batch: Any, expected_state: int, message: str, author: str, *, schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None, request_id: Optional[str] = None) -> Dict[str, Any]:
+        ...
+
+    def checkout_branch(self, *args, **kwargs) -> None:
+        ...
+
+    def backup(self, destination: Any) -> None:
+        ...
+
+    def close(self, *args, **kwargs) -> None:
+        ...
+
+    def commit_history(self, *args, **kwargs) -> List[Commit]:
+        ...
+
+    def prune_branch(self, name: str, *, expected_state: Optional[int] = None) -> int: ...
+    def gc_history(self, *, expected_state: Optional[int] = None) -> int: ...
+
+    def configuration(self, *args, **kwargs) -> Dict[str, Any]:
+        ...
+
+    @staticmethod
+    def create(*args, **kwargs) -> DurableGraph:
+        ...
+
+    def create_branch(self, *args, **kwargs) -> None:
+        ...
+
+    def edge_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+    def edge_count(self, *args, **kwargs) -> int:
+        ...
+
+    def edge_ids(self, *args, **kwargs) -> List[int]:
+        ...
+
+    def get_edge_attr(self, *args, **kwargs) -> Any:
+        ...
+
+    def get_node_attr(self, *args, **kwargs) -> Any:
+        ...
+
+    def has_uncommitted_changes(self, *args, **kwargs) -> bool:
+        ...
+
+    def list_branches(self, *args, **kwargs) -> List[Dict[str, Any]]:
+        ...
+
+    def node_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+    def node_count(self, *args, **kwargs) -> int:
+        ...
+
+    def node_ids(self, *args, **kwargs) -> List[int]:
+        ...
+
+    @staticmethod
+    def open(*args, **kwargs) -> DurableGraph:
+        ...
+
+    def publication_metadata(self, *args, **kwargs) -> Optional[Dict[str, Any]]:
+        ...
+
+    def publish_upsert_edges(self, rows: Any, expected_state: int, *, author: str = "upsert", uid_key: str = "external_id", schema: Optional[dict] = None, effective_at: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+        ...
+
+    def publish_upsert_nodes(self, rows: Any, expected_state: int, *, author: str = "upsert", uid_key: str = "external_id", schema: Optional[dict] = None, effective_at: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+        ...
+
+    def schema(self, *args, **kwargs) -> Optional[Dict[str, Any]]:
+        ...
+
+    def set_schema(self, *args, **kwargs) -> int:
+        ...
+
+    def snapshot_at_timestamp(self, timestamp: int, *, owned: bool = False) -> TemporalSnapshot: ...
+
+    def snapshot_at_commit(self, state_id: int, *, owned: bool = False) -> TemporalSnapshot:
+        ...
+
+    def writer(self, *args, **kwargs) -> GraphWriter:
+        ...
+
+
+
+    def retain_group(self, source: GraphView, kind: str = "group") -> int:
+        """Retain a frozen source revision; changed source state produces a new ID."""
+        ...
+
+    def create_meta_node(self, group: int, *, attrs: Optional[Dict[str, Any]] = None, effective_at: Optional[int] = None) -> int:
+        """Create a meta-node and initial attributes in one batch from a retained revision."""
+        ...
+
+    def read_view_at(self, effective_at: int, *, recorded_by: Optional[int] = None, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> GraphView:
+        """Reconstruct branch-scoped effective-time state; legacy/invalid timelines reject."""
+        ...
+
+    def read_view(self) -> GraphView:
+        """
+        Capture the current accepted durable head.
+        """
+        ...
+
+    def apply_view_batch(self, view: GraphView, batch: Any, message: str, author: str, *, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         ...
 
 
@@ -3945,10 +4279,8 @@ class EdgesTable:
         """
         ...
 
-    def edge_ids(self, *args, **kwargs) -> Any:
-        """
-        Get edge IDs
-        """
+    def edge_ids(self) -> NumArray:
+        """Read aligned, exact int64 entity IDs; malformed IDs reject."""
         ...
 
     def filter(self, *args, **kwargs) -> Any:
@@ -4154,10 +4486,8 @@ class EdgesTable:
         """
         ...
 
-    def sources(self, *args, **kwargs) -> Any:
-        """
-        Get source node IDs
-        """
+    def sources(self) -> NumArray:
+        """Read aligned, exact int64 entity IDs; malformed IDs reject."""
         ...
 
     def tail(self, *args, **kwargs) -> Any:
@@ -4166,10 +4496,8 @@ class EdgesTable:
         """
         ...
 
-    def targets(self, *args, **kwargs) -> Any:
-        """
-        Get target node IDs
-        """
+    def targets(self) -> NumArray:
+        """Read aligned, exact int64 entity IDs; malformed IDs reject."""
         ...
 
     def to_csv(self, *args, **kwargs) -> Any:
@@ -4196,9 +4524,22 @@ class EdgesTable:
         """
         ...
 
+    def with_attributes(self, attr_name: str, attributes: Union[Dict[int, Any], List[Dict[str, Any]]]) -> "EdgesTable":
+        """Replace an ID-mapped property column; unspecified rows become null."""
+        ...
+
     def unique_attr_values(self, *args, **kwargs) -> Any:
         """
         Get unique values for an attribute
+        """
+        ...
+
+
+
+    @staticmethod
+    def from_base_table(table: BaseTable) -> EdgesTable:
+        """
+        Convert an existing BaseTable, preserving retained source identity and pins.
         """
         ...
 
@@ -4248,9 +4589,44 @@ class ExistenceIndex:
 
 
 class Graph:
+    @property
+    def source_id(self) -> Optional[str]:
+        """Persistent logical source UUID; None means legacy unqualified data."""
+        ...
+
+    def node_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def edge_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def initialize_source_identity(self) -> str:
+        ...
+
+    def create_evidence(self, source: GraphView, *, attrs: Optional[Dict[str, Any]] = None, expected_state: Optional[int] = None, effective_at: Optional[int] = None) -> int:
+        """Atomically retain a qualified source and create its evidence meta-node."""
+        ...
+
+    def query(self) -> GraphView: ...
+    def build_group_index(self) -> GroupMembershipIndex: ...
+    def build_effective_index(self, *, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> EffectiveTimeIndex: ...
+    def build_index(self, *, node_properties: List[str] = [], edge_properties: List[str] = [], topology: bool = True) -> GraphQueryIndex:
+        """Capture selected state and explicitly build transient immutable indexes."""
+        ...
+
+    def write_coordinate(self) -> WriteCoordinate: ...
+    def checkpoint(self, message: str, author: str, *, expected_state: Optional[int] = None, schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> int: ...
+
+    def prepare_merge(self, right: int, *, base: Optional[int] = None, expected_state: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> MergePlan: ...
+    def finish_merge(self, outcome: MergeOutcome, *, effective_at: Optional[int] = None, change_times: Optional[list[dict]] = None, message: str = "merge", author: str = "writer", schema: Optional[dict] = None) -> int: ...
+
     """
     Python wrapper for the main Graph
     """
+    def check_integrity(self) -> Dict[str, Any]:
+        """Verify all retained graph states and return counts; no mutation."""
+        ...
+
     @property
     def edge_ids(self) -> NumArray:
         """
@@ -4370,9 +4746,9 @@ class Graph:
     def add_nodes(self, *args, **kwargs) -> Any:
         ...
 
-    def adjacency_list(self, *args, **kwargs) -> Any:
+    def adjacency_list(self) -> Dict[int, List[int]]:
         """
-        Get adjacency list (not yet implemented).
+        Export selected outgoing adjacency, retaining isolates and parallel edge occurrences.
         """
         ...
 
@@ -4457,7 +4833,7 @@ class Graph:
         """
         ...
 
-    def clustering_coefficient(self, *args, **kwargs) -> Any:
+    def clustering_coefficient(self, node_id: Optional[int] = None) -> float:
         """
         Calculate clustering coefficient (not yet implemented in core).
         """
@@ -4869,7 +5245,7 @@ class Graph:
         """
         ...
 
-    def sample(self, *args, **kwargs) -> Any:
+    def sample(self, k: int, *, seed: Optional[int] = None) -> Subgraph:
         """
         Sample k random nodes from the graph.
         """
@@ -4880,6 +5256,10 @@ class Graph:
         Set single edge attribute - delegates to PyGraphAttrMut
         """
         ...
+
+    def set_edge_endpoints(self, edge: int, source: int, target: int, *, effective_at: Optional[int] = None) -> int: ...
+    def set_edge_endpoints_bulk(self, rows: List[Tuple[int, int, int]], *, effective_at: Optional[int] = None) -> int: ...
+    def reverse_edges(self, edges: List[int], *, effective_at: Optional[int] = None) -> int: ...
 
     def set_edge_attrs(self, *args, **kwargs) -> Any:
         """
@@ -4893,16 +5273,29 @@ class Graph:
         """
         ...
 
+    def unset_node_attr(self, node_id: int, name: str) -> None: ...
+    def unset_edge_attr(self, edge_id: int, name: str) -> None: ...
+    def unset_node_attrs(self, columns: dict[str, list[int]]) -> None: ...
+    def unset_edge_attrs(self, columns: dict[str, list[int]]) -> None: ...
+
     def set_node_attrs(self, *args, **kwargs) -> Any:
         """
         Set bulk node attributes - delegates to PyGraphAttrMut
         """
         ...
 
-    def shortest_path(self, *args, **kwargs) -> Any:
-        """
-        Get shortest path - delegates to PyGraphAnalysis helper
-        """
+    def shortest_path(
+        self,
+        source: int,
+        target: int,
+        weight_attribute: Optional[str] = None,
+        inplace: Optional[bool] = None,
+        attr_name: Optional[str] = None,
+        *,
+        max_path_length: Optional[int] = None,
+        inplace_output: str = "order",
+    ) -> Optional[Subgraph]:
+        """Capture a shortest path; optionally attach order or cumulative weight."""
         ...
 
     def shortest_path_subgraph(self, *args, **kwargs) -> Any:
@@ -4911,13 +5304,30 @@ class Graph:
         """
         ...
 
-    def snapshot_at_commit(self, *args, **kwargs) -> Any:
+    def restore_state(self, state: int, *, mode: str, expected_state: Optional[int] = None, effective_at: Optional[int] = None, change_times: Optional[list] = None, message: str = "restore", author: str = "writer", schema: Optional[dict] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> int:
+        """Restore with required tracked (new delta) or switch (reference-only) mode."""
+        ...
+
+    def reset_hard(self) -> None: ...
+
+    def prune_branch(self, name: str) -> int: ...
+    def gc_history(self) -> int: ...
+    def preview_purge(self) -> Dict[str, Any]: ...
+    def purge_unreferenced(self) -> Dict[str, Any]: ...
+    def is_node_allocated(self, id: int) -> bool: ...
+    def is_edge_allocated(self, id: int) -> bool: ...
+    def compact_pool(self, *, reclaim_unreferenced: bool = False) -> Dict[str, int]: ...
+    def optimize(self) -> None: ...
+
+    def configuration(self) -> Dict[str, Any]: ...
+
+    def snapshot_at_commit(self, commit_id: int, *, owned: bool = False) -> TemporalSnapshot:
         """
         Build a temporal snapshot at a specific commit.
         """
         ...
 
-    def snapshot_at_timestamp(self, *args, **kwargs) -> Any:
+    def snapshot_at_timestamp(self, timestamp: int, *, owned: bool = False) -> TemporalSnapshot:
         """
         Build a temporal snapshot at or before the provided timestamp (seconds since epoch).
         """
@@ -4966,7 +5376,7 @@ class Graph:
         """
         ...
 
-    def to_networkx(self, *args, **kwargs) -> Any:
+    def to_networkx(self, directed: Optional[bool] = None, include_attributes: bool = True, node_attr_prefix: str = "", edge_attr_prefix: str = "") -> Any:
         """
         Convert this graph to a NetworkX graph.
         """
@@ -4991,7 +5401,7 @@ class Graph:
         """
         ...
 
-    def transitivity(self, *args, **kwargs) -> Any:
+    def transitivity(self) -> float:
         """
         Calculate transitivity (not yet implemented in core).
         """
@@ -5001,6 +5411,169 @@ class Graph:
         """
         Return a full-view Subgraph (whole graph as a subgraph).
         Downstream code can always resolve parent graph from this object.
+        """
+        ...
+
+
+    def allocated_entity_for_external_id(self, *args, **kwargs) -> Optional[Tuple[str, int]]:
+        ...
+
+
+    def edge_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+
+    def node_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+
+    def set_edge_external_id(self, *args, **kwargs) -> None:
+        ...
+
+
+    def set_node_external_id(self, *args, **kwargs) -> None:
+        ...
+
+
+    def upsert_edges(self, *args, **kwargs) -> List[int]:
+        """
+        Edge endpoints can be internal numeric IDs or managed external string IDs.
+        """
+        ...
+
+
+    def upsert_nodes(self, *args, **kwargs) -> List[int]:
+        """
+        Upsert rows by a managed external ID, preserving unspecified properties.
+        """
+        ...
+
+    @staticmethod
+    def load_from_path(*args, **kwargs) -> Graph:
+        """
+        Load a typed active graph export or a legacy unversioned JSON graph.
+        """
+        ...
+
+
+    def save_archive(self, path: str) -> None:
+        """Save complete retained state to a new binary archive."""
+        ...
+
+    @staticmethod
+    def load_archive(path: str) -> Graph:
+        """Restore an independent graph with retained history and publication policy."""
+        ...
+
+    def save_to_path(self, *args, **kwargs) -> None:
+        """
+        Export active topology and typed properties; history/pool recovery is separate.
+        """
+        ...
+
+    def edge_relationship_type(self, *args, **kwargs) -> Optional[str]:
+        ...
+
+
+    def edges_with_relationship_type(self, *args, **kwargs) -> List[int]:
+        ...
+
+
+    def node_labels(self, *args, **kwargs) -> List[str]:
+        ...
+
+
+    def nodes_with_label(self, *args, **kwargs) -> List[int]:
+        ...
+
+
+    def set_edge_relationship_type(self, *args, **kwargs) -> None:
+        ...
+
+
+    def set_node_labels(self, *args, **kwargs) -> None:
+        """
+        Replace a node's semantic labels; independent of base/meta entity_type.
+        """
+        ...
+
+
+    def validate_schema(self, *args, **kwargs) -> List[Dict[str, Any]]:
+        """
+        Audit an explicit schema; this does not install a write policy.
+        """
+        ...
+
+    def apply_batch(self, batch: Any, expected_state: int, message: str, author: str, *, schema: Optional[Dict[str, Any]] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+        """
+        Apply one validated mixed write against an expected published state.
+        """
+        ...
+
+    def publication_metadata(self, *args, **kwargs) -> Optional[Dict[str, Any]]:
+        """
+        Get immutable effective/recorded times for an automatic publication.
+        """
+        ...
+
+
+    def writer(self, *args, **kwargs) -> GraphWriter:
+        """
+        Start an optimistic direct-write session; each call publishes one batch.
+        """
+        ...
+
+    def publish_upsert_edges(self, rows: Any, expected_state: int, *, author: str = "upsert", uid_key: str = "external_id", schema: Optional[dict] = None, effective_at: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+        """
+        Publish managed edge upserts and identity-index updates through one checked batch.
+        """
+        ...
+
+
+    def publish_upsert_nodes(self, rows: Any, expected_state: int, *, author: str = "upsert", uid_key: str = "external_id", schema: Optional[dict] = None, effective_at: Optional[int] = None, expected_coordinate: Optional[WriteCoordinate] = None) -> Dict[str, Any]:
+        """
+        Publish managed node upserts and identity-index updates through one checked batch.
+        """
+        ...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    def pin_legacy_group(self, group: int, source: GraphView) -> int:
+        """Upgrade membership-only storage using an explicit source view."""
+        ...
+
+    def retain_group(self, source: GraphView, kind: str = "group") -> int:
+        """Retain a frozen source revision; changed source state produces a new ID."""
+        ...
+
+    def create_meta_node(self, group: int, *, attrs: Optional[Dict[str, Any]] = None, effective_at: Optional[int] = None) -> int:
+        """Create a meta-node and initial attributes in one batch from a retained revision."""
+        ...
+
+    def read_view_at(self, effective_at: int, *, recorded_by: Optional[int] = None, legacy_times: Optional[Dict[int, Tuple[int, int]]] = None, group_sources: Optional[Dict[int, GraphView]] = None) -> GraphView:
+        """Reconstruct branch-scoped effective-time state; legacy/invalid timelines reject."""
+        ...
+
+    def read_view(self) -> GraphView:
+        """
+        Capture immutable current state; later working-graph writes do not alter this view.
+        """
+        ...
+
+    def apply_view_batch(self, view: GraphView, batch: Any, message: str, author: str, *, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """
+        Apply a checked batch within an immutable view and return its refreshed selection.
         """
         ...
 
@@ -5128,7 +5701,7 @@ class GraphMatrix:
         """
         ...
 
-    def apply(self, *args, **kwargs) -> Any:
+    def apply(self, func: Callable[[float], float]) -> GraphMatrix:
         """
         Apply a Python function to each element of the matrix
         Returns: New matrix with function applied element-wise
@@ -5204,14 +5777,14 @@ class GraphMatrix:
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, condition: Callable[[float], bool]) -> GraphMatrix:
         """
         Filter matrix elements based on a condition function
         Returns: Matrix with only elements where condition(element) is True, others set to 0
         """
         ...
 
-    def flatten(self, *args, **kwargs) -> Any:
+    def flatten(self) -> NumArray:
         """
         Flatten matrix to NumArray by concatenating all columns row-wise
         Returns a single NumArray containing all matrix values in row-major order
@@ -5227,14 +5800,14 @@ class GraphMatrix:
 
     def from_data(self, *args, **kwargs) -> Any:
         """
-        Create matrix from nested Python lists (API consistency)
+        Create a matrix from column vectors supplied as nested Python lists.
 
-        This is a classmethod wrapper around the `groggy.matrix()` function
-        for API consistency with other matrix libraries.
+        Delegates to the existing column-oriented groggy.matrix() factory.
+        Use from_flattened for explicitly shaped row-major input.
 
         Examples:
           groggy.GraphMatrix.from_data([[1, 2], [3, 4]])  # 2×2 matrix
-          groggy.GraphMatrix.from_data([[1, 2, 3]])       # 1×3 matrix
+          groggy.GraphMatrix.from_data([[1, 2, 3]])       # 3×1 matrix (one column)
         """
         ...
 
@@ -5295,7 +5868,7 @@ class GraphMatrix:
 
     def inverse(self, *args, **kwargs) -> Any:
         """
-        Matrix inverse (Phase 5 - placeholder for now)
+        Checked native matrix inverse
         """
         ...
 
@@ -5336,7 +5909,7 @@ class GraphMatrix:
         """
         ...
 
-    def map(self, *args, **kwargs) -> Any:
+    def map(self, func: Callable[[float], float]) -> GraphMatrix:
         """
         Map a Python function over matrix elements (alias for apply)
         Returns: New matrix with function mapped over elements
@@ -5547,8 +6120,8 @@ class GraphMatrix:
 
     def svd(self, *args, **kwargs) -> Any:
         """
-        SVD decomposition: A = U * Σ * V^T
-        Returns tuple of (U, singular_values, V_transpose)
+        Real SVD: A = U * Sigma * V^T, using bounded one-sided Jacobi sweeps.
+        Returns full U, min(rows, cols) descending values, and full V_transpose.
         """
         ...
 
@@ -5578,7 +6151,7 @@ class GraphMatrix:
         """
         ...
 
-    def to_dict(self, *args, **kwargs) -> Any:
+    def to_dict(self) -> Dict[str, Any]:
         """
         Convert matrix to Python dictionary
         Returns: {"data": [[...]], "shape": [rows, cols], "dtype": "float64"}
@@ -5591,7 +6164,7 @@ class GraphMatrix:
         """
         ...
 
-    def to_list(self, *args, **kwargs) -> Any:
+    def to_list(self) -> List[List[float]]:
         """
         Convert matrix to nested Python list
         Returns: [[row1], [row2], ...] format
@@ -5670,6 +6243,19 @@ class GraphTable:
     Python wrapper for GraphTable
     """
     @property
+    def columns(self) -> Dict[str, List[str]]:
+        """Independent node and edge column names."""
+        ...
+
+    def slice(self, start: int, end: int) -> GraphTable:
+        """Select a clamped node range and internal edges."""
+        ...
+
+    def group_by(self, columns: List[str]) -> List[GraphTable]:
+        """Group nodes with internal edges, or group edge rows explicitly."""
+        ...
+
+    @property
     def edges(self) -> Any:
         """
         Get EdgesTable component
@@ -5738,37 +6324,21 @@ class GraphTable:
         """
         ...
 
-    def from_federated_bundles(self, *args, **kwargs) -> Any:
+    @staticmethod
+    def from_federated_bundles(bundle_paths: List[str], domain_names: Optional[List[str]] = None) -> GraphTable:
         """
         Create federated GraphTable from multiple bundle paths
         """
         ...
 
-    def get_bundle_info(self, *args, **kwargs) -> Any:
-        """
-        Get bundle metadata information without loading the full bundle
 
-        # Arguments
-        * `bundle_path` - Directory path containing the bundle
-
-        # Returns
-        * `dict` - Bundle metadata information
-
-        # Examples
-        ```python
-        # Inspect bundle metadata
-        metadata = GraphTable.get_bundle_info("./graph_data_bundle")
-        print(f"Bundle version: {metadata['version']}")
-        print(f"Nodes: {metadata['node_count']}, Edges: {metadata['edge_count']}")
-        print(f"Created: {metadata['created_at']}")
-        ```
-        """
+    @staticmethod
+    def get_bundle_info(bundle_path: str) -> Dict[str, Any]:
+        """Read verified bundle metadata and native counts/policy/schema."""
         ...
 
-    def head(self, *args, **kwargs) -> Any:
-        """
-        Get first n rows (primarily from nodes table, default 5)
-        """
+    def head(self, n: int = 5) -> GraphTable:
+        """Select the first node rows and only their internal edges."""
         ...
 
     def is_empty(self, *args, **kwargs) -> Any:
@@ -5777,32 +6347,18 @@ class GraphTable:
         """
         ...
 
-    def load_bundle(self, *args, **kwargs) -> Any:
-        """
-        Load GraphTable from a bundle directory (supports both v1.0 and v2.0 formats)
-
-        # Arguments
-        * `bundle_path` - Directory path containing the bundle
-
-        # Returns
-        * `PyGraphTable` - Loaded graph table with validation policy restored
-
-        # Examples
-        ```python
-        # Load from v2.0 bundle (with integrity verification)
-        graph_table = GraphTable.load_bundle("./graph_data_bundle")
-
-        # Also supports legacy v1.0 bundles
-        graph_table = GraphTable.load_bundle("./old_bundle")
-        ```
-        """
+    @staticmethod
+    def load_bundle(bundle_path: str) -> "GraphTable":
+        """Load a checksum-verified typed v3 or legacy v2 CSV bundle."""
         ...
 
-    def merge(self, *args, **kwargs) -> Any:
+    @staticmethod
+    def merge(tables: List[GraphTable], strategy: str = 'domain_prefix') -> GraphTable:
         """
         Merge multiple GraphTables into one using the specified strategy
         """
         ...
+
 
     def ncols(self, *args, **kwargs) -> Any:
         """
@@ -5816,32 +6372,12 @@ class GraphTable:
         """
         ...
 
-    def save_bundle(self, *args, **kwargs) -> Any:
-        """
-        Save GraphTable as a v2.0 bundle with comprehensive metadata and checksums
-
-        # Arguments
-        * `bundle_path` - Directory path to save the bundle
-
-        # Examples
-        ```python
-        # Save with comprehensive metadata and validation
-        graph_table.save_bundle("./graph_data_bundle")
-
-        # Bundle will contain:
-        # - metadata.json: Comprehensive metadata with checksums
-        # - MANIFEST.json: File integrity manifest
-        # - validation_report.json: Structured validation results
-        # - nodes.csv: Node data
-        # - edges.csv: Edge data
-        ```
-        """
+    def save_bundle(self, bundle_path: str) -> None:
+        """Atomically replace the typed v3 bundle.cbor file."""
         ...
 
-    def shape(self, *args, **kwargs) -> Any:
-        """
-        Get shape as (rows, cols)
-        """
+    def shape(self) -> Dict[str, Tuple[int, int]]:
+        """Independent node and edge rectangle shapes."""
         ...
 
     def stats(self, *args, **kwargs) -> Any:
@@ -5850,16 +6386,12 @@ class GraphTable:
         """
         ...
 
-    def tail(self, *args, **kwargs) -> Any:
-        """
-        Get last n rows (primarily from nodes table, default 5)
-        """
+    def tail(self, n: int = 5) -> GraphTable:
+        """Select the last node rows and only their internal edges."""
         ...
 
-    def to_edges(self, *args, **kwargs) -> Any:
-        """
-        Convert table to EdgesAccessor by extracting edge IDs from the table
-        """
+    def to_edges(self) -> EdgesTable:
+        """Return an independent edge-table snapshot wrapper."""
         ...
 
     def to_graph(self, *args, **kwargs) -> Any:
@@ -5868,16 +6400,12 @@ class GraphTable:
         """
         ...
 
-    def to_nodes(self, *args, **kwargs) -> Any:
-        """
-        Convert table to NodesAccessor by extracting node IDs from the table
-        """
+    def to_nodes(self) -> NodesTable:
+        """Return an independent node-table snapshot wrapper."""
         ...
 
-    def to_subgraphs(self, *args, **kwargs) -> Any:
-        """
-        Convert table to SubgraphArray by creating subgraphs from table rows
-        """
+    def to_subgraphs(self, by: str, *, directed: bool = False) -> List[GraphView]:
+        """Group a node column into immutable views with exact IDs and internal edges."""
         ...
 
     def validate(self, *args, **kwargs) -> Any:
@@ -5886,25 +6414,14 @@ class GraphTable:
         """
         ...
 
-    def verify_bundle(self, *args, **kwargs) -> Any:
+    @staticmethod
+    def verify_bundle(bundle_path: str) -> Dict[str, Any]:
+        """Verify encoded integrity/schema; return is_valid, errors and checksum_verified."""
+        ...
+
+    def update_source_graph(self, graph: Any, *, node_columns: List[str], edge_columns: List[str], effective_at: Optional[int] = None, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
-        Verify bundle integrity without loading the full data
-
-        # Arguments
-        * `bundle_path` - Directory path containing the bundle
-
-        # Returns
-        * `dict` - Verification results with checksums and validation status
-
-        # Examples
-        ```python
-        # Verify bundle integrity
-        verification = GraphTable.verify_bundle("./graph_data_bundle")
-        if verification['is_valid']:
-            print("Bundle integrity verified!")
-        else:
-            print(f"Issues found: {verification['errors']}")
-        ```
+        Publish node/edge columns from one shared source capture in one checked batch.
         """
         ...
 
@@ -6131,7 +6648,7 @@ class MatrixArray:
         """
         ...
 
-    def __getitem__(self, key: Any) -> Any:
+    def __getitem__(self, index: int) -> GraphMatrix:
         """
         Return self[key].
         """
@@ -6143,7 +6660,7 @@ class MatrixArray:
         """
         ...
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, matrices: List[GraphMatrix]) -> None:
         """
         Initialize self.  See help(type(self)) for accurate signature.
         """
@@ -6167,85 +6684,85 @@ class MatrixArray:
         """
         ...
 
-    def correlation_matrix(self, *args, **kwargs) -> Any:
+    def correlation_matrix(self) -> GraphMatrix:
         """
-        Calculate correlation between matrix elements (simplified)
+        Owned pairwise Pearson matrix for equally shaped sources; undefined entries are NaN.
         """
         ...
 
-    def dimension_stats(self, *args, **kwargs) -> Any:
+    def dimension_stats(self) -> Dict[str, Union[int, float, None]]:
         """
         Calculate statistics on matrix dimensions
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, predicate: Any) -> MatrixArray:
         """
         Filter matrices using a Python predicate function
         """
         ...
 
-    def filter_by_size(self, *args, **kwargs) -> Any:
+    def filter_by_size(self, min_size: int) -> MatrixArray:
         """
         Filter matrices by minimum size
         """
         ...
 
-    def first(self, *args, **kwargs) -> Any:
+    def first(self) -> Optional[GraphMatrix]:
         """
         Get the first GraphMatrix
         """
         ...
 
-    def is_empty(self, *args, **kwargs) -> Any:
+    def is_empty(self) -> bool:
         """
         Check if the array is empty
         """
         ...
 
-    def iter(self, *args, **kwargs) -> Any:
+    def iter(self) -> MatrixArrayIterator:
         """
         Create an iterator for method chaining
         """
         ...
 
-    def last(self, *args, **kwargs) -> Any:
+    def last(self) -> Optional[GraphMatrix]:
         """
         Get the last GraphMatrix
         """
         ...
 
-    def mean_eigenvalue(self, *args, **kwargs) -> Any:
+    def mean_eigenvalue(self) -> float:
         """
         Calculate mean eigenvalue across all matrices
         """
         ...
 
-    def stack(self, *args, **kwargs) -> Any:
+    def stack(self) -> GraphMatrix:
         """
         Stack matrices vertically (concatenate rows)
         """
         ...
 
-    def stats_summary(self, *args, **kwargs) -> Any:
+    def stats_summary(self) -> Dict[str, Union[int, float, None]]:
         """
         Get summary statistics for all matrices in the array
         """
         ...
 
-    def subgraphs(self, *args, **kwargs) -> Any:
+    def subgraphs(self) -> SubgraphArray:
         """
-        Extract subgraphs from matrices (placeholder implementation)
-        """
-        ...
-
-    def table(self, *args, **kwargs) -> Any:
-        """
-        Convert matrices to tables (edge lists)
+        Raises NotImplementedError: matrix values do not define graph identity.
         """
         ...
 
-    def to_list(self, *args, **kwargs) -> Any:
+    def table(self) -> TableArray:
+        """
+        Owned coordinate tables (row, column, value), including zeros.
+        """
+        ...
+
+    def to_list(self) -> List[GraphMatrix]:
         """
         Convert to Python list
         """
@@ -6292,33 +6809,33 @@ class MatrixArrayIterator:
         """
         ...
 
-    def collect(self, *args, **kwargs) -> Any:
+    def collect(self) -> MatrixArray:
         """
         Collect the iterator back into a MatrixArray
         """
         ...
 
-    def eigen(self, *args, **kwargs) -> Any:
+    def eigen(self) -> List[float]:
         """
-        Extract eigenvalues from each matrix and return as StatsArray (conceptual)
+        Actual symmetric real eigenvalues in collection order, descending per matrix.
         """
         ...
 
-    def filter(self, *args, **kwargs) -> Any:
+    def filter(self, predicate: Any) -> MatrixArrayIterator:
         """
         Filter matrices using a Python predicate function
         """
         ...
 
-    def multiply(self, *args, **kwargs) -> Any:
+    def multiply(self, other: MatrixArrayIterator) -> MatrixArrayIterator:
         """
         Apply element-wise multiplication to each matrix with another iterator
         """
         ...
 
-    def transform(self, *args, **kwargs) -> Any:
+    def transform(self, operation: str) -> MatrixArrayIterator:
         """
-        Apply a mathematical transformation to each matrix
+        Apply a supported native unary operation; unknown names reject.
         """
         ...
 
@@ -7106,6 +7623,10 @@ class NeighborhoodSubgraph:
     """
     Python wrapper for NeighborhoodSubgraph
     """
+    def pin_view(self) -> GraphView:
+        """Freeze the current selected state independently of later owner changes."""
+        ...
+
     @property
     def central_nodes(self) -> Any:
         ...
@@ -7354,6 +7875,14 @@ class NodeFilter:
 
 
 class NodesAccessor:
+    def append(self, attrs_dict: Dict[str, Any]) -> int:
+        """Create one node with all properties in one checked operation."""
+        ...
+
+    def extend(self, rows_data: List[Dict[str, Any]]) -> List[int]:
+        """Create all rows atomically, or reject before allocating IDs."""
+        ...
+
     """
     Wrapper for g.nodes that supports indexing syntax: g.nodes[id] -> NodeView
     """
@@ -8071,19 +8600,14 @@ class NodesTable:
         """
         ...
 
-    def with_attributes(self, *args, **kwargs) -> Any:
+    def with_attributes(self, attr_name: str, attributes: Union[Dict[int, Any], List[Dict[str, Any]]]) -> "NodesTable":
+        """Replace an ID-mapped property column; unspecified rows become null."""
+        ...
+
+    @staticmethod
+    def from_base_table(table: BaseTable) -> NodesTable:
         """
-        Add node attributes - flexible input format
-
-        Args:
-            attr_name: Name of the attribute column to add
-            attributes: Can be:
-                - Dictionary mapping node_id to value: {0: "Alice", 1: "Bob"}
-                - List of {"id": node_id, "value": value} dicts: [{"id": 0, "value": "Alice"}]
-                - HashMap<NodeId, PyAttrValue> (advanced usage)
-
-        Returns:
-            PyNodesTable: A new table with the attributes added
+        Convert an existing BaseTable, preserving retained source identity and pins.
         """
         ...
 
@@ -8766,6 +9290,12 @@ class StatsArray:
 
 
 class Subgraph:
+    def query(self) -> GraphView: ...
+    def build_group_index(self) -> GroupMembershipIndex: ...
+    def build_index(self, *, node_properties: List[str] = [], edge_properties: List[str] = [], topology: bool = True) -> GraphQueryIndex:
+        """Capture selected state and explicitly build transient immutable indexes."""
+        ...
+
     """
     Python wrapper for core Subgraph - Pure delegation to existing trait methods
 
@@ -8862,7 +9392,7 @@ class Subgraph:
         """
         ...
 
-    def adjacency_list(self, *args, **kwargs) -> Any:
+    def adjacency_list(self) -> Dict[int, List[int]]:
         """
         Get adjacency list representation
         Returns: Dict mapping node_id -> list of connected node_ids
@@ -8916,7 +9446,7 @@ class Subgraph:
         """
         ...
 
-    def clustering_coefficient(self, *args, **kwargs) -> Any:
+    def clustering_coefficient(self, node_id: Optional[int] = None) -> float:
         """
         Calculate clustering coefficient for a node or entire subgraph
         """
@@ -9127,7 +9657,7 @@ class Subgraph:
         """
         ...
 
-    def intersect_with(self, *args, **kwargs) -> Any:
+    def intersect_with(self, other: Subgraph) -> Subgraph:
         ...
 
     def is_connected(self, *args, **kwargs) -> Any:
@@ -9142,7 +9672,7 @@ class Subgraph:
         """
         ...
 
-    def merge_with(self, *args, **kwargs) -> Any:
+    def merge_with(self, other: Subgraph) -> Subgraph:
         """
         Set operations - merge, intersect, subtract (placeholders)
         """
@@ -9210,7 +9740,7 @@ class Subgraph:
         """
         ...
 
-    def sample(self, *args, **kwargs) -> Any:
+    def sample(self, sampler_or_k: Any, *, seed: Optional[int] = None) -> Union[Subgraph, SubgraphArray]:
         """
         Sample using either a sampler pipeline or a simple k value.
         """
@@ -9243,7 +9773,7 @@ class Subgraph:
         """
         ...
 
-    def subtract_from(self, *args, **kwargs) -> Any:
+    def subtract_from(self, other: Subgraph) -> Subgraph:
         ...
 
     def summary(self, *args, **kwargs) -> Any:
@@ -9279,7 +9809,7 @@ class Subgraph:
         """
         ...
 
-    def to_networkx(self, *args, **kwargs) -> Any:
+    def to_networkx(self, directed: Optional[bool] = None, include_attributes: bool = True, node_attr_prefix: str = "", edge_attr_prefix: str = "") -> Any:
         """
         Convert to NetworkX graph (if available)
 
@@ -9313,7 +9843,7 @@ class Subgraph:
         """
         ...
 
-    def transitivity(self, *args, **kwargs) -> Any:
+    def transitivity(self) -> float:
         """
         Calculate transitivity of the subgraph
         """
@@ -9581,9 +10111,16 @@ class TableArray:
         """
         ...
 
-    def agg(self, *args, **kwargs) -> Any:
+    def agg(self, agg_spec: Dict[str, str]) -> BaseTable:
         """
-        Generic aggregation with function specifications
+        Explicit native reductions with sorted output columns.
+        """
+        ...
+
+
+    def all(self) -> BaseTable:
+        """
+        Native boolean column all, validating every cell.
         """
         ...
 
@@ -9611,17 +10148,19 @@ class TableArray:
         """
         ...
 
-    def concat(self, *args, **kwargs) -> Any:
+    def concat(self) -> BaseTable:
         """
         Concatenate all tables into one
         """
         ...
 
-    def count(self, *args, **kwargs) -> Any:
+
+    def count(self) -> BaseTable:
         """
-        Count aggregation across all tables
+        Native non-null column counts.
         """
         ...
+
 
     def describe(self, *args, **kwargs) -> Any:
         """
@@ -9665,21 +10204,34 @@ class TableArray:
         """
         ...
 
+    def max(self) -> BaseTable:
+        """
+        Native numeric column maxima.
+        """
+        ...
+
     def max_column(self, *args, **kwargs) -> Any:
         """
         Maximum value in a column across all tables
         """
         ...
 
-    def mean(self, *args, **kwargs) -> Any:
+    def mean(self) -> BaseTable:
         """
-        Mean aggregation across all tables
+        Native means weighted by individual observations.
         """
         ...
+
 
     def mean_column(self, *args, **kwargs) -> Any:
         """
         Mean of values in a column across all tables
+        """
+        ...
+
+    def min(self) -> BaseTable:
+        """
+        Native numeric column minima.
         """
         ...
 
@@ -9737,11 +10289,12 @@ class TableArray:
         """
         ...
 
-    def sum(self, *args, **kwargs) -> Any:
+    def sum(self) -> BaseTable:
         """
-        Sum aggregation across all tables
+        Native numeric column sums, excluding group keys.
         """
         ...
+
 
     def sum_column(self, *args, **kwargs) -> Any:
         """
@@ -9903,6 +10456,9 @@ class TemporalDelta:
     Python wrapper for TemporalDelta
     """
     @property
+    def edge_endpoint_changes(self) -> List[Dict[str, Any]]: ...
+
+    @property
     def edges_added(self) -> Any:
         ...
 
@@ -9971,7 +10527,8 @@ class TemporalDelta:
 
 class TemporalIndex:
     """
-    Python wrapper for TemporalIndex
+    Immutable index on one retained first-parent lineage.
+    State/range queries reject missing or out-of-lineage coordinates; zero is empty root.
     """
     def __eq__(self, other: Any) -> bool:
         """
@@ -10003,46 +10560,46 @@ class TemporalIndex:
         """
         ...
 
-    def commits_in_time_range(self, *args, **kwargs) -> Any:
+    def commits_in_time_range(self, start_ts: int, end_ts: int) -> List[int]:
         ...
 
-    def edge_attr_at_commit(self, *args, **kwargs) -> Any:
+    def edge_attr_at_commit(self, edge_id: int, attr: str, commit_id: int) -> Optional[AttrValue]:
         ...
 
-    def edge_attr_history(self, *args, **kwargs) -> Any:
+    def edge_attr_history(self, edge_id: int, attr: str, from_commit: int, to_commit: int) -> List[Tuple[int, Optional[AttrValue]]]:
         ...
 
-    def edge_exists_at(self, *args, **kwargs) -> Any:
+    def edge_exists_at(self, edge_id: int, commit_id: int) -> bool:
         ...
 
-    def edges_at_commit(self, *args, **kwargs) -> Any:
+    def edges_at_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def edges_changed_in_commit(self, *args, **kwargs) -> Any:
+    def edges_changed_in_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def neighbors_at_commit(self, *args, **kwargs) -> Any:
+    def neighbors_at_commit(self, node_id: int, commit_id: int) -> List[int]:
         ...
 
-    def neighbors_bulk_at_commit(self, *args, **kwargs) -> Any:
+    def neighbors_bulk_at_commit(self, nodes: List[int], commit_id: int) -> Dict[int, List[int]]:
         ...
 
-    def neighbors_in_window(self, *args, **kwargs) -> Any:
+    def neighbors_in_window(self, node_id: int, start_commit: int, end_commit: int) -> List[int]:
         ...
 
-    def node_attr_at_commit(self, *args, **kwargs) -> Any:
+    def node_attr_at_commit(self, node_id: int, attr: str, commit_id: int) -> Optional[AttrValue]:
         ...
 
-    def node_attr_history(self, *args, **kwargs) -> Any:
+    def node_attr_history(self, node_id: int, attr: str, from_commit: int, to_commit: int) -> List[Tuple[int, Optional[AttrValue]]]:
         ...
 
-    def node_exists_at(self, *args, **kwargs) -> Any:
+    def node_exists_at(self, node_id: int, commit_id: int) -> bool:
         ...
 
-    def nodes_at_commit(self, *args, **kwargs) -> Any:
+    def nodes_at_commit(self, commit_id: int) -> List[int]:
         ...
 
-    def nodes_changed_in_commit(self, *args, **kwargs) -> Any:
+    def nodes_changed_in_commit(self, commit_id: int) -> List[int]:
         ...
 
     def statistics(self, *args, **kwargs) -> Any:
@@ -10105,6 +10662,26 @@ class TemporalScope:
 
 
 class TemporalSnapshot:
+    def read_view(self) -> GraphView:
+        """Share the exact immutable historical source without materialization."""
+        ...
+
+    @property
+    def source_id(self) -> Optional[str]:
+        """Persistent logical source UUID; None means legacy unqualified data."""
+        ...
+
+    def node_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def edge_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    @property
+    def is_owned(self) -> bool: ...
+    def configuration(self) -> Optional[Dict[str, Any]]: ...
+    def to_graph(self) -> Graph: ...
+
     @property
     def author(self) -> Any:
         ...
@@ -10179,6 +10756,15 @@ class TemporalSnapshot:
         ...
 
 
+    def edge_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+
+    def node_by_external_id(self, *args, **kwargs) -> Optional[int]:
+        ...
+
+
+
 class VizAccessor:
     """
     VizAccessor provides visualization methods for groggy objects
@@ -10237,3 +10823,450 @@ class VizAccessor:
         Update visualization parameters - sends control message to existing server
         """
         ...
+
+
+class GraphPattern:
+    def __init__(self, *, nodes: List[Dict[str, Any]], edges: Optional[List[Dict[str, Any]]] = None) -> None: ...
+    @property
+    def node_variables(self) -> List[str]: ...
+    @property
+    def edge_variables(self) -> List[str]: ...
+    def copy(self) -> GraphPattern: ...
+
+
+class PatternMatches:
+    def __len__(self) -> int: ...
+    @property
+    def source_view(self) -> GraphView: ...
+    @property
+    def node_variables(self) -> List[str]: ...
+    @property
+    def edge_variables(self) -> List[str]: ...
+    @property
+    def bindings(self) -> List[Dict[str, Dict[str, int]]]: ...
+    @property
+    def truncated(self) -> bool: ...
+    @property
+    def expansions(self) -> int: ...
+    def match_view(self, row: int) -> GraphView: ...
+    def copy(self) -> PatternMatches: ...
+
+
+class GroupMembershipIndex:
+    def fact_groups(self, identity: Tuple[str, str, int]) -> List[int]: ...
+    def fact_node_references(self, identity: Tuple[str, str, int], *, recursive: bool = False) -> List[Tuple[int, int, str]]: ...
+    def fact_edge_references(self, identity: Tuple[str, str, int], *, recursive: bool = False) -> List[Tuple[int, int, str]]: ...
+
+    @property
+    def view(self) -> GraphView: ...
+    @property
+    def group_ids(self) -> List[int]: ...
+    @property
+    def root_groups(self) -> List[int]: ...
+    def group_view(self, group: int) -> GraphView: ...
+    def children(self, group: int) -> List[int]: ...
+    def parents(self, group: int) -> List[int]: ...
+    def contains_node(self, group: int, node: int) -> bool: ...
+    def contains_edge(self, group: int, edge: int) -> bool: ...
+    def node_references(self, group: int, *, recursive: bool = False) -> List[Tuple[int, str]]: ...
+    def edge_references(self, group: int, *, recursive: bool = False) -> List[Tuple[int, str]]: ...
+    def rebuild(self, view: GraphView) -> GroupMembershipIndex: ...
+    def copy(self) -> GroupMembershipIndex: ...
+
+
+class EffectiveTimeIndex:
+    def node_property_intervals(self, node: int, name: str, *, recorded_by: Optional[int] = None) -> List[Dict[str, Any]]: ...
+    def edge_property_intervals(self, edge: int, name: str, *, recorded_by: Optional[int] = None) -> List[Dict[str, Any]]: ...
+    @property
+    def branch(self) -> str: ...
+    @property
+    def captured_head(self) -> int: ...
+    @property
+    def event_count(self) -> int: ...
+    def read_view_at(self, effective_at: int, *, recorded_by: Optional[int] = None) -> GraphView: ...
+    def events_between(self, start: int, end: int, *, recorded_by: Optional[int] = None) -> List[Dict[str, Any]]: ...
+    def node_events(self, node: int, start: int, end: int, *, recorded_by: Optional[int] = None) -> List[Dict[str, Any]]: ...
+    def edge_events(self, edge: int, start: int, end: int, *, recorded_by: Optional[int] = None) -> List[Dict[str, Any]]: ...
+    def node_activation_intervals(self, node: int, *, recorded_by: Optional[int] = None) -> List[Tuple[int, Optional[int]]]: ...
+    def edge_activation_intervals(self, edge: int, *, recorded_by: Optional[int] = None) -> List[Tuple[int, Optional[int]]]: ...
+    def copy(self) -> EffectiveTimeIndex: ...
+
+
+class GraphQueryIndex:
+    def match_pattern(self, pattern: GraphPattern, *, distinct_nodes: bool = False, distinct_edges: bool = False, offset: Optional[int] = None, limit: Optional[int] = None, max_expansions: Optional[int] = None, allow_scan: bool = False) -> PatternMatches: ...
+    def query_nodes(self, filter: Union[NodeFilter, str], *, order_by: Optional[str] = None, descending: bool = False, offset: Optional[int] = None, limit: Optional[int] = None, allow_scan: bool = False) -> List[int]: ...
+    def query_edges(self, filter: Union[EdgeFilter, str], *, order_by: Optional[str] = None, descending: bool = False, offset: Optional[int] = None, limit: Optional[int] = None, allow_scan: bool = False) -> List[int]: ...
+    @property
+    def view(self) -> GraphView: ...
+    @property
+    def node_properties(self) -> List[str]: ...
+    @property
+    def edge_properties(self) -> List[str]: ...
+    @property
+    def has_topology(self) -> bool: ...
+    def rebuild(self, view: GraphView) -> GraphQueryIndex: ...
+    def find_nodes(self, filter: Union[NodeFilter, str], *, allow_scan: bool = False) -> List[int]: ...
+    def find_edges(self, filter: Union[EdgeFilter, str], *, allow_scan: bool = False) -> List[int]: ...
+    def filter_nodes(self, filter: Union[NodeFilter, str], *, allow_scan: bool = False) -> GraphView: ...
+    def filter_edges(self, filter: Union[EdgeFilter, str], *, allow_scan: bool = False) -> GraphView: ...
+    def nodes_with_label(self, label: str) -> GraphView: ...
+    def copy(self) -> GraphQueryIndex: ...
+
+
+class GraphViewEntity:
+    @property
+    def id(self) -> int: ...
+    @property
+    def kind(self) -> str: ...
+    @property
+    def degree(self) -> int: ...
+    @property
+    def neighbors(self) -> List[int]: ...
+    @property
+    def endpoints(self) -> Tuple[int, int]: ...
+    @property
+    def source(self) -> int: ...
+    @property
+    def target(self) -> int: ...
+    def __getitem__(self, name: str) -> Any: ...
+    def __getattr__(self, name: str) -> Any: ...
+    def __contains__(self, name: str) -> bool: ...
+    def keys(self) -> List[str]: ...
+    def to_dict(self) -> Dict[str, Any]: ...
+    def meta_subgraph(self) -> GraphView: ...
+
+class GraphViewEntities:
+    @property
+    def ids(self) -> IntArray: ...
+    @property
+    def kind(self) -> str: ...
+    def __len__(self) -> int: ...
+    def __iter__(self) -> Iterator[GraphViewEntity]: ...
+    def __contains__(self, entity_id: int) -> bool: ...
+    def __getitem__(self, key: Union[int, str, List[int], Tuple[int, ...], slice, BaseArray]) -> Union[GraphViewEntity, GraphView, BaseArray]: ...
+    def __getattr__(self, name: str) -> BaseArray: ...
+    def by_id(self, entity_id: int) -> GraphViewEntity: ...
+    def at(self, position: int) -> GraphViewEntity: ...
+    def all(self) -> GraphView: ...
+    def select(self, ids: Iterable[int]) -> GraphView: ...
+    def filter(self, filter: Union[NodeFilter, EdgeFilter, str]) -> GraphView: ...
+    def column(self, name: str) -> BaseArray: ...
+    def presence(self, name: str) -> BaseArray: ...
+    def attribute_names(self) -> List[str]: ...
+
+class GraphView:
+    @property
+    def source_id(self) -> Optional[str]:
+        """Persistent logical source UUID; None means legacy unqualified data."""
+        ...
+
+    def node_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    def edge_identity(self, id: int) -> Tuple[str, str, int]:
+        ...
+
+    @property
+    def nodes(self) -> GraphViewEntities: ...
+    @property
+    def edges(self) -> GraphViewEntities: ...
+
+    def sample(self, k: int, *, seed: Optional[int] = None) -> GraphView:
+        """Uniformly sample up to k nodes and induce selected edges; share frozen state."""
+        ...
+
+    def __getitem__(self, name: str) -> BaseArray:
+        """Frozen node values aligned with ascending node_ids; missing values are null."""
+        ...
+
+    def to_nodes(self) -> GraphViewEntities: ...
+    def to_edges(self) -> GraphViewEntities: ...
+
+    def adjacency_list(self) -> Dict[int, List[int]]:
+        """Selected outgoing rows; undirected reverse occurrences and isolates retained."""
+        ...
+
+    def to_graph(self) -> Graph:
+        """Independent publishing graph with selected IDs, direction and frozen values."""
+        ...
+
+    @property
+    def viz(self) -> VizAccessor:
+        """Independent visualization capture of exactly the frozen selected input."""
+        ...
+
+    def query_nodes(self, filter: Union[NodeFilter, str], *, order_by: Optional[str] = None, descending: bool = False, offset: Optional[int] = None, limit: Optional[int] = None) -> List[int]: ...
+    def query_edges(self, filter: Union[EdgeFilter, str], *, order_by: Optional[str] = None, descending: bool = False, offset: Optional[int] = None, limit: Optional[int] = None) -> List[int]: ...
+    def build_group_index(self) -> GroupMembershipIndex: ...
+    def within_hops(self, seeds: Iterable[int], max_hops: int, *, direction: str = "outgoing") -> GraphView:
+        """Captured bounded traversal including seeds, with induced selected edges."""
+        ...
+
+    def build_index(self, *, node_properties: List[str] = [], edge_properties: List[str] = [], topology: bool = True) -> GraphQueryIndex:
+        """Explicitly build indexes over this immutable selection; no implicit rebuilding."""
+        ...
+
+    def meta_subgraph(self, node: int) -> GraphView:
+        """Return the node's frozen source group, including retained nested groups."""
+        ...
+
+    @property
+    def read_time(self) -> Optional[Dict[str, Any]]:
+        """Effective clocks and pinned branch/head, or None for ordinary captures."""
+        ...
+
+    @property
+    def edge_ids(self) -> List[int]:
+        ...
+
+    @property
+    def is_directed(self) -> bool:
+        ...
+
+    @property
+    def node_ids(self) -> List[int]:
+        ...
+
+    @property
+    def write_state_id(self) -> Optional[int]:
+        """
+        Accepted source state for checked writeback; None for dirty/standalone captures.
+        """
+        ...
+
+    def __eq__(self, other: Any) -> bool:
+        """
+        Return self==value.
+        """
+        ...
+
+    def __hash__(self) -> int:
+        """
+        Return hash(self).
+        """
+        ...
+
+    def __init__(self, *args, **kwargs) -> None:
+        """
+        Initialize self.  See help(type(self)) for accurate signature.
+        """
+        ...
+
+    def __repr__(self) -> str:
+        """
+        Return repr(self).
+        """
+        ...
+
+    def __str__(self) -> str:
+        """
+        Return str(self).
+        """
+        ...
+
+    def adjacency_matrix(self, *args, **kwargs) -> GraphMatrix:
+        """
+        Owned adjacency operator from this selection's captured weights/topology.
+        """
+        ...
+
+    def astar_path(self, *args, **kwargs) -> Any:
+        """
+        Owned captured A* path, including selected parallel-edge identity and cost.
+        """
+        ...
+
+    def betweenness(self, *args, **kwargs) -> Any:
+        """
+        Captured Brandes node betweenness as owned f64 rows.
+        """
+        ...
+
+    def bfs(self, start: int, max_depth: Optional[int] = None) -> GraphView:
+        """Captured BFS discovery tree; selected outgoing edges only."""
+        ...
+
+    def dfs(self, start: int, max_depth: Optional[int] = None) -> GraphView:
+        """Captured iterative DFS tree with discovery-depth bound."""
+        ...
+
+    def has_path(self, source: int, target: int) -> bool: ...
+    def shortest_path_subgraph(self, source: int, target: int) -> Optional[GraphView]: ...
+    def is_connected(self, mode: str = "undirected") -> bool:
+        """Nonempty connectivity, with explicit weak/strong modes on directed inputs."""
+        ...
+
+    def bfs_distances(self, *args, **kwargs) -> List[Tuple[int, int]]:
+        """
+        Frozen hop distances as (node ID, distance) rows; writes no properties.
+        """
+        ...
+
+    def closeness(self, *args, **kwargs) -> Any:
+        """
+        Captured classic or harmonic closeness, returned as owned f64 rows.
+        """
+        ...
+
+    def louvain(self, *, max_iter: Optional[int] = None, max_phases: Optional[int] = None, resolution: float = 1.0) -> List[Tuple[int, int]]:
+        """Owned captured community rows; count defaults are 20 iterations, 10 phases."""
+        ...
+
+    def leiden(self, *, max_iter: Optional[int] = None, max_phases: Optional[int] = None, resolution: float = 1.0, seed: Optional[int] = None, theta: float = 0.01) -> List[Tuple[int, int]]:
+        """Owned bounded Leiden rows from captured topology; never publishes."""
+        ...
+
+    def infomap(self, *, teleportation: float = 0.15, num_trials: Optional[int] = None, max_iter: Optional[int] = None, flow_max_iter: Optional[int] = None, seed: Optional[int] = None) -> List[Tuple[int, int]]:
+        """Owned bounded two-level rows; defaults: 10 trials, 100 sweeps, 10000 flow iterations."""
+        ...
+
+    def girvan_newman(self, *, num_levels: Optional[int] = None, modularity_threshold: Optional[float] = None, weight_attr: Optional[str] = None) -> List[Tuple[int, int]]:
+        """Owned small-graph communities using captured positive edge lengths."""
+        ...
+
+    def label_propagation(self, *, max_iter: Optional[int] = None, tolerance: float = 0.0, seed_attr: Optional[str] = None, seed: Optional[int] = None) -> List[Tuple[int, Any]]:
+        """Owned arbitrary-valued labels from captured seed values; default 20 iterations."""
+        ...
+
+    def merge_with(self, other: GraphView) -> GraphView:
+        """Exact membership union within one capture; does not induce extra edges."""
+        ...
+
+    def intersect_with(self, other: GraphView) -> GraphView: ...
+    def subtract_from(self, other: GraphView) -> GraphView:
+        """Remove the other's nodes/edges, pruning edges incident to removed nodes."""
+        ...
+
+    def calculate_similarity(self, other: GraphView, metric: str = "jaccard") -> float: ...
+    def group_by_nodes(self, attr_name: str) -> List[GraphView]: ...
+    def group_by_edges(self, attr_name: str) -> List[GraphView]: ...
+
+    def density(self) -> float: ...
+    def clustering_coefficient(self, node_id: Optional[int] = None) -> float: ...
+    def clustering_coefficients(self) -> List[Tuple[int, float]]: ...
+    def transitivity(self) -> float: ...
+
+    def connected_components(self, *args, **kwargs) -> List[GraphView]:
+        """
+        Immutable components sharing captured state; ignores orientation by default.
+        """
+        ...
+
+    def contains_edge(self, *args, **kwargs) -> bool:
+        ...
+
+    def contains_node(self, *args, **kwargs) -> bool:
+        ...
+
+    def copy(self, *args, **kwargs) -> GraphView:
+        """
+        Cheap ownership copy; the frozen state and selected membership remain shared.
+        """
+        ...
+
+    def degree(self, *args, **kwargs) -> int:
+        ...
+
+    def dfs_order(self, *args, **kwargs) -> List[Tuple[int, int]]:
+        """
+        Frozen ascending-neighbor DFS preorder as (node ID, order) rows.
+        """
+        ...
+
+    def dijkstra_distances(self, *args, **kwargs) -> List[Tuple[int, float]]:
+        """
+        Nonnegative weighted distances from captured values, with no property writes.
+        """
+        ...
+
+    def edge_attr(self, *args, **kwargs) -> Any:
+        ...
+
+    def edge_attribute_keys(self, *args, **kwargs) -> List[str]:
+        ...
+
+    def edge_count(self, *args, **kwargs) -> int:
+        ...
+
+    def edge_endpoints(self, *args, **kwargs) -> Tuple[int, int]:
+        ...
+
+    def edges_table(self, *args, **kwargs) -> EdgesTable:
+        """
+        Owned edge table from captured values and endpoints.
+        """
+        ...
+
+    def filter_edges(self, *args, **kwargs) -> GraphView:
+        """
+        Filter captured selected edge instances using the shared native executor.
+        """
+        ...
+
+    def filter_nodes(self, *args, **kwargs) -> GraphView:
+        """
+        Filter captured selected nodes using a native filter or the existing query syntax.
+        """
+        ...
+
+    def has_edge_attribute(self, *args, **kwargs) -> bool:
+        ...
+
+    def has_node_attribute(self, *args, **kwargs) -> bool:
+        ...
+
+    def in_degree(self, *args, **kwargs) -> int:
+        ...
+
+    def incident_edges(self, *args, **kwargs) -> List[int]:
+        ...
+
+    def neighbors(self, *args, **kwargs) -> List[int]:
+        ...
+
+    def node_attr(self, *args, **kwargs) -> Any:
+        ...
+
+    def node_attribute_keys(self, *args, **kwargs) -> List[str]:
+        ...
+
+    def node_count(self, *args, **kwargs) -> int:
+        ...
+
+    def nodes_table(self, *args, **kwargs) -> NodesTable:
+        """
+        Owned node table from captured values; no working-graph writeback.
+        """
+        ...
+
+    def out_degree(self, *args, **kwargs) -> int:
+        ...
+
+    def pagerank(self, *args, **kwargs) -> Any:
+        """
+        Captured unweighted PageRank, including explicit convergence status.
+        """
+        ...
+
+    def select_edges(self, *args, **kwargs) -> GraphView:
+        ...
+
+    def select_nodes(self, *args, **kwargs) -> GraphView:
+        ...
+
+    def table(self, *args, **kwargs) -> GraphTable:
+        """
+        Owned graph table; both components use this immutable state.
+        """
+        ...
+
+    def to_matrix(self, *args, **kwargs) -> GraphMatrix:
+        """
+        Owned scalar feature matrix using the graph API's shared conversion policy.
+        """
+        ...
+
+
+def storage_capabilities() -> dict[str, bool]:
+    """Report file sync, directory sync and checked replacement support."""
+    ...

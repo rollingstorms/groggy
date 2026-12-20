@@ -4,20 +4,19 @@
 //! intermediate allocations and improve cache locality. Primary use case is
 //! optimizing iterative graph algorithms like PageRank and LPA.
 
+use super::read_scope::{sealed, ReadStep, ReadStepScope};
 use anyhow::{anyhow, Result};
 use std::collections::HashMap;
 
-use crate::state::topology::{build_csr_from_edges_with_scratch, Csr, CsrOptions};
-
 use super::super::{Context, CostHint};
-use super::core::{Step, StepMetadata, StepScope, StepSpec};
+use super::core::{AtomicStepEffect, Step, StepMetadata, StepScope, StepSpec};
 use super::direction::NeighborDirection;
 
 /// Fused neighbor aggregation with element-wise multiplication.
 ///
 /// Replaces the pattern:
-///   temp = neighbor_agg(values)
-///   result = temp * scalars
+///   temp = values * scalars
+///   result = neighbor_agg(temp)
 ///
 /// With a single pass:
 ///   result[node] = sum(values[neighbor] * scalars[neighbor] for neighbor in neighbors(node))
@@ -70,7 +69,11 @@ impl FusedNeighborMulAgg {
         let direction = spec
             .params
             .get_text("direction")
-            .and_then(NeighborDirection::from_str)
+            .map(|value| {
+                NeighborDirection::from_str(value)
+                    .ok_or_else(|| anyhow!("Invalid fused neighbor direction: {}", value))
+            })
+            .transpose()?
             .unwrap_or_default();
 
         Ok(Self {
@@ -83,6 +86,15 @@ impl FusedNeighborMulAgg {
 }
 
 impl Step for FusedNeighborMulAgg {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::PendingProperties
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        // Inputs and outputs are run variables; graph access is topology-only.
+        true
+    }
+
     fn id(&self) -> &'static str {
         "graph.fused_neighbor_mul_agg"
     }
@@ -95,29 +107,36 @@ impl Step for FusedNeighborMulAgg {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for FusedNeighborMulAgg {}
+impl ReadStep for FusedNeighborMulAgg {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("FusedNeighborMulAgg cancelled"));
         }
 
-        let subgraph = scope.subgraph();
-        let nodes = subgraph.ordered_nodes();
+        let selected = scope.selected_csr(ctx, self.direction)?;
+        let nodes = &selected.nodes;
+        let csr = &selected.csr;
 
-        // Get input node maps
         let values_map = scope.variables().node_map(&self.values)?;
         let scalars_map = scope.variables().node_map(&self.scalars)?;
-
-        // Build node -> index mapping for fast lookup
-        let mut node_to_idx = std::collections::HashMap::with_capacity(nodes.len());
-        for (idx, &node) in nodes.iter().enumerate() {
-            node_to_idx.insert(node, idx);
-        }
 
         // Convert to f64 arrays for fast indexing
         let mut values_arr = vec![0.0; nodes.len()];
         let mut scalars_arr = vec![0.0; nodes.len()];
 
         for (idx, &node) in nodes.iter().enumerate() {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Fused operation cancelled"));
+            }
             if let Some(v) = values_map.get(&node) {
                 values_arr[idx] = match v {
                     crate::algorithms::AlgorithmParamValue::Float(f) => *f,
@@ -134,67 +153,35 @@ impl Step for FusedNeighborMulAgg {
             }
         }
 
-        // Build CSR with specified direction
-        let mut csr = Csr::default();
+        if values_arr
+            .iter()
+            .chain(&scalars_arr)
+            .any(|v| !v.is_finite())
         {
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            let pool = graph_ref.pool();
-            let edges = subgraph.edges();
-
-            let _build_time = match self.direction {
-                NeighborDirection::In => build_csr_from_edges_with_scratch(
-                    &mut csr,
-                    nodes.len(),
-                    edges.iter().copied(),
-                    |nid| node_to_idx.get(&nid).copied(),
-                    |eid| {
-                        pool.get_edge_endpoints(eid)
-                            .map(|(source, target)| (target, source))
-                    },
-                    CsrOptions {
-                        add_reverse_edges: false,
-                        sort_neighbors: false,
-                    },
-                ),
-                NeighborDirection::Out => build_csr_from_edges_with_scratch(
-                    &mut csr,
-                    nodes.len(),
-                    edges.iter().copied(),
-                    |nid| node_to_idx.get(&nid).copied(),
-                    |eid| pool.get_edge_endpoints(eid),
-                    CsrOptions {
-                        add_reverse_edges: false,
-                        sort_neighbors: false,
-                    },
-                ),
-                NeighborDirection::Undirected => build_csr_from_edges_with_scratch(
-                    &mut csr,
-                    nodes.len(),
-                    edges.iter().copied(),
-                    |nid| node_to_idx.get(&nid).copied(),
-                    |eid| pool.get_edge_endpoints(eid),
-                    CsrOptions {
-                        add_reverse_edges: true,
-                        sort_neighbors: false,
-                    },
-                ),
-            };
+            return Err(anyhow!("Fused operation requires finite numeric inputs"));
         }
-
         // Allocate result map
         let mut result = HashMap::with_capacity(nodes.len());
 
         // Fused kernel: aggregate neighbors with multiplication in single pass
         for (idx, &node) in nodes.iter().enumerate() {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Fused operation cancelled"));
+            }
             let mut sum = 0.0;
 
             // Iterate over CSR neighbors and accumulate weighted sum
             for &neighbor_idx in csr.neighbors(idx) {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("Fused operation cancelled"));
+                }
                 // Fused: multiply neighbor's value by its scalar, then accumulate
                 sum += values_arr[neighbor_idx] * scalars_arr[neighbor_idx];
             }
 
+            if !sum.is_finite() {
+                return Err(anyhow!("Fused neighbor result is not finite"));
+            }
             result.insert(node, crate::algorithms::AlgorithmParamValue::Float(sum));
         }
 
@@ -272,6 +259,15 @@ impl FusedAXPY {
 }
 
 impl Step for FusedAXPY {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::PendingProperties
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        // Inputs and outputs are run variables; graph access is topology-only.
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.fused_axpy"
     }
@@ -284,13 +280,23 @@ impl Step for FusedAXPY {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for FusedAXPY {}
+impl ReadStep for FusedAXPY {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("FusedAXPY cancelled"));
         }
 
-        let subgraph = scope.subgraph();
-        let nodes = subgraph.ordered_nodes();
+        scope.validate_selected_read()?;
+        let nodes = scope.ordered_nodes();
 
         // Try to get each variable as node map or scalar
         let a_map = scope.variables().node_map(&self.a).ok();
@@ -330,6 +336,9 @@ impl Step for FusedAXPY {
         let mut result = std::collections::HashMap::with_capacity(nodes.len());
 
         for &node in nodes.iter() {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Fused operation cancelled"));
+            }
             let x_val = match x_map.get(&node) {
                 Some(crate::algorithms::AlgorithmParamValue::Float(f)) => *f,
                 Some(crate::algorithms::AlgorithmParamValue::Int(i)) => *i as f64,
@@ -366,7 +375,13 @@ impl Step for FusedAXPY {
             };
 
             // Fused computation: a * x + b * y
+            if [a_val, x_val, b_val, y_val].iter().any(|v| !v.is_finite()) {
+                return Err(anyhow!("Fused operation requires finite numeric inputs"));
+            }
             let value = a_val * x_val + b_val * y_val;
+            if !value.is_finite() {
+                return Err(anyhow!("Fused AXPY result is not finite"));
+            }
             result.insert(node, crate::algorithms::AlgorithmParamValue::Float(value));
         }
 
@@ -430,6 +445,15 @@ impl FusedMADD {
 }
 
 impl Step for FusedMADD {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::PendingProperties
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        // Inputs and outputs are run variables; graph access is topology-only.
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.fused_madd"
     }
@@ -442,13 +466,23 @@ impl Step for FusedMADD {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for FusedMADD {}
+impl ReadStep for FusedMADD {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("FusedMADD cancelled"));
         }
 
-        let subgraph = scope.subgraph();
-        let nodes = subgraph.ordered_nodes();
+        scope.validate_selected_read()?;
+        let nodes = scope.ordered_nodes();
 
         let a_map = scope.variables().node_map(&self.a)?;
         let b_map = scope.variables().node_map(&self.b)?;
@@ -457,6 +491,9 @@ impl Step for FusedMADD {
         let mut result = std::collections::HashMap::with_capacity(nodes.len());
 
         for &node in nodes.iter() {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Fused operation cancelled"));
+            }
             let a_val = match a_map.get(&node) {
                 Some(crate::algorithms::AlgorithmParamValue::Float(f)) => *f,
                 Some(crate::algorithms::AlgorithmParamValue::Int(i)) => *i as f64,
@@ -474,7 +511,13 @@ impl Step for FusedMADD {
             };
 
             // Fused computation: a * b + c
+            if [a_val, b_val, c_val].iter().any(|v| !v.is_finite()) {
+                return Err(anyhow!("Fused operation requires finite numeric inputs"));
+            }
             let value = a_val * b_val + c_val;
+            if !value.is_finite() {
+                return Err(anyhow!("Fused MADD result is not finite"));
+            }
             result.insert(node, crate::algorithms::AlgorithmParamValue::Float(value));
         }
 
@@ -492,24 +535,25 @@ mod tests {
     use crate::algorithms::steps::{StepScope, StepVariables};
     use crate::algorithms::{AlgorithmParamValue, Context};
     use crate::api::graph::Graph;
+    use crate::ownership::OwnerCell;
     use crate::subgraphs::Subgraph;
-    use std::cell::RefCell;
-    use std::collections::{HashMap, HashSet};
-    use std::rc::Rc;
+    use std::collections::HashMap;
+    use std::collections::HashSet;
+    use std::sync::Arc;
 
     #[test]
     fn test_fused_neighbor_mul_agg() {
         // Create simple test graph: 0 -> 1 -> 2
-        let mut g = Graph::new();
-        let n0 = g.add_node();
-        let n1 = g.add_node();
-        let n2 = g.add_node();
+        let mut g = Graph::new_manual();
+        let n0 = g.add_node().unwrap();
+        let n1 = g.add_node().unwrap();
+        let n2 = g.add_node().unwrap();
         g.add_edge(n0, n1).unwrap();
         g.add_edge(n1, n2).unwrap();
 
         let nodes: HashSet<_> = [n0, n1, n2].into_iter().collect();
         let subgraph =
-            Subgraph::from_nodes(Rc::new(RefCell::new(g)), nodes, "test".to_string()).unwrap();
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(g)), nodes, "test".to_string()).unwrap();
 
         let mut ctx = Context::default();
         let mut vars = StepVariables::default();
@@ -563,13 +607,13 @@ mod tests {
 
     #[test]
     fn test_fused_axpy_vectors() {
-        let mut g = Graph::new();
-        let n0 = g.add_node();
-        let n1 = g.add_node();
+        let mut g = Graph::new_manual();
+        let n0 = g.add_node().unwrap();
+        let n1 = g.add_node().unwrap();
 
         let nodes: HashSet<_> = [n0, n1].into_iter().collect();
         let subgraph =
-            Subgraph::from_nodes(Rc::new(RefCell::new(g)), nodes, "test".to_string()).unwrap();
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(g)), nodes, "test".to_string()).unwrap();
 
         let mut ctx = Context::default();
         let mut vars = StepVariables::default();
@@ -620,13 +664,13 @@ mod tests {
 
     #[test]
     fn test_fused_madd() {
-        let mut g = Graph::new();
-        let n0 = g.add_node();
-        let n1 = g.add_node();
+        let mut g = Graph::new_manual();
+        let n0 = g.add_node().unwrap();
+        let n1 = g.add_node().unwrap();
 
         let nodes: HashSet<_> = [n0, n1].into_iter().collect();
         let subgraph =
-            Subgraph::from_nodes(Rc::new(RefCell::new(g)), nodes, "test".to_string()).unwrap();
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(g)), nodes, "test".to_string()).unwrap();
 
         let mut ctx = Context::default();
         let mut vars = StepVariables::default();

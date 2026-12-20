@@ -35,8 +35,14 @@ This separation allows:
 - Easier testing and reasoning
 */
 
-use crate::errors::GraphResult;
-use crate::types::{AttrName, AttrValue, EdgeId, GraphType, NodeId};
+mod archive;
+pub(crate) mod lifecycle;
+use lifecycle::PurgedIds;
+pub(crate) mod compaction;
+pub(crate) use archive::PoolDocument;
+
+use crate::errors::{GraphError, GraphResult};
+use crate::types::{AttrName, AttrValue, EdgeId, GraphType, NodeId, SubgraphId};
 use std::collections::HashMap;
 
 /// Columnar storage for attribute values with memory pooling
@@ -55,6 +61,56 @@ pub struct AttributeColumn {
     values: Vec<AttrValue>,
     /// Memory pool for reused values (Memory Optimization 2)
     memory_pool: AttributeMemoryPool,
+    /// Built only for state restoration; hashes retain indices rather than duplicate values.
+    restore_indices: Option<RestorationIndex>,
+}
+
+/// One representative per distinct value; extra positions only for real hash collisions.
+#[derive(Debug, Clone, Default)]
+struct RestorationIndex {
+    first: HashMap<u64, usize>,
+    collisions: HashMap<u64, Vec<usize>>,
+}
+impl RestorationIndex {
+    fn insert(&mut self, index: usize, values: &[AttrValue]) {
+        let hash = AttributeColumn::value_hash(&values[index]);
+        match self.first.entry(hash) {
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(index);
+            }
+            std::collections::hash_map::Entry::Occupied(entry) => {
+                if !AttributeColumn::restoration_equal(&values[*entry.get()], &values[index]) {
+                    let candidates = self.collisions.entry(hash).or_default();
+                    if !candidates.iter().any(|&old| {
+                        AttributeColumn::restoration_equal(&values[old], &values[index])
+                    }) {
+                        candidates.push(index);
+                    }
+                }
+            }
+        }
+    }
+    fn find(&self, value: &AttrValue, values: &[AttrValue]) -> Option<usize> {
+        let hash = AttributeColumn::value_hash(value);
+        let &first = self.first.get(&hash)?;
+        if AttributeColumn::restoration_equal(&values[first], value) {
+            return Some(first);
+        }
+        self.collisions
+            .get(&hash)?
+            .iter()
+            .copied()
+            .find(|&index| AttributeColumn::restoration_equal(&values[index], value))
+    }
+    fn memory_usage(&self) -> usize {
+        self.first.capacity() * std::mem::size_of::<(u64, usize)>()
+            + self.collisions.capacity() * std::mem::size_of::<(u64, Vec<usize>)>()
+            + self
+                .collisions
+                .values()
+                .map(|rows| rows.capacity() * std::mem::size_of::<usize>())
+                .sum::<usize>()
+    }
 }
 
 /// Memory pool for reusing attribute values to reduce allocations
@@ -146,6 +202,7 @@ impl AttributeColumn {
         Self {
             values: Vec::new(),
             memory_pool: AttributeMemoryPool::new(),
+            restore_indices: None,
         }
     }
 
@@ -154,6 +211,7 @@ impl AttributeColumn {
         Self {
             values: Vec::with_capacity(capacity),
             memory_pool: AttributeMemoryPool::new(),
+            restore_indices: None,
         }
     }
 
@@ -165,13 +223,112 @@ impl AttributeColumn {
         // Optimize the value before storing (Memory Optimization 1)
         let optimized_value = value.optimize();
         self.values.push(optimized_value);
+        if let Some(indices) = &mut self.restore_indices {
+            indices.insert(index, &self.values);
+        }
         index
+    }
+
+    // Query/property identity deliberately groups signed zeros and NaNs. State
+    // restoration must preserve their stored bits, so its lookup uses a stricter
+    // relation without changing public comparison or historical content hashes.
+    fn restoration_f32_values(value: &AttrValue) -> Option<std::borrow::Cow<'_, [f32]>> {
+        match value {
+            AttrValue::FloatVec(values) => Some(std::borrow::Cow::Borrowed(values)),
+            AttrValue::CompressedFloatVec(data) => data
+                .decompress_float_vec()
+                .ok()
+                .map(std::borrow::Cow::Owned),
+            _ => None,
+        }
+    }
+    fn restoration_equal(left: &AttrValue, right: &AttrValue) -> bool {
+        match (left, right) {
+            (AttrValue::Float(a), AttrValue::Float(b)) => a.to_bits() == b.to_bits(),
+            (AttrValue::Float64(a), AttrValue::Float64(b)) => a.to_bits() == b.to_bits(),
+            (AttrValue::Float64Vec(a), AttrValue::Float64Vec(b)) => a
+                .iter()
+                .map(|v| v.to_bits())
+                .eq(b.iter().map(|v| v.to_bits())),
+            (
+                AttrValue::FloatVec(_) | AttrValue::CompressedFloatVec(_),
+                AttrValue::FloatVec(_) | AttrValue::CompressedFloatVec(_),
+            ) => {
+                match (
+                    Self::restoration_f32_values(left),
+                    Self::restoration_f32_values(right),
+                ) {
+                    (Some(a), Some(b)) => a
+                        .iter()
+                        .map(|v| v.to_bits())
+                        .eq(b.iter().map(|v| v.to_bits())),
+                    _ => false,
+                }
+            }
+            _ => left == right,
+        }
+    }
+    fn value_hash(value: &AttrValue) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        match value {
+            AttrValue::Float(v) => {
+                0u8.hash(&mut hash);
+                v.to_bits().hash(&mut hash);
+            }
+            AttrValue::Float64(v) => {
+                1u8.hash(&mut hash);
+                v.to_bits().hash(&mut hash);
+            }
+            AttrValue::Float64Vec(values) => {
+                2u8.hash(&mut hash);
+                values.len().hash(&mut hash);
+                for value in values {
+                    value.to_bits().hash(&mut hash);
+                }
+            }
+            AttrValue::FloatVec(_) | AttrValue::CompressedFloatVec(_) => {
+                if let Some(values) = Self::restoration_f32_values(value) {
+                    3u8.hash(&mut hash);
+                    values.len().hash(&mut hash);
+                    for value in values.iter() {
+                        value.to_bits().hash(&mut hash);
+                    }
+                } else {
+                    4u8.hash(&mut hash);
+                    value.hash(&mut hash);
+                }
+            }
+            _ => {
+                4u8.hash(&mut hash);
+                value.hash(&mut hash);
+            }
+        }
+        hash.finish()
+    }
+
+    /// Reuse an exactly represented retained logical value for reconstruction,
+    /// preserving floating bits and checking hash collisions.
+    /// Ordinary mutations continue to append their own retained column values.
+    pub(crate) fn restore_value(&mut self, value: &AttrValue) -> usize {
+        let indices = self.restore_indices.get_or_insert_with(|| {
+            let mut indices = RestorationIndex::default();
+            for index in 0..self.values.len() {
+                indices.insert(index, &self.values);
+            }
+            indices
+        });
+        if let Some(index) = indices.find(value, &self.values) {
+            return index;
+        }
+        self.push(value.clone())
     }
 
     /// Bulk append values using Vec::extend (VECTORIZED - much faster than push loop)
     ///
     /// PERFORMANCE: O(n) but with vectorized operations, single allocation, and memory optimization
-    /// Returns (start_index, end_index) range
+    /// Returns inclusive (start_index, end_index) for nonempty input. Empty input
+    /// appends nothing; its end index is the previous last index, saturating at zero.
     pub fn extend_values(&mut self, values: Vec<AttrValue>) -> (usize, usize) {
         let start_index = self.values.len();
 
@@ -179,7 +336,12 @@ impl AttributeColumn {
         let optimized_values: Vec<_> = values.into_iter().map(|v| v.optimize()).collect();
 
         self.values.extend(optimized_values); // Single vectorized operation!
-        let end_index = self.values.len() - 1;
+        if let Some(indices) = &mut self.restore_indices {
+            for index in start_index..self.values.len() {
+                indices.insert(index, &self.values);
+            }
+        }
+        let end_index = self.values.len().saturating_sub(1);
         (start_index, end_index)
     }
 
@@ -223,13 +385,18 @@ impl AttributeColumn {
         let values_size = self.values.iter().map(|v| v.memory_size()).sum::<usize>();
         let pool_overhead = std::mem::size_of::<AttributeMemoryPool>();
 
-        base_size + values_size + pool_overhead
+        let restore_overhead = self
+            .restore_indices
+            .as_ref()
+            .map_or(0, RestorationIndex::memory_usage);
+        base_size + values_size + pool_overhead + restore_overhead
     }
 
     /// Ensure the column can address up to the given index (sparse indexing support)
     pub fn ensure_len(&mut self, min_len: usize) {
         if self.values.len() < min_len {
             self.values.resize(min_len, AttrValue::Null);
+            self.restore_indices = None;
         }
     }
 
@@ -240,6 +407,7 @@ impl AttributeColumn {
         }
         let optimized_value = value.optimize();
         self.values[index] = optimized_value;
+        self.restore_indices = None;
     }
 }
 
@@ -259,7 +427,7 @@ impl AttributeColumn {
 /// - Business logic (that's Graph coordinator)
 /// - Version control (that's HistoryForest)
 /// - Change tracking (that's ChangeTracker)
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct GraphPool {
     /*
     === GRAPH CONFIGURATION ===
@@ -292,6 +460,8 @@ pub struct GraphPool {
     edge_targets: Vec<NodeId>,
     /// Tombstone bit indicating if an edge slot is currently active
     edge_alive: Vec<bool>,
+    /// Compact endpoint storage after explicit purge, preserving lifetime IDs.
+    sparse_edges: Option<HashMap<EdgeId, (NodeId, NodeId)>>,
 
     /*
     === SUBGRAPH STORAGE ===
@@ -308,15 +478,33 @@ pub struct GraphPool {
         ),
     >,
 
+    /// Frozen source revisions; membership-only legacy references remain separate.
+    retained_groups:
+        std::sync::Arc<HashMap<SubgraphId, crate::storage::retained_group::RetainedGroup>>,
+
     /*
     === ID MANAGEMENT ===
     Simple incrementing counters for new entities
     */
     /// Next available node ID - increment on each new node
     next_node_id: NodeId,
+    purged_nodes: PurgedIds,
+    purged_edges: PurgedIds,
 
     /// Next available edge ID - increment on each new edge
     next_edge_id: EdgeId,
+}
+
+/// A validated immutable group reference; installation cannot collide or allocate
+/// after prepare has checked and reserved its slot under an exclusive pool borrow.
+pub(crate) struct PreparedStoredSubgraph {
+    pub id: crate::types::SubgraphId,
+    retained: Option<crate::storage::retained_group::RetainedGroup>,
+    content: (
+        std::collections::HashSet<NodeId>,
+        std::collections::HashSet<EdgeId>,
+        String,
+    ),
 }
 
 impl GraphPool {
@@ -334,8 +522,12 @@ impl GraphPool {
             edge_sources: Vec::new(),
             edge_targets: Vec::new(),
             edge_alive: Vec::new(),
+            sparse_edges: None,
             stored_subgraphs: HashMap::new(),
+            retained_groups: Default::default(),
             next_node_id: 0,
+            purged_nodes: PurgedIds::default(),
+            purged_edges: PurgedIds::default(),
             next_edge_id: 0,
         }
     }
@@ -391,9 +583,14 @@ impl GraphPool {
     /// Create multiple nodes with single ID allocation (BULK OPTIMIZED)
     ///
     /// PERFORMANCE: O(1) instead of O(n) for ID allocation
-    /// Returns (start_id, end_id) range and individual node IDs
+    /// Returns an inclusive (start_id, end_id) range and individual node IDs.
+    /// For zero count, both endpoints equal the next ID and the ID list is empty;
+    /// the endpoints do not describe an allocated range in that case.
     pub fn add_nodes_bulk(&mut self, count: usize) -> (NodeId, NodeId, Vec<NodeId>) {
         let start_id = self.next_node_id;
+        if count == 0 {
+            return (start_id, start_id, Vec::new());
+        }
         let end_id = start_id + count - 1;
 
         // Single ID counter update
@@ -407,11 +604,19 @@ impl GraphPool {
 
     /// Ensure a specific node ID exists (used for state reconstruction)
     /// This is used when restoring historical states during branch switching
-    pub fn ensure_node_id_exists(&mut self, node_id: NodeId) {
+    pub fn ensure_node_id_exists(&mut self, node_id: NodeId) -> GraphResult<()> {
+        if self.purged_nodes.contains(node_id) {
+            return Err(GraphError::InvalidInput(format!(
+                "Node {node_id} was explicitly purged"
+            )));
+        }
         // Update next_node_id if necessary to avoid ID collisions
         if node_id >= self.next_node_id {
-            self.next_node_id = node_id + 1;
+            self.next_node_id = node_id
+                .checked_add(1)
+                .ok_or_else(|| GraphError::InvalidInput("Node ID exhausted".into()))?;
         }
+        Ok(())
     }
 
     /// Ensure internal edge vectors can address the requested edge slot
@@ -426,6 +631,10 @@ impl GraphPool {
 
     /// Write edge endpoints into dense storage with tombstone tracking
     fn write_edge_slot(&mut self, edge_id: EdgeId, source: NodeId, target: NodeId) {
+        if let Some(edges) = &mut self.sparse_edges {
+            edges.insert(edge_id, (source, target));
+            return;
+        }
         self.ensure_edge_slot(edge_id);
         self.edge_sources[edge_id] = source;
         self.edge_targets[edge_id] = target;
@@ -449,9 +658,13 @@ impl GraphPool {
         let start_id = self.next_edge_id;
         let edge_ids: Vec<EdgeId> = (start_id..start_id + edges.len()).collect();
 
-        self.edge_sources.reserve(edges.len());
-        self.edge_targets.reserve(edges.len());
-        self.edge_alive.reserve(edges.len());
+        if let Some(sparse) = &mut self.sparse_edges {
+            sparse.reserve(edges.len());
+        } else {
+            self.edge_sources.reserve(edges.len());
+            self.edge_targets.reserve(edges.len());
+            self.edge_alive.reserve(edges.len());
+        }
 
         for (i, &(source, target)) in edges.iter().enumerate() {
             let edge_id = start_id + i;
@@ -466,16 +679,54 @@ impl GraphPool {
 
     /// Create an edge with a specific ID (used for state reconstruction)
     /// This is used when restoring historical states during branch switching
-    pub fn add_edge_with_id(&mut self, edge_id: EdgeId, source: NodeId, target: NodeId) {
+    pub fn add_edge_with_id(
+        &mut self,
+        edge_id: EdgeId,
+        source: NodeId,
+        target: NodeId,
+    ) -> GraphResult<()> {
+        if self
+            .get_edge_endpoints(edge_id)
+            .is_some_and(|pair| pair != (source, target))
+        {
+            return Err(GraphError::InvalidInput(format!(
+                "Raw restoration cannot rewire edge {edge_id}; endpoint changes require coordinated history"
+            )));
+        }
+        self.restore_edge_revision(edge_id, source, target)
+    }
+
+    /// Trusted state installation after coordinator/archive validation.
+    pub(crate) fn restore_edge_revision(
+        &mut self,
+        edge_id: EdgeId,
+        source: NodeId,
+        target: NodeId,
+    ) -> GraphResult<()> {
+        if self.purged_edges.contains(edge_id)
+            || self.purged_nodes.contains(source)
+            || self.purged_nodes.contains(target)
+        {
+            return Err(GraphError::InvalidInput(
+                "Cannot reconstruct an explicitly purged entity".into(),
+            ));
+        }
+        let end = edge_id
+            .checked_add(1)
+            .ok_or_else(|| GraphError::InvalidInput("Edge ID exhausted".into()))?;
         self.write_edge_slot(edge_id, source, target);
         // Update next_edge_id if necessary to avoid ID collisions
         if edge_id >= self.next_edge_id {
-            self.next_edge_id = edge_id + 1;
+            self.next_edge_id = end;
         }
+        Ok(())
     }
 
     /// Get the endpoints of an edge from storage
     pub fn get_edge_endpoints(&self, edge_id: EdgeId) -> Option<(NodeId, NodeId)> {
+        if let Some(edges) = &self.sparse_edges {
+            return edges.get(&edge_id).copied();
+        }
         let idx = edge_id;
         if idx < self.edge_alive.len() && self.edge_alive[idx] {
             return Some((self.edge_sources[idx], self.edge_targets[idx]));
@@ -504,6 +755,24 @@ impl GraphPool {
                 .or_insert_with(AttributeColumn::new)
         };
         column.push(value)
+    }
+
+    /// Resolve a reconstructed value without growing columns on repeated switches.
+    pub(crate) fn restore_attr(
+        &mut self,
+        name: AttrName,
+        value: &AttrValue,
+        is_node: bool,
+    ) -> usize {
+        let columns = if is_node {
+            &mut self.node_attributes
+        } else {
+            &mut self.edge_attributes
+        };
+        columns
+            .entry(name)
+            .or_insert_with(AttributeColumn::new)
+            .restore_value(value)
     }
 
     /// Set multiple attributes on single entity (appends to columns and returns indices)
@@ -560,6 +829,9 @@ impl GraphPool {
         let mut all_index_changes = HashMap::new();
 
         for (attr_name, entity_values) in attrs_values {
+            if entity_values.is_empty() {
+                continue;
+            }
             // Get or create column
             let column = if is_node {
                 self.node_attributes
@@ -841,6 +1113,11 @@ impl GraphPool {
 
     /// Check if there's an edge between two nodes
     pub fn has_edge_between(&self, source: NodeId, target: NodeId) -> bool {
+        if let Some(edges) = &self.sparse_edges {
+            return edges
+                .values()
+                .any(|&(u, v)| (u == source && v == target) || (u == target && v == source));
+        }
         // Check if any edge connects these two nodes
         for idx in 0..self.edge_alive.len() {
             if !self.edge_alive[idx] {
@@ -859,6 +1136,14 @@ impl GraphPool {
 
     /// Get all edges connected to a node
     pub fn get_incident_edges(&self, node_id: NodeId) -> GraphResult<Vec<EdgeId>> {
+        if let Some(edges) = &self.sparse_edges {
+            let mut ids: Vec<_> = edges
+                .iter()
+                .filter_map(|(&id, &(u, v))| (u == node_id || v == node_id).then_some(id))
+                .collect();
+            ids.sort_unstable();
+            return Ok(ids);
+        }
         let mut incident_edges = Vec::new();
 
         // Check all edges to find ones connected to this node
@@ -879,13 +1164,40 @@ impl GraphPool {
         Ok(incident_edges)
     }
 
-    /// Store subgraph data in GraphPool (placeholder for now)
+    pub(crate) fn legacy_groups_own_edges(
+        &self,
+        changed: &std::collections::HashSet<EdgeId>,
+    ) -> bool {
+        self.stored_subgraphs.iter().any(|(id, (_, edges, _))| {
+            !self.retained_groups.contains_key(id) && edges.iter().any(|id| changed.contains(id))
+        })
+    }
+
+    /// Store immutable subgraph membership. Equal selections share a reference.
+    /// Removing an entity from a working state does not rewrite retained selections.
     pub fn store_subgraph(
         &mut self,
         nodes: std::collections::HashSet<NodeId>,
         edges: std::collections::HashSet<EdgeId>,
         subgraph_type: String,
     ) -> GraphResult<crate::types::SubgraphId> {
+        let prepared = self.prepare_stored_subgraph(nodes, edges, subgraph_type)?;
+        let id = prepared.id;
+        self.install_stored_subgraph(prepared);
+        Ok(id)
+    }
+
+    /// Number of immutable stored group references, independent of active nodes.
+    pub fn subgraph_count(&self) -> usize {
+        self.stored_subgraphs.len()
+    }
+
+    pub(crate) fn prepare_stored_subgraph(
+        &mut self,
+        nodes: std::collections::HashSet<NodeId>,
+        edges: std::collections::HashSet<EdgeId>,
+        subgraph_type: String,
+    ) -> GraphResult<PreparedStoredSubgraph> {
         // Generate a unique subgraph ID using a hash of the content
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
@@ -902,11 +1214,184 @@ impl GraphPool {
         subgraph_type.hash(&mut hasher);
         let subgraph_id = (hasher.finish() as usize) as crate::types::SubgraphId;
 
-        // Store the subgraph data
-        self.stored_subgraphs
-            .insert(subgraph_id, (nodes, edges, subgraph_type));
+        let content = (nodes, edges, subgraph_type);
+        match self.stored_subgraphs.get(&subgraph_id) {
+            Some(old) if old != &content => {
+                return Err(GraphError::InvalidInput(
+                    "Stored subgraph reference collision; retained content was not replaced".into(),
+                ))
+            }
+            Some(_) => {}
+            None => self.stored_subgraphs.try_reserve(1).map_err(|error| {
+                GraphError::InvalidInput(format!("Cannot reserve stored subgraph: {error}"))
+            })?,
+        }
+        Ok(PreparedStoredSubgraph {
+            id: subgraph_id,
+            content,
+            retained: None,
+        })
+    }
 
-        Ok(subgraph_id)
+    /// Check collisions among staged groups and reserve the whole installation.
+    /// Individual preparation checks existing storage; a collection must also
+    /// compare revisions that have not been installed yet.
+    pub(crate) fn validate_and_reserve_group_batch(
+        &mut self,
+        groups: &[PreparedStoredSubgraph],
+    ) -> GraphResult<()> {
+        let mut seen: HashMap<crate::types::SubgraphId, &PreparedStoredSubgraph> = HashMap::new();
+        for group in groups {
+            if let Some(previous) = seen.insert(group.id, group) {
+                let same_values = match (&previous.retained, &group.retained) {
+                    (Some(a), Some(b)) => a.same_content(b)?,
+                    (None, None) => true, // Both were checked against existing storage.
+                    _ => false,
+                };
+                if previous.content != group.content || !same_values {
+                    return Err(GraphError::InvalidInput(
+                        "Staged retained group collision".into(),
+                    ));
+                }
+            }
+        }
+        self.stored_subgraphs
+            .try_reserve(seen.len())
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        std::sync::Arc::make_mut(&mut self.retained_groups)
+            .try_reserve(seen.len())
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        Ok(())
+    }
+
+    pub(crate) fn install_stored_subgraph(&mut self, prepared: PreparedStoredSubgraph) {
+        if let Some(group) = prepared.retained {
+            std::sync::Arc::make_mut(&mut self.retained_groups)
+                .entry(prepared.id)
+                .or_insert(group);
+        }
+        self.stored_subgraphs
+            .entry(prepared.id)
+            .or_insert(prepared.content);
+    }
+
+    /// Share immutable group revisions without copying source graphs or values.
+    pub(crate) fn retained_groups(
+        &self,
+    ) -> std::sync::Arc<HashMap<SubgraphId, crate::storage::retained_group::RetainedGroup>> {
+        self.retained_groups.clone()
+    }
+
+    pub(crate) fn install_snapshot_groups(
+        &mut self,
+        groups: std::sync::Arc<HashMap<SubgraphId, crate::storage::retained_group::RetainedGroup>>,
+    ) {
+        for (&id, group) in groups.iter() {
+            self.stored_subgraphs.entry(id).or_insert_with(|| {
+                (
+                    group.view.nodes().clone(),
+                    group.view.edges().clone(),
+                    group.kind.clone(),
+                )
+            });
+        }
+        self.retained_groups = groups;
+    }
+
+    pub(crate) fn preserve_allocation(&mut self, nodes: usize, edges: usize) {
+        self.next_node_id = self.next_node_id.max(nodes);
+        self.next_edge_id = self.next_edge_id.max(edges);
+    }
+
+    pub(crate) fn prepare_frozen_group(
+        &mut self,
+        view: crate::GraphView,
+        kind: String,
+    ) -> GraphResult<PreparedStoredSubgraph> {
+        let group = crate::storage::retained_group::RetainedGroup::new(view, kind)?;
+        self.prepare_group_revision(group)
+    }
+    pub(crate) fn prepare_group_revision(
+        &mut self,
+        group: crate::storage::retained_group::RetainedGroup,
+    ) -> GraphResult<PreparedStoredSubgraph> {
+        let id = group.id();
+        let content = (
+            group.view.nodes().clone(),
+            group.view.edges().clone(),
+            group.kind.clone(),
+        );
+        if let Some(old) = self.stored_subgraphs.get(&id) {
+            if old != &content || !self.retained_groups.contains_key(&id) {
+                return Err(GraphError::InvalidInput(
+                    "Frozen group reference collision".into(),
+                ));
+            }
+            if !self.retained_groups[&id].same_content(&group)? {
+                return Err(GraphError::InvalidInput(
+                    "Frozen group value collision".into(),
+                ));
+            }
+            return Ok(PreparedStoredSubgraph {
+                id,
+                content,
+                retained: None,
+            });
+        }
+        self.stored_subgraphs
+            .try_reserve(1)
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        std::sync::Arc::make_mut(&mut self.retained_groups)
+            .try_reserve(1)
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        Ok(PreparedStoredSubgraph {
+            id,
+            content,
+            retained: Some(group),
+        })
+    }
+
+    pub(crate) fn prepare_group_documents(
+        &mut self,
+        documents: Vec<(SubgraphId, crate::storage::retained_group::GroupDocument)>,
+    ) -> GraphResult<Vec<PreparedStoredSubgraph>> {
+        let count = documents.len();
+        self.stored_subgraphs
+            .try_reserve(count)
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        std::sync::Arc::make_mut(&mut self.retained_groups)
+            .try_reserve(count)
+            .map_err(|e| GraphError::InvalidInput(e.to_string()))?;
+        let mut available = self.retained_groups.as_ref().clone();
+        let mut prepared = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for (id, document) in documents {
+            if !seen.insert(id) {
+                return Err(GraphError::InvalidInput(
+                    "Duplicate retained group document".into(),
+                ));
+            }
+            let group = document.restore(&available)?;
+            if group.id() != id {
+                return Err(GraphError::InvalidInput(
+                    "Retained group content hash mismatch".into(),
+                ));
+            }
+            let staged = self.prepare_group_revision(group.clone())?;
+            available.insert(id, group);
+            prepared.push(staged);
+        }
+        Ok(prepared)
+    }
+    /// Check a retained reference without cloning its member sets.
+    pub(crate) fn validate_stored_subgraph(&self, id: SubgraphId) -> GraphResult<()> {
+        if self.stored_subgraphs.contains_key(&id) {
+            Ok(())
+        } else {
+            Err(crate::errors::GraphError::InvalidInput(format!(
+                "Subgraph with ID {id} not found in storage"
+            )))
+        }
     }
 
     /// Get stored subgraph data
@@ -929,44 +1414,38 @@ impl GraphPool {
         }
     }
 
-    /// Get subgraph attribute (placeholder for now)
+    /// Group handles have no independent mutable attribute store.
     pub fn get_subgraph_attribute(
         &self,
         subgraph_id: crate::types::SubgraphId,
         name: &AttrName,
     ) -> GraphResult<Option<AttrValue>> {
-        // TODO: Implement subgraph attribute storage
-        let _ = (subgraph_id, name); // Silence unused parameter warnings
-        Ok(None)
+        let _ = (subgraph_id, name);
+        Err(GraphError::NotImplemented {feature:"Pooled group attributes; use meta-node properties or an explicit frozen source revision".into(),tracking_issue:None})
     }
 
-    /// Set subgraph attribute (placeholder for now)  
+    /// Reject unsupported group attribute writes instead of silently losing data.
     pub fn set_subgraph_attribute(
         &mut self,
         subgraph_id: crate::types::SubgraphId,
         name: AttrName,
         value: AttrValue,
     ) -> GraphResult<()> {
-        // TODO: Implement subgraph attribute storage
-        let _ = (subgraph_id, name, value); // Silence unused parameter warnings
-        Ok(())
+        let _ = (subgraph_id, name, value);
+        Err(GraphError::NotImplemented {feature:"Pooled group attributes; use meta-node properties or an explicit frozen source revision".into(),tracking_issue:None})
     }
 
-    /// Update all stored subgraphs to remove a deleted edge (maintains consistency)
-    pub fn update_stored_subgraphs_remove_edge(&mut self, removed_edge: EdgeId) {
-        // Update all stored subgraphs that contain the removed edge
-        for (_subgraph_id, (_nodes, edges, _subgraph_type)) in self.stored_subgraphs.iter_mut() {
-            edges.remove(&removed_edge);
-        }
-    }
+    /// Compatibility no-op: working-edge deletion cannot alter retained selections.
+    #[deprecated(
+        note = "Deactivate edges through Graph; retained subgraph membership is immutable"
+    )]
+    pub fn update_stored_subgraphs_remove_edge(&mut self, _removed_edge: EdgeId) {}
 
-    /// Update all stored subgraphs to remove a deleted node (maintains consistency)
-    pub fn update_stored_subgraphs_remove_node(&mut self, removed_node: NodeId) {
-        // Update all stored subgraphs that contain the removed node
-        for (_subgraph_id, (nodes, _edges, _subgraph_type)) in self.stored_subgraphs.iter_mut() {
-            nodes.remove(&removed_node);
-        }
-    }
+    /// Compatibility no-op: working-node deletion cannot alter retained selections.
+    #[deprecated(
+        note = "Deactivate nodes through Graph; retained subgraph membership is immutable"
+    )]
+    pub fn update_stored_subgraphs_remove_node(&mut self, _removed_node: NodeId) {}
 }
 
 /// Statistics about the current state of the graph store
@@ -1015,3 +1494,122 @@ ERROR HANDLING:
 - Validate entity existence before operations
 - Fail fast and clear error messages
 */
+
+#[cfg(test)]
+mod restoration_tests {
+    use super::*;
+    #[test]
+    fn restoration_lookup_tracks_appends_bulk_extends_and_explicit_overwrites() {
+        let mut column = AttributeColumn::new();
+        let first = column.push(AttrValue::Int(1));
+        assert_eq!(column.restore_value(&AttrValue::Int(1)), first);
+        let second = column.push(AttrValue::Int(2));
+        column.extend_values(vec![AttrValue::Int(3), AttrValue::Int(4)]);
+        assert_eq!(column.restore_value(&AttrValue::Int(2)), second);
+        assert_eq!(column.restore_value(&AttrValue::Int(4)), 3);
+        column.set(first, AttrValue::Bool(true));
+        assert_eq!(column.restore_value(&AttrValue::Bool(true)), first);
+        assert_eq!(column.restore_value(&AttrValue::Int(1)), 4);
+        column.ensure_len(7);
+        assert_eq!(column.restore_value(&AttrValue::Null), 5);
+        assert_eq!(column.len(), 7);
+    }
+    #[test]
+    fn restoration_preserves_float_representation_without_changing_property_equality() {
+        for (left, right) in [
+            (AttrValue::Float(0.0), AttrValue::Float(-0.0)),
+            (AttrValue::Float64(0.0), AttrValue::Float64(-0.0)),
+            (
+                AttrValue::FloatVec(vec![0.0, f32::from_bits(0x7fc00001)]),
+                AttrValue::FloatVec(vec![-0.0, f32::from_bits(0x7fc0007b)]),
+            ),
+            (
+                AttrValue::Float64Vec(vec![0.0, f64::from_bits(0x7ff8000000000001)]),
+                AttrValue::Float64Vec(vec![-0.0, f64::from_bits(0x7ff800000000007b)]),
+            ),
+        ] {
+            assert_eq!(left, right); // Public property identity remains canonical.
+            let mut column = AttributeColumn::new();
+            let a = column.push(left.clone());
+            let b = column.push(right.clone());
+            for _ in 0..3 {
+                assert_eq!(column.restore_value(&left), a);
+                assert_eq!(column.restore_value(&right), b);
+            }
+            assert_eq!(column.len(), 2);
+        }
+    }
+    #[test]
+    fn restoration_hash_collisions_compare_values_before_reusing_indices() {
+        let mut column = AttributeColumn::new();
+        column.push(AttrValue::Bool(true));
+        column.restore_indices = Some(RestorationIndex {
+            first: HashMap::from([(AttributeColumn::value_hash(&AttrValue::Int(42)), 0)]),
+            collisions: HashMap::new(),
+        });
+        assert_eq!(column.restore_value(&AttrValue::Int(42)), 1);
+        assert_eq!(column.restore_value(&AttrValue::Int(42)), 1);
+        assert_eq!(column.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod prepared_group_batch_tests {
+    use super::*;
+
+    #[test]
+    fn staged_group_collisions_fail_before_any_installation() {
+        let graph = crate::Graph::new();
+        let source = graph.read_view().unwrap();
+        let mut pool = GraphPool::new();
+        let first = pool
+            .prepare_frozen_group(source.clone(), "first".into())
+            .unwrap();
+        let mut second = pool.prepare_frozen_group(source, "second".into()).unwrap();
+        second.id = first.id; // Exercise the collision guard without finding a hash collision.
+        assert!(pool
+            .validate_and_reserve_group_batch(&[first, second])
+            .is_err());
+        assert_eq!(pool.subgraph_count(), 0);
+        assert!(pool.retained_groups.is_empty());
+    }
+
+    #[test]
+    fn identical_staged_groups_share_one_retained_reference() {
+        let graph = crate::Graph::new();
+        let source = graph.read_view().unwrap();
+        let mut pool = GraphPool::new();
+        let first = pool
+            .prepare_frozen_group(source.clone(), "same".into())
+            .unwrap();
+        let second = pool.prepare_frozen_group(source, "same".into()).unwrap();
+        let groups = vec![first, second];
+        pool.validate_and_reserve_group_batch(&groups).unwrap();
+        for group in groups {
+            pool.install_stored_subgraph(group);
+        }
+        assert_eq!(pool.subgraph_count(), 1);
+        assert_eq!(pool.retained_groups.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod empty_bulk_regressions {
+    use super::*;
+    #[test]
+    fn empty_bulk_does_not_create_columns_or_underflow_empty_storage() {
+        let mut pool = GraphPool::new_with_type(GraphType::Undirected);
+        for nodes in [true, false] {
+            let changes =
+                pool.set_bulk_attrs::<usize>([("empty".into(), Vec::new())].into(), nodes);
+            assert!(changes.is_empty());
+        }
+        assert_eq!(pool.attribute_names(), (Vec::new(), Vec::new()));
+        let mut column = AttributeColumn::new();
+        assert_eq!(column.extend_values(Vec::new()), (0, 0));
+        assert!(column.is_empty());
+        column.push(AttrValue::Int(7));
+        assert_eq!(column.extend_values(Vec::new()), (1, 0));
+        assert_eq!(column.len(), 1);
+    }
+}

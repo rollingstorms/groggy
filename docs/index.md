@@ -8,6 +8,22 @@
 
 Groggy is a modern graph analytics library that combines **graph topology** with **tabular data operations**. Built with a high-performance Rust core and intuitive Python API, Groggy lets you seamlessly work with graph data using familiar table-like operations.
 
+## Current support
+
+The [capability matrix](api/capability-matrix.md) separates verified bounded
+features, native-only/partial support, persistence and unimplemented/deferred
+work, with source and correctness evidence. A public method or old completion
+report is not proof that its full contract is implemented.
+
+## Find your way
+
+- [Executable language atlas](reviews/index.md): small expressions spanning the library.
+- [Views and ownership](concepts/views-and-ownership.md): captures, selections and explicit effects.
+- [Reference by topic](api/index.md): classes and detailed behavior contracts.
+- [Documentation map](NAVIGATION.md): guides, reference, examples and planning.
+- [Release status](releases/status.md) and [0.6.0 notes](releases/0.6.0.md): current qualification and supported scope.
+- [Implementation checklist](roadmap/checklist.md) and [benchmarks](benchmarks/index.md): remaining work, maintained measurements and their limits.
+
 ## Quick Links
 
 ### :material-clock-fast: Get Started in 5 Minutes
@@ -28,7 +44,20 @@ Compose custom pipelines that execute in Rust
 
 ### :material-api: API Reference
 Detailed API documentation with theory and examples
-→ [API Reference](api/graph.md)
+→ [API Reference by Topic](api/index.md)
+
+### History and mutation contracts
+
+- [Effective-time graph reconstruction](api/effective-time-reads.md)
+- [Property history, null and unsets](api/property-history.md)
+- [Owned snapshots and restoration](api/owned-snapshots.md)
+- [Branch state reads and manual reset](api/branch-state-reads.md)
+- [Atomic property pipelines](api/atomic-pipelines.md)
+- [Durable pipelines](api/durable-pipelines.md)
+- [Durable computed writeback and topology](api/durable-pipeline-writeback.md)
+- [Checked numeric loop plans](api/checked-numeric-loop-plans.md)
+- [Explicit history pruning](api/history-retention.md)
+- [Durable storage and recovery](api/durable-storage.md)
 
 ### :material-lightbulb: Core Concepts
 Understand Groggy's architecture and design philosophy
@@ -55,11 +84,11 @@ Groggy takes this further: every node and edge can have attributes stored in an 
 
 - **Rust core** for memory-safe, high-performance operations
 - **Columnar storage** for efficient bulk attribute operations
-- **Explicit trait-backed methods** (v0.5.1+) for 20x faster FFI calls and full IDE support
-- **Git-like versioning** for time-travel queries
+- **Explicit trait-backed methods** with discoverable signatures and IDE support
+- **Retained graph history** and effective-time reconstruction
 
-!!! success "v0.5.1+ Performance & Discoverability"
-    Groggy now uses explicit PyO3 methods backed by Rust traits instead of dynamic delegation, providing 20x faster method calls (~100ns FFI overhead), complete IDE autocomplete support, and clearer stack traces. See [Trait-Backed Delegation](concepts/trait-delegation.md) for details.
+!!! info "Implementation and release boundaries"
+    Groggy uses explicit PyO3 methods backed by Rust traits for discoverable signatures and clearer stack traces. Call cost depends on the operation and ownership/validation work; historical delegation measurements are not a universal current FFI latency guarantee. See [Trait-Backed Delegation](concepts/trait-delegation.md) and the [current capability boundaries](api/capability-matrix.md).
 
 ---
 

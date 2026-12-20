@@ -1,6 +1,6 @@
-use std::cell::RefCell;
+use groggy::ownership::OwnerCell;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use groggy::algorithms::{ensure_algorithms_registered, PipelineBuilder};
 use groggy::api::graph::Graph;
@@ -9,11 +9,11 @@ use groggy::traits::SubgraphOperations;
 use groggy::types::{AttrName, AttrValue, NodeId};
 
 fn toy_graph() -> Subgraph {
-    let mut graph = Graph::new();
-    let a = graph.add_node();
-    let b = graph.add_node();
-    let c = graph.add_node();
-    let d = graph.add_node();
+    let mut graph = Graph::new_manual();
+    let a = graph.add_node().unwrap();
+    let b = graph.add_node().unwrap();
+    let c = graph.add_node().unwrap();
+    let d = graph.add_node().unwrap();
 
     graph.add_edge(a, b).unwrap();
     graph.add_edge(b, a).unwrap();
@@ -23,7 +23,7 @@ fn toy_graph() -> Subgraph {
     graph.add_edge(d, c).unwrap();
 
     let nodes: HashSet<NodeId> = [a, b, c, d].into_iter().collect();
-    Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap()
+    Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap()
 }
 
 #[test]
@@ -75,7 +75,7 @@ fn pipeline_runs_betweenness_and_closeness() {
         .unwrap();
 
     match (bc, cc) {
-        (AttrValue::Float(_), AttrValue::Float(_)) => {}
+        (AttrValue::Float64(_), AttrValue::Float64(_)) => {}
         _ => panic!("expected float attributes"),
     }
 }
@@ -83,10 +83,10 @@ fn pipeline_runs_betweenness_and_closeness() {
 #[test]
 fn pipeline_runs_weighted_centrality() {
     ensure_algorithms_registered();
-    let mut graph = Graph::new();
-    let a = graph.add_node();
-    let b = graph.add_node();
-    let c = graph.add_node();
+    let mut graph = Graph::new_manual();
+    let a = graph.add_node().unwrap();
+    let b = graph.add_node().unwrap();
+    let c = graph.add_node().unwrap();
 
     let ab = graph.add_edge(a, b).unwrap();
     let ba = graph.add_edge(b, a).unwrap();
@@ -108,7 +108,7 @@ fn pipeline_runs_weighted_centrality() {
 
     let nodes: HashSet<NodeId> = [a, b, c].into_iter().collect();
     let subgraph =
-        Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "weighted".into()).unwrap();
+        Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "weighted".into()).unwrap();
 
     let builder = PipelineBuilder::new()
         .with_algorithm("centrality.betweenness", |params| {
@@ -136,7 +136,7 @@ fn pipeline_runs_weighted_centrality() {
         .unwrap();
 
     match (bw, cw) {
-        (AttrValue::Float(_), AttrValue::Float(_)) => {}
+        (AttrValue::Float64(_), AttrValue::Float64(_)) => {}
         _ => panic!("expected float attributes"),
     }
 }

@@ -1,0 +1,479 @@
+{
+  "status": "completed",
+  "scope": "Small-source regression control only. One-node scalar source,3000 ordinary public Python evidence calls. Unique mode includes3000 property updates/captures; reused mode shares one view. Frozen group counts and first/final values checked after source-owner deletion. Three independent processes per mode/variant in alternating variant order. Same CPython3.9/no installs. Full elapsed call loops include FFI and acceptance, not isolated group hashing; timings under uncontrolled host load are observations, not thresholds or universal speed claims. No local builds/tests overlap.",
+  "runtimes": {
+    "before": "bf8cff6a2c327d850a55b2525755e83785613eba",
+    "after": "b6742b0fdfb63bb87732732af4a229064bc35523"
+  },
+  "wheel_sha256": {
+    "before": "0fd0e15509c16529a06cdc350fb8ffdc21836399f432fe9039b1fd8441983fa9",
+    "after": "78fd7c75982789d50e52d38c4e45d5ca3f8c1f1c184a366aac2aa24613d50de3"
+  },
+  "fixture_source": "import json,sys,time\nfrom pathlib import Path\nsys.path.insert(0,sys.argv[1])\nimport groggy as gr\nassert Path(sys.argv[1]) in Path(gr.__file__).parents\nmode=sys.argv[2];count=3000\nsource=gr.Graph();source.add_node(revision=0);owner=gr.Graph();view=source.read_view()\nstart=time.perf_counter()\nfor i in range(count):\n if mode=='unique':\n  source.writer().set_node_attrs({'revision':{0:i}})\n  view=source.read_view()\n assert owner.create_evidence(view,expected_state=owner.current_state_id)==i\nelapsed=time.perf_counter()-start\nindex=owner.build_group_index();groups=len(index.group_ids)\nassert groups==(count if mode=='unique' else 1),(mode,groups)\ndel source\npinned=owner.read_view()\nassert pinned.meta_subgraph(0).node_attr(0,'revision')==0\nassert pinned.meta_subgraph(count-1).node_attr(0,'revision')==(count-1 if mode=='unique' else 0)\nprint(json.dumps({'mode':mode,'source_nodes':1,'source_edges':0,'evidence_nodes':count,'frozen_groups':groups,'seconds':elapsed,'scope':'one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop'}))\n",
+  "start": {
+    "utc": "2026-12-18T14:40:26.437443+00:00",
+    "load_average": [
+      86.27587890625,
+      78.052734375,
+      78.39892578125
+    ],
+    "disk_free_bytes": 14839271424,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                4392.\nPages active:                            264353.\nPages inactive:                          261469.\nPages speculative:                         2167.\nPages throttled:                              0.\nPages wired down:                        186721.\nPages purgeable:                            447.\n\"Translation faults\":                2492212874.\nPages copy-on-write:                   71283790.\nPages zero filled:                   1021877857.\nPages reactivated:                    518217502.\nPages purged:                           8246443.\nFile-backed pages:                       187747.\nAnonymous pages:                         340242.\nPages stored in compressor:             1132312.\nPages occupied by compressor:            289868.\nDecompressions:                       580533297.\nCompressions:                         760363334.\nPageins:                               76717234.\nPageouts:                               1480807.\nSwapins:                                 171829.\nSwapouts:                                440947.\n"
+  },
+  "samples": [
+    {
+      "mode": "unique",
+      "variant": "before",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:40:26.651384+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14796120064,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                4121.\nPages active:                            267229.\nPages inactive:                          261289.\nPages speculative:                         4898.\nPages throttled:                              0.\nPages wired down:                        186721.\nPages purgeable:                              2.\n\"Translation faults\":                2492224165.\nPages copy-on-write:                   71284103.\nPages zero filled:                   1021878581.\nPages reactivated:                    518219342.\nPages purged:                           8246891.\nFile-backed pages:                       190587.\nAnonymous pages:                         342829.\nPages stored in compressor:             1128683.\nPages occupied by compressor:            284737.\nDecompressions:                       580540996.\nCompressions:                         760367987.\nPageins:                               76717303.\nPageouts:                               1480807.\nSwapins:                                 171833.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:27.605086+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14796038144,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7229.\nPages active:                            256855.\nPages inactive:                          252696.\nPages speculative:                         3812.\nPages throttled:                              0.\nPages wired down:                        191986.\nPages purgeable:                             74.\n\"Translation faults\":                2492256939.\nPages copy-on-write:                   71284462.\nPages zero filled:                   1021890373.\nPages reactivated:                    518237900.\nPages purged:                           8246893.\nFile-backed pages:                       190874.\nAnonymous pages:                         322489.\nPages stored in compressor:             1147640.\nPages occupied by compressor:            296455.\nDecompressions:                       580555366.\nCompressions:                         760404021.\nPageins:                               76717534.\nPageouts:                               1480873.\nSwapins:                                 171897.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.08086087499999994, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.08086087499999994,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "unique",
+      "variant": "after",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:40:27.615752+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14796001280,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6028.\nPages active:                            257154.\nPages inactive:                          253187.\nPages speculative:                         3833.\nPages throttled:                              0.\nPages wired down:                        191987.\nPages purgeable:                             74.\n\"Translation faults\":                2492258180.\nPages copy-on-write:                   71284580.\nPages zero filled:                   1021890865.\nPages reactivated:                    518237900.\nPages purged:                           8246893.\nFile-backed pages:                       191216.\nAnonymous pages:                         322958.\nPages stored in compressor:             1147469.\nPages occupied by compressor:            296345.\nDecompressions:                       580555537.\nCompressions:                         760404021.\nPageins:                               76718379.\nPageouts:                               1480873.\nSwapins:                                 171901.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:28.415004+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794784768,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5764.\nPages active:                            250686.\nPages inactive:                          245642.\nPages speculative:                         4336.\nPages throttled:                              0.\nPages wired down:                        191975.\nPages purgeable:                             76.\n\"Translation faults\":                2492299865.\nPages copy-on-write:                   71284934.\nPages zero filled:                   1021919004.\nPages reactivated:                    518246449.\nPages purged:                           8246895.\nFile-backed pages:                       186924.\nAnonymous pages:                         313740.\nPages stored in compressor:             1172819.\nPages occupied by compressor:            310660.\nDecompressions:                       580560181.\nCompressions:                         760434390.\nPageins:                               76718506.\nPageouts:                               1480881.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.07975158299999996, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.07975158299999996,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "unique",
+      "variant": "after",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T14:40:28.423509+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794764288,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5689.\nPages active:                            250774.\nPages inactive:                          245736.\nPages speculative:                         4336.\nPages throttled:                              0.\nPages wired down:                        191975.\nPages purgeable:                             76.\n\"Translation faults\":                2492300752.\nPages copy-on-write:                   71285051.\nPages zero filled:                   1021919056.\nPages reactivated:                    518246449.\nPages purged:                           8246895.\nFile-backed pages:                       186924.\nAnonymous pages:                         313922.\nPages stored in compressor:             1172631.\nPages occupied by compressor:            310565.\nDecompressions:                       580560371.\nCompressions:                         760434390.\nPageins:                               76718507.\nPageouts:                               1480881.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:28.744922+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794715136,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6700.\nPages active:                            250630.\nPages inactive:                          246037.\nPages speculative:                         3861.\nPages throttled:                              0.\nPages wired down:                        190818.\nPages purgeable:                             37.\n\"Translation faults\":                2492320367.\nPages copy-on-write:                   71285399.\nPages zero filled:                   1021927609.\nPages reactivated:                    518256722.\nPages purged:                           8246897.\nFile-backed pages:                       186083.\nAnonymous pages:                         314445.\nPages stored in compressor:             1172461.\nPages occupied by compressor:            310978.\nDecompressions:                       580567491.\nCompressions:                         760441360.\nPageins:                               76718634.\nPageouts:                               1480895.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.08258970800000001, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.08258970800000001,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "unique",
+      "variant": "before",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T14:40:28.750993+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794702848,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5528.\nPages active:                            250698.\nPages inactive:                          246054.\nPages speculative:                         3861.\nPages throttled:                              0.\nPages wired down:                        191815.\nPages purgeable:                             37.\n\"Translation faults\":                2492320977.\nPages copy-on-write:                   71285514.\nPages zero filled:                   1021929655.\nPages reactivated:                    518256722.\nPages purged:                           8246897.\nFile-backed pages:                       186083.\nAnonymous pages:                         314530.\nPages stored in compressor:             1172454.\nPages occupied by compressor:            310976.\nDecompressions:                       580567498.\nCompressions:                         760441360.\nPageins:                               76718635.\nPageouts:                               1480895.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:29.048270+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794678272,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7575.\nPages active:                            248118.\nPages inactive:                          243886.\nPages speculative:                         4043.\nPages throttled:                              0.\nPages wired down:                        190818.\nPages purgeable:                            196.\n\"Translation faults\":                2492331688.\nPages copy-on-write:                   71285861.\nPages zero filled:                   1021943799.\nPages reactivated:                    518261423.\nPages purged:                           8246899.\nFile-backed pages:                       185873.\nAnonymous pages:                         310174.\nPages stored in compressor:             1178061.\nPages occupied by compressor:            314548.\nDecompressions:                       580568342.\nCompressions:                         760447807.\nPageins:                               76718653.\nPageouts:                               1480895.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.07155787499999999, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.07155787499999999,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "unique",
+      "variant": "before",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T14:40:29.053591+00:00",
+        "load_average": [
+          86.27587890625,
+          78.052734375,
+          78.39892578125
+        ],
+        "disk_free_bytes": 14794674176,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7555.\nPages active:                            248181.\nPages inactive:                          243937.\nPages speculative:                         4044.\nPages throttled:                              0.\nPages wired down:                        190818.\nPages purgeable:                            196.\n\"Translation faults\":                2492332370.\nPages copy-on-write:                   71285977.\nPages zero filled:                   1021943840.\nPages reactivated:                    518261423.\nPages purged:                           8246899.\nFile-backed pages:                       185874.\nAnonymous pages:                         310288.\nPages stored in compressor:             1177947.\nPages occupied by compressor:            314506.\nDecompressions:                       580568458.\nCompressions:                         760447807.\nPageins:                               76718654.\nPageouts:                               1480895.\nSwapins:                                 171971.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:29.351108+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794670080,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6951.\nPages active:                            247341.\nPages inactive:                          243110.\nPages speculative:                         3771.\nPages throttled:                              0.\nPages wired down:                        191441.\nPages purgeable:                            446.\n\"Translation faults\":                2492342299.\nPages copy-on-write:                   71286328.\nPages zero filled:                   1021949032.\nPages reactivated:                    518264861.\nPages purged:                           8246901.\nFile-backed pages:                       185118.\nAnonymous pages:                         309104.\nPages stored in compressor:             1179195.\nPages occupied by compressor:            316384.\nDecompressions:                       580570718.\nCompressions:                         760451501.\nPageins:                               76718713.\nPageouts:                               1480899.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.07722020799999998, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.07722020799999998,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "unique",
+      "variant": "after",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T14:40:29.362858+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794661888,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6930.\nPages active:                            247488.\nPages inactive:                          243170.\nPages speculative:                         3773.\nPages throttled:                              0.\nPages wired down:                        191441.\nPages purgeable:                            446.\n\"Translation faults\":                2492343252.\nPages copy-on-write:                   71286446.\nPages zero filled:                   1021949316.\nPages reactivated:                    518264861.\nPages purged:                           8246901.\nFile-backed pages:                       185120.\nAnonymous pages:                         309311.\nPages stored in compressor:             1178914.\nPages occupied by compressor:            316152.\nDecompressions:                       580570894.\nCompressions:                         760451501.\nPageins:                               76718714.\nPageouts:                               1480899.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:29.672229+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794661888,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6389.\nPages active:                            247871.\nPages inactive:                          243540.\nPages speculative:                         3794.\nPages throttled:                              0.\nPages wired down:                        191430.\nPages purgeable:                            446.\n\"Translation faults\":                2492350863.\nPages copy-on-write:                   71286797.\nPages zero filled:                   1021953871.\nPages reactivated:                    518265072.\nPages purged:                           8246903.\nFile-backed pages:                       185150.\nAnonymous pages:                         310055.\nPages stored in compressor:             1178710.\nPages occupied by compressor:            315939.\nDecompressions:                       580571838.\nCompressions:                         760452254.\nPageins:                               76718749.\nPageouts:                               1480899.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"unique\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 3000, \"seconds\": 0.07053995799999999, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "unique",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 3000,
+        "seconds": 0.07053995799999999,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "before",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:40:29.679878+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794653696,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6411.\nPages active:                            247877.\nPages inactive:                          243556.\nPages speculative:                         3794.\nPages throttled:                              0.\nPages wired down:                        191430.\nPages purgeable:                            446.\n\"Translation faults\":                2492351405.\nPages copy-on-write:                   71286913.\nPages zero filled:                   1021953931.\nPages reactivated:                    518265072.\nPages purged:                           8246903.\nFile-backed pages:                       185150.\nAnonymous pages:                         310077.\nPages stored in compressor:             1178697.\nPages occupied by compressor:            315931.\nDecompressions:                       580571853.\nCompressions:                         760452254.\nPageins:                               76718750.\nPageouts:                               1480899.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:29.943545+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794645504,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5780.\nPages active:                            251458.\nPages inactive:                          247290.\nPages speculative:                         3749.\nPages throttled:                              0.\nPages wired down:                        186747.\nPages purgeable:                           1194.\n\"Translation faults\":                2492363749.\nPages copy-on-write:                   71287262.\nPages zero filled:                   1021957459.\nPages reactivated:                    518266236.\nPages purged:                           8246905.\nFile-backed pages:                       185105.\nAnonymous pages:                         317392.\nPages stored in compressor:             1176466.\nPages occupied by compressor:            313943.\nDecompressions:                       580576474.\nCompressions:                         760454645.\nPageins:                               76718773.\nPageouts:                               1480900.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.03627725000000001, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.03627725000000001,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "after",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:40:29.952883+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794637312,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5828.\nPages active:                            251452.\nPages inactive:                          247274.\nPages speculative:                         3751.\nPages throttled:                              0.\nPages wired down:                        186747.\nPages purgeable:                           1194.\n\"Translation faults\":                2492364289.\nPages copy-on-write:                   71287378.\nPages zero filled:                   1021957506.\nPages reactivated:                    518266236.\nPages purged:                           8246905.\nFile-backed pages:                       185107.\nAnonymous pages:                         317370.\nPages stored in compressor:             1176461.\nPages occupied by compressor:            313943.\nDecompressions:                       580576481.\nCompressions:                         760454645.\nPageins:                               76718774.\nPageouts:                               1480900.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:30.216139+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794629120,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5405.\nPages active:                            246947.\nPages inactive:                          242083.\nPages speculative:                         4430.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1218.\n\"Translation faults\":                2492378665.\nPages copy-on-write:                   71287727.\nPages zero filled:                   1021966936.\nPages reactivated:                    518276067.\nPages purged:                           8246907.\nFile-backed pages:                       184314.\nAnonymous pages:                         309146.\nPages stored in compressor:             1190390.\nPages occupied by compressor:            323367.\nDecompressions:                       580578281.\nCompressions:                         760470372.\nPageins:                               76718792.\nPageouts:                               1480900.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.03547754199999997, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.03547754199999997,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "after",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T14:40:30.220698+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794625024,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5489.\nPages active:                            246940.\nPages inactive:                          242081.\nPages speculative:                         4431.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1218.\n\"Translation faults\":                2492379190.\nPages copy-on-write:                   71287844.\nPages zero filled:                   1021966980.\nPages reactivated:                    518276067.\nPages purged:                           8246907.\nFile-backed pages:                       184315.\nAnonymous pages:                         309137.\nPages stored in compressor:             1190387.\nPages occupied by compressor:            323367.\nDecompressions:                       580578286.\nCompressions:                         760470372.\nPageins:                               76718793.\nPageouts:                               1480900.\nSwapins:                                 171999.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:30.462510+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794616832,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5695.\nPages active:                            246284.\nPages inactive:                          241533.\nPages speculative:                         4366.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1218.\n\"Translation faults\":                2492384506.\nPages copy-on-write:                   71288192.\nPages zero filled:                   1021969202.\nPages reactivated:                    518277676.\nPages purged:                           8246909.\nFile-backed pages:                       183981.\nAnonymous pages:                         308202.\nPages stored in compressor:             1191561.\nPages occupied by compressor:            324293.\nDecompressions:                       580579188.\nCompressions:                         760472449.\nPageins:                               76718828.\nPageouts:                               1480900.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.03486879099999998, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.03486879099999998,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "before",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T14:40:30.468697+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794616832,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5730.\nPages active:                            246276.\nPages inactive:                          241534.\nPages speculative:                         4366.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1218.\n\"Translation faults\":                2492385042.\nPages copy-on-write:                   71288309.\nPages zero filled:                   1021969258.\nPages reactivated:                    518277676.\nPages purged:                           8246909.\nFile-backed pages:                       183981.\nAnonymous pages:                         308195.\nPages stored in compressor:             1191553.\nPages occupied by compressor:            324292.\nDecompressions:                       580579198.\nCompressions:                         760472449.\nPageins:                               76718829.\nPageouts:                               1480900.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:30.720381+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794612736,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5552.\nPages active:                            246467.\nPages inactive:                          241533.\nPages speculative:                         4452.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1051.\n\"Translation faults\":                2492395638.\nPages copy-on-write:                   71288658.\nPages zero filled:                   1021971740.\nPages reactivated:                    518277903.\nPages purged:                           8246911.\nFile-backed pages:                       183801.\nAnonymous pages:                         308651.\nPages stored in compressor:             1191332.\nPages occupied by compressor:            324267.\nDecompressions:                       580583399.\nCompressions:                         760476462.\nPageins:                               76718848.\nPageouts:                               1480900.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.032247499999999985, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.032247499999999985,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "before",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T14:40:30.723971+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794608640,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5511.\nPages active:                            246454.\nPages inactive:                          241531.\nPages speculative:                         4452.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1051.\n\"Translation faults\":                2492396143.\nPages copy-on-write:                   71288775.\nPages zero filled:                   1021971781.\nPages reactivated:                    518277903.\nPages purged:                           8246911.\nFile-backed pages:                       183801.\nAnonymous pages:                         308636.\nPages stored in compressor:             1191332.\nPages occupied by compressor:            324267.\nDecompressions:                       580583401.\nCompressions:                         760476462.\nPageins:                               76718849.\nPageouts:                               1480900.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:30.992521+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794383360,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5581.\nPages active:                            246172.\nPages inactive:                          240655.\nPages speculative:                         4924.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1075.\n\"Translation faults\":                2492406847.\nPages copy-on-write:                   71289123.\nPages zero filled:                   1021974049.\nPages reactivated:                    518278174.\nPages purged:                           8246913.\nFile-backed pages:                       183714.\nAnonymous pages:                         308037.\nPages stored in compressor:             1192010.\nPages occupied by compressor:            324858.\nDecompressions:                       580588260.\nCompressions:                         760482098.\nPageins:                               76718869.\nPageouts:                               1480914.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.031494667000000004, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.031494667000000004,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    },
+    {
+      "mode": "reused",
+      "variant": "after",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T14:40:31.005410+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794379264,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5405.\nPages active:                            246268.\nPages inactive:                          240750.\nPages speculative:                         4922.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1075.\n\"Translation faults\":                2492407642.\nPages copy-on-write:                   71289240.\nPages zero filled:                   1021974105.\nPages reactivated:                    518278174.\nPages purged:                           8246913.\nFile-backed pages:                       183710.\nAnonymous pages:                         308230.\nPages stored in compressor:             1191817.\nPages occupied by compressor:            324817.\nDecompressions:                       580588455.\nCompressions:                         760482098.\nPageins:                               76718870.\nPageouts:                               1480914.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:40:31.254841+00:00",
+        "load_average": [
+          86.89404296875,
+          78.3173828125,
+          78.490234375
+        ],
+        "disk_free_bytes": 14794584064,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5724.\nPages active:                            245796.\nPages inactive:                          240840.\nPages speculative:                         4734.\nPages throttled:                              0.\nPages wired down:                        186745.\nPages purgeable:                           1075.\n\"Translation faults\":                2492412271.\nPages copy-on-write:                   71289588.\nPages zero filled:                   1021976247.\nPages reactivated:                    518278199.\nPages purged:                           8246915.\nFile-backed pages:                       183485.\nAnonymous pages:                         307885.\nPages stored in compressor:             1192400.\nPages occupied by compressor:            325141.\nDecompressions:                       580588894.\nCompressions:                         760483116.\nPageins:                               76718888.\nPageouts:                               1480925.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+      },
+      "returncode": 0,
+      "stdout": "{\"mode\": \"reused\", \"source_nodes\": 1, \"source_edges\": 0, \"evidence_nodes\": 3000, \"frozen_groups\": 1, \"seconds\": 0.035441625000000004, \"scope\": \"one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop\"}\n",
+      "stderr": "",
+      "result": {
+        "mode": "reused",
+        "source_nodes": 1,
+        "source_edges": 0,
+        "evidence_nodes": 3000,
+        "frozen_groups": 1,
+        "seconds": 0.035441625000000004,
+        "scope": "one-node scalar source, ordinary public Python evidence calls; unique source updates included, no archive I/O; frozen values checked after source-owner drop"
+      }
+    }
+  ],
+  "end": {
+    "utc": "2026-12-18T14:40:31.278305+00:00",
+    "load_average": [
+      86.89404296875,
+      78.3173828125,
+      78.490234375
+    ],
+    "disk_free_bytes": 14838349824,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                8534.\nPages active:                            243357.\nPages inactive:                          240700.\nPages speculative:                         4566.\nPages throttled:                              0.\nPages wired down:                        186725.\nPages purgeable:                           1075.\n\"Translation faults\":                2492412848.\nPages copy-on-write:                   71289706.\nPages zero filled:                   1021976309.\nPages reactivated:                    518278199.\nPages purged:                           8246915.\nFile-backed pages:                       180735.\nAnonymous pages:                         307888.\nPages stored in compressor:             1192385.\nPages occupied by compressor:            325139.\nDecompressions:                       580588911.\nCompressions:                         760483116.\nPageins:                               76718889.\nPageouts:                               1480925.\nSwapins:                                 172003.\nSwapouts:                                440947.\n"
+  }
+}

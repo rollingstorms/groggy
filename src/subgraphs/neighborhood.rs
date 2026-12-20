@@ -13,14 +13,15 @@
 
 use crate::api::graph::Graph;
 use crate::errors::GraphResult;
-use crate::query::traversal::TraversalEngine;
+use crate::ownership::OwnerCell;
 use crate::state::space::GraphSpace;
 use crate::storage::pool::GraphPool;
 use crate::traits::{GraphEntity, SubgraphOperations};
 use crate::types::{EdgeId, EntityId, NodeId, SubgraphId};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::{Rc, Weak};
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::Weak;
 
 /// Result of neighborhood sampling operations
 #[derive(Debug, Clone)]
@@ -41,12 +42,9 @@ pub struct NeighborhoodResult {
 /// with specialized metadata for neighborhood analysis.
 #[derive(Debug, Clone)]
 pub struct NeighborhoodSubgraph {
-    /// Reference to shared graph storage infrastructure
-    graph_ref: Rc<RefCell<Graph>>,
-    /// Efficient node storage (HashSet for O(1) contains operations)
-    nodes: HashSet<NodeId>,
-    /// Efficient edge storage (HashSet for O(1) contains operations)
-    edges: HashSet<EdgeId>,
+    /// Canonical owner, selected membership, scope validation and topology caches.
+    selection: crate::subgraphs::Subgraph,
+
     /// Central node(s) that define this neighborhood
     central_nodes: Vec<NodeId>,
     /// Distance/hop count for this neighborhood
@@ -56,9 +54,65 @@ pub struct NeighborhoodSubgraph {
 }
 
 impl NeighborhoodSubgraph {
+    /// Reconstruct specialized metadata over its actual retained source.
+    pub(crate) fn from_frozen_view(
+        owner: Arc<OwnerCell<Graph>>,
+        view: crate::GraphView,
+        central_nodes: Vec<NodeId>,
+        hops: usize,
+    ) -> Self {
+        Self {
+            subgraph_id: Self::selection_id(&central_nodes, hops, view.node_count()),
+            selection: crate::subgraphs::Subgraph::from_frozen_view(
+                owner,
+                view,
+                format!("neighborhood_hops_{hops}"),
+            ),
+            central_nodes,
+            hops,
+        }
+    }
+
+    /// Retain selected values/topology while preserving specialized metadata.
+    pub fn freeze(mut self) -> GraphResult<Self> {
+        self.selection = self.selection.freeze()?;
+        Ok(self)
+    }
+
+    /// Borrow the canonical connected selection without copying its membership.
+    pub fn as_subgraph(&self) -> &crate::subgraphs::Subgraph {
+        &self.selection
+    }
+
+    /// Freeze current selected values/topology; specialized metadata stays on this wrapper.
+    pub fn pin_view(&self) -> GraphResult<crate::subgraphs::GraphView> {
+        self.selection.pin_view()
+    }
+
+    fn selection_id(central_nodes: &[NodeId], hops: usize, node_count: usize) -> SubgraphId {
+        use std::hash::Hash;
+        use std::hash::Hasher;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        for central in central_nodes {
+            central.hash(&mut hasher);
+        }
+        hops.hash(&mut hasher);
+        node_count.hash(&mut hasher);
+        hasher.finish() as SubgraphId
+    }
+
+    fn wrap_selection(&self, result: crate::subgraphs::Subgraph) -> Self {
+        Self {
+            subgraph_id: Self::selection_id(&self.central_nodes, self.hops, result.node_count()),
+            selection: result,
+            central_nodes: self.central_nodes.clone(),
+            hops: self.hops,
+        }
+    }
+
     /// Create a new NeighborhoodSubgraph from expansion results
     pub fn from_expansion(
-        graph_ref: Rc<RefCell<Graph>>,
+        graph_ref: Arc<OwnerCell<Graph>>,
         central_nodes: Vec<NodeId>,
         hops: usize,
         result: crate::subgraphs::neighborhood::NeighborhoodResult,
@@ -66,8 +120,18 @@ impl NeighborhoodSubgraph {
         // TODO: Extract nodes and edges from result properly
         // For now, create from first neighborhood in result
         if let Some(first_neighborhood) = result.neighborhoods.first() {
-            let nodes: HashSet<NodeId> = first_neighborhood.nodes.iter().cloned().collect();
-            let edges: HashSet<EdgeId> = first_neighborhood.edges.iter().cloned().collect();
+            let nodes: HashSet<NodeId> = first_neighborhood
+                .selection
+                .nodes()
+                .iter()
+                .cloned()
+                .collect();
+            let edges: HashSet<EdgeId> = first_neighborhood
+                .selection
+                .edges()
+                .iter()
+                .cloned()
+                .collect();
 
             Self::new(graph_ref, central_nodes, hops, nodes, edges)
         } else {
@@ -84,7 +148,7 @@ impl NeighborhoodSubgraph {
 
     /// Create a new NeighborhoodSubgraph from stored data
     pub fn from_stored(
-        graph_ref: Rc<RefCell<Graph>>,
+        graph_ref: Arc<OwnerCell<Graph>>,
         nodes: HashSet<NodeId>,
         edges: HashSet<EdgeId>,
         central_nodes: Vec<NodeId>,
@@ -95,27 +159,21 @@ impl NeighborhoodSubgraph {
 
     /// Create a new NeighborhoodSubgraph
     pub fn new(
-        graph_ref: Rc<RefCell<Graph>>,
+        graph_ref: Arc<OwnerCell<Graph>>,
         central_nodes: Vec<NodeId>,
         hops: usize,
         nodes: HashSet<NodeId>,
         edges: HashSet<EdgeId>,
     ) -> Self {
-        // Generate subgraph ID from central nodes and hops
-        use std::collections::hash_map::DefaultHasher;
-        use std::hash::{Hash, Hasher};
-        let mut hasher = DefaultHasher::new();
-        for &central in &central_nodes {
-            central.hash(&mut hasher);
-        }
-        hops.hash(&mut hasher);
-        nodes.len().hash(&mut hasher);
-        let subgraph_id = hasher.finish() as SubgraphId;
+        let subgraph_id = Self::selection_id(&central_nodes, hops, nodes.len());
 
         Self {
-            graph_ref,
-            nodes,
-            edges,
+            selection: crate::subgraphs::Subgraph::new(
+                graph_ref,
+                nodes,
+                edges,
+                format!("neighborhood_hops_{hops}"),
+            ),
             central_nodes,
             hops,
             subgraph_id,
@@ -133,23 +191,16 @@ impl GraphEntity for NeighborhoodSubgraph {
         "neighborhood"
     }
 
-    fn graph_ref(&self) -> Rc<RefCell<Graph>> {
-        self.graph_ref.clone()
+    fn graph_ref(&self) -> Arc<OwnerCell<Graph>> {
+        self.selection.graph()
+    }
+
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        self.selection.frozen_view()
     }
 
     fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
-        // Return central nodes as EntityNode wrappers
-        let entities: Vec<Box<dyn GraphEntity>> = self
-            .central_nodes
-            .iter()
-            .map(|&central_id| {
-                Box::new(crate::storage::node::EntityNode::new(
-                    central_id,
-                    self.graph_ref.clone(),
-                )) as Box<dyn GraphEntity>
-            })
-            .collect();
-        Ok(entities)
+        self.selection.related_node_entities(&self.central_nodes)
     }
 
     fn summary(&self) -> String {
@@ -157,261 +208,76 @@ impl GraphEntity for NeighborhoodSubgraph {
             "NeighborhoodSubgraph(central={:?}, hops={}, nodes={}, edges={})",
             self.central_nodes,
             self.hops,
-            self.nodes.len(),
-            self.edges.len()
+            self.selection.nodes().len(),
+            self.selection.edges().len()
         )
     }
 }
 
 /// SubgraphOperations trait implementation for NeighborhoodSubgraph
 impl SubgraphOperations for NeighborhoodSubgraph {
+    fn frozen_view(&self) -> Option<&crate::GraphView> {
+        self.selection.frozen_view()
+    }
     fn node_set(&self) -> &HashSet<NodeId> {
-        &self.nodes
+        self.selection.nodes()
     }
-
     fn edge_set(&self) -> &HashSet<EdgeId> {
-        &self.edges
+        self.selection.edges()
     }
-
-    fn induced_subgraph(&self, nodes: &[NodeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Filter to nodes that exist in this neighborhood
-        let filtered_nodes: HashSet<NodeId> = nodes
-            .iter()
-            .filter(|&&node_id| self.nodes.contains(&node_id))
-            .cloned()
-            .collect();
-
-        // Calculate induced edges using existing method
-        let induced_edges = crate::subgraphs::subgraph::Subgraph::calculate_induced_edges(
-            &self.graph_ref,
-            &filtered_nodes,
-        )?;
-
-        let induced_neighborhood = NeighborhoodSubgraph::new(
-            self.graph_ref.clone(),
-            self.central_nodes.clone(), // Keep same central nodes
-            self.hops,
-            filtered_nodes,
-            induced_edges,
-        );
-
-        Ok(Box::new(induced_neighborhood))
+    fn neighbors(&self, node: NodeId) -> GraphResult<Vec<NodeId>> {
+        self.selection.neighbors(node)
     }
-
-    fn subgraph_from_edges(&self, edges: &[EdgeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Filter to edges that exist in this neighborhood
-        let filtered_edges: HashSet<EdgeId> = edges
-            .iter()
-            .filter(|&&edge_id| self.edges.contains(&edge_id))
-            .cloned()
-            .collect();
-
-        // Calculate nodes from edge endpoints
-        let mut endpoint_nodes = HashSet::new();
-        let graph_borrow = self.graph_ref.borrow();
-        for &edge_id in &filtered_edges {
-            if let Ok((source, target)) = graph_borrow.edge_endpoints(edge_id) {
-                if self.nodes.contains(&source) {
-                    endpoint_nodes.insert(source);
-                }
-                if self.nodes.contains(&target) {
-                    endpoint_nodes.insert(target);
-                }
-            }
-        }
-
-        let edge_neighborhood = NeighborhoodSubgraph::new(
-            self.graph_ref.clone(),
-            self.central_nodes.clone(),
-            self.hops,
-            endpoint_nodes,
-            filtered_edges,
-        );
-
-        Ok(Box::new(edge_neighborhood))
+    fn degree(&self, node: NodeId) -> GraphResult<usize> {
+        self.selection.degree(node)
     }
-
     fn connected_components(&self) -> GraphResult<Vec<Box<dyn SubgraphOperations>>> {
-        // Use existing efficient TraversalEngine for connected components within this neighborhood
-        let graph = self.graph_ref.borrow_mut();
-        let nodes_vec: Vec<NodeId> = self.nodes.iter().cloned().collect();
-        let options = crate::query::traversal::TraversalOptions::default();
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.connected_components_for_nodes(
-            &graph.pool(),
-            graph.space(),
-            nodes_vec,
-            options,
-        )?;
-
-        let mut component_subgraphs = Vec::new();
-        for (_i, component) in result.components.into_iter().enumerate() {
-            let component_nodes: std::collections::HashSet<NodeId> =
-                component.nodes.into_iter().collect();
-            let component_edges: std::collections::HashSet<EdgeId> =
-                component.edges.into_iter().collect();
-
-            let component_neighborhood = NeighborhoodSubgraph::new(
-                self.graph_ref.clone(),
-                self.central_nodes.clone(), // Keep same central nodes
-                self.hops,
-                component_nodes,
-                component_edges,
-            );
-            component_subgraphs
-                .push(Box::new(component_neighborhood) as Box<dyn SubgraphOperations>);
-        }
-
-        Ok(component_subgraphs)
+        Ok(self
+            .selection
+            .component_selections()?
+            .into_iter()
+            .map(|result| Box::new(self.wrap_selection(result)) as Box<dyn SubgraphOperations>)
+            .collect())
     }
-
     fn bfs(
         &self,
         start: NodeId,
         max_depth: Option<usize>,
     ) -> GraphResult<Box<dyn SubgraphOperations>> {
-        if !self.nodes.contains(&start) {
-            return Err(crate::errors::GraphError::NodeNotFound {
-                node_id: start,
-                operation: "bfs_subgraph".to_string(),
-                suggestion: "Ensure start node is within this neighborhood".to_string(),
-            });
-        }
-
-        // Use existing efficient TraversalEngine for BFS within this neighborhood
-        let graph = self.graph_ref.borrow_mut();
-        let mut options = crate::query::traversal::TraversalOptions::default();
-        if let Some(depth) = max_depth {
-            options.max_depth = Some(depth);
-        }
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.bfs(&graph.pool(), graph.space(), start, options)?;
-
-        // Filter result to nodes that exist in this neighborhood
-        let filtered_nodes: std::collections::HashSet<NodeId> = result
-            .nodes
-            .into_iter()
-            .filter(|node| self.nodes.contains(node))
-            .collect();
-        let filtered_edges: std::collections::HashSet<EdgeId> = result
-            .edges
-            .into_iter()
-            .filter(|edge| self.edges.contains(edge))
-            .collect();
-
-        let bfs_neighborhood = NeighborhoodSubgraph::new(
-            self.graph_ref.clone(),
-            self.central_nodes.clone(),
-            self.hops,
-            filtered_nodes,
-            filtered_edges,
-        );
-
-        Ok(Box::new(bfs_neighborhood))
+        Ok(Box::new(self.wrap_selection(
+            self.selection.bfs_selection(start, max_depth)?,
+        )))
     }
-
     fn dfs(
         &self,
         start: NodeId,
         max_depth: Option<usize>,
     ) -> GraphResult<Box<dyn SubgraphOperations>> {
-        if !self.nodes.contains(&start) {
-            return Err(crate::errors::GraphError::NodeNotFound {
-                node_id: start,
-                operation: "dfs_subgraph".to_string(),
-                suggestion: "Ensure start node is within this neighborhood".to_string(),
-            });
-        }
-
-        // Use existing efficient TraversalEngine for DFS within this neighborhood
-        let graph = self.graph_ref.borrow_mut();
-        let mut options = crate::query::traversal::TraversalOptions::default();
-        if let Some(depth) = max_depth {
-            options.max_depth = Some(depth);
-        }
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.dfs(&graph.pool(), graph.space(), start, options)?;
-
-        // Filter result to nodes that exist in this neighborhood
-        let filtered_nodes: std::collections::HashSet<NodeId> = result
-            .nodes
-            .into_iter()
-            .filter(|node| self.nodes.contains(node))
-            .collect();
-        let filtered_edges: std::collections::HashSet<EdgeId> = result
-            .edges
-            .into_iter()
-            .filter(|edge| self.edges.contains(edge))
-            .collect();
-
-        let dfs_neighborhood = NeighborhoodSubgraph::new(
-            self.graph_ref.clone(),
-            self.central_nodes.clone(),
-            self.hops,
-            filtered_nodes,
-            filtered_edges,
-        );
-
-        Ok(Box::new(dfs_neighborhood))
+        Ok(Box::new(self.wrap_selection(
+            self.selection.dfs_selection(start, max_depth)?,
+        )))
     }
-
     fn shortest_path_subgraph(
         &self,
         source: NodeId,
         target: NodeId,
     ) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
-        if !self.nodes.contains(&source) || !self.nodes.contains(&target) {
-            return Ok(None);
-        }
-
-        // Use existing efficient TraversalEngine for shortest path within this neighborhood
-        let graph = self.graph_ref.borrow_mut();
-        let options = crate::query::traversal::PathFindingOptions::default();
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let x = if let Some(path_result) =
-            traversal_engine.shortest_path(&graph.pool(), graph.space(), source, target, options)?
-        {
-            // Filter path to nodes/edges that exist in this neighborhood
-            let filtered_nodes: std::collections::HashSet<NodeId> = path_result
-                .nodes
-                .into_iter()
-                .filter(|node| self.nodes.contains(node))
-                .collect();
-            let filtered_edges: std::collections::HashSet<EdgeId> = path_result
-                .edges
-                .into_iter()
-                .filter(|edge| self.edges.contains(edge))
-                .collect();
-
-            if !filtered_nodes.is_empty() {
-                let path_neighborhood = NeighborhoodSubgraph::new(
-                    self.graph_ref.clone(),
-                    self.central_nodes.clone(),
-                    self.hops,
-                    filtered_nodes,
-                    filtered_edges,
-                );
-                Ok(Some(
-                    Box::new(path_neighborhood) as Box<dyn SubgraphOperations>
-                ))
-            } else {
-                Ok(None)
-            }
-        } else {
-            Ok(None)
-        };
-        x
+        Ok(self
+            .selection
+            .path_selection(source, target)?
+            .map(|result| Box::new(self.wrap_selection(result)) as Box<dyn SubgraphOperations>))
+    }
+    fn induced_subgraph(&self, nodes: &[NodeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
+        Ok(Box::new(
+            self.wrap_selection(self.selection.induced_selection(nodes)?),
+        ))
+    }
+    fn subgraph_from_edges(&self, edges: &[EdgeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
+        Ok(Box::new(
+            self.wrap_selection(self.selection.edge_selection(edges)?),
+        ))
     }
 
-    /// Create a VizModule for this neighborhood subgraph
     fn viz(&self) -> crate::viz::VizModule {
         use crate::subgraphs::visualization::SubgraphDataSource;
         use std::sync::Arc;
@@ -439,27 +305,38 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
         &self,
         additional_hops: usize,
     ) -> GraphResult<Box<dyn crate::traits::NeighborhoodOperations>> {
+        let new_hops = self.hops.checked_add(additional_hops).ok_or_else(|| {
+            crate::GraphError::InvalidInput("Neighborhood hop count overflow".into())
+        })?;
+        if let Some(view) = self.frozen_view() {
+            let root = crate::GraphView::all(view.read_state().clone());
+            let child = root.within_hops(
+                &self.central_nodes,
+                new_hops,
+                crate::query::TraversalDirection::Outgoing,
+            )?;
+            let mut result =
+                self.wrap_selection(self.selection.bound_selection(child, "neighborhood".into()));
+            result.hops = new_hops;
+            return Ok(Box::new(result));
+        }
         // Use existing neighborhood sampling to expand
         let mut sampler = NeighborhoodSampler::new();
-        sampler.set_graph_ref(&self.graph_ref);
-        let new_hops = self.hops + additional_hops;
+        sampler.set_graph_ref(&self.selection.graph());
 
         // For simplicity, expand from the first central node
         // In a full implementation, we'd merge expansions from all central nodes
         if let Some(&first_central) = self.central_nodes.first() {
-            let graph = self.graph_ref.borrow();
-            let expanded_neighborhood = sampler.k_hop_neighborhood(
-                &graph.pool(),
-                graph.space(),
-                first_central,
-                new_hops,
-            )?;
+            let owner = self.selection.graph();
+            let graph = owner.borrow();
+            let expanded_neighborhood =
+                sampler.k_hop_from_view(&graph.view()?, first_central, new_hops)?;
 
             Ok(Box::new(expanded_neighborhood))
         } else {
             // No central nodes, return empty neighborhood
             let empty_neighborhood = NeighborhoodSubgraph::new(
-                self.graph_ref.clone(),
+                self.selection.graph(),
                 Vec::new(),
                 new_hops,
                 std::collections::HashSet::new(),
@@ -473,12 +350,35 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
         &self,
         other: &dyn crate::traits::NeighborhoodOperations,
     ) -> GraphResult<Box<dyn crate::traits::NeighborhoodOperations>> {
+        if self.frozen_view().is_some() || other.frozen_view().is_some() {
+            let left = self.frozen_view().ok_or_else(|| {
+                crate::GraphError::InvalidInput(
+                    "Freeze both neighborhood sources before merging".into(),
+                )
+            })?;
+            let right = other.frozen_view().ok_or_else(|| {
+                crate::GraphError::InvalidInput(
+                    "Freeze both neighborhood sources before merging".into(),
+                )
+            })?;
+            let mut result = self.wrap_selection(
+                self.selection
+                    .bound_selection(left.merge_with(right)?, "neighborhood".into()),
+            );
+            for &center in other.central_nodes() {
+                if !result.central_nodes.contains(&center) {
+                    result.central_nodes.push(center);
+                }
+            }
+            result.hops = self.hops.max(other.hops());
+            return Ok(Box::new(result));
+        }
         // Union of node and edge sets
-        let mut merged_nodes = self.nodes.clone();
+        let mut merged_nodes = self.selection.nodes().clone();
         let other_nodes = other.node_set();
         merged_nodes.extend(other_nodes);
 
-        let mut merged_edges = self.edges.clone();
+        let mut merged_edges = self.selection.edges().clone();
         let other_edges = other.edge_set();
         merged_edges.extend(other_edges);
 
@@ -494,7 +394,7 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
         let merged_hops = std::cmp::max(self.hops, other.hops());
 
         let merged_neighborhood = NeighborhoodSubgraph::new(
-            self.graph_ref.clone(),
+            self.selection.graph(),
             merged_centrals,
             merged_hops,
             merged_nodes,
@@ -510,8 +410,8 @@ impl crate::traits::NeighborhoodOperations for NeighborhoodSubgraph {
 pub struct NeighborhoodSampler {
     /// Performance statistics
     stats: NeighborhoodStats,
-    /// Weak self-reference for constructing subgraphs tied to the live graph
-    graph_ref: Option<Weak<RefCell<Graph>>>,
+    /// Optional compatibility/write-owner handle; immutable reads use their capture.
+    graph_ref: Option<Weak<OwnerCell<Graph>>>,
 }
 
 impl NeighborhoodSampler {
@@ -522,127 +422,135 @@ impl NeighborhoodSampler {
         }
     }
 
-    /// Attach the owning graph so generated subgraphs can mutate the real graph
-    pub fn set_graph_ref(&mut self, graph_ref: &Rc<RefCell<Graph>>) {
-        self.graph_ref = Some(Rc::downgrade(graph_ref));
+    /// Attach the owner for graph-sourced result adapters.
+    /// Raw pool/space captures remain read-only; a handle alone grants no write authority.
+    pub fn set_graph_ref(&mut self, graph_ref: &Arc<OwnerCell<Graph>>) {
+        self.graph_ref = Some(Arc::downgrade(graph_ref));
     }
 
-    fn graph_ref(&self) -> Option<Rc<RefCell<Graph>>> {
+    fn graph_ref(&self) -> Option<Arc<OwnerCell<Graph>>> {
         self.graph_ref.as_ref().and_then(|weak| weak.upgrade())
     }
 
-    /// Generate 1-hop neighborhood for a single node
-    /// Returns a subgraph containing the central node and all its direct neighbors
+    fn capture(pool: &GraphPool, space: &GraphSpace) -> GraphResult<crate::GraphView> {
+        // Explicit pool/space reads carry no checked write provenance. Never read
+        // values from an attached owner's possibly different working graph.
+        Ok(crate::GraphView::all(
+            space
+                .capture_read_state(pool, 0)?
+                .with_groups(pool.retained_groups()),
+        ))
+    }
+
+    fn validate_seeds(view: &crate::GraphView, seeds: &[NodeId]) -> GraphResult<()> {
+        for &id in seeds {
+            if !view.contains_node(id) {
+                return Err(crate::GraphError::node_not_found(id, "sample neighborhood"));
+            }
+        }
+        Ok(())
+    }
+
+    fn selection(
+        &self,
+        view: crate::GraphView,
+        centers: Vec<NodeId>,
+        hops: usize,
+        id: Option<SubgraphId>,
+    ) -> GraphResult<NeighborhoodSubgraph> {
+        // GraphEntity's legacy owner slot is required even for standalone reads.
+        // This empty compatibility handle is never the read source and cannot
+        // satisfy frozen write provenance. Shared Graph calls retain their owner.
+        let owner = self
+            .graph_ref()
+            .unwrap_or_else(|| Arc::new(OwnerCell::new(Graph::new_manual())));
+        let nodes = view.nodes().clone();
+        let edges = view.edges().clone();
+        let subgraph_id = id.unwrap_or_else(|| {
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            let mut sorted_nodes: Vec<_> = nodes.iter().copied().collect();
+            sorted_nodes.sort_unstable();
+            sorted_nodes.hash(&mut hasher);
+            let mut sorted_edges: Vec<_> = edges.iter().copied().collect();
+            sorted_edges.sort_unstable();
+            sorted_edges.hash(&mut hasher);
+            "neighborhood".hash(&mut hasher);
+            centers[0].hash(&mut hasher);
+            hasher.finish() as SubgraphId
+        });
+        let selection = crate::subgraphs::Subgraph::new(
+            owner,
+            nodes,
+            edges,
+            format!("neighborhood_hops_{hops}"),
+        )
+        .freeze_from_view(&view)?;
+        Ok(NeighborhoodSubgraph {
+            selection,
+            central_nodes: centers,
+            hops,
+            subgraph_id,
+        })
+    }
+
+    /// Generate a frozen one-hop neighborhood from explicit pool/space data.
     pub fn single_neighborhood(
         &mut self,
         pool: &GraphPool,
         space: &GraphSpace,
         node_id: NodeId,
     ) -> GraphResult<NeighborhoodSubgraph> {
+        self.single_from_view(&Self::capture(pool, space)?, node_id)
+    }
+
+    pub(crate) fn single_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_id: NodeId,
+    ) -> GraphResult<NeighborhoodSubgraph> {
         let start = std::time::Instant::now();
-
-        // Get neighbors using the same pattern as traversal engine
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-
-        // Get direct neighbors of the node
-        let mut nodes = HashSet::new();
-        nodes.insert(node_id);
-
-        if let Some(node_neighbors) = neighbors_map.get(&node_id) {
-            for &(neighbor_id, _edge_id) in node_neighbors {
-                nodes.insert(neighbor_id);
-            }
-        }
-
-        // Calculate induced edges using the same pattern as connected components
-        let nodes_vec: Vec<NodeId> = nodes.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("single_neighborhood".to_string(), size, duration);
-
-        // Use the live graph when available so downstream operations mutate shared state
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Rc::new(RefCell::new(Graph::new())));
-
-        // Generate proper SubgraphId using hash of content
-        let subgraph_id = {
-            use std::collections::hash_map::DefaultHasher;
-            use std::hash::{Hash, Hasher};
-            let mut hasher = DefaultHasher::new();
-            let mut sorted_nodes: Vec<NodeId> = nodes_vec.to_vec();
-            sorted_nodes.sort();
-            sorted_nodes.hash(&mut hasher);
-            let mut sorted_edges: Vec<EdgeId> = induced_edges.to_vec();
-            sorted_edges.sort();
-            sorted_edges.hash(&mut hasher);
-            "neighborhood".hash(&mut hasher);
-            node_id.hash(&mut hasher); // Include central node for uniqueness
-            (hasher.finish() as usize) as SubgraphId
-        };
-        Ok(NeighborhoodSubgraph {
-            graph_ref,
-            nodes: nodes_vec.into_iter().collect(),
-            edges: induced_edges.into_iter().collect(),
-            central_nodes: vec![node_id],
-            hops: 1,
-            subgraph_id,
-        })
+        Self::validate_seeds(root, &[node_id])?;
+        let selected =
+            root.within_hops(&[node_id], 1, crate::query::TraversalDirection::Outgoing)?;
+        let result = self.selection(selected, vec![node_id], 1, None)?;
+        self.stats.record_neighborhood(
+            "single_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
     }
 
-    /// Calculate induced edges for a set of nodes
-    /// Uses the same pattern as connected_components for proper edge calculation
-    fn calculate_induced_edges(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        nodes: &[NodeId],
-    ) -> GraphResult<Vec<usize>> {
-        // Calculate induced edges using the same pattern as connected components
-        let (edge_ids, sources, targets, _) = space.snapshot(pool);
-        let node_set: HashSet<NodeId> = nodes.iter().copied().collect();
-
-        let mut induced_edges = Vec::new();
-        for i in 0..edge_ids.len() {
-            let edge_id = edge_ids[i];
-            let source = sources[i];
-            let target = targets[i];
-
-            if node_set.contains(&source) && node_set.contains(&target) {
-                induced_edges.push(edge_id);
-            }
-        }
-
-        Ok(induced_edges)
-    }
-
-    /// Generate 1-hop neighborhoods for multiple nodes
-    /// Returns separate neighborhood subgraphs for each central node
+    /// Generate ordered frozen one-hop neighborhoods, retaining duplicate seeds.
+    /// All seeds validate before any statistics or partial results are published.
     pub fn multi_neighborhood(
         &mut self,
         pool: &GraphPool,
         space: &GraphSpace,
         node_ids: &[NodeId],
     ) -> GraphResult<NeighborhoodResult> {
+        self.multi_from_view(&Self::capture(pool, space)?, node_ids)
+    }
+
+    pub(crate) fn multi_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_ids: &[NodeId],
+    ) -> GraphResult<NeighborhoodResult> {
         let start = std::time::Instant::now();
-        let mut neighborhoods = Vec::new();
+        Self::validate_seeds(root, node_ids)?;
+        let mut neighborhoods = Vec::with_capacity(node_ids.len());
         let mut largest_size = 0;
-
-        for &node_id in node_ids {
-            let neighborhood = self.single_neighborhood(pool, space, node_id)?;
-            largest_size = largest_size.max(neighborhood.nodes.len());
-            neighborhoods.push(neighborhood);
+        for &node in node_ids {
+            let result = self.single_from_view(root, node)?;
+            largest_size = largest_size.max(result.node_count());
+            neighborhoods.push(result);
         }
-
         let duration = start.elapsed();
-        let total_nodes: usize = neighborhoods.iter().map(|n| n.nodes.len()).sum();
+        let total_nodes = neighborhoods.iter().map(|n| n.node_count()).sum();
         self.stats
-            .record_neighborhood("multi_neighborhood".to_string(), total_nodes, duration);
-
+            .record_neighborhood("multi_neighborhood".into(), total_nodes, duration);
         Ok(NeighborhoodResult {
             total_neighborhoods: neighborhoods.len(),
             largest_neighborhood_size: largest_size,
@@ -651,8 +559,7 @@ impl NeighborhoodSampler {
         })
     }
 
-    /// Generate k-hop neighborhood for a single node using BFS
-    /// Returns a subgraph containing all nodes within k hops of the central node
+    /// Generate a frozen k-hop neighborhood. The legacy zero-hop form excludes edges.
     pub fn k_hop_neighborhood(
         &mut self,
         pool: &GraphPool,
@@ -660,84 +567,40 @@ impl NeighborhoodSampler {
         node_id: NodeId,
         k: usize,
     ) -> GraphResult<NeighborhoodSubgraph> {
-        let start = std::time::Instant::now();
-
-        // For k=0, just return single node neighborhood
-        if k == 0 {
-            let duration = start.elapsed();
-            self.stats
-                .record_neighborhood("k_hop_neighborhood".to_string(), 1, duration);
-            let graph_ref = self
-                .graph_ref()
-                .unwrap_or_else(|| Rc::new(RefCell::new(Graph::new())));
-            let subgraph_id = 1;
-            return Ok(NeighborhoodSubgraph {
-                graph_ref,
-                nodes: vec![node_id].into_iter().collect(),
-                edges: HashSet::new(), // No edges for single node
-                central_nodes: vec![node_id],
-                hops: k,
-                subgraph_id,
-            });
-        }
-
-        // For k=1, use the single_neighborhood method
-        if k == 1 {
-            return self.single_neighborhood(pool, space, node_id);
-        }
-
-        // For k>1, implement BFS using the same pattern as traversal engine
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-        let mut visited = HashSet::new();
-        let mut current_level = HashSet::new();
-        current_level.insert(node_id);
-        visited.insert(node_id);
-
-        // BFS for k hops
-        for _hop in 0..k {
-            let mut next_level = HashSet::new();
-            for &current_node in &current_level {
-                if let Some(node_neighbors) = neighbors_map.get(&current_node) {
-                    for &(neighbor_id, _edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor_id) {
-                            visited.insert(neighbor_id);
-                            next_level.insert(neighbor_id);
-                        }
-                    }
-                }
-            }
-            current_level = next_level;
-            if current_level.is_empty() {
-                break; // No more nodes to explore
-            }
-        }
-
-        // Calculate induced edges for all visited nodes
-        let nodes_vec: Vec<NodeId> = visited.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("k_hop_neighborhood".to_string(), size, duration);
-
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Rc::new(RefCell::new(Graph::new())));
-        let subgraph_id = 2;
-        Ok(NeighborhoodSubgraph {
-            graph_ref,
-            nodes: nodes_vec.into_iter().collect(),
-            edges: induced_edges.into_iter().collect(),
-            central_nodes: vec![node_id],
-            hops: k,
-            subgraph_id,
-        })
+        self.k_hop_from_view(&Self::capture(pool, space)?, node_id, k)
     }
 
-    /// Generate unified neighborhood for multiple nodes
-    /// Returns a single subgraph containing all nodes and their combined neighborhoods
+    pub(crate) fn k_hop_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_id: NodeId,
+        k: usize,
+    ) -> GraphResult<NeighborhoodSubgraph> {
+        if k == 1 {
+            return self.single_from_view(root, node_id);
+        }
+        let start = std::time::Instant::now();
+        Self::validate_seeds(root, &[node_id])?;
+        let selected = if k == 0 {
+            crate::GraphView::from_membership(
+                root.read_state().clone(),
+                HashSet::from([node_id]),
+                HashSet::new(),
+            )?
+        } else {
+            root.within_hops(&[node_id], k, crate::query::TraversalDirection::Outgoing)?
+        };
+        let result =
+            self.selection(selected, vec![node_id], k, Some(if k == 0 { 1 } else { 2 }))?;
+        self.stats.record_neighborhood(
+            "k_hop_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
+    }
+
+    /// Generate one frozen induced neighborhood from all explicit seeds.
     pub fn unified_neighborhood(
         &mut self,
         pool: &GraphPool,
@@ -745,60 +608,25 @@ impl NeighborhoodSampler {
         node_ids: &[NodeId],
         k: usize,
     ) -> GraphResult<NeighborhoodSubgraph> {
+        self.unified_from_view(&Self::capture(pool, space)?, node_ids, k)
+    }
+
+    pub(crate) fn unified_from_view(
+        &mut self,
+        root: &crate::GraphView,
+        node_ids: &[NodeId],
+        k: usize,
+    ) -> GraphResult<NeighborhoodSubgraph> {
         let start = std::time::Instant::now();
-
-        // Use combined BFS from all starting nodes
-        let (_, _, _, neighbors_map) = space.snapshot(pool);
-        let mut visited = HashSet::new();
-        let mut current_level = HashSet::new();
-
-        // Start from all provided nodes
-        for &node_id in node_ids {
-            current_level.insert(node_id);
-            visited.insert(node_id);
-        }
-
-        // BFS for k hops
-        for _hop in 0..k {
-            let mut next_level = HashSet::new();
-            for &current_node in &current_level {
-                if let Some(node_neighbors) = neighbors_map.get(&current_node) {
-                    for &(neighbor_id, _edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor_id) {
-                            visited.insert(neighbor_id);
-                            next_level.insert(neighbor_id);
-                        }
-                    }
-                }
-            }
-            current_level = next_level;
-            if current_level.is_empty() {
-                break; // No more nodes to explore
-            }
-        }
-
-        // Calculate induced edges for all visited nodes
-        let nodes_vec: Vec<NodeId> = visited.into_iter().collect();
-        let size = nodes_vec.len();
-        let induced_edges = self.calculate_induced_edges(pool, space, &nodes_vec)?;
-        let _edge_count = induced_edges.len();
-
-        let duration = start.elapsed();
-        self.stats
-            .record_neighborhood("unified_neighborhood".to_string(), size, duration);
-
-        let graph_ref = self
-            .graph_ref()
-            .unwrap_or_else(|| Rc::new(RefCell::new(Graph::new())));
-        let subgraph_id = 3;
-        Ok(NeighborhoodSubgraph {
-            graph_ref,
-            nodes: nodes_vec.into_iter().collect(),
-            edges: induced_edges.into_iter().collect(),
-            central_nodes: node_ids.to_vec(),
-            hops: k,
-            subgraph_id,
-        })
+        Self::validate_seeds(root, node_ids)?;
+        let selected = root.within_hops(node_ids, k, crate::query::TraversalDirection::Outgoing)?;
+        let result = self.selection(selected, node_ids.to_vec(), k, Some(3))?;
+        self.stats.record_neighborhood(
+            "unified_neighborhood".into(),
+            result.node_count(),
+            start.elapsed(),
+        );
+        Ok(result)
     }
 
     /// Get performance statistics for neighborhood operations
@@ -865,26 +693,26 @@ impl NeighborhoodStats {
 mod tests {
     use super::*;
     use crate::api::graph::Graph;
+    use crate::ownership::OwnerCell;
     use crate::traits::NeighborhoodOperations;
-    use std::cell::RefCell;
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     #[test]
     fn test_neighborhood_operations() {
         // Test NeighborhoodOperations implementation
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_manual();
 
         // Create a small test graph
-        let center = graph.add_node();
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
-        let node3 = graph.add_node();
+        let center = graph.add_node().unwrap();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
+        let node3 = graph.add_node().unwrap();
 
         let _edge1 = graph.add_edge(center, node1).unwrap();
         let _edge2 = graph.add_edge(center, node2).unwrap();
         let _edge3 = graph.add_edge(node1, node3).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
 
         // Create a neighborhood manually for testing
         let nodes = std::collections::HashSet::from([center, node1, node2]);

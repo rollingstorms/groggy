@@ -1,0 +1,29 @@
+{
+  "status": "completed",
+  "checkout": "ca62e0b09a013f253535ae2f8932071f39383e20",
+  "script_sha256": "92fbfb8d59473814d3b3203fcf04faa9b661cba2c891d609ec0dd380e8ad9722",
+  "extension_sha256": "a64b862f4c344e3fd5f3783c055fc0ac0dbdd9ed23f7885745e87fa0d1a31245",
+  "python": "3.9.6",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "package_version": "0.6.0",
+  "load_before": [
+    40.12548828125,
+    30.74853515625,
+    37.8125
+  ],
+  "scope": "Current-candidate synthetic nested-source chain, one selected meta-node/reference per level, deepest source explicitly referenced by a final owner meta-node. Setup/selection/retention excluded from archive timers. Source owners/captures and initial destination owner drop before reopen. Every nested source membership/reference level and original leaf identity/value checked. Warm OS caches, no memory, arbitrary-depth, mixed/fanout, service, power-loss or universal budget claim.",
+  "result": {
+    "depth": 8,
+    "owner_nodes": 9,
+    "distinct_sources": 9,
+    "archive_bytes": 10025,
+    "save_seconds": 0.011066415999999968,
+    "reopen_seconds": 0.00016645799999998045,
+    "post_recovery_validation_seconds": 4.99580000000166e-05
+  },
+  "load_after": [
+    40.12548828125,
+    30.74853515625,
+    37.8125
+  ]
+}

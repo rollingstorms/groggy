@@ -5,7 +5,7 @@ This module provides VarHandle, GraphHandle, and SubgraphHandle classes
 that enable mathematical expressions in algorithm definitions.
 """
 
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 if TYPE_CHECKING:
     from groggy.builder.algorithm_builder import AlgorithmBuilder
@@ -76,8 +76,11 @@ class VarHandle:
 
     def __pow__(self, other: Union["VarHandle", float, int]) -> "VarHandle":
         """Power: a ** b"""
-        # Will be implemented in Phase 2 when we add pow to CoreOps
-        raise NotImplementedError("Power operator not yet implemented")
+        return self.builder.core.pow(self, other)
+
+    def __rpow__(self, other: Union[float, int]) -> "VarHandle":
+        """Power with a scalar base: scalar ** values."""
+        return self.builder.core.pow(other, self)
 
     # Comparison operators (return mask VarHandles with 0.0/1.0 values)
     def __eq__(self, other: Union["VarHandle", float, int]) -> "VarHandle":
@@ -114,11 +117,18 @@ class VarHandle:
         return self.builder.core.mul(self, other)
 
     def __or__(self, other: "VarHandle") -> "VarHandle":
-        """Logical OR: mask1 | mask2 (element-wise max)"""
-        # Will be implemented when we add max to CoreOps in Phase 2
-        raise NotImplementedError(
-            "Logical OR not yet implemented (requires max operator)"
-        )
+        """Union of numeric 0/1 masks through native element-wise maximum.
+
+        This follows ``&``'s numeric-mask convention, not integer bitwise OR.
+        Both handles must belong to this plan; native maximum validates value
+        kinds and matching map domains when the plan executes.
+        """
+        if not isinstance(other, VarHandle):
+            return NotImplemented
+        if other.builder is not self.builder:
+            raise ValueError("Mask operands must be owned by the same builder")
+        self.builder._require_standalone_operation("Numeric mask union")
+        return self.builder.core.max(self, other)
 
     # Matrix/graph operator
     def __matmul__(self, other: "VarHandle") -> "VarHandle":
@@ -252,7 +262,7 @@ class GraphHandle:
         """
         return self.builder.init_nodes(default=default, unique=unique)
 
-    def edges(self, default: float = 0.0) -> VarHandle:
+    def edges(self, default: Any = 0.0) -> VarHandle:
         """
         Initialize edge values: G.edges(1.0)
 
@@ -262,8 +272,7 @@ class GraphHandle:
         Returns:
             VarHandle with initialized edge values
         """
-        # This will be implemented when we add edge support
-        raise NotImplementedError("Edge initialization not yet implemented")
+        return self.builder.init_edges(default=default)
 
     def var(self, name: str, value: Union[VarHandle, float, int]) -> VarHandle:
         """
@@ -307,7 +316,7 @@ class GraphHandle:
         self, watched: VarHandle, tol: float = 1e-6, max_iter: int = 1000
     ):
         """
-        Loop until convergence (future feature).
+        Loop until the watched finite numeric values converge or reach max_iter.
 
         Args:
             watched: Variable to watch for convergence

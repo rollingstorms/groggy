@@ -6,10 +6,82 @@
 
 use crate::api::graph::Graph;
 use crate::errors::GraphResult;
+use crate::ownership::OwnerCell;
 use crate::traits::{GraphEntity, MetaNodeOperations, NodeOperations, SubgraphOperations};
 use crate::types::{AttrValue, EntityId, NodeId};
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
+
+/// Resolve the canonical group reference, retaining the historical property alias.
+/// An explicit primary null takes precedence over an older alias.
+pub(crate) fn node_group_reference(graph: &Graph, node: NodeId) -> GraphResult<Option<usize>> {
+    let value = match graph.get_node_attr(node, &"contains_subgraph".into())? {
+        Some(value) => Some(value),
+        None => graph.get_node_attr(node, &"contained_subgraph".into())?,
+    };
+    Ok(match value {
+        Some(AttrValue::SubgraphRef(id)) => Some(id),
+        Some(value) => value.as_int().map(|id| id as usize),
+        None => None,
+    })
+}
+
+/// Membership-only records cannot supply immutable properties or source identity.
+pub(crate) fn retained_group_for_expansion(
+    graph: &Graph,
+    id: usize,
+) -> GraphResult<crate::storage::retained_group::RetainedGroup> {
+    graph
+        .pool()
+        .retained_groups()
+        .get(&id)
+        .cloned()
+        .ok_or_else(|| {
+            crate::GraphError::InvalidInput(format!(
+                "Group {id} has no frozen source revision; pin an explicit source view"
+            ))
+        })
+}
+
+/// Canonical and compatibility node handles share source resolution; only the
+/// legacy neighborhood return shape differs.
+pub(crate) fn expand_node_group(
+    owner: Arc<OwnerCell<Graph>>,
+    node: NodeId,
+    preserve_neighborhood: bool,
+) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
+    let (group, centers, hops) = {
+        let graph = owner.borrow();
+        let Some(id) = node_group_reference(&graph, node)? else {
+            return Ok(None);
+        };
+        let group = retained_group_for_expansion(&graph, id)?;
+        let (centers, hops) = if preserve_neighborhood && group.kind == "neighborhood" {
+            let centers = match graph.get_node_attr(node, &"central_nodes".into())? {
+                Some(AttrValue::NodeArray(ids)) => ids,
+                _ => vec![node],
+            };
+            let hops = graph
+                .get_node_attr(node, &"expansion_hops".into())?
+                .and_then(|value| value.as_int())
+                .map_or(1, |hops| hops as usize);
+            (centers, hops)
+        } else {
+            (Vec::new(), 1)
+        };
+        (group, centers, hops)
+    };
+    if preserve_neighborhood && group.kind == "neighborhood" {
+        Ok(Some(Box::new(
+            crate::subgraphs::NeighborhoodSubgraph::from_frozen_view(
+                owner, group.view, centers, hops,
+            ),
+        )))
+    } else {
+        Ok(Some(Box::new(
+            crate::subgraphs::Subgraph::from_frozen_view(owner, group.view, group.kind),
+        )))
+    }
+}
 
 /// A meta-node representing a collapsed subgraph
 ///
@@ -21,7 +93,7 @@ pub struct MetaNode {
     /// The unique identifier for this meta-node
     id: NodeId,
     /// Reference to the graph containing this meta-node
-    graph: Rc<RefCell<Graph>>,
+    graph: Arc<OwnerCell<Graph>>,
 }
 
 impl MetaNode {
@@ -36,7 +108,7 @@ impl MetaNode {
     ///
     /// # Errors
     /// Returns GraphError if the node doesn't exist or isn't a valid meta-node
-    pub fn new(id: NodeId, graph: Rc<RefCell<Graph>>) -> GraphResult<Self> {
+    pub fn new(id: NodeId, graph: Arc<OwnerCell<Graph>>) -> GraphResult<Self> {
         // Validate that the node exists
         {
             let graph_borrowed = graph.borrow();
@@ -116,7 +188,7 @@ impl GraphEntity for MetaNode {
         "meta_node"
     }
 
-    fn graph_ref(&self) -> Rc<RefCell<Graph>> {
+    fn graph_ref(&self) -> Arc<OwnerCell<Graph>> {
         self.graph.clone()
     }
 
@@ -143,11 +215,9 @@ impl GraphEntity for MetaNode {
         }
 
         // Add contained subgraph entities when expanded
-        if let Ok(Some(subgraph)) = self.subgraph() {
-            // Get entities from the expanded subgraph
-            if let Ok(subgraph_entities) = subgraph.related_entities() {
-                entities.extend(subgraph_entities);
-            }
+        if let Some(subgraph) = self.subgraph()? {
+            // A failed expansion is not a successful neighbor-only result.
+            entities.extend(subgraph.related_entities()?);
         }
 
         Ok(entities)
@@ -215,26 +285,20 @@ impl MetaNodeOperations for MetaNode {
         let graph = self.graph.borrow();
         match graph.get_node_attr(self.id, &"contains_subgraph".into()) {
             Ok(Some(AttrValue::SubgraphRef(id))) => Some(id),
-            // Also handle integer values (when converted from Python FFI)
-            Ok(Some(AttrValue::Int(id))) => Some(id as usize),
+            // Legacy integer references may use either scalar representation.
+            Ok(Some(value)) => value.as_int().map(|id| id as usize),
             _ => None,
         }
     }
 
     fn subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
         if let Some(subgraph_id) = self.subgraph_id() {
-            // Get the stored subgraph data from the graph pool
-            let (nodes, edges, _subgraph_type) = {
-                let graph = self.graph.borrow();
-                let result = graph.pool().get_subgraph(subgraph_id)?;
-                result
-            };
-
-            // Reconstruct a concrete Subgraph instance
-            let subgraph = crate::subgraphs::Subgraph::new(
+            // A group revision owns its original immutable source, including
+            // identities no longer active in the current graph.
+            let view = retained_group_for_expansion(&self.graph.borrow(), subgraph_id)?.view;
+            let subgraph = crate::subgraphs::Subgraph::from_frozen_view(
                 self.graph.clone(),
-                nodes,
-                edges,
+                view,
                 format!("expanded_from_meta_node_{}", self.id),
             );
 
@@ -243,5 +307,40 @@ impl MetaNodeOperations for MetaNode {
         } else {
             Ok(None)
         }
+    }
+}
+
+#[cfg(test)]
+mod retained_expansion_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn membership_only_expansion_requires_an_explicit_source_revision() {
+        let mut graph = Graph::new_manual();
+        graph.add_nodes(2).unwrap();
+        graph.add_edge(0, 1).unwrap();
+        graph
+            .set_node_attr(0, "score".into(), AttrValue::Int(7))
+            .unwrap();
+        let legacy = graph
+            .pool_mut()
+            .store_subgraph(HashSet::from([0, 1]), HashSet::from([0]), "source".into())
+            .unwrap();
+        let before = graph.current_state_id();
+        assert!(retained_group_for_expansion(&graph, legacy).is_err());
+        assert_eq!(graph.current_state_id(), before);
+        let revision = graph
+            .pin_legacy_group(legacy, &graph.view().unwrap())
+            .unwrap();
+        graph
+            .set_node_attr(0, "score".into(), AttrValue::Int(70))
+            .unwrap();
+        let retained = retained_group_for_expansion(&graph, revision).unwrap();
+        assert_eq!(
+            retained.view.node_attr(0, &"score".into()).unwrap(),
+            Some(AttrValue::Int(7))
+        );
+        assert!(retained_group_for_expansion(&graph, legacy).is_err());
     }
 }

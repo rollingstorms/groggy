@@ -2,6 +2,10 @@
 
 **Type**: `groggy.Graph`
 
+Ordinary Python mutations now publish checked versions automatically; `commit()`
+labels the published state. See [automatic publication](automatic-publication.md)
+for clocks, bulk boundaries and explicit `manual=True` compatibility.
+
 ---
 
 ## Overview
@@ -99,6 +103,14 @@ The following methods are available on `Graph` objects. This reference is genera
 - `?` = Return type not yet determined
 
 ---
+
+Managed external IDs, node/edge upserts, rename rules and historical lookup are documented in [External identity and upserts](external-identity.md).
+
+Property conversion, explicit vector types and snapshot null semantics are documented in [Property values](property-values.md).
+
+Semantic kinds and explicit schema validation are documented in [Labels, relationship types and schema](kinds-schema.md).
+
+Automatically publishing direct writes and effective-time metadata are documented in [Publishing writes](publishing-writes.md).
 
 ## Detailed Method Reference
 
@@ -1358,3 +1370,5 @@ obj.view()
 
 ---
 
+
+Durable checked writes: [binary transaction journal and recovery](durable-storage.md).

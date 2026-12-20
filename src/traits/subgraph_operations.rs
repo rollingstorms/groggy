@@ -8,7 +8,8 @@ use crate::errors::{GraphError, GraphResult};
 use crate::subgraphs::composer::{EdgeStrategy, MetaNodePlan};
 use crate::traits::GraphEntity;
 use crate::types::{AttrName, AttrValue, EdgeId, NodeId};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::collections::HashSet;
 
 /// Enhanced aggregation specification supporting multiple syntax forms
 #[derive(Debug, Clone)]
@@ -32,6 +33,8 @@ pub enum ExternalEdgeStrategy {
     Aggregate,
     /// Create single meta-edge with only count information
     Count,
+    /// Connect distinct reachable external endpoint pairs through selected internal edges.
+    Contract,
     /// No meta-edges to external nodes created
     None,
 }
@@ -49,8 +52,25 @@ pub enum MetaEdgeStrategy {
     Auto,
     /// Only create meta-to-meta edges when explicitly requested
     Explicit,
+    /// Only connect to these active external meta-node IDs.
+    Selected(HashSet<NodeId>),
     /// No meta-to-meta edges created automatically
     None,
+}
+
+impl MetaEdgeStrategy {
+    /// Validate a caller's target sequence before constructing a selector.
+    pub fn selected(targets: impl IntoIterator<Item = NodeId>) -> GraphResult<Self> {
+        let mut selected = HashSet::new();
+        for id in targets {
+            if !selected.insert(id) {
+                return Err(GraphError::InvalidInput(
+                    "Duplicate explicit meta target".into(),
+                ));
+            }
+        }
+        Ok(Self::Selected(selected))
+    }
 }
 
 impl Default for MetaEdgeStrategy {
@@ -122,157 +142,41 @@ impl EdgeAggregationFunction {
         }
 
         match self {
-            Self::Sum => match values.first().unwrap() {
-                AttrValue::Int(_) => {
-                    let sum: i64 = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Int(i) = v {
-                                Some(*i)
-                            } else {
-                                None
-                            }
-                        })
-                        .sum();
-                    Ok(AttrValue::Int(sum))
+            Self::Sum | Self::Mean | Self::Max | Self::Min => {
+                let operation = match self {
+                    Self::Sum => "sum",
+                    Self::Mean => "mean",
+                    Self::Max => "max",
+                    _ => "min",
+                };
+                let result = crate::storage::array::BaseArray::new(values.to_vec())
+                    .aggregate_numeric(operation)?;
+                if matches!(result, AttrValue::Null) {
+                    return Err(GraphError::InvalidInput(
+                        "Numeric aggregation requires numeric observations".into(),
+                    ));
                 }
-                AttrValue::Float(_) => {
-                    let sum: f32 = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Float(f) = v {
-                                Some(*f)
-                            } else {
-                                None
-                            }
-                        })
-                        .sum();
-                    Ok(AttrValue::Float(sum))
-                }
-                _ => Err(GraphError::InvalidInput(
-                    "Sum aggregation only supported for numeric types".to_string(),
-                )),
-            },
-            Self::Mean => match values.first().unwrap() {
-                AttrValue::Int(_) => {
-                    let nums: Vec<i64> = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Int(i) = v {
-                                Some(*i)
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-                    let mean = nums.iter().sum::<i64>() as f32 / nums.len() as f32;
-                    Ok(AttrValue::Float(mean))
-                }
-                AttrValue::Float(_) => {
-                    let nums: Vec<f32> = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Float(f) = v {
-                                Some(*f)
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-                    let mean = nums.iter().sum::<f32>() / nums.len() as f32;
-                    Ok(AttrValue::Float(mean))
-                }
-                _ => Err(GraphError::InvalidInput(
-                    "Mean aggregation only supported for numeric types".to_string(),
-                )),
-            },
-            Self::Max => match values.first().unwrap() {
-                AttrValue::Int(_) => {
-                    let max = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Int(i) = v {
-                                Some(*i)
-                            } else {
-                                None
-                            }
-                        })
-                        .max()
-                        .unwrap();
-                    Ok(AttrValue::Int(max))
-                }
-                AttrValue::Float(_) => {
-                    let max = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Float(f) = v {
-                                Some(*f)
-                            } else {
-                                None
-                            }
-                        })
-                        .fold(f32::NEG_INFINITY, |a, b| a.max(b));
-                    Ok(AttrValue::Float(max))
-                }
-                _ => Err(GraphError::InvalidInput(
-                    "Max aggregation only supported for numeric types".to_string(),
-                )),
-            },
-            Self::Min => match values.first().unwrap() {
-                AttrValue::Int(_) => {
-                    let min = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Int(i) = v {
-                                Some(*i)
-                            } else {
-                                None
-                            }
-                        })
-                        .min()
-                        .unwrap();
-                    Ok(AttrValue::Int(min))
-                }
-                AttrValue::Float(_) => {
-                    let min = values
-                        .iter()
-                        .filter_map(|v| {
-                            if let AttrValue::Float(f) = v {
-                                Some(*f)
-                            } else {
-                                None
-                            }
-                        })
-                        .fold(f32::INFINITY, |a, b| a.min(b));
-                    Ok(AttrValue::Float(min))
-                }
-                _ => Err(GraphError::InvalidInput(
-                    "Min aggregation only supported for numeric types".to_string(),
-                )),
-            },
+                Ok(result)
+            }
             Self::Count => Ok(AttrValue::Int(values.len() as i64)),
             Self::Concat => {
                 let concatenated = values
                     .iter()
-                    .filter_map(|v| {
-                        if let AttrValue::Text(s) = v {
-                            Some(s.as_str())
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<&str>>()
+                    .filter_map(AttrValue::get_text)
+                    .collect::<Vec<String>>()
                     .join(",");
                 Ok(AttrValue::Text(concatenated))
             }
             Self::ConcatUnique => {
                 let mut unique_vals = std::collections::HashSet::new();
                 for val in values {
-                    if let AttrValue::Text(s) = val {
-                        unique_vals.insert(s.as_str());
+                    if let Some(s) = val.get_text() {
+                        unique_vals.insert(s);
                     }
                 }
-                let concatenated = unique_vals.into_iter().collect::<Vec<&str>>().join(",");
+                let mut unique_vals: Vec<_> = unique_vals.into_iter().collect();
+                unique_vals.sort_unstable();
+                let concatenated = unique_vals.join(",");
                 Ok(AttrValue::Text(concatenated))
             }
             Self::First => Ok(values.first().unwrap().clone()),
@@ -302,6 +206,14 @@ pub struct EdgeAggregationConfig {
     pub node_strategy: NodeStrategy,
 }
 
+impl EdgeAggregationConfig {
+    /// Select external meta-node targets explicitly; ordinary external nodes remain eligible.
+    pub fn with_meta_targets(mut self, targets: HashSet<NodeId>) -> Self {
+        self.edge_to_meta = MetaEdgeStrategy::Selected(targets);
+        self
+    }
+}
+
 impl Default for EdgeAggregationConfig {
     fn default() -> Self {
         Self {
@@ -324,11 +236,16 @@ impl Default for EdgeAggregationConfig {
 /// with our existing optimized algorithms accessed through the Graph reference.
 ///
 /// # Design Principles
-/// - **Same Storage**: All subgraphs use HashSet<NodeId> + HashSet<EdgeId> + Rc<RefCell<Graph>>
+/// - **Same Storage**: All subgraphs use HashSet<NodeId> + HashSet<EdgeId> + Arc<OwnerCell<Graph>>
 /// - **Algorithm Reuse**: All operations delegate to existing optimized algorithms
 /// - **Zero Copying**: Methods return references to existing data structures
 /// - **Trait Objects**: Methods return Box<dyn SubgraphOperations> for composability
 pub trait SubgraphOperations: GraphEntity {
+    /// Immutable source for a bound read; explicit execution scopes return None.
+    fn frozen_view(&self) -> Option<&crate::GraphView> {
+        None
+    }
+
     /// Reference to our efficient node set (no copying)
     ///
     /// # Returns
@@ -400,38 +317,16 @@ pub trait SubgraphOperations: GraphEntity {
     /// Calculate subgraph density (ratio of actual edges to possible edges)
     ///
     /// # Returns
-    /// Density value between 0.0 and 1.0, where 1.0 means fully connected
+    /// Simple-graph density; edge instances/loops may make it exceed one.
     ///
     /// # Performance
     /// O(1) - Uses existing efficient node_count() and edge_count() methods
     fn density(&self) -> f64 {
-        let node_count = self.node_count();
-        let edge_count = self.edge_count();
-
-        if node_count <= 1 {
-            return 0.0;
+        if let Some(view) = self.frozen_view() {
+            return view.density();
         }
-
-        // Determine if parent graph is directed
-        let is_directed = {
-            let graph = self.graph_ref();
-            let graph_borrowed = graph.borrow();
-            graph_borrowed.is_directed()
-        };
-
-        let max_possible_edges = if is_directed {
-            // For directed graphs: n(n-1)
-            node_count * (node_count - 1)
-        } else {
-            // For undirected graphs: n(n-1)/2
-            (node_count * (node_count - 1)) / 2
-        };
-
-        if max_possible_edges > 0 {
-            edge_count as f64 / max_possible_edges as f64
-        } else {
-            0.0
-        }
+        let directed = self.graph_ref().borrow().is_directed();
+        crate::algorithms::structural::density(self.node_count(), self.edge_count(), directed)
     }
 
     /// Node attribute access using GraphPool (no copying)
@@ -450,6 +345,14 @@ pub trait SubgraphOperations: GraphEntity {
         node_id: NodeId,
         name: &AttrName,
     ) -> GraphResult<Option<AttrValue>> {
+        if !self.contains_node(node_id) {
+            return Err(GraphError::InvalidInput(format!(
+                "Node {node_id} is outside the subgraph selection"
+            )));
+        }
+        if let Some(view) = self.frozen_view() {
+            return view.node_attr(node_id, name);
+        }
         let binding = self.graph_ref();
         let graph = binding.borrow();
         // Use the proper space-mapped attribute access instead of direct pool access
@@ -459,7 +362,7 @@ pub trait SubgraphOperations: GraphEntity {
         }
     }
 
-    /// Edge attribute access using GraphPool (no copying)
+    /// Edge attribute access through the active graph state
     ///
     /// # Arguments
     /// * `edge_id` - Edge whose attribute to retrieve
@@ -475,10 +378,17 @@ pub trait SubgraphOperations: GraphEntity {
         edge_id: EdgeId,
         name: &AttrName,
     ) -> GraphResult<Option<AttrValue>> {
+        if !self.contains_edge(edge_id) {
+            return Err(GraphError::InvalidInput(format!(
+                "Edge {edge_id} is outside the subgraph selection"
+            )));
+        }
+        if let Some(view) = self.frozen_view() {
+            return view.edge_attr(edge_id, name);
+        }
         let binding = self.graph_ref();
         let graph = binding.borrow();
-        let x = graph.pool().get_edge_attribute(edge_id, name);
-        x
+        graph.get_edge_attr(edge_id, name)
     }
 
     /// Topology queries using our existing efficient algorithms
@@ -492,6 +402,9 @@ pub trait SubgraphOperations: GraphEntity {
     /// # Performance
     /// Uses existing optimized neighbor algorithm with subgraph filtering
     fn neighbors(&self, node_id: NodeId) -> GraphResult<Vec<NodeId>> {
+        if let Some(view) = self.frozen_view() {
+            return view.neighbors(node_id);
+        }
         let binding = self.graph_ref();
         let graph = binding.borrow();
         graph.neighbors_filtered(node_id, self.node_set())
@@ -508,6 +421,9 @@ pub trait SubgraphOperations: GraphEntity {
     /// # Performance
     /// Uses existing optimized degree algorithm with subgraph filtering
     fn degree(&self, node_id: NodeId) -> GraphResult<usize> {
+        if let Some(view) = self.frozen_view() {
+            return view.degree(node_id);
+        }
         let binding = self.graph_ref();
         let graph = binding.borrow();
         graph.degree_filtered(node_id, self.node_set())
@@ -524,6 +440,9 @@ pub trait SubgraphOperations: GraphEntity {
     /// # Performance
     /// Uses existing efficient edge endpoint lookup
     fn edge_endpoints(&self, edge_id: EdgeId) -> GraphResult<(NodeId, NodeId)> {
+        if let Some(view) = self.frozen_view() {
+            return view.edge_endpoints(edge_id);
+        }
         let graph_ref = self.graph_ref();
         let graph = graph_ref.borrow();
         graph.edge_endpoints(edge_id)
@@ -541,6 +460,11 @@ pub trait SubgraphOperations: GraphEntity {
     /// # Performance
     /// Uses existing efficient edge existence check
     fn has_edge_between(&self, source: NodeId, target: NodeId) -> GraphResult<bool> {
+        if let Some(view) = self.frozen_view() {
+            return Ok(view.contains_node(source)
+                && view.contains_node(target)
+                && view.neighbors(source)?.contains(&target));
+        }
         let binding = self.graph_ref();
         let graph = binding.borrow();
         graph.has_edge_between_filtered(source, target, self.edge_set())
@@ -657,78 +581,16 @@ pub trait SubgraphOperations: GraphEntity {
         defaults: HashMap<AttrName, AttrValue>,
         edge_config: &EdgeAggregationConfig,
     ) -> GraphResult<NodeId> {
-        let binding = self.graph_ref();
-        let mut graph = binding.borrow_mut();
-
-        // Store subgraph reference in GraphPool first
-        let subgraph_id = graph.pool_mut().store_subgraph(
-            self.node_set().clone(),
-            self.edge_set().clone(),
-            self.entity_type().to_string(),
-        )?;
-
-        // WORF SAFETY: Create meta-node atomically with all required attributes
-        let meta_node_id = graph.add_node();
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "entity_type".to_string(),
-            AttrValue::Text("meta".to_string()),
-        )?;
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "contains_subgraph".to_string(),
-            AttrValue::SubgraphRef(subgraph_id),
-        )?;
-
-        // Release borrow for bulk operation
-        drop(graph);
-
-        // Calculate aggregated attributes with defaults for missing values (requires separate borrows)
-        let mut aggregated_attrs = Vec::new();
-        for (attr_name, agg_function) in agg_functions {
-            let aggregated_value =
-                self.aggregate_attribute_with_defaults(&attr_name, &agg_function, &defaults)?;
-            aggregated_attrs.push((attr_name, aggregated_value));
-        }
-
-        // Set all aggregated attributes in bulk
-        if !aggregated_attrs.is_empty() {
-            let mut bulk_attrs = std::collections::HashMap::new();
-            for (attr_name, aggregated_value) in aggregated_attrs {
-                let node_value_pairs = vec![(meta_node_id, aggregated_value)];
-                bulk_attrs.insert(attr_name.into(), node_value_pairs);
-            }
-            self.set_node_attrs(bulk_attrs)?;
-        }
-
-        // Create meta-edges according to edge configuration
-        self.create_meta_edges_with_config(meta_node_id, edge_config)?;
-
-        // Handle original nodes based on node strategy AFTER all processing is complete
-        match edge_config.node_strategy {
-            NodeStrategy::Extract => {
-                // Extract: Mark original nodes as absorbed but keep them in graph (current behavior)
-                let entity_type_attrs = self
-                    .node_set()
-                    .iter()
-                    .map(|&node_id| (node_id, AttrValue::Text("base".to_string())))
-                    .collect();
-                let mut bulk_attrs = std::collections::HashMap::new();
-                bulk_attrs.insert("entity_type".into(), entity_type_attrs);
-                self.set_node_attrs(bulk_attrs)?;
-            }
-            NodeStrategy::Collapse => {
-                // Collapse: Remove original nodes from the graph completely
-                let binding = self.graph_ref();
-                let mut graph = binding.borrow_mut();
-                let nodes_to_remove: Vec<NodeId> = self.node_set().iter().copied().collect();
-                for node_id in nodes_to_remove {
-                    graph.remove_node(node_id)?;
-                }
-            }
-        }
-
-        Ok(meta_node_id)
+        let specs: Vec<_> = agg_functions
+            .into_iter()
+            .map(|(name, function)| AggregationSpec {
+                target_attr: name.clone(),
+                source_attr: Some(name.clone()),
+                function,
+                default_value: defaults.get(&name).cloned(),
+            })
+            .collect();
+        crate::subgraphs::composition::compose(self, &specs, edge_config, false)
     }
 
     fn collapse_to_node_with_defaults(
@@ -736,83 +598,11 @@ pub trait SubgraphOperations: GraphEntity {
         agg_functions: HashMap<AttrName, String>,
         defaults: HashMap<AttrName, AttrValue>,
     ) -> GraphResult<NodeId> {
-        let binding = self.graph_ref();
-        let mut graph = binding.borrow_mut();
-
-        // Store subgraph reference in GraphPool first
-        let subgraph_id = graph.pool_mut().store_subgraph(
-            self.node_set().clone(),
-            self.edge_set().clone(),
-            self.entity_type().to_string(),
-        )?;
-
-        // WORF SAFETY: Create meta-node atomically with all required attributes
-        let meta_node_id = graph.create_meta_node(subgraph_id)?;
-
-        // Release the mutable borrow before the aggregation loop
-        drop(graph);
-
-        // Calculate all aggregated attributes first, then set them in bulk
-        let mut aggregated_attrs = Vec::new();
-        for (attr_name, agg_func_str) in agg_functions {
-            // Parse aggregation function
-            let agg_func =
-                crate::subgraphs::hierarchical::AggregationFunction::from_string(&agg_func_str)?;
-
-            // Special handling for Count aggregation - count all nodes in subgraph
-            let aggregated_value = if matches!(
-                agg_func,
-                crate::subgraphs::hierarchical::AggregationFunction::Count
-            ) {
-                AttrValue::Int(self.node_set().len() as i64)
-            } else {
-                // Collect all values for this attribute from nodes in the subgraph
-                let mut values = Vec::new();
-                {
-                    let binding = self.graph_ref();
-                    let graph = binding.borrow();
-
-                    for &node_id in self.node_set() {
-                        if let Some(value) = graph.get_node_attr(node_id, &attr_name)? {
-                            values.push(value);
-                        }
-                    }
-                } // graph borrow automatically released here
-
-                // Enhanced missing attribute handling
-                if values.is_empty() {
-                    // Check if we have a default value for this attribute
-                    if let Some(default_value) = defaults.get(&attr_name) {
-                        // Use the provided default value
-                        default_value.clone()
-                    } else {
-                        // Strict validation: error on missing attributes
-                        return Err(GraphError::InvalidInput(format!(
-                            "Attribute '{}' not found on any nodes in subgraph and no default provided. \
-                             Available attributes can be checked or provide a default value in the defaults parameter.",
-                            attr_name
-                        )));
-                    }
-                } else {
-                    // Apply aggregation with collected values
-                    agg_func.aggregate(&values)?
-                }
-            };
-
-            aggregated_attrs.push((attr_name, aggregated_value));
-        }
-
-        // Set all aggregated attributes on the meta-node in bulk
-        if !aggregated_attrs.is_empty() {
-            let mut bulk_attrs = std::collections::HashMap::new();
-            for (attr_name, aggregated_value) in aggregated_attrs {
-                let node_value_pairs = vec![(meta_node_id, aggregated_value)];
-                bulk_attrs.insert(attr_name.into(), node_value_pairs);
-            }
-            self.set_node_attrs(bulk_attrs)?;
-        }
-
-        Ok(meta_node_id)
+        let config = EdgeAggregationConfig {
+            edge_to_external: ExternalEdgeStrategy::None,
+            ..Default::default()
+        };
+        self.collapse_to_node_with_defaults_and_edge_config(agg_functions, defaults, &config)
     }
 
     /// Create meta-edges with configurable aggregation strategy
@@ -839,36 +629,30 @@ pub trait SubgraphOperations: GraphEntity {
             return Ok(AttrValue::Int(self.node_set().len() as i64));
         }
 
-        // Handle missing attributes
-        if let Some(default_value) = defaults.get(&attr_name) {
-            return Ok(default_value.clone());
-        }
-
         // Collect all values for this attribute from nodes in the subgraph
         let mut values = Vec::new();
-        let binding = self.graph_ref();
-        let graph = binding.borrow();
 
-        for &node_id in self.node_set() {
-            if let Some(value) = graph.get_node_attr(node_id, &attr_name)? {
+        let mut nodes: Vec<_> = self.node_set().iter().copied().collect();
+        nodes.sort_unstable();
+        for node_id in nodes {
+            if let Some(value) = self.get_node_attribute(node_id, &attr_name)? {
                 values.push(value);
             }
         }
 
         // If no values found, provide sensible defaults based on aggregation function
         if values.is_empty() {
+            if let Some(default_value) = defaults.get(&attr_name) {
+                return Ok(default_value.clone());
+            }
             let default = match agg_function {
                 "sum" => AttrValue::Int(0),
-                "mean" | "min" | "max" => AttrValue::Float(0.0),
+                "mean" | "min" | "max" => AttrValue::Float64(0.0),
                 "first" | "concat" => AttrValue::Text("".to_string()),
                 _ => AttrValue::Int(0),
             };
             Ok(default)
         } else {
-            // Release borrow before aggregation
-            drop(graph);
-            drop(binding);
-
             // Apply aggregation with collected values
             agg_func.aggregate(&values)
         }
@@ -884,114 +668,32 @@ pub trait SubgraphOperations: GraphEntity {
         meta_node_id: NodeId,
         config: &EdgeAggregationConfig,
     ) -> GraphResult<()> {
-        // Skip edge creation if configured to do nothing
-        if config.edge_to_external == ExternalEdgeStrategy::None {
-            return Ok(());
-        }
-
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
-
-        // Track edges to create: target_node -> (edge_count, aggregated_attributes)
-        let mut meta_edges: std::collections::HashMap<
-            NodeId,
-            (u32, std::collections::HashMap<AttrName, Vec<AttrValue>>),
-        > = std::collections::HashMap::new();
-
-        // Iterate through all nodes in the collapsed subgraph
-        for &source_node in self.node_set() {
-            // Get all incident edges for this node
-            if let Ok(incident_edges) = graph.incident_edges(source_node) {
-                for edge_id in incident_edges {
-                    if let Ok((edge_source, edge_target)) = graph.edge_endpoints(edge_id) {
-                        // Determine the external target node
-                        let external_target = if edge_source == source_node {
-                            edge_target
-                        } else if edge_target == source_node {
-                            edge_source // For undirected graphs, edges can go both ways
-                        } else {
-                            continue; // This shouldn't happen, but skip if it does
-                        };
-
-                        // Skip edges within the subgraph (these are now internal to the meta-node)
-                        if self.node_set().contains(&external_target) {
-                            continue;
-                        }
-
-                        // This is an edge to an external node - create/aggregate meta-edge
-                        let entry = meta_edges
-                            .entry(external_target)
-                            .or_insert((0, std::collections::HashMap::new()));
-                        entry.0 += 1; // Count parallel edges
-
-                        // Collect edge attributes for aggregation
-                        if let Ok(edge_attrs) = graph.get_edge_attrs(edge_id) {
-                            for (attr_name, attr_value) in edge_attrs {
-                                entry
-                                    .1
-                                    .entry(attr_name)
-                                    .or_insert(Vec::new())
-                                    .push(attr_value);
-                            }
-                        }
-                    }
-                }
-            }
+        if let Some(view) = self.frozen_view() {
+            graph.validate_bound_source(view, true)?;
         }
-
-        // Create the aggregated meta-edges based on strategy
-        for (target_node, (edge_count, attr_collections)) in meta_edges {
-            // Skip if below minimum edge count threshold
-            if edge_count < config.min_edge_count {
-                continue;
-            }
-
-            // DEFENSIVE CHECK: Validate that target_node still exists before creating edges
-            if !graph.contains_node(target_node) {
-                eprintln!(
-                    "Warning: Skipping meta-edge to non-existent node {}",
-                    target_node
-                );
-                continue;
-            }
-            match config.edge_to_external {
-                ExternalEdgeStrategy::Copy => {
-                    // Create separate meta-edges for each original edge (TODO: implement properly)
-                    // For now, fall back to aggregate behavior
-                    self.create_aggregated_meta_edge(
-                        &mut graph,
-                        meta_node_id,
-                        target_node,
-                        edge_count,
-                        attr_collections,
-                        config,
-                    )?;
-                }
-                ExternalEdgeStrategy::Aggregate => {
-                    self.create_aggregated_meta_edge(
-                        &mut graph,
-                        meta_node_id,
-                        target_node,
-                        edge_count,
-                        attr_collections,
-                        config,
-                    )?;
-                }
-                ExternalEdgeStrategy::Count => {
-                    self.create_count_meta_edge(
-                        &mut graph,
-                        meta_node_id,
-                        target_node,
-                        edge_count,
-                        config,
-                    )?;
-                }
-                ExternalEdgeStrategy::None => {
-                    // Already handled above, skip
-                }
-            }
+        if !graph.contains_node(meta_node_id) {
+            return Err(GraphError::InvalidInput("Meta-node is inactive".into()));
         }
-
+        let staged = if config.edge_to_external == ExternalEdgeStrategy::Contract {
+            crate::subgraphs::composition::contraction_edges(
+                &graph,
+                self.frozen_view().map(|view| view.read_state()),
+                self.node_set(),
+                self.edge_set(),
+                config,
+            )?
+        } else {
+            crate::subgraphs::composition::boundary_edges(
+                &graph,
+                self.frozen_view().map(|view| view.read_state()),
+                self.node_set(),
+                meta_node_id,
+                config,
+            )?
+        };
+        graph.add_edges_with_attrs(staged)?;
         Ok(())
     }
 
@@ -1005,75 +707,24 @@ pub trait SubgraphOperations: GraphEntity {
         attr_collections: std::collections::HashMap<AttrName, Vec<AttrValue>>,
         config: &EdgeAggregationConfig,
     ) -> GraphResult<()> {
-        // DEFENSIVE CHECK: Validate both nodes exist before creating edge
-        if !graph.contains_node(meta_node_id) {
-            return Err(GraphError::InvalidInput(format!(
-                "Meta-node {} does not exist",
-                meta_node_id
-            )));
-        }
-        if !graph.contains_node(target_node) {
-            return Err(GraphError::InvalidInput(format!(
-                "Target node {} does not exist",
-                target_node
-            )));
-        }
-
-        // Create meta-edge from meta-node to target
-        let meta_edge_id = graph.add_edge(meta_node_id, target_node)?;
-
-        // Set edge count attribute if enabled
-        if config.include_edge_count {
-            graph.set_edge_attr(
-                meta_edge_id,
-                "edge_count".to_string(),
-                AttrValue::Int(edge_count as i64),
-            )?;
-        }
-
-        // Aggregate edge attributes using configured functions
-        for (attr_name, values) in attr_collections {
-            if values.is_empty() {
-                continue;
-            }
-
-            let aggregated_value = if values.len() == 1 {
-                // Single value - no aggregation needed
-                values.into_iter().next().unwrap()
-            } else {
-                // Multiple values - use configured aggregation function
-                let agg_function = config
+        let mut attrs = HashMap::new();
+        for (name, values) in attr_collections {
+            if !values.is_empty() {
+                let function = config
                     .edge_aggregation
-                    .get(&attr_name)
+                    .get(&name)
                     .unwrap_or(&config.default_aggregation);
-
-                agg_function.aggregate(&values)?
-            };
-
-            graph.set_edge_attr(meta_edge_id, attr_name, aggregated_value)?;
+                attrs.insert(name, function.aggregate(&values)?);
+            }
         }
-
-        // Mark this as a meta-edge if enabled
-        if config.mark_entity_type {
-            graph.set_edge_attr(
-                meta_edge_id,
-                "entity_type".to_string(),
-                AttrValue::Text("meta".to_string()),
-            )?;
-        }
-
-        // Add explicit source and target attributes to meta-edges
-        graph.set_edge_attr(
-            meta_edge_id,
-            "source".to_string(),
-            AttrValue::Int(meta_node_id as i64),
+        crate::subgraphs::composition::decorate_edge(
+            &mut attrs,
+            meta_node_id,
+            target_node,
+            i64::from(edge_count),
+            config,
         )?;
-        graph.set_edge_attr(
-            meta_edge_id,
-            "target".to_string(),
-            AttrValue::Int(target_node as i64),
-        )?;
-
+        graph.add_edges_with_attrs(vec![(meta_node_id, target_node, attrs)])?;
         Ok(())
     }
 
@@ -1086,51 +737,16 @@ pub trait SubgraphOperations: GraphEntity {
         edge_count: u32,
         config: &EdgeAggregationConfig,
     ) -> GraphResult<()> {
-        // DEFENSIVE CHECK: Validate both nodes exist before creating edge
-        if !graph.contains_node(meta_node_id) {
-            return Err(GraphError::InvalidInput(format!(
-                "Meta-node {} does not exist",
-                meta_node_id
-            )));
-        }
-        if !graph.contains_node(target_node) {
-            return Err(GraphError::InvalidInput(format!(
-                "Target node {} does not exist",
-                target_node
-            )));
-        }
-
-        // Create meta-edge from meta-node to target
-        let meta_edge_id = graph.add_edge(meta_node_id, target_node)?;
-
-        // Only set edge count - no other attributes preserved
-        graph.set_edge_attr(
-            meta_edge_id,
-            "edge_count".to_string(),
-            AttrValue::Int(edge_count as i64),
+        let mut attrs = HashMap::new();
+        attrs.insert("edge_count".into(), AttrValue::Int(i64::from(edge_count)));
+        crate::subgraphs::composition::decorate_edge(
+            &mut attrs,
+            meta_node_id,
+            target_node,
+            i64::from(edge_count),
+            config,
         )?;
-
-        // Mark this as a meta-edge if enabled
-        if config.mark_entity_type {
-            graph.set_edge_attr(
-                meta_edge_id,
-                "entity_type".to_string(),
-                AttrValue::Text("meta".to_string()),
-            )?;
-        }
-
-        // Add explicit source and target attributes to meta-edges
-        graph.set_edge_attr(
-            meta_edge_id,
-            "source".to_string(),
-            AttrValue::Int(meta_node_id as i64),
-        )?;
-        graph.set_edge_attr(
-            meta_edge_id,
-            "target".to_string(),
-            AttrValue::Int(target_node as i64),
-        )?;
-
+        graph.add_edges_with_attrs(vec![(meta_node_id, target_node, attrs)])?;
         Ok(())
     }
 
@@ -1172,7 +788,52 @@ pub trait SubgraphOperations: GraphEntity {
 
     // === BULK ATTRIBUTE OPERATIONS (OPTIMIZED) ===
 
-    /// Set node attributes in bulk using optimized vectorized operations
+    /// Set node attributes only within this selection's exact membership.
+    /// Unlike explicit live owner-wide writeback, this is a constrained mutation.
+    fn set_selected_node_attrs(
+        &self,
+        attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        // Frozen setters already validate both membership and their source pin.
+        if self.frozen_view().is_none()
+            && attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !self.node_set().contains(id))
+        {
+            self.graph_ref()
+                .borrow()
+                .validate_node_attrs(&attrs_values, None)?;
+            return Err(GraphError::InvalidInput(
+                "Write target is outside the bound selection".into(),
+            ));
+        }
+        self.set_node_attrs(attrs_values)
+    }
+
+    /// Set edge attributes within the exact edge domain, including parallel identities.
+    fn set_selected_edge_attrs(
+        &self,
+        attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        if self.frozen_view().is_none()
+            && attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !self.edge_set().contains(id))
+        {
+            self.graph_ref()
+                .borrow()
+                .validate_edge_attrs(&attrs_values, None)?;
+            return Err(GraphError::InvalidInput(
+                "Write target is outside the bound selection".into(),
+            ));
+        }
+        self.set_edge_attrs(attrs_values)
+    }
+
+    /// Set node attributes in bulk using the owner's whole-input validation.
+    /// Inactive, unknown and duplicate targets reject the entire operation.
     ///
     /// # Arguments
     /// * `attrs_values` - HashMap mapping attribute names to vectors of (NodeId, AttrValue) pairs
@@ -1183,66 +844,45 @@ pub trait SubgraphOperations: GraphEntity {
         &self,
         attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
     ) -> GraphResult<()> {
+        if let Some(view) = self.frozen_view() {
+            if attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !view.contains_node(*id))
+            {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
+        }
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
-
-        // Filter out nodes that no longer exist (e.g., removed during collapse workflows)
-        let mut filtered_attrs = HashMap::new();
-        for (attr_name, node_values) in attrs_values.into_iter() {
-            let filtered_values: Vec<(NodeId, AttrValue)> = node_values
-                .into_iter()
-                .filter(|(node_id, _)| graph.space().contains_node(*node_id))
-                .collect();
-
-            if !filtered_values.is_empty() {
-                filtered_attrs.insert(attr_name, filtered_values);
-            }
+        if let Some(view) = self.frozen_view() {
+            graph.validate_bound_source(view, true)?;
         }
-
-        if filtered_attrs.is_empty() {
-            return Ok(());
-        }
-
-        // Use optimized vectorized pool operation
-        let index_changes = graph.pool_mut().set_bulk_attrs(filtered_attrs, true);
-
-        // Update space attribute indices in bulk
-        for (attr_name, entity_indices) in index_changes {
-            for (node_id, new_index) in entity_indices {
-                graph
-                    .space_mut()
-                    .set_node_attr_index(node_id, attr_name.clone(), new_index);
-            }
-        }
-
-        Ok(())
+        graph.set_node_attrs(attrs_values)
     }
 
-    /// Optimized variant for setting a single node attribute column
+    /// Set a node column without dropping inactive or unknown targets.
+    /// The owner validates the entire input before writing any assignment.
     fn set_node_attr_column(
         &self,
         attr_name: AttrName,
         node_values: Vec<(NodeId, AttrValue)>,
     ) -> GraphResult<()> {
-        if node_values.is_empty() {
-            return Ok(());
+        if let Some(view) = self.frozen_view() {
+            if node_values.iter().any(|(id, _)| !view.contains_node(*id)) {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
         }
-
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
-
-        // Filter out nodes that no longer exist
-        let filtered: Vec<(NodeId, AttrValue)> = node_values
-            .into_iter()
-            .filter(|(node_id, _)| graph.space().contains_node(*node_id))
-            .collect();
-
-        if filtered.is_empty() {
-            return Ok(());
+        if let Some(view) = self.frozen_view() {
+            graph.validate_bound_source(view, true)?;
         }
-
-        graph.set_node_attr_column(attr_name, filtered)?;
-        Ok(())
+        graph.set_node_attr_column(attr_name, node_values)
     }
 
     /// Set edge attributes in bulk using optimized vectorized operations
@@ -1256,35 +896,24 @@ pub trait SubgraphOperations: GraphEntity {
         &self,
         attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
     ) -> GraphResult<()> {
+        if let Some(view) = self.frozen_view() {
+            if attrs_values
+                .values()
+                .flatten()
+                .any(|(id, _)| !view.contains_edge(*id))
+            {
+                return Err(GraphError::InvalidInput(
+                    "Write target is outside the bound selection".into(),
+                ));
+            }
+        }
         let binding = self.graph_ref();
         let mut graph = binding.borrow_mut();
-
-        // Batch validation - check all edges exist upfront
-        for edge_values in attrs_values.values() {
-            for &(edge_id, _) in edge_values {
-                if !graph.space().contains_edge(edge_id) {
-                    return Err(crate::errors::GraphError::edge_not_found(
-                        edge_id,
-                        "set bulk edge attributes",
-                    )
-                    .into());
-                }
-            }
+        if let Some(view) = self.frozen_view() {
+            graph.validate_bound_source(view, true)?;
         }
 
-        // Use optimized vectorized pool operation
-        let index_changes = graph.pool_mut().set_bulk_attrs(attrs_values, false);
-
-        // Update space attribute indices in bulk
-        for (attr_name, entity_indices) in index_changes {
-            for (edge_id, new_index) in entity_indices {
-                graph
-                    .space_mut()
-                    .set_edge_attr_index(edge_id, attr_name.clone(), new_index);
-            }
-        }
-
-        Ok(())
+        graph.set_edge_attrs(attrs_values)
     }
 
     /// MetaGraph Composer API - Clean interface for meta-node creation
@@ -1357,6 +986,14 @@ pub trait SubgraphOperations: GraphEntity {
         plan.entity_type = entity_type;
 
         Ok(plan)
+    }
+
+    /// Build a composition using preset defaults followed by explicit overrides.
+    fn collapse_with_options(
+        &self,
+        options: crate::subgraphs::composer::ComposerOptions,
+    ) -> GraphResult<MetaNodePlan> {
+        MetaNodePlan::from_options(self.node_set().clone(), self.edge_set().clone(), options)
     }
 
     /// Create a VizModule for this subgraph to enable visualization

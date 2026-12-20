@@ -44,41 +44,87 @@ class IterOps:
     def until_converged(
         self, watched: "VarHandle", tol: float = 1e-6, max_iter: int = 1000
     ):
+        """Bounded native loop with absolute maximum-change convergence.
+
+        Watch a finite numeric scalar, node map/column or edge map. Rebind the
+        watched value with ``builder.var`` inside the body. Compare before/after
+        each iteration; return the final values at convergence or max_iter.
         """
-        Loop until convergence (future feature).
+        import math
 
-        Args:
-            watched: Variable to watch for convergence
-            tol: Convergence tolerance
-            max_iter: Maximum iterations
+        from groggy.builder.varhandle import VarHandle
 
-        Example:
-            >>> with builder.iter.until_converged(ranks, tol=1e-6):
-            ...     ranks = update_ranks(ranks)
+        if not isinstance(watched, VarHandle) or watched.builder is not self.builder:
+            raise ValueError("watched must be a handle owned by this builder")
+        try:
+            finite_tolerance = math.isfinite(tol)
+        except (TypeError, OverflowError):
+            finite_tolerance = False
+        if (
+            isinstance(tol, bool)
+            or not isinstance(tol, (int, float))
+            or not finite_tolerance
+            or tol < 0
+        ):
+            raise ValueError("tol must be finite and nonnegative")
+        if (
+            isinstance(max_iter, bool)
+            or not isinstance(max_iter, int)
+            or not 1 <= max_iter <= 2**63 - 1
+        ):
+            raise ValueError("max_iter must be a positive signed 64-bit integer")
+        self.builder._require_standalone_operation("until_converged()")
+        return _ConvergenceContext(self.builder, watched.name, float(tol), max_iter)
+
+    def strategy(self, mode: str = "sync") -> None:
+        """Set the default visibility mode for later message-pass blocks.
+
+        ``sync`` reads the block input (Jacobi); ``async`` reads earlier updates
+        in the ordered sweep (Gauss-Seidel). Both modes run serially. An explicit
+        block ``ordered`` option overrides this default. Existing blocks and
+        ordinary column operations are unchanged. Defaults belong to this builder.
         """
-        # Placeholder for future IR-based convergence detection
-        # For now, fall back to fixed iteration
-        import warnings
+        if not isinstance(mode, str) or mode not in ("sync", "async"):
+            raise ValueError(f"Invalid strategy mode: {mode!r}")
+        self.builder._require_standalone_operation("strategy()")
+        self.builder._message_pass_ordered = mode == "async"
 
-        warnings.warn(
-            "until_converged() not yet implemented, falling back to fixed iteration",
-            FutureWarning,
-        )
-        return self.builder.iterate(max_iter)
 
-    def strategy(self, mode: str = "sync"):
-        """
-        Set update strategy (future feature).
+class _ConvergenceContext:
+    """Record native loop controls without evaluating graph values in Python."""
 
-        Args:
-            mode: 'sync' (batch updates) or 'async' (immediate updates)
+    def __init__(self, builder, watched, tolerance, iterations):
+        from groggy.builder.legacy_compat import LoopContext
 
-        Note: Currently only 'sync' is implemented for most operations.
-              Use graph.neighbor_mode_update() for async LPA-style updates.
-        """
-        # This is metadata that could affect how future operations execute
-        # For now, it's a no-op placeholder
-        if mode not in ["sync", "async"]:
-            raise ValueError(f"Invalid strategy mode: {mode}")
-        # Future: store this in builder state to affect subsequent operations
-        pass
+        self.loop = LoopContext(builder, iterations)
+        self.watched = watched
+        self.tolerance = tolerance
+
+    def __enter__(self):
+        self.loop.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if exc_type is not None:
+            builder = self.loop.builder
+            builder.steps = builder.steps[: self.loop.start_step]
+            builder.variables = self.loop.loop_vars
+            if builder.use_ir:
+                builder._rebuild_ir_from_steps()
+            return False
+        self.loop.__exit__(exc_type, exc_value, traceback)
+        row = self.loop.builder.steps[-1]
+        watched = self.watched
+        for initial, logical in row.get("loop_vars", []):
+            if initial == watched:
+                watched = logical
+                break
+        row["watched"] = watched
+        row["tolerance"] = self.tolerance
+        # Preserve this context's ordinary-body lowering. Explicit supplied
+        # register plans support criteria through their separate native boundary.
+        row.pop("batch_plan", None)
+        row.pop("_batch_optimized", None)
+        if self.loop.builder.use_ir:
+            self.loop.builder._rebuild_ir_from_steps()
+        return False

@@ -1,0 +1,570 @@
+{
+  "cases": [
+    {
+      "attributes": false,
+      "method": "neighborhood",
+      "nodes": 128,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.000130334
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 8.041e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 7.416e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000100375
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 9.5875e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 9.667e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 6.875e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.00010275
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000102542
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 9.583e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 6.667e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 9.2583e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 9.7042e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 6.667e-06
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000100375,
+        "True": 7.416e-06
+      }
+    },
+    {
+      "attributes": false,
+      "method": "paths",
+      "nodes": 128,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.000336833
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000226708
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000234667
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000292208
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000288625
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000211209
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000211875
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000311917
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000295958
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000243583
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000234667
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000317459
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.00033525
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000194958
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000311917,
+        "True": 0.000226708
+      }
+    },
+    {
+      "attributes": true,
+      "method": "neighborhood",
+      "nodes": 128,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 9.4417e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.917e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.375e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 9.9833e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000122458
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.417e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.333e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 9.975e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000102916
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.25e-06
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.166e-06
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000105084
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000100667
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 5.834e-06
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000100667,
+        "True": 5.375e-06
+      }
+    },
+    {
+      "attributes": true,
+      "method": "paths",
+      "nodes": 128,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.000287208
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000192584
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000137417
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000142959
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000151292
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 9.5125e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 9.575e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000146625
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000136792
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.00010425
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000117083
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000161334
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000156959
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.000105875
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000151292,
+        "True": 0.000105875
+      }
+    },
+    {
+      "attributes": false,
+      "method": "neighborhood",
+      "nodes": 2048,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.000698125
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 2.2709e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 2.2208e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000695125
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000854833
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 3.7875e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 3.3708e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000953958
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000987833
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 3.4375e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 3.3625e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000990083
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000882459
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 2.9125e-05
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000882459,
+        "True": 3.3625e-05
+      }
+    },
+    {
+      "attributes": false,
+      "method": "paths",
+      "nodes": 2048,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.003420792
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.002404875
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.0022955
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.003074083
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002893875
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.002149084
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.002300125
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002814667
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.00268175
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.003219875
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.00188975
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002573084
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.004376958
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001663542
+        }
+      ],
+      "median_seconds": {
+        "False": 0.002893875,
+        "True": 0.0022955
+      }
+    },
+    {
+      "attributes": true,
+      "method": "neighborhood",
+      "nodes": 2048,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.000758917
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.9792e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 2.7209e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000842708
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.0007275
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.9959e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.9792e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000757208
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000752666
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.9708e-05
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.975e-05
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.00077075
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.000718084
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 1.9625e-05
+        }
+      ],
+      "median_seconds": {
+        "False": 0.000757208,
+        "True": 1.9792e-05
+      }
+    },
+    {
+      "attributes": true,
+      "method": "paths",
+      "nodes": 2048,
+      "samples": [
+        {
+          "retained_default_view": false,
+          "seconds": 0.002279416
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001528459
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001533917
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002300291
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.0023095
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001541958
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001526541
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002298292
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.004971
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001993708
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.00162925
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002369917
+        },
+        {
+          "retained_default_view": false,
+          "seconds": 0.002997334
+        },
+        {
+          "retained_default_view": true,
+          "seconds": 0.001978459
+        }
+      ],
+      "median_seconds": {
+        "False": 0.0023095,
+        "True": 0.001541958
+      }
+    }
+  ],
+  "scope": "Same correct native immutable NodeOperations helpers, cold capture versus explicitly retained shared default source. Two chain sizes, optional scalar properties, seven samples/mode in alternating order. Fixtures/warmup/validation/output destruction excluded; retained mode also excludes the initial capture. Cold source values/topology must be captured for immutable output. No broken connected-result baseline, allocation/RSS measurement or universal performance claim.",
+  "provenance": {
+    "runtime": "61b2edd507b38777f101a7bca5d3b1c80ffda22a",
+    "date": "2026-12-15",
+    "start": {
+      "utc": "2026-12-15T12:55:49.709477+00:00",
+      "load_average": [
+        87.31103515625,
+        84.85009765625,
+        81.83544921875
+      ]
+    },
+    "end": {
+      "utc": "2026-12-15T12:55:50.620692+00:00",
+      "load_average": [
+        87.31103515625,
+        84.85009765625,
+        81.83544921875
+      ]
+    },
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "bench_source_sha256": "9ad25dd9fe6d5f661866b6f9e035ff0e0af9dbbd5595dda5899f51588df00a67",
+    "binary_sha256": "f5aa9c178d300e11699451d005586292ba4e4698928af5438ee357a6f4e94d62",
+    "cargo_inputs_sha256": {
+      "Cargo.toml": "6c95bdc4ded23d06615c6126a90d46dc96336a0d94778d662e8029349993eeba",
+      "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+    },
+    "boundary": "No local test/build gate ran during observations; unrelated host load retained. Cold and retained helpers both return immutable correct results. Retained capture acquisition excluded; fixtures, warmup, validation and output destruction excluded. No allocation/peak/RSS measurement; no comparison with former incorrect live output."
+  }
+}

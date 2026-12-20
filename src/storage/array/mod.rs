@@ -21,7 +21,9 @@ pub mod lazy_iterator;
 pub mod memory_profiler;
 pub mod num_array;
 pub mod numarray_benchmark;
+pub mod numeric_reductions;
 pub mod query;
+pub(crate) mod reductions;
 pub mod simd_optimizations;
 pub mod specialized;
 pub mod traits;
@@ -43,3 +45,5 @@ pub use numarray_benchmark::{
 pub use query::{BatchQueryEvaluator, QueryEvaluator};
 pub use specialized::*;
 pub use traits::*;
+
+pub mod numeric_arithmetic;

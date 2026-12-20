@@ -19,11 +19,26 @@ pub type SlotId = usize;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum BatchInstruction {
+    /// Bind a named immutable value into a register without coercion or projection.
+    /// Numeric/domain checks belong to the consuming native kernel.
+    LoadValue { dst: SlotId, var_name: String },
+
+    /// Bind a register's immutable value into the caller's variable namespace.
+    /// This preserves its type and identity; it does not attach a graph property.
+    StoreValue { src: SlotId, var_name: String },
+
     /// Load a node property into a slot
     LoadNodeProp { dst: SlotId, var_name: String },
 
     /// Store a slot value back to a node property
     StoreNodeProp { src: SlotId, var_name: String },
+
+    /// Load an owned numeric edge map into a typed edge register.
+    LoadEdgeProp { dst: SlotId, var_name: String },
+
+    /// Export a typed edge register (or scalar broadcast) to an owned edge map.
+    /// This binds a variable; explicit graph attachment remains separate.
+    StoreEdgeProp { src: SlotId, var_name: String },
 
     /// Load a scalar value into a slot (broadcast to all nodes)
     LoadScalar { dst: SlotId, value: f64 },
@@ -219,6 +234,7 @@ pub enum BatchInstruction {
     },
 
     /// Fused multiply-add: dst = a * b + c
+    #[serde(alias = "fused_madd")]
     FusedMADD {
         dst: SlotId,
         a: SlotId,
@@ -227,6 +243,7 @@ pub enum BatchInstruction {
     },
 
     /// Fused axpy: dst = alpha * x + y (where alpha is scalar)
+    #[serde(alias = "fused_axpy")]
     FusedAXPY {
         dst: SlotId,
         alpha: SlotId,
@@ -326,8 +343,13 @@ impl BatchPlan {
             self.validate_instruction(i, instr)?;
         }
 
+        // A phi destination must have exactly one source.
+        let mut destinations = std::collections::HashSet::new();
         // Check carried slots
         for (from, to) in &self.carried_slots {
+            if !destinations.insert(*to) {
+                return Err(anyhow!("Duplicate carried slot destination {to}"));
+            }
             if *from >= self.slot_count {
                 return Err(anyhow!(
                     "Carried slot from={} exceeds slot_count={}",
@@ -362,9 +384,43 @@ impl BatchPlan {
             }
         };
 
+        let finite = |value: f64| -> Result<()> {
+            if value.is_finite() {
+                Ok(())
+            } else {
+                Err(anyhow!(
+                    "Instruction {index}: numeric controls must be finite"
+                ))
+            }
+        };
         match instr {
-            BatchInstruction::LoadNodeProp { dst, .. } => check_slot(*dst, "dst"),
-            BatchInstruction::StoreNodeProp { src, .. } => check_slot(*src, "src"),
+            BatchInstruction::LoadScalar { value, .. }
+            | BatchInstruction::InitNodes { value, .. } => finite(*value)?,
+            BatchInstruction::LoadNodeAttr { default, .. }
+            | BatchInstruction::LoadEdgeAttr { default, .. } => finite(*default)?,
+            BatchInstruction::Clip { min, max, .. } => {
+                finite(*min)?;
+                finite(*max)?;
+                if min > max {
+                    return Err(anyhow!("Instruction {index}: invalid clip range"));
+                }
+            }
+            BatchInstruction::Recip { epsilon, .. }
+            | BatchInstruction::Normalize { epsilon, .. } => {
+                finite(*epsilon)?;
+                if *epsilon < 0. {
+                    return Err(anyhow!("Instruction {index}: epsilon must be non-negative"));
+                }
+            }
+            _ => {}
+        }
+        match instr {
+            BatchInstruction::LoadValue { dst, .. }
+            | BatchInstruction::LoadNodeProp { dst, .. }
+            | BatchInstruction::LoadEdgeProp { dst, .. } => check_slot(*dst, "dst"),
+            BatchInstruction::StoreValue { src, .. }
+            | BatchInstruction::StoreNodeProp { src, .. }
+            | BatchInstruction::StoreEdgeProp { src, .. } => check_slot(*src, "src"),
             BatchInstruction::LoadScalar { dst, .. } => check_slot(*dst, "dst"),
             BatchInstruction::InitNodes { dst, .. } => check_slot(*dst, "dst"),
             BatchInstruction::LoadNodeAttr { dst, .. } => check_slot(*dst, "dst"),

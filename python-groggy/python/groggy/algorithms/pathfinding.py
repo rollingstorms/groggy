@@ -16,12 +16,14 @@ def dijkstra(
     """
     Dijkstra's shortest path algorithm.
 
-    Computes shortest paths from source nodes to all other nodes.
-    Supports weighted graphs via the weight_attr parameter.
+    Computes distances from exactly one marked selected node. Directed graphs
+    follow outgoing edges. Nonpersistent profile output returns original node
+    IDs and f64 distances under pathfinding.dijkstra.distances.
 
     Args:
-        start_attr: Node attribute marking start nodes (truthy values)
-        weight_attr: Optional edge weight attribute
+        start_attr: Attribute present on exactly one selected source node;
+            the value is ignored, including False, zero and explicit null
+        weight_attr: Finite nonnegative numeric edge lengths; missing is one
         output_attr: Attribute name for distances (default: "distance")
 
     Returns:
@@ -49,11 +51,13 @@ def bfs(start_attr: str, output_attr: str = "distance") -> RustAlgorithmHandle:
     """
     Breadth-First Search for unweighted shortest paths.
 
-    Computes shortest path distances using BFS from source nodes.
-    Faster than Dijkstra for unweighted graphs.
+    Computes unweighted shortest distances from exactly one marked selected node.
+    Directed graphs follow outgoing edges; undirected edges traverse both ways.
+    Nonpersistent profile output uses pathfinding.bfs.distances (node, integer).
 
     Args:
-        start_attr: Node attribute marking start nodes
+        start_attr: Attribute present on exactly one selected start node;
+            the value is ignored, including False, zero and explicit null
         output_attr: Attribute name for distances (default: "distance")
 
     Returns:
@@ -76,10 +80,13 @@ def dfs(start_attr: str, output_attr: str = "discovery_time") -> RustAlgorithmHa
     """
     Depth-First Search traversal.
 
-    Performs DFS from source nodes, recording discovery times.
+    Records zero-based preorder indices from exactly one marked selected node.
+    Neighbors are visited in ascending node-ID order, independent of cached CSR
+    order. Nonpersistent output uses pathfinding.dfs.order (node, integer).
 
     Args:
-        start_attr: Node attribute marking start nodes
+        start_attr: Attribute present on exactly one selected start node;
+            the value is ignored, including False, zero and explicit null
         output_attr: Attribute name for discovery times (default: "discovery_time")
 
     Returns:
@@ -108,15 +115,16 @@ def astar(
     """
     A* pathfinding algorithm.
 
-    Finds shortest paths using A* search with optional heuristic.
-    More efficient than Dijkstra when a good heuristic is available.
+    Finds a shortest node path with an optional consistent heuristic.
+    Nonpersistent output returns (node_id, zero_based_path_index) rows under
+    pathfinding.astar.path; astar.path_cost in the profile reports f64 cost.
 
     Args:
-        start_attr: Node attribute marking start nodes
-        goal_attr: Node attribute marking goal nodes
-        heuristic_attr: Optional node attribute with heuristic estimates
-        weight_attr: Optional edge weight attribute
-        output_attr: Attribute name for distances (default: "distance")
+        start_attr: Attribute present on exactly one selected start node
+        goal_attr: Attribute present on exactly one selected goal node
+        heuristic_attr: Finite nonnegative consistent estimates, zero at goal; missing is zero
+        weight_attr: Finite nonnegative numeric edge weights; missing is one
+        output_attr: Attribute for zero-based path order (default: "distance")
 
     Returns:
         Algorithm handle configured for A*

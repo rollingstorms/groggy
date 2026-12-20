@@ -2,7 +2,7 @@
 //!
 //! This module implements the runtime execution of execution blocks created by the Python builder.
 //! Execution blocks encapsulate a sub-computation with special semantics like:
-//! - Message-pass: Gauss-Seidel style neighbor updates with in-place writes
+//! - Message-pass: ordered Gauss-Seidel or synchronous Jacobi neighbor updates
 //! - Streaming: Incremental/transactional updates (future)
 
 use anyhow::{anyhow, Result};
@@ -10,18 +10,19 @@ use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use crate::traits::SubgraphOperations;
 use crate::types::NodeId;
 
 use super::super::{AlgorithmParamValue, Context};
-use super::core::{Step, StepMetadata, StepScope};
+use super::arithmetic::{condition_is_true, CompareOp};
+use super::core::{AtomicStepEffect, Step, StepMetadata, StepScope};
 use super::direction::NeighborDirection;
+use super::read_scope::{sealed, ReadStep, ReadStepScope};
 
 /// Execution mode for the block.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionMode {
-    /// Message-passing / Gauss-Seidel: ordered node updates with in-place writes
+    /// Message-passing: ordered updates or synchronous updates from a fixed input
     MessagePass,
     /// Streaming: incremental/transactional updates (future)
     Streaming,
@@ -108,8 +109,8 @@ impl ExecutionBlockStep {
         })
     }
 
-    /// Execute message-pass mode (Gauss-Seidel style updates).
-    fn execute_message_pass(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+    /// Execute message passing with ordered or synchronous visibility.
+    fn execute_message_pass(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         // Get the target variable (what we're updating)
         // Remember the original storage type so we can preserve it
         let was_node_map = scope.variables().node_map(&self.target).is_ok();
@@ -140,10 +141,14 @@ impl ExecutionBlockStep {
             .options
             .direction
             .as_deref()
-            .and_then(NeighborDirection::from_str)
+            .map(|value| {
+                NeighborDirection::from_str(value)
+                    .ok_or_else(|| anyhow!("Invalid execution block direction: {}", value))
+            })
+            .transpose()?
             .unwrap_or(NeighborDirection::In);
 
-        // Message-pass: iterate through nodes in order (Gauss-Seidel)
+        // Validate before evaluating either message-pass mode.
         let body = self.body()?;
 
         // Check if we can execute this block - detect unsupported operations early
@@ -159,40 +164,34 @@ impl ExecutionBlockStep {
             ));
         }
 
-        // For each node, evaluate the block body and update in-place
-        for &node_id in &nodes {
-            // Get neighbors with the specified direction
-            let neighbors: Vec<NodeId> = {
-                let subgraph = scope.subgraph();
-                let mut nbrs = match direction {
-                    NeighborDirection::In => {
-                        // Incoming edges: find nodes that point to this node
-                        subgraph
-                            .neighbors(node_id)
-                            .map_err(|e| anyhow!("Failed to get neighbors: {}", e))?
-                    }
-                    NeighborDirection::Out => {
-                        // Outgoing edges: find nodes this node points to
-                        subgraph
-                            .neighbors(node_id)
-                            .map_err(|e| anyhow!("Failed to get neighbors: {}", e))?
-                    }
-                    NeighborDirection::Undirected => {
-                        // All connected nodes
-                        subgraph
-                            .neighbors(node_id)
-                            .map_err(|e| anyhow!("Failed to get neighbors: {}", e))?
-                    }
-                };
+        let topology = scope.selected_csr(ctx, direction)?;
+        let selected_nodes = &topology.nodes;
+        let positions = &topology.positions;
+        let csr = &topology.csr;
 
-                if self.options.include_self && !nbrs.contains(&node_id) {
-                    nbrs.push(node_id);
-                }
-
-                // Sort neighbors for deterministic execution
-                nbrs.sort_unstable();
-                nbrs
-            };
+        // Synchronous outputs stay separate so every node reads the original
+        // column. Ordered mode updates the local column after each node.
+        let mut pending = (!self.options.ordered).then(|| Vec::with_capacity(nodes.len()));
+        // Property writes happen only through a later attachment step.
+        for (column_index, &node_id) in nodes.iter().enumerate() {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Execution block cancelled"));
+            }
+            let index = positions.get(&node_id).ok_or_else(|| {
+                anyhow!(
+                    "Execution block target node {} is outside the selected graph",
+                    node_id
+                )
+            })?;
+            let mut neighbors: Vec<_> = csr
+                .neighbors(*index)
+                .iter()
+                .map(|&index| selected_nodes[index])
+                .collect();
+            if self.options.include_self && !neighbors.contains(&node_id) {
+                neighbors.push(node_id);
+            }
+            neighbors.sort_unstable();
 
             // Evaluate block body for this node
             let update_value = if body.nodes.is_empty() {
@@ -206,9 +205,20 @@ impl ExecutionBlockStep {
                 self.evaluate_body_for_node(node_id, &neighbors, &node_column, body, ctx, scope)?
             };
 
-            // Update in-place
-            if let Some(idx) = node_column.nodes().iter().position(|&n| n == node_id) {
-                node_column.values_mut()[idx] = update_value;
+            if let Some(outputs) = &mut pending {
+                outputs.push(update_value);
+            } else {
+                node_column.values_mut()[column_index] = update_value;
+            }
+        }
+        if ctx.is_cancelled() {
+            return Err(anyhow!(
+                "Execution block cancelled before installing results"
+            ));
+        }
+        if let Some(outputs) = pending {
+            for (slot, value) in node_column.values_mut().iter_mut().zip(outputs) {
+                *slot = value;
             }
         }
 
@@ -233,6 +243,34 @@ impl ExecutionBlockStep {
     /// Validate that the block body contains only supported operations.
     fn validate_body_support(&self, body: &BlockBody) -> Result<()> {
         for body_node in &body.nodes {
+            let arity = match body_node.op_type.as_str() {
+                "where" => Some(3),
+                "compare" => Some(2),
+                "apply" => Some(1),
+                _ => None,
+            };
+            if let Some(arity) = arity {
+                if body_node.inputs.len() != arity {
+                    return Err(anyhow!(
+                        "{} requires exactly {} inputs",
+                        body_node.op_type,
+                        arity
+                    ));
+                }
+            }
+            if body_node.op_type == "compare" {
+                comparison_op(body_node)?;
+            }
+            if body_node.op_type == "neighbor_agg"
+                && (body_node.inputs.len() != 1
+                    || body_node.metadata.contains_key("weights")
+                    || body_node
+                        .metadata
+                        .get("agg")
+                        .is_some_and(|value| value.as_str() != Some("sum")))
+            {
+                return Err(anyhow!("Message-pass neighbor_agg supports unweighted sum only; use a standalone aggregation step"));
+            }
             match body_node.op_type.as_str() {
                 // Supported operations
                 "collect_neighbor_values"
@@ -244,6 +282,7 @@ impl ExecutionBlockStep {
                 | "mul"
                 | "div"
                 | "where"
+                | "compare"
                 | "apply" => {
                     // OK
                 }
@@ -271,7 +310,7 @@ impl ExecutionBlockStep {
         node_column: &super::core::NodeColumn,
         body: &BlockBody,
         ctx: &mut Context,
-        scope: &mut StepScope<'_>,
+        scope: &mut ReadStepScope<'_>,
     ) -> Result<AlgorithmParamValue> {
         // Build a local value store for intermediate results
         // Store values as Vec for neighbor collections
@@ -283,8 +322,14 @@ impl ExecutionBlockStep {
             local_values.insert(self.target.clone(), val.clone());
         }
 
+        // Explicit result markers carry a value without requiring a variable-map
+        // slot. Named raw markers still publish their declared local outputs.
+        let mut applied = None;
         // Evaluate each body node in topological order
         for body_node in &body.nodes {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Execution block cancelled"));
+            }
             let result = self.evaluate_body_node(
                 body_node,
                 node_id,
@@ -296,23 +341,20 @@ impl ExecutionBlockStep {
                 scope,
             )?;
 
-            // Store result if this node has an output
+            if body_node.op_type == "apply" {
+                if body_node.output.is_none() {
+                    applied = Some(result);
+                    continue;
+                }
+                applied = Some(result.clone());
+            }
+            // Store result if this node has an output.
             if let Some(output) = &body_node.output {
                 local_values.insert(output.clone(), result);
             }
         }
-
-        // Find the final "apply" operation or return the last computed value
-        for body_node in body.nodes.iter().rev() {
-            if body_node.op_type == "apply" {
-                // The apply node's input is the final value
-                if let Some(input_var) = body_node.inputs.first() {
-                    return local_values
-                        .get(input_var)
-                        .cloned()
-                        .ok_or_else(|| anyhow!("Apply input '{}' not found", input_var));
-                }
-            }
+        if let Some(value) = applied {
+            return Ok(value);
         }
 
         // Fallback: return last output value or current value
@@ -336,7 +378,7 @@ impl ExecutionBlockStep {
         local_values: &HashMap<String, AlgorithmParamValue>,
         local_lists: &mut HashMap<String, Vec<AlgorithmParamValue>>,
         _ctx: &mut Context,
-        scope: &mut StepScope<'_>,
+        scope: &mut ReadStepScope<'_>,
     ) -> Result<AlgorithmParamValue> {
         match body_node.op_type.as_str() {
             // Graph operations
@@ -415,48 +457,33 @@ impl ExecutionBlockStep {
                 apply_arithmetic(body_node.op_type.as_str(), &left_value, &right_value)
             }
 
-            // Conditional operations
+            "compare" => {
+                let [left, right] = body_node.inputs.as_slice() else {
+                    return Err(anyhow!("compare requires exactly 2 inputs"));
+                };
+                let left =
+                    self.resolve_node_value(left, node_id, node_column, local_values, scope)?;
+                let right =
+                    self.resolve_node_value(right, node_id, node_column, local_values, scope)?;
+                let result = comparison_op(body_node)?.apply_values(&left, &right)?;
+                Ok(AlgorithmParamValue::Float(if result { 1.0 } else { 0.0 }))
+            }
+
+            // Inputs match core.where: condition, true value, false value.
+            // Resolve only the selected value; preceding body operations still
+            // execute eagerly in their recorded order.
             "where" => {
-                let if_true_name = body_node.inputs.get(0).ok_or_else(|| {
-                    anyhow!(
-                        "where requires if_true input (inputs={:?})",
-                        body_node.inputs
-                    )
-                })?;
-                let if_false_name = body_node.inputs.get(1).ok_or_else(|| {
-                    anyhow!(
-                        "where requires if_false input (inputs={:?})",
-                        body_node.inputs
-                    )
-                })?;
-
-                let if_true_value = if let Some(val) = local_values.get(if_true_name) {
-                    val.clone()
-                } else {
-                    self.resolve_node_value(
-                        if_true_name,
-                        node_id,
-                        node_column,
-                        local_values,
-                        scope,
-                    )?
+                let [condition, if_true, if_false] = body_node.inputs.as_slice() else {
+                    return Err(anyhow!("where requires exactly 3 inputs"));
                 };
-
-                let _if_false_value = if let Some(val) = local_values.get(if_false_name) {
-                    val.clone()
+                let condition =
+                    self.resolve_node_value(condition, node_id, node_column, local_values, scope)?;
+                let selected = if condition_is_true(&condition, "execution block condition")? {
+                    if_true
                 } else {
-                    self.resolve_node_value(
-                        if_false_name,
-                        node_id,
-                        node_column,
-                        local_values,
-                        scope,
-                    )?
+                    if_false
                 };
-
-                // Simplified: just return if_true for now
-                // Full implementation would evaluate condition
-                Ok(if_true_value)
+                self.resolve_node_value(selected, node_id, node_column, local_values, scope)
             }
 
             "neighbor_agg" => {
@@ -489,12 +516,11 @@ impl ExecutionBlockStep {
             // Control operations
             "apply" => {
                 // Apply just passes through its input
-                body_node
+                let input = body_node
                     .inputs
                     .first()
-                    .and_then(|i| local_values.get(i))
-                    .cloned()
-                    .ok_or_else(|| anyhow!("apply requires input"))
+                    .ok_or_else(|| anyhow!("apply requires input"))?;
+                self.resolve_node_value(input, node_id, node_column, local_values, scope)
             }
 
             // Unsupported operations - return error to trigger fallback
@@ -508,6 +534,26 @@ impl ExecutionBlockStep {
 }
 
 impl Step for ExecutionBlockStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        if self.supports_atomic_properties() {
+            AtomicStepEffect::PendingProperties
+        } else {
+            AtomicStepEffect::Unsupported
+        }
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        matches!(self.mode, ExecutionMode::MessagePass)
+            && self
+                .options
+                .direction
+                .as_deref()
+                .is_none_or(|value| NeighborDirection::from_str(value).is_some())
+            && self
+                .body()
+                .is_ok_and(|body| self.validate_body_support(body).is_ok())
+    }
+
     fn id(&self) -> &'static str {
         "core.execution_block"
     }
@@ -520,7 +566,26 @@ impl Step for ExecutionBlockStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        self.supports_atomic_properties().then_some(self)
+    }
+
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        if ctx.property_batch.is_some() && !self.supports_atomic_properties() {
+            return Err(anyhow!(
+                "Execution block does not support this atomic property body"
+            ));
+        }
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for ExecutionBlockStep {}
+impl ReadStep for ExecutionBlockStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
+        if ctx.is_cancelled() {
+            return Err(anyhow!("Execution block cancelled"));
+        }
         match self.mode {
             ExecutionMode::MessagePass => self.execute_message_pass(ctx, scope),
             ExecutionMode::Streaming => {
@@ -529,6 +594,16 @@ impl Step for ExecutionBlockStep {
             }
         }
     }
+}
+
+fn comparison_op(node: &BodyNode) -> Result<CompareOp> {
+    let operator = match node.metadata.get("op") {
+        None => "eq",
+        Some(value) => value
+            .as_str()
+            .ok_or_else(|| anyhow!("compare 'op' must be text"))?,
+    };
+    CompareOp::from_str(operator)
 }
 
 /// Apply arithmetic operation to two values.
@@ -540,17 +615,18 @@ fn apply_arithmetic(
     match (left, right) {
         (AlgorithmParamValue::Int(l), AlgorithmParamValue::Int(r)) => {
             let result = match op {
-                "add" => l + r,
-                "sub" => l - r,
-                "mul" => l * r,
+                "add" => l.checked_add(*r),
+                "sub" => l.checked_sub(*r),
+                "mul" => l.checked_mul(*r),
                 "div" => {
                     if *r == 0 {
                         return Err(anyhow!("Division by zero"));
                     }
-                    l / r
+                    l.checked_div(*r)
                 }
                 _ => return Err(anyhow!("Unknown arithmetic op: {}", op)),
-            };
+            }
+            .ok_or_else(|| anyhow!("Integer overflow in execution block {}", op))?;
             Ok(AlgorithmParamValue::Int(result))
         }
         (AlgorithmParamValue::Float(l), AlgorithmParamValue::Float(r)) => {
@@ -558,7 +634,12 @@ fn apply_arithmetic(
                 "add" => l + r,
                 "sub" => l - r,
                 "mul" => l * r,
-                "div" => l / r,
+                "div" => {
+                    if *r == 0.0 {
+                        return Err(anyhow!("Division by zero"));
+                    }
+                    l / r
+                }
                 _ => return Err(anyhow!("Unknown arithmetic op: {}", op)),
             };
             Ok(AlgorithmParamValue::Float(result))
@@ -691,7 +772,7 @@ impl ExecutionBlockStep {
         neighbors: &[NodeId],
         node_column: &super::core::NodeColumn,
         local_values: &HashMap<String, AlgorithmParamValue>,
-        scope: &mut StepScope<'_>,
+        scope: &mut ReadStepScope<'_>,
     ) -> Result<AlgorithmParamValue> {
         let mut total = 0.0f64;
         for &nbr in neighbors {
@@ -707,7 +788,7 @@ impl ExecutionBlockStep {
         node_id: NodeId,
         node_column: &super::core::NodeColumn,
         local_values: &HashMap<String, AlgorithmParamValue>,
-        scope: &mut StepScope<'_>,
+        scope: &mut ReadStepScope<'_>,
     ) -> Result<AlgorithmParamValue> {
         if var_name == self.target {
             if let Some(val) = node_column.get(node_id) {
@@ -740,5 +821,209 @@ impl ExecutionBlockStep {
             var_name,
             node_id
         ))
+    }
+}
+
+#[cfg(test)]
+mod atomic_tests {
+    use super::*;
+
+    #[test]
+    fn integer_boundaries_and_zero_divisors_return_errors() {
+        for (op, left, right) in [
+            ("add", i64::MAX, 1),
+            ("sub", i64::MIN, 1),
+            ("mul", i64::MAX, 2),
+            ("div", i64::MIN, -1),
+            ("div", 1, 0),
+        ] {
+            assert!(apply_arithmetic(
+                op,
+                &AlgorithmParamValue::Int(left),
+                &AlgorithmParamValue::Int(right)
+            )
+            .is_err());
+        }
+        assert!(apply_arithmetic(
+            "div",
+            &AlgorithmParamValue::Float(1.0),
+            &AlgorithmParamValue::Float(0.0)
+        )
+        .is_err());
+    }
+
+    fn chain_selection() -> crate::subgraphs::Subgraph {
+        use crate::ownership::OwnerCell;
+        use std::sync::Arc;
+        let mut graph = crate::api::graph::Graph::new_directed_manual();
+        graph.add_nodes(3).unwrap();
+        graph.add_edge(0, 1).expect("edge");
+        graph.add_edge(1, 2).expect("edge");
+        crate::subgraphs::Subgraph::from_nodes(
+            Arc::new(OwnerCell::new(graph)),
+            [0, 1, 2].into_iter().collect(),
+            "chain".into(),
+        )
+        .expect("selection")
+    }
+
+    #[test]
+    fn synchronous_columns_keep_input_order_and_read_original_neighbors() {
+        use super::super::core::{NodeColumn, StepVariables};
+        let selection = chain_selection();
+        for order in [vec![0, 1, 2], vec![2, 0, 1]] {
+            let mut variables = StepVariables::default();
+            let values = order
+                .iter()
+                .map(|id| AlgorithmParamValue::Int(*id as i64 + 1))
+                .collect();
+            variables.set_node_column("values", NodeColumn::new(order.clone(), values));
+            let mut scope = StepScope::new(&selection, &mut variables);
+            let options = BlockOptions {
+                ordered: false,
+                include_self: false,
+                ..Default::default()
+            };
+            let step = ExecutionBlockStep::new(
+                ExecutionMode::MessagePass,
+                "values".into(),
+                options,
+                serde_json::json!({"nodes":[{"id":"sum","domain":"core","op_type":"neighbor_agg","inputs":["values"],"output":"sum","metadata":{"agg":"sum"}}]}),
+            );
+            step.apply(&mut Context::new(), &mut scope)
+                .expect("synchronous block");
+            let column = scope
+                .variables()
+                .node_column("values")
+                .expect("column retained");
+            assert_eq!(column.nodes(), order.as_slice());
+            for node in 0..3 {
+                assert_eq!(
+                    column.get(node),
+                    Some(&AlgorithmParamValue::Float(node as f64))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn failed_synchronous_block_leaves_original_variable_intact() {
+        use super::super::core::{NodeColumn, StepVariables};
+        let selection = chain_selection();
+        let mut variables = StepVariables::default();
+        let values = vec![
+            AlgorithmParamValue::Int(1),
+            AlgorithmParamValue::Int(i64::MAX),
+            AlgorithmParamValue::Int(3),
+        ];
+        variables.set_node_column("values", NodeColumn::new(vec![0, 1, 2], values.clone()));
+        let mut scope = StepScope::new(&selection, &mut variables);
+        let options = BlockOptions {
+            ordered: false,
+            ..Default::default()
+        };
+        let step = ExecutionBlockStep::new(
+            ExecutionMode::MessagePass,
+            "values".into(),
+            options,
+            serde_json::json!({"nodes":[
+                {"id":"one","domain":"core","op_type":"constant","inputs":[],"output":"one","metadata":{"value":1}},
+                {"id":"sum","domain":"core","op_type":"add","inputs":["values","one"],"output":"sum"}
+            ]}),
+        );
+        assert!(step
+            .apply(&mut Context::new(), &mut scope)
+            .expect_err("overflow")
+            .to_string()
+            .contains("overflow"));
+        let column = scope
+            .variables()
+            .node_column("values")
+            .expect("unchanged column");
+        assert_eq!(
+            column
+                .iter()
+                .map(|(_, value)| value.clone())
+                .collect::<Vec<_>>(),
+            values
+        );
+    }
+
+    #[test]
+    fn conditional_validation_checks_arity_and_comparison_operator() {
+        let block = |nodes| {
+            ExecutionBlockStep::new(
+                ExecutionMode::MessagePass,
+                "x".into(),
+                BlockOptions::default(),
+                serde_json::json!({"nodes": nodes}),
+            )
+        };
+        let node = |op, inputs, metadata| {
+            serde_json::json!({
+                "id": "result", "domain": "core", "op_type": op,
+                "inputs": inputs, "output": "result", "metadata": metadata
+            })
+        };
+        assert!(block(vec![node(
+            "where",
+            vec!["mask", "yes", "no"],
+            serde_json::json!({})
+        )])
+        .supports_atomic_properties());
+        assert!(block(vec![node(
+            "compare",
+            vec!["x", "y"],
+            serde_json::json!({"op":"gt"})
+        )])
+        .supports_atomic_properties());
+        for entry in [
+            node("where", vec!["yes", "no"], serde_json::json!({})),
+            node(
+                "compare",
+                vec!["x", "y"],
+                serde_json::json!({"op":"unknown"}),
+            ),
+            node("compare", vec!["x", "y"], serde_json::json!({"op":true})),
+        ] {
+            assert!(!block(vec![entry]).supports_atomic_properties());
+        }
+    }
+
+    #[test]
+    fn atomic_blocks_reject_unimplemented_modes_and_operations() {
+        let empty = serde_json::json!({"nodes": []});
+        assert!(ExecutionBlockStep::new(
+            ExecutionMode::MessagePass,
+            "x".into(),
+            BlockOptions::default(),
+            empty.clone()
+        )
+        .supports_atomic_properties());
+        assert!(!ExecutionBlockStep::new(
+            ExecutionMode::Streaming,
+            "x".into(),
+            BlockOptions::default(),
+            empty.clone()
+        )
+        .supports_atomic_properties());
+        let options = BlockOptions {
+            ordered: false,
+            ..Default::default()
+        };
+        assert!(
+            ExecutionBlockStep::new(ExecutionMode::MessagePass, "x".into(), options, empty)
+                .supports_atomic_properties()
+        );
+        for op in ["attach_node_attr", "unknown"] {
+            let body = serde_json::json!({"nodes": [{"id": "n", "domain": "core", "op_type": op, "inputs": [], "output": "x"}]});
+            assert!(!ExecutionBlockStep::new(
+                ExecutionMode::MessagePass,
+                "x".into(),
+                BlockOptions::default(),
+                body
+            )
+            .supports_atomic_properties());
+        }
     }
 }

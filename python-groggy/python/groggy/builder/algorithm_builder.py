@@ -11,14 +11,40 @@ from groggy import _groggy
 from groggy.algorithms.base import AlgorithmHandle
 from groggy.builder.execution import MessagePassContext
 from groggy.builder.ir import IRGraph, IRNode
-from groggy.builder.legacy_compat import (BuiltAlgorithm, BuiltSampler,
-                                          LoopContext, finalize_legacy_loop_steps)
+from groggy.builder.legacy_compat import (
+    BuiltAlgorithm, BuiltSampler, LoopContext, _has_histogram_output,
+    finalize_legacy_loop_steps,
+)
 from groggy.builder.traits.attr import AttrOps
 from groggy.builder.traits.core import CoreOps
 from groggy.builder.traits.graph import GraphOps
 from groggy.builder.traits.iter import IterOps
 from groggy.builder.varhandle import (GraphHandle, SubgraphArrayHandle,
                                       SubgraphHandle, VarHandle)
+
+
+def _requires_statement_order(steps: List[Dict[str, Any]]) -> bool:
+    """Keep ordered effects in place until the IR represents their dependencies.
+
+    Legacy lowering appends output-free effects after the regenerated value
+    graph. That is safe for a terminal output suffix, but changes the program
+    when a later computation reads an earlier write or control block.
+    """
+    # Captures pin values at their statement, and typed graph outputs are
+    # observable without numeric consumers. Keep them in the submitted program
+    # until the optimizer represents capture effects and graph-valued liveness.
+    if any(step.get("type") in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit", "attr.group_transform"} for step in steps):
+        return True
+    saw_effect = False
+    for step in steps:
+        if step.get("output"):
+            if saw_effect:
+                return True
+        else:
+            # Alias bindings also capture a value at this statement. The IR
+            # does not yet model their dependency on later in-place mutations.
+            saw_effect = True
+    return False
 
 
 class AlgorithmBuilder:
@@ -67,6 +93,8 @@ class AlgorithmBuilder:
 
         # Execution context tracking
         self._active_exec_context = None
+        # Preserve the historical ordered default until a strategy is selected.
+        self._message_pass_ordered = True
 
         # Register trait namespaces
         self.core = CoreOps(self)
@@ -96,7 +124,7 @@ class AlgorithmBuilder:
         self,
         target: VarHandle,
         include_self: bool = True,
-        ordered: bool = True,
+        ordered: Optional[bool] = None,
         name: Optional[str] = None,
         **options,
     ) -> MessagePassContext:
@@ -110,7 +138,10 @@ class AlgorithmBuilder:
         Args:
             target: Variable being updated in this block
             include_self: Whether to include self-loops in neighbor aggregation
-            ordered: Whether to process nodes in order (Gauss-Seidel) or parallel (Jacobi)
+            ordered: True for ordered updates; False for synchronous updates
+                from the block input. None uses iter.strategy's current default;
+                without a strategy selection, the historical ordered default holds.
+                Both modes currently evaluate serially.
             name: Optional name for this block (for debugging/profiling)
             **options: Additional options (tie_break, direction, etc.)
 
@@ -124,6 +155,8 @@ class AlgorithmBuilder:
             ...     update = builder.core.mode(msgs, tie_break="lowest")
             ...     mp.apply(update)
         """
+        if ordered is None:
+            ordered = self._message_pass_ordered
         return MessagePassContext(
             self,
             target=target,
@@ -167,6 +200,32 @@ class AlgorithmBuilder:
             >>> print(temp.name)  # "temp_0"
         """
         return self._new_var(prefix)
+
+    def label_stage(self, value: VarHandle, name: str) -> VarHandle:
+        """Label an IR value's producing stage without renaming its output.
+
+        Labels are optional, need not be unique, and do not affect execution or
+        cache identity. Stage IDs remain stable within this plan. Legacy-only
+        builders do not expose an IR stage to label.
+        """
+        if not isinstance(value, VarHandle) or value.builder is not self:
+            raise ValueError("value must be a handle owned by this builder")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("stage label must be a nonempty string")
+        if self.ir_graph is None:
+            raise ValueError("stage labels require an IR builder")
+        node = self.ir_graph.get_defining_node(value.name)
+        if node is None and self._active_exec_context is None:
+            # Some established facade methods still record legacy steps first.
+            self._rebuild_ir_from_steps()
+            node = self.ir_graph.get_defining_node(value.name)
+        if node is None:
+            raise ValueError("value has no producing IR stage")
+        node.metadata["stage_label"] = name
+        for step in self.steps:
+            if step.get("stage_id") == node.id:
+                step["stage_label"] = name
+        return value
 
     def var(self, name: str, value: VarHandle) -> VarHandle:
         """
@@ -234,7 +293,7 @@ class AlgorithmBuilder:
             from .ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="constant",
                 inputs=[],
                 output=var.name,
@@ -268,7 +327,7 @@ class AlgorithmBuilder:
 
             op_type = "init_nodes_unique" if unique else "init_nodes"
             node = CoreIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type=op_type,
                 inputs=[],
                 output=var.name,
@@ -283,6 +342,27 @@ class AlgorithmBuilder:
                     {"type": "init_nodes", "output": var.name, "default": default}
                 )
 
+        return var
+
+    def init_edges(self, default: Any = 0.0) -> VarHandle:
+        """Initialize values for the selected edges through the native kernel."""
+        var = self._new_var("edges")
+        if self.use_ir and self.ir_graph is not None:
+            from .ir.nodes import CoreIRNode
+
+            self._add_ir_node(
+                CoreIRNode(
+                    node_id=self.ir_graph.new_node_id(),
+                    op_type="init_edges",
+                    inputs=[],
+                    output=var.name,
+                    default=default,
+                )
+            )
+        else:
+            self.steps.append(
+                {"type": "init_edges", "output": var.name, "default": default}
+            )
         return var
 
     def load_attr(self, attr: str, default: Any = 0.0) -> VarHandle:
@@ -327,7 +407,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="graph_node_count",
                 inputs=[],
                 output=var.name,
@@ -354,7 +434,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="graph_edge_count",
                 inputs=[],
                 output=var.name,
@@ -385,7 +465,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="load_edge_attr",
                 inputs=[],
                 output=var.name,
@@ -425,7 +505,7 @@ class AlgorithmBuilder:
             from .ir.nodes import GraphIRNode
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.ir_graph.nodes)}",
+                node_id=self.ir_graph.new_node_id(),
                 op_type="degree",
                 inputs=[nodes.name],
                 output=var.name,
@@ -732,13 +812,21 @@ class AlgorithmBuilder:
         )
         return handle
 
-    def build(self, validate: bool = True, optimize: bool = True) -> AlgorithmHandle:
+    def build(
+        self,
+        validate: bool = True,
+        optimize: bool = True,
+        *,
+        atomic: bool = False,
+    ) -> AlgorithmHandle:
         """
         Build the algorithm from accumulated steps.
 
         Args:
             validate: If True, validate pipeline before building (default: True)
             optimize: If True, apply IR optimization passes (default: True)
+            atomic: Stage supported property writes and accept once on success.
+                Uses original step order; IR optimization is bypassed in this mode.
 
         Returns:
             AlgorithmHandle ready for execution
@@ -750,7 +838,18 @@ class AlgorithmBuilder:
         steps = self.steps
         has_aliases = any(step.get("type") == "alias" for step in self.steps)
 
-        if optimize and self.use_ir and self.ir_graph is not None:
+        # Atomic property reads depend on original attachment order. The current
+        # IR optimizer has no graph-property effect edges, so keep that order.
+        # Owned histogram outputs are observable even without an attachment.
+        # Until IR effects cover them, preserve their original ordered program.
+        if (
+            optimize
+            and not atomic
+            and not _has_histogram_output(steps)
+            and not _requires_statement_order(steps)
+            and self.use_ir
+            and self.ir_graph is not None
+        ):
             from groggy.builder.ir.optimizer import optimize_ir
 
             # Ensure IR reflects latest step list before optimization
@@ -806,7 +905,9 @@ class AlgorithmBuilder:
             steps = self._merge_steps_topologically(ir_steps, alias_steps)
             steps.extend(side_effect_steps)
 
-        algo = BuiltAlgorithm(self.name, steps)
+        if self.use_ir and self.ir_graph is not None:
+            self._assign_stage_ids(steps, self.ir_graph)
+        algo = BuiltAlgorithm(self.name, steps, atomic=atomic)
 
         if validate:
             errors, warnings = algo._validate()
@@ -828,13 +929,22 @@ class AlgorithmBuilder:
 
         return algo
 
-    def build_sampler(self, validate: bool = True, optimize: bool = True) -> BuiltSampler:
+    def build_sampler(
+        self, validate: bool = True, optimize: bool = True, *, atomic: bool = False
+    ) -> BuiltSampler:
         """
-        Build a sampler pipeline from accumulated steps.
+        Build a sampler pipeline; atomic=True publishes one checked batch.
         """
         steps = self.steps
 
-        if optimize and self.use_ir and self.ir_graph is not None:
+        if (
+            optimize
+            and not atomic
+            and not _has_histogram_output(steps)
+            and not _requires_statement_order(steps)
+            and self.use_ir
+            and self.ir_graph is not None
+        ):
             from groggy.builder.ir.optimizer import optimize_ir
 
             self._rebuild_ir_from_steps()
@@ -880,7 +990,9 @@ class AlgorithmBuilder:
             steps = self._merge_steps_topologically(ir_steps, alias_steps)
             steps.extend(side_effect_steps)
 
-        sampler = BuiltSampler(self.name, steps)
+        if self.use_ir and self.ir_graph is not None:
+            self._assign_stage_ids(steps, self.ir_graph)
+        sampler = BuiltSampler(self.name, steps, atomic=atomic)
 
         if validate:
             errors, warnings = sampler._validate()
@@ -1125,6 +1237,39 @@ class AlgorithmBuilder:
             current = variable_renames[current]
         return current
 
+    @staticmethod
+    def _assign_stage_ids(steps, graph):
+        """Preserve plan metadata in all build modes, including nested bodies."""
+        # A structured loop keeps one identity per body stage, not per iteration.
+        # Reserve all explicit IDs before allocating any missing ones, including
+        # IDs inside loop bodies and captured message-block IR.
+        def stage_rows(rows):
+            for row in rows:
+                if row.get("type") == "alias":
+                    continue
+                yield row, "stage_id"
+                body = row.get("body")
+                if isinstance(body, list):
+                    yield from stage_rows(body)
+                elif isinstance(body, dict):
+                    for node in body.get("nodes", []):
+                        yield node, "id"
+
+        rows = list(stage_rows(steps))
+        explicit_ids = set()
+        for row, key in rows:
+            stage_id = row.get(key)
+            if stage_id is not None:
+                if not isinstance(stage_id, str) or not stage_id:
+                    raise ValueError("stage_id must be a nonempty string")
+                if stage_id in explicit_ids:
+                    raise ValueError(f"Duplicate stage ID: {stage_id}")
+                explicit_ids.add(stage_id)
+        graph._issued_node_ids.update(explicit_ids)
+        for row, key in rows:
+            if row.get(key) is None:
+                row[key] = graph.new_node_id()
+
     def _rebuild_ir_from_steps(self):
         """
         Reconstruct the IR graph from the current step list.
@@ -1141,29 +1286,37 @@ class AlgorithmBuilder:
 
         graph_name = self.ir_graph.name if self.ir_graph is not None else self.name
         new_ir = IRGraph(graph_name)
+        if self.ir_graph is not None:
+            new_ir._node_counter = self.ir_graph._node_counter
+            new_ir._issued_node_ids.update(self.ir_graph._issued_node_ids)
+        self._assign_stage_ids(self.steps, new_ir)
 
         for step in self.steps:
             step_type = step.get("type", "")
             if step_type == "alias":
                 continue
 
+            stage_id = step["stage_id"]
+
             if step_type == "iter.loop":
-                iterations = step.get("iterations") or step.get("count") or 1
+                iterations = step.get("iterations", step.get("count", 1))
                 body = copy.deepcopy(step.get("body", []))
                 loop_vars = step.get("loop_vars")
                 batch_plan = step.get("batch_plan")
                 node = LoopIRNode(
-                    node_id=f"node_{len(new_ir.nodes)}",
-                    iterations=int(iterations),
+                    node_id=stage_id,
+                    iterations=iterations,
                     body=body,
                     loop_vars=list(loop_vars) if loop_vars else None,
-                    batch_plan=copy.deepcopy(batch_plan) if batch_plan else None,
+                    batch_plan=copy.deepcopy(batch_plan) if batch_plan is not None else None,
+                    watched=step.get("watched"),
+                    tolerance=step.get("tolerance"),
                 )
                 new_ir.add_node(node)
                 continue
 
             if step_type == "core.execution_block":
-                node_id = f"node_{len(new_ir.nodes)}"
+                node_id = stage_id
                 target = step.get("target") or step.get("output")
                 mode = step.get("mode", "message_pass")
                 options = step.get("options", {})
@@ -1217,6 +1370,7 @@ class AlgorithmBuilder:
 
             metadata = {}
             skip_fields = {
+                "stage_id",
                 "type",
                 "output",
                 "input",
@@ -1242,7 +1396,7 @@ class AlgorithmBuilder:
                 metadata["fn"] = step.get("fn", "")
                 metadata["async_update"] = step.get("async_update", False)
 
-            node_id = f"node_{len(new_ir.nodes)}"
+            node_id = stage_id
             if domain_str == "graph":
                 node = GraphIRNode(
                     node_id=node_id,
@@ -1328,6 +1482,14 @@ class AlgorithmBuilder:
     # IR Support Methods (Phase 1: IR Foundation)
     # ====================================================================
 
+    def _require_standalone_operation(self, operation: str) -> None:
+        """Reject step-only facades before they escape an active execution block."""
+        if self._active_exec_context is not None:
+            raise RuntimeError(
+                f"{operation} is not supported inside message-pass blocks; "
+                "compute it outside the block"
+            )
+
     def _add_ir_node(self, node: IRNode):
         """
         Add an IR node to the graph (if using IR mode).
@@ -1346,7 +1508,11 @@ class AlgorithmBuilder:
 
         # Only record legacy steps when not inside a structured execution block
         if context is None:
-            self.steps.append(node.to_step())
+            step = node.to_step()
+            step["stage_id"] = node.id
+            if "stage_label" in node.metadata:
+                step["stage_label"] = node.metadata["stage_label"]
+            self.steps.append(step)
 
         return node
 

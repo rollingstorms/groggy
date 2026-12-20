@@ -1,5 +1,7 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
 
@@ -12,11 +14,12 @@ use crate::subgraphs::Subgraph;
 use super::pipeline::AlgorithmSpec;
 use super::registry::Registry;
 use super::steps::{
-    ensure_core_steps_registered, global_step_registry, PipelineValidator, SchemaRegistry, Step,
-    StepScope, StepSpec, StepVariables, ValidationReport,
+    ensure_core_steps_registered, global_step_registry, AtomicStepEffect, PipelineValidator,
+    SchemaRegistry, Step, StepExecutor, StepSpec, StepVariables, ValidationReport,
 };
 use super::{
-    Algorithm, AlgorithmMetadata, AlgorithmParamValue, AlgorithmParams, Context, CostHint,
+    Algorithm, AlgorithmMetadata, AlgorithmParamValue, AlgorithmParams, AtomicMutationEffects,
+    Context, CostHint,
 };
 
 pub const SAMPLE_OUTPUT_VAR: &str = "__sample_output__";
@@ -48,10 +51,14 @@ pub fn validate_pipeline(steps: &[StepSpec]) -> ValidationReport {
 struct StepPipelineAlgorithm {
     display_name: String,
     steps: Vec<Box<dyn Step>>,
+    atomic: bool,
 }
 
 impl StepPipelineAlgorithm {
     fn try_from_spec(spec: &AlgorithmSpec) -> Result<Self> {
+        Self::try_from_spec_named(spec, "Custom Step Pipeline")
+    }
+    fn try_from_spec_named(spec: &AlgorithmSpec, fallback_name: &str) -> Result<Self> {
         ensure_core_steps_registered();
 
         let definition = extract_definition(spec)?;
@@ -98,18 +105,196 @@ impl StepPipelineAlgorithm {
         } else {
             spec.params
                 .get_text("name")
-                .unwrap_or("Custom Step Pipeline")
+                .unwrap_or(fallback_name)
                 .to_string()
         };
 
+        let mut topology_suffix = false;
+        for step in &instantiated_steps {
+            let effect = step.atomic_effect();
+            if matches!(
+                effect,
+                AtomicStepEffect::Topology
+                    | AtomicStepEffect::StagedCapture
+                    | AtomicStepEffect::StagedProperties
+            ) && !definition.atomic
+            {
+                return Err(anyhow!("Staged graph/table effects require atomic=True"));
+            }
+            if effect == AtomicStepEffect::Topology {
+                topology_suffix = true;
+            } else if topology_suffix
+                && !matches!(
+                    effect,
+                    AtomicStepEffect::ImmutableInputs
+                        | AtomicStepEffect::StagedCapture
+                        | AtomicStepEffect::PendingProperties
+                        | AtomicStepEffect::PendingSelections
+                        | AtomicStepEffect::StagedProperties
+                )
+            {
+                return Err(anyhow!(
+                    "Step '{}' cannot run after staged topology; only pending-safe property stages, staged captures, immutable inputs and topology effects may follow",
+                    step.id()
+                ));
+            }
+        }
+        if definition.atomic {
+            for step in &instantiated_steps {
+                if step.atomic_effect() == AtomicStepEffect::Unsupported {
+                    return Err(anyhow!(
+                        "Step '{}' does not yet support atomic property execution",
+                        step.id()
+                    ));
+                }
+            }
+        }
         Ok(Self {
             display_name: name,
             steps: instantiated_steps,
+            atomic: definition.atomic,
         })
     }
 }
 
+impl StepPipelineAlgorithm {
+    fn execute_program<T>(
+        &self,
+        ctx: &mut Context,
+        subgraph: Subgraph,
+        finish: impl FnOnce(StepVariables) -> Result<T>,
+    ) -> Result<(Subgraph, T)> {
+        let local_effects = self.steps.iter().any(|step| {
+            matches!(
+                step.atomic_effect(),
+                AtomicStepEffect::Topology
+                    | AtomicStepEffect::StagedCapture
+                    | AtomicStepEffect::StagedProperties
+            )
+        });
+        if local_effects && !ctx.persist_results() {
+            return Err(anyhow!("Staged graph/table effects require persist=True"));
+        }
+        let subgraph = if subgraph.frozen_view().is_some() {
+            subgraph.execution_scope(ctx.persist_results())?
+        } else {
+            subgraph
+        };
+        let inherited = ctx.property_batch.is_some();
+        if inherited && self.atomic_mutation_effects().is_none() {
+            return Err(anyhow!(
+                "Builder contains steps unsupported by the outer atomic mutation run"
+            ));
+        }
+        let staged = self.atomic && ctx.persist_results() && !inherited;
+        if staged {
+            let binding = subgraph.graph();
+            let graph = binding.borrow();
+            let state = graph.current_state_id();
+            graph.validate_write_head(state)?;
+            ctx.property_batch = Some(super::property_batch::PropertyBatch::for_selection(
+                graph.write_coordinate(),
+                &subgraph,
+            ));
+        }
+        // The outer atomic coordinator already owns its output rollback. A local
+        // atomic builder also restores outputs on execution/publication failure.
+        let previous_outputs = (self.atomic && !inherited).then(|| ctx.take_outputs());
+        let result: Result<T> = (|| {
+            let execution_id = EXECUTION_COUNTER.fetch_add(1, Ordering::SeqCst);
+            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
+                eprintln!(
+                    "[exec_{}] Pipeline '{}' starting with {} steps",
+                    execution_id,
+                    self.display_name,
+                    self.steps.len()
+                );
+            }
+
+            let mut variables = StepVariables::default();
+            let mut executor = StepExecutor::new(&subgraph);
+
+            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
+                eprintln!(
+                    "[exec_{}] Initial variables size: {}",
+                    execution_id,
+                    variables.count()
+                );
+            }
+
+            for (index, step) in self.steps.iter().enumerate() {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("builder pipeline cancelled before step {index}"));
+                }
+
+                if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
+                    eprintln!(
+                        "[exec_{}] Step {} ({}): variables before = {}",
+                        execution_id,
+                        index,
+                        step.id(),
+                        variables.count()
+                    );
+                }
+
+                ctx.begin_step(index, step.id());
+                let result = executor.apply(ctx, &mut variables, step.as_ref());
+                ctx.finish_step();
+                result?;
+
+                if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
+                    eprintln!(
+                        "[exec_{}] Step {} ({}): variables after = {}",
+                        execution_id,
+                        index,
+                        step.id(),
+                        variables.count()
+                    );
+                }
+            }
+
+            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
+                eprintln!(
+                    "[exec_{}] Pipeline complete, final variables: {}",
+                    execution_id,
+                    variables.count()
+                );
+            }
+
+            if ctx.is_cancelled() {
+                return Err(anyhow!("builder pipeline cancelled before publication"));
+            }
+            finish(variables)
+        })();
+        let result = if staged {
+            let pending = ctx.property_batch.take();
+            result.and_then(|output| {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("builder pipeline cancelled before publication"));
+                }
+                pending
+                    .ok_or_else(|| anyhow!("Atomic builder lost its mutation batch"))?
+                    .accept_selection(subgraph)
+                    .map(|selection| (selection, output))
+                    .map_err(Into::into)
+            })
+        } else {
+            // Inherited runs keep the original selection until the outer owner
+            // accepts. Captures use the pending batch, not live-owner liveness.
+            result.map(|output| (subgraph, output))
+        };
+        if let Some(previous_outputs) = previous_outputs {
+            ctx.finish_output_scope(previous_outputs, result.is_ok());
+        }
+        result
+    }
+}
+
 impl Algorithm for StepPipelineAlgorithm {
+    fn read_steps(&self) -> Option<&[Box<dyn Step>]> {
+        self.atomic.then_some(self.steps.as_slice())
+    }
+
     fn id(&self) -> &'static str {
         "builder.step_pipeline"
     }
@@ -129,156 +314,198 @@ impl Algorithm for StepPipelineAlgorithm {
         }
     }
 
+    fn supports_atomic_properties(&self) -> bool {
+        self.steps
+            .iter()
+            .all(|step| step.supports_atomic_properties())
+    }
+
+    fn atomic_mutation_effects(&self) -> Option<AtomicMutationEffects> {
+        let mut effects = AtomicMutationEffects {
+            accepts_staged_topology: true,
+            ..Default::default()
+        };
+        for step in &self.steps {
+            match step.atomic_effect() {
+                AtomicStepEffect::Unsupported => return None,
+                AtomicStepEffect::Properties => effects.accepts_staged_topology = false,
+                AtomicStepEffect::Topology => {
+                    effects.changes_topology = true;
+                    effects.requires_persistence = true;
+                }
+                AtomicStepEffect::StagedCapture | AtomicStepEffect::StagedProperties => {
+                    effects.requires_persistence = true
+                }
+                AtomicStepEffect::ImmutableInputs
+                | AtomicStepEffect::PendingProperties
+                | AtomicStepEffect::PendingSelections => {}
+            }
+        }
+        Some(effects)
+    }
+
     fn execute(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Subgraph> {
-        let execution_id = EXECUTION_COUNTER.fetch_add(1, Ordering::SeqCst);
-        if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[exec_{}] Pipeline '{}' starting with {} steps",
-                execution_id,
-                self.display_name,
-                self.steps.len()
-            );
-        }
-
-        let mut variables = StepVariables::default();
-
-        if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[exec_{}] Initial variables size: {}",
-                execution_id,
-                variables.count()
-            );
-        }
-
-        for (index, step) in self.steps.iter().enumerate() {
-            if ctx.is_cancelled() {
-                return Err(anyhow!("builder pipeline cancelled before step {index}"));
-            }
-
-            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-                eprintln!(
-                    "[exec_{}] Step {} ({}): variables before = {}",
-                    execution_id,
-                    index,
-                    step.id(),
-                    variables.count()
-                );
-            }
-
-            ctx.begin_step(index, step.id());
-            let result = {
-                let mut scope = StepScope::new(&subgraph, &mut variables);
-                step.apply(ctx, &mut scope)
-            };
-            ctx.finish_step();
-            result?;
-
-            if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-                eprintln!(
-                    "[exec_{}] Step {} ({}): variables after = {}",
-                    execution_id,
-                    index,
-                    step.id(),
-                    variables.count()
-                );
-            }
-        }
-
-        if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[exec_{}] Pipeline complete, final variables: {}",
-                execution_id,
-                variables.count()
-            );
-        }
-
-        Ok(subgraph)
+        self.execute_program(ctx, subgraph, |_| Ok(()))
+            .map(|(selection, ())| selection)
     }
 }
 
+/// Standalone sampler using the same checked program/acceptance boundary as
+/// builder algorithms. Atomic mode validates sampler output before publication.
 pub struct StepSamplePipeline {
-    display_name: String,
-    steps: Vec<Box<dyn Step>>,
+    program: StepPipelineAlgorithm,
 }
-
 impl StepSamplePipeline {
+    /// Instantiate a sampler with the shared effect-order and atomic checks.
     pub fn try_from_spec(spec: &AlgorithmSpec) -> Result<Self> {
-        ensure_core_steps_registered();
-
-        let definition = extract_definition(spec)?;
-
-        let mut step_specs = Vec::with_capacity(definition.steps.len());
-        for raw_step in &definition.steps {
-            let params = convert_params(raw_step.params.clone())?;
-            let step_spec = StepSpec {
-                id: raw_step.id.clone(),
-                params,
-                inputs: raw_step.inputs.clone(),
-                outputs: raw_step.outputs.clone(),
-            };
-            step_specs.push(step_spec);
-        }
-
-        let registry = global_step_registry();
-        let mut instantiated_steps = Vec::with_capacity(step_specs.len());
-        for step_spec in step_specs {
-            let step = registry.instantiate(&step_spec)?;
-            instantiated_steps.push(step);
-        }
-
-        let name = if !definition.name.is_empty() {
-            definition.name
-        } else {
-            spec.params
-                .get_text("name")
-                .unwrap_or("Custom Sample Pipeline")
-                .to_string()
-        };
-
         Ok(Self {
-            display_name: name,
-            steps: instantiated_steps,
+            program: StepPipelineAlgorithm::try_from_spec_named(spec, "Custom Sample Pipeline")?,
         })
     }
 
+    /// Capture sealed kernels and immutable inputs for a durable sampler.
+    /// Explicit atomic mode is required; unsupported kernels reject before work.
+    pub fn prepare_durable<'a>(
+        &'a self,
+        store: &crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+    ) -> Result<DurableSamplerPlan<'a>> {
+        if !self.program.atomic {
+            return Err(anyhow!("durable sampler requires atomic=True"));
+        }
+        let steps = self
+            .program
+            .steps
+            .iter()
+            .map(|step| super::steps::CheckedReadStep::new(step.as_ref()))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(DurableSamplerPlan {
+            program: super::pipeline::DurablePipelinePlan::capture(vec![steps], store, selected)?,
+        })
+    }
+
+    /// Run a sampler with one checked journal acceptance. Failures restore prior
+    /// Context outputs; returned views retain their individual capture times.
+    pub fn run_durable(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.run_durable_internal(ctx, store, selected, None)
+    }
+
+    /// Run with an additional proposed-state schema and restore Context outputs
+    /// if execution, validation or journal publication fails.
+    pub fn run_durable_with_schema(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+        schema: &crate::GraphSchema,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.run_durable_internal(ctx, store, selected, Some(schema))
+    }
+
+    fn run_durable_internal(
+        &self,
+        ctx: &mut Context,
+        store: &mut crate::storage::journal::DurableGraph,
+        selected: &crate::GraphView,
+        schema: Option<&crate::GraphSchema>,
+    ) -> Result<Vec<crate::GraphView>> {
+        let plan = self.prepare_durable(store, selected)?;
+        let prior = ctx.take_outputs();
+        let result = plan.execute(ctx).and_then(|prepared| match schema {
+            Some(schema) => prepared.accept_with_schema(store, schema),
+            None => prepared.accept(store),
+        });
+        ctx.finish_output_scope(prior, result.is_ok());
+        result
+    }
+    /// Run a connected sampler. Explicit atomic mode stages one operation and
+    /// restores prior outputs/IDs on any body, result, cancellation or accept error.
     pub fn run(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Vec<Subgraph>> {
-        let execution_id = EXECUTION_COUNTER.fetch_add(1, Ordering::SeqCst);
-        if std::env::var("GROGGY_DEBUG_PIPELINE").is_ok() {
-            eprintln!(
-                "[exec_{}] Sample pipeline '{}' starting with {} steps",
-                execution_id,
-                self.display_name,
-                self.steps.len()
-            );
-        }
+        let owner = subgraph.graph();
+        self.program
+            .execute_program(ctx, subgraph, |variables| {
+                let selections = variables
+                    .subgraph_array(SAMPLE_OUTPUT_VAR)
+                    .map_err(|_| anyhow!("sample pipeline did not emit any subgraphs"))?;
+                selections
+                    .iter()
+                    .map(|selected| {
+                        if self.program.atomic {
+                            if !Arc::ptr_eq(&owner, &selected.graph()) {
+                                return Err(anyhow!(
+                                    "atomic sampler output belongs to a different graph owner"
+                                ));
+                            }
+                            // Complete fallible public read pins before accepting the batch.
+                            selected.clone().freeze().map_err(Into::into)
+                        } else {
+                            Ok(selected.clone())
+                        }
+                    })
+                    .collect::<Result<Vec<_>>>()
+            })
+            .map(|(_, selections)| selections)
+    }
+}
 
-        let mut variables = StepVariables::default();
+/// Detached sampler invocation sharing the ordinary durable pipeline executor.
+/// Contains no writable owner and may execute away from the creator thread.
+pub struct DurableSamplerPlan<'a> {
+    program: super::pipeline::DurablePipelinePlan<'a>,
+}
 
-        for (index, step) in self.steps.iter().enumerate() {
-            if ctx.is_cancelled() {
-                return Err(anyhow!("sample pipeline cancelled before step {index}"));
-            }
+/// Validated immutable samples and proposed effects awaiting owner acceptance.
+/// Dropping the proposal changes neither the journal nor allocated IDs.
+pub struct PreparedDurableSampler {
+    program: super::pipeline::PreparedDurablePipeline,
+    samples: Vec<crate::GraphView>,
+}
 
-            ctx.begin_step(index, step.id());
-            let result = {
-                let mut scope = StepScope::new(&subgraph, &mut variables);
-                step.apply(ctx, &mut scope)
-            };
-            ctx.finish_step();
-            result?;
-        }
+impl DurableSamplerPlan<'_> {
+    /// Execute native kernels and validate the output before any publication.
+    pub fn execute(self, ctx: &mut Context) -> Result<PreparedDurableSampler> {
+        let (program, samples) =
+            self.program.execute_finishing(ctx, |variables| {
+                match variables.value(SAMPLE_OUTPUT_VAR) {
+                    Some(super::steps::StepValue::GraphViewArray(views)) => Ok(views.clone()),
+                    Some(_) => Err(anyhow!("sample pipeline output is not a graph view array")),
+                    None => Err(anyhow!("sample pipeline did not emit any subgraphs")),
+                }
+            })?;
+        Ok(PreparedDurableSampler { program, samples })
+    }
+}
 
-        let output = variables
-            .subgraph_array(SAMPLE_OUTPUT_VAR)
-            .map(|array| array.clone())
-            .map_err(|_| anyhow!("sample pipeline did not emit any subgraphs"))?;
+impl PreparedDurableSampler {
+    /// Recheck the source and publish through the shared journal coordinator.
+    pub fn accept(
+        self,
+        store: &mut crate::storage::journal::DurableGraph,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.program.accept(store)?;
+        Ok(self.samples)
+    }
 
-        Ok(output)
+    /// Add a stricter per-call proposed-state schema without replacing policy.
+    pub fn accept_with_schema(
+        self,
+        store: &mut crate::storage::journal::DurableGraph,
+        schema: &crate::GraphSchema,
+    ) -> Result<Vec<crate::GraphView>> {
+        self.program.accept_with_schema(store, schema)?;
+        Ok(self.samples)
     }
 }
 
 #[derive(Debug, Deserialize)]
 struct StepPipelineDefinition {
+    #[serde(default)]
+    atomic: bool,
     #[serde(default)]
     name: String,
     steps: Vec<RawStep>,
@@ -315,6 +542,7 @@ fn extract_definition(spec: &AlgorithmSpec) -> Result<StepPipelineDefinition> {
     if json_value.is_array() {
         // Backwards compatibility: allow passing steps array directly.
         Ok(StepPipelineDefinition {
+            atomic: false,
             name: spec.params.get_text("name").unwrap_or_default().to_string(),
             steps: serde_json::from_value(json_value)?,
         })
@@ -332,7 +560,7 @@ fn convert_params(raw: HashMap<String, serde_json::Value>) -> Result<AlgorithmPa
     Ok(params)
 }
 
-fn json_to_param(value: serde_json::Value) -> Result<AlgorithmParamValue> {
+pub(crate) fn json_to_param(value: serde_json::Value) -> Result<AlgorithmParamValue> {
     Ok(match value {
         serde_json::Value::Null => AlgorithmParamValue::None,
         serde_json::Value::Bool(b) => AlgorithmParamValue::Bool(b),
@@ -396,11 +624,61 @@ fn infer_array_param(items: Vec<serde_json::Value>) -> Result<AlgorithmParamValu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::algorithms::steps::StepScope;
     use crate::api::graph::Graph;
+    use crate::ownership::OwnerCell;
     use crate::subgraphs::Subgraph;
-    use std::cell::RefCell;
     use std::collections::HashSet;
-    use std::rc::Rc;
+    use std::sync::Arc;
+
+    #[test]
+    fn cancellation_after_attachment_discards_staging_and_context_can_be_reused() {
+        use crate::algorithms::steps::{AttachNodeAttrStep, InitNodesStep};
+        use std::sync::atomic::AtomicBool;
+        use std::sync::atomic::Ordering;
+        use std::sync::Arc;
+        struct Cancel(Arc<AtomicBool>);
+        impl Step for Cancel {
+            fn supports_atomic_properties(&self) -> bool {
+                true
+            }
+            fn id(&self) -> &'static str {
+                "test.cancel"
+            }
+            fn apply(&self, _: &mut Context, _: &mut StepScope<'_>) -> Result<()> {
+                self.0.store(true, Ordering::Relaxed);
+                Ok(())
+            }
+        }
+        let mut graph = Graph::new_publishing();
+        graph.insert_nodes(1).expect("node");
+        let shared = Arc::new(OwnerCell::new(graph));
+        let sg = Subgraph::from_nodes(shared.clone(), [0].into_iter().collect(), "cancel".into())
+            .expect("selection");
+        let token = Arc::new(AtomicBool::new(false));
+        let mut ctx = Context::with_cancel_token(token.clone());
+        let mut algorithm = StepPipelineAlgorithm {
+            display_name: "cancel".into(),
+            atomic: true,
+            steps: vec![
+                Box::new(InitNodesStep::new("values", AlgorithmParamValue::Int(2))),
+                Box::new(AttachNodeAttrStep::new("values", "x".into())),
+                Box::new(Cancel(token.clone())),
+            ],
+        };
+        assert!(algorithm.execute(&mut ctx, sg.clone()).is_err());
+        assert!(ctx.property_batch.is_none());
+        assert_eq!(shared.borrow().current_state_id(), 1);
+        assert_eq!(
+            shared.borrow().get_node_attr(0, &"x".into()).expect("x"),
+            None
+        );
+        token.store(false, Ordering::Relaxed);
+        algorithm.steps.pop();
+        algorithm.execute(&mut ctx, sg).expect("reuse context");
+        assert!(ctx.property_batch.is_none());
+        assert_eq!(shared.borrow().current_state_id(), 2);
+    }
 
     #[test]
     fn json_array_inference_detects_ints() {
@@ -465,10 +743,11 @@ mod tests {
 
         let algo = registry.instantiate(&spec).unwrap();
 
-        let mut graph = Graph::new();
-        let node = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node = graph.add_node().unwrap();
         let nodes: HashSet<_> = [node].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
 
         let mut ctx = Context::new();
         let result = algo.execute(&mut ctx, sg).unwrap();

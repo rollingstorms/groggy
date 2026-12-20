@@ -12,12 +12,12 @@
 
 use crate::api::graph::Graph;
 use crate::errors::{GraphError, GraphResult};
+use crate::ownership::OwnerCell;
 use crate::traits::{GraphEntity, SubgraphOperations};
 use crate::types::{AttrName, AttrValue, EntityId, NodeId};
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Attribute aggregation functions for collapsing subgraphs into meta-nodes
 #[derive(Debug, Clone, PartialEq)]
@@ -30,7 +30,7 @@ pub enum AggregationFunction {
     Max,
     /// Take minimum value
     Min,
-    /// Count non-null values
+    /// Count non-null values of any type; empty/all-null input yields zero.
     Count,
     /// Take first encountered value
     First,
@@ -81,16 +81,17 @@ impl fmt::Display for AggregationFunction {
 impl AggregationFunction {
     /// Apply aggregation function to a list of attribute values
     pub fn aggregate(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        if values.is_empty() {
-            return Ok(AttrValue::Null);
-        }
-
         match self {
+            AggregationFunction::Count => i64::try_from(
+                crate::storage::array::reductions::count_non_null(values.iter()),
+            )
+            .map(AttrValue::Int)
+            .map_err(|_| GraphError::InvalidInput("Non-null count exceeds i64".into())),
+            _ if values.is_empty() => Ok(AttrValue::Null),
             AggregationFunction::Sum => self.aggregate_sum(values),
             AggregationFunction::Mean => self.aggregate_mean(values),
             AggregationFunction::Max => self.aggregate_max(values),
             AggregationFunction::Min => self.aggregate_min(values),
-            AggregationFunction::Count => Ok(AttrValue::Int(values.len() as i64)),
             AggregationFunction::First => Ok(values[0].clone()),
             AggregationFunction::Last => Ok(values[values.len() - 1].clone()),
             AggregationFunction::Concat(separator) => self.aggregate_concat(values, separator),
@@ -98,99 +99,25 @@ impl AggregationFunction {
     }
 
     fn aggregate_sum(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        let mut sum = 0.0;
-        let mut has_float = false;
-
-        for value in values {
-            match value {
-                AttrValue::Int(i) => sum += *i as f64,
-                AttrValue::Float(f) => {
-                    sum += *f as f64;
-                    has_float = true;
-                }
-                AttrValue::SmallInt(i) => sum += *i as f64,
-                _ => continue, // Skip non-numeric values
-            }
-        }
-
-        if has_float {
-            Ok(AttrValue::Float(sum as f32))
+        let result =
+            crate::storage::array::BaseArray::new(values.to_vec()).aggregate_numeric("sum")?;
+        Ok(if matches!(result, AttrValue::Null) {
+            AttrValue::Int(0)
         } else {
-            Ok(AttrValue::Int(sum as i64))
-        }
+            result
+        })
     }
 
     fn aggregate_mean(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        let sum_result = self.aggregate_sum(values)?;
-        let count = values
-            .iter()
-            .filter(|v| {
-                matches!(
-                    v,
-                    AttrValue::Int(_) | AttrValue::Float(_) | AttrValue::SmallInt(_)
-                )
-            })
-            .count();
-
-        if count == 0 {
-            return Ok(AttrValue::Null);
-        }
-
-        match sum_result {
-            AttrValue::Int(sum) => Ok(AttrValue::Float((sum as f64 / count as f64) as f32)),
-            AttrValue::Float(sum) => Ok(AttrValue::Float(sum / count as f32)),
-            _ => Ok(AttrValue::Null),
-        }
+        crate::storage::array::BaseArray::new(values.to_vec()).aggregate_numeric("mean")
     }
 
     fn aggregate_max(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        let mut max_val: Option<f64> = None;
-        let mut has_float = false;
-
-        for value in values {
-            let num_val = match value {
-                AttrValue::Int(i) => *i as f64,
-                AttrValue::Float(f) => {
-                    has_float = true;
-                    *f as f64
-                }
-                AttrValue::SmallInt(i) => *i as f64,
-                _ => continue,
-            };
-
-            max_val = Some(max_val.map_or(num_val, |current| current.max(num_val)));
-        }
-
-        match max_val {
-            Some(val) if has_float => Ok(AttrValue::Float(val as f32)),
-            Some(val) => Ok(AttrValue::Int(val as i64)),
-            None => Ok(AttrValue::Null),
-        }
+        crate::storage::array::BaseArray::new(values.to_vec()).aggregate_numeric("max")
     }
 
     fn aggregate_min(&self, values: &[AttrValue]) -> GraphResult<AttrValue> {
-        let mut min_val: Option<f64> = None;
-        let mut has_float = false;
-
-        for value in values {
-            let num_val = match value {
-                AttrValue::Int(i) => *i as f64,
-                AttrValue::Float(f) => {
-                    has_float = true;
-                    *f as f64
-                }
-                AttrValue::SmallInt(i) => *i as f64,
-                _ => continue,
-            };
-
-            min_val = Some(min_val.map_or(num_val, |current| current.min(num_val)));
-        }
-
-        match min_val {
-            Some(val) if has_float => Ok(AttrValue::Float(val as f32)),
-            Some(val) => Ok(AttrValue::Int(val as i64)),
-            None => Ok(AttrValue::Null),
-        }
+        crate::storage::array::BaseArray::new(values.to_vec()).aggregate_numeric("min")
     }
 
     fn aggregate_concat(&self, values: &[AttrValue], separator: &str) -> GraphResult<AttrValue> {
@@ -201,6 +128,7 @@ impl AggregationFunction {
                 AttrValue::CompactText(s) => Some(s.as_str().to_string()),
                 AttrValue::Int(i) => Some(i.to_string()),
                 AttrValue::Float(f) => Some(f.to_string()),
+                AttrValue::Float64(f) => Some(f.to_string()),
                 AttrValue::SmallInt(i) => Some(i.to_string()),
                 AttrValue::Bool(b) => Some(b.to_string()),
                 _ => None,
@@ -218,21 +146,21 @@ pub struct MetaNode {
     /// The node ID of this meta-node in the graph
     node_id: NodeId,
     /// Reference to the graph containing this meta-node
-    graph_ref: Rc<RefCell<Graph>>,
+    graph_ref: Arc<OwnerCell<Graph>>,
     /// Cached metadata for efficient access
     contained_subgraph_id: Option<usize>, // SubgraphId from GraphPool
 }
 
 impl MetaNode {
     /// Create a new MetaNode from an existing node that contains a subgraph reference
-    pub fn new(node_id: NodeId, graph_ref: Rc<RefCell<Graph>>) -> GraphResult<Self> {
+    pub fn new(node_id: NodeId, graph_ref: Arc<OwnerCell<Graph>>) -> GraphResult<Self> {
         let contained_subgraph_id = {
             let graph = graph_ref.borrow();
             let x = match graph.get_node_attr(node_id, &"contains_subgraph".into())? {
                 Some(AttrValue::SubgraphRef(id)) => Some(id),
-                // Also accept integers (when converted from Python FFI)
-                Some(AttrValue::Int(id)) => Some(id as usize),
-                _ => None,
+                // Legacy integer references may use either scalar representation.
+                Some(value) => value.as_int().map(|id| id as usize),
+                None => None,
             };
             x
         };
@@ -262,19 +190,16 @@ impl MetaNode {
     /// Expand this meta-node back into its contained subgraph
     pub fn expand_to_subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
         if let Some(subgraph_id) = self.contained_subgraph_id {
-            let (nodes, edges, subgraph_type) = {
-                let graph = self.graph_ref.borrow();
-                let x = graph.pool().get_subgraph(subgraph_id)?;
-                x
-            };
-
-            // Create appropriate subgraph type
+            let view = crate::entities::meta_node::retained_group_for_expansion(
+                &self.graph_ref.borrow(),
+                subgraph_id,
+            )?
+            .view;
             let subgraph: Box<dyn SubgraphOperations> =
-                Box::new(crate::subgraphs::subgraph::Subgraph::new(
+                Box::new(crate::subgraphs::Subgraph::from_frozen_view(
                     self.graph_ref.clone(),
-                    nodes,
-                    edges,
-                    subgraph_type,
+                    view,
+                    "expanded_meta_node".into(),
                 ));
 
             Ok(Some(subgraph))
@@ -293,8 +218,8 @@ impl MetaNode {
 
         let mut attributes = HashMap::new();
 
-        // First, get all attributes that the pool can see directly
-        let pool_attributes = graph.pool().get_all_node_attributes(self.node_id)?;
+        // Read the active node's attributes through the graph state.
+        let pool_attributes = graph.get_node_attrs(self.node_id)?;
 
         // Add non-system attributes from pool
         for (attr_name, attr_value) in pool_attributes {
@@ -378,22 +303,26 @@ impl MetaNode {
         agg_functions: HashMap<AttrName, AggregationFunction>,
     ) -> GraphResult<()> {
         if let Some(subgraph) = self.expand_to_subgraph()? {
-            // Get all attributes from nodes in the contained subgraph
+            let mut nodes: Vec<_> = subgraph.node_set().iter().copied().collect();
+            nodes.sort_unstable();
+            let mut attrs = HashMap::with_capacity(agg_functions.len());
+            // Read the retained revision and prepare every result before touching
+            // the owner. First/last use ascending source identity, like composition.
             for (attr_name, agg_func) in agg_functions {
-                let mut values = Vec::new();
-
-                for &node_id in subgraph.node_set() {
+                let mut values = Vec::with_capacity(nodes.len());
+                for &node_id in &nodes {
                     if let Some(value) = subgraph.get_node_attribute(node_id, &attr_name)? {
                         values.push(value);
                     }
                 }
-
                 if !values.is_empty() {
-                    let aggregated_value = agg_func.aggregate(&values)?;
-                    let mut graph = self.graph_ref.borrow_mut();
-                    graph.set_node_attr(self.node_id, attr_name, aggregated_value)?;
+                    attrs.insert(
+                        attr_name,
+                        vec![(self.node_id, agg_func.aggregate(&values)?)],
+                    );
                 }
             }
+            self.graph_ref.borrow_mut().set_node_attrs(attrs)?;
         }
         Ok(())
     }
@@ -408,7 +337,7 @@ impl GraphEntity for MetaNode {
         "meta_node"
     }
 
-    fn graph_ref(&self) -> Rc<RefCell<Graph>> {
+    fn graph_ref(&self) -> Arc<OwnerCell<Graph>> {
         self.graph_ref.clone()
     }
 
@@ -418,20 +347,15 @@ impl GraphEntity for MetaNode {
             subgraph.related_entities()
         } else {
             // Return neighboring meta-nodes
-            let graph = self.graph_ref.borrow();
-            let neighbor_ids = graph.neighbors(self.node_id)?;
+            let neighbor_ids = self.graph_ref.borrow().neighbors(self.node_id)?;
 
-            let entities: Vec<Box<dyn GraphEntity>> = neighbor_ids
+            neighbor_ids
                 .into_iter()
-                .filter_map(|neighbor_id| {
-                    // Try to create MetaNode, fallback to regular EntityNode
+                .map(|neighbor_id| {
                     MetaNode::new(neighbor_id, self.graph_ref.clone())
-                        .ok()
                         .map(|meta_node| Box::new(meta_node) as Box<dyn GraphEntity>)
                 })
-                .collect();
-
-            Ok(entities)
+                .collect()
         }
     }
 
@@ -514,7 +438,7 @@ impl<T: SubgraphOperations> HierarchicalOperations for T {
 
     fn to_root(&self) -> GraphResult<Box<dyn GraphEntity>> {
         // For now, return self as root (TODO: implement proper hierarchy traversal)
-        Ok(Box::new(crate::storage::node::EntityNode::new(
+        Ok(Box::new(crate::entities::EntityNode::new(
             self.node_set().iter().next().copied().unwrap_or(0),
             self.graph_ref(),
         )))
@@ -547,7 +471,7 @@ mod tests {
         let sum_func = AggregationFunction::Sum;
         let result = sum_func.aggregate(&values).unwrap();
         match result {
-            AttrValue::Float(f) => assert!((f - 75.5).abs() < f32::EPSILON),
+            AttrValue::Float64(f) => assert!((f - 75.5).abs() < f64::EPSILON),
             _ => panic!("Expected float result for sum"),
         }
 
@@ -555,7 +479,7 @@ mod tests {
         let mean_func = AggregationFunction::Mean;
         let result = mean_func.aggregate(&values).unwrap();
         match result {
-            AttrValue::Float(f) => assert!((f - 18.875).abs() < f32::EPSILON),
+            AttrValue::Float64(f) => assert!((f - 18.875).abs() < f64::EPSILON),
             _ => panic!("Expected float result for mean"),
         }
 
@@ -563,7 +487,7 @@ mod tests {
         let max_func = AggregationFunction::Max;
         let result = max_func.aggregate(&values).unwrap();
         match result {
-            AttrValue::Float(f) => assert!((f - 30.5).abs() < f32::EPSILON),
+            AttrValue::Float(f) => assert_eq!(f, 30.5),
             _ => panic!("Expected float result for max"),
         }
 
@@ -571,7 +495,7 @@ mod tests {
         let min_func = AggregationFunction::Min;
         let result = min_func.aggregate(&values).unwrap();
         match result {
-            AttrValue::Float(f) => assert!((f - 10.0).abs() < f32::EPSILON),
+            AttrValue::Int(value) => assert_eq!(value, 10),
             _ => panic!("Expected float result for min"),
         }
     }
@@ -626,11 +550,11 @@ mod tests {
 
     #[test]
     fn test_meta_node_creation() {
-        let mut graph = Graph::new();
-        let node_id = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node_id = graph.add_node().unwrap();
 
         // Test node without subgraph reference (should work but be empty)
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let meta_node = MetaNode::new(node_id, graph_rc.clone()).unwrap();
 
         assert_eq!(meta_node.node_id(), node_id);
@@ -646,10 +570,10 @@ mod tests {
     #[test]
     fn test_subgraph_collapse_to_node() {
         // Create a small graph for testing
-        let mut graph = Graph::new();
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
-        let node3 = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
+        let node3 = graph.add_node().unwrap();
 
         // Add some test attributes
         graph
@@ -667,7 +591,7 @@ mod tests {
         graph.add_edge(node2, node3).unwrap();
 
         // Create subgraph and test collapse
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes = HashSet::from([node1, node2, node3]);
         let subgraph =
             Subgraph::from_nodes(graph_rc.clone(), nodes, "test_subgraph".to_string()).unwrap();
@@ -701,9 +625,9 @@ mod tests {
 
     #[test]
     fn test_hierarchical_operations_trait() {
-        let mut graph = Graph::new();
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
 
         graph.add_edge(node1, node2).unwrap();
         graph
@@ -713,7 +637,7 @@ mod tests {
             .set_node_attr(node2, "weight".into(), AttrValue::Float(2.5))
             .unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes = HashSet::from([node1, node2]);
         let subgraph = Subgraph::from_nodes(graph_rc, nodes, "test_subgraph".to_string()).unwrap();
 

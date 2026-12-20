@@ -3,10 +3,10 @@
 use super::base::BaseTable;
 use super::base::InteractiveConfig;
 use super::traits::Table;
+use crate::display::render::{ColumnSchema, DataType};
 use crate::errors::{GraphError, GraphResult};
 use crate::storage::array::BaseArray;
 use crate::types::{AttrValue, EdgeId, NodeId};
-use crate::viz::display::{ColumnSchema, DataType};
 use crate::viz::streaming::data_source::{
     DataSchema, DataSource, DataWindow, GraphEdge, GraphMetadata, GraphNode, LayoutAlgorithm,
     NodePosition, Position,
@@ -112,76 +112,36 @@ impl EdgesTable {
         Ok(Self { base })
     }
 
-    /// Get the edge IDs as a typed array (only returns valid integer edge IDs)
+    /// Read complete edge IDs in physical row order, rejecting malformed IDs.
     pub fn edge_ids(&self) -> GraphResult<Vec<EdgeId>> {
-        let edge_id_column = self.base.column("edge_id").ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput("edge_id column not found".to_string())
-        })?;
-
-        let (edge_ids, _) = edge_id_column.as_edge_ids_filtered();
-        Ok(edge_ids)
+        super::structural::ids(&self.base, "edge_id")
     }
 
-    /// Get the source node IDs (only returns valid integer node IDs)
+    /// Read complete source IDs in physical row order, rejecting malformed IDs.
     pub fn sources(&self) -> GraphResult<Vec<NodeId>> {
-        let source_column = self.base.column("source").ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput("source column not found".to_string())
-        })?;
-
-        let (sources, _) = source_column.as_node_ids_filtered();
-        Ok(sources)
+        super::structural::ids(&self.base, "source")
     }
 
-    /// Get the target node IDs (only returns valid integer node IDs)
+    /// Read complete target IDs in physical row order, rejecting malformed IDs.
     pub fn targets(&self) -> GraphResult<Vec<NodeId>> {
-        let target_column = self.base.column("target").ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput("target column not found".to_string())
-        })?;
-
-        let (targets, _) = target_column.as_node_ids_filtered();
-        Ok(targets)
+        super::structural::ids(&self.base, "target")
     }
 
-    /// Get edges as tuples (edge_id, source, target) - only returns complete rows
+    /// Read aligned edge tuples in linear time; malformed structural values reject.
     pub fn as_tuples(&self) -> GraphResult<Vec<(EdgeId, NodeId, NodeId)>> {
-        let edge_id_column = self.base.column("edge_id").unwrap();
-        let source_column = self.base.column("source").unwrap();
-        let target_column = self.base.column("target").unwrap();
-
-        let (edge_ids, edge_indices) = edge_id_column.as_edge_ids_filtered();
-        let (sources, source_indices) = source_column.as_node_ids_filtered();
-        let (targets, target_indices) = target_column.as_node_ids_filtered();
-
-        // Find rows where all three columns have valid values
-        let valid_indices: Vec<usize> = edge_indices
-            .iter()
-            .filter(|&&i| source_indices.contains(&i) && target_indices.contains(&i))
-            .cloned()
-            .collect();
-
-        let mut result = Vec::new();
-        for &index in &valid_indices {
-            let edge_id_pos = edge_indices.iter().position(|&i| i == index).unwrap();
-            let source_pos = source_indices.iter().position(|&i| i == index).unwrap();
-            let target_pos = target_indices.iter().position(|&i| i == index).unwrap();
-
-            result.push((
-                edge_ids[edge_id_pos],
-                sources[source_pos],
-                targets[target_pos],
-            ));
-        }
-
-        Ok(result)
+        let ids = self.edge_ids()?;
+        let sources = self.sources()?;
+        let targets = self.targets()?;
+        Ok(ids
+            .into_iter()
+            .zip(sources)
+            .zip(targets)
+            .map(|((id, source), target)| (id, source, target))
+            .collect())
     }
 
     /// Filter edges by source nodes
     pub fn filter_by_sources(&self, source_nodes: &[NodeId]) -> GraphResult<Self> {
-        // Create a simple predicate for now - could be optimized
-        let source_strings: Vec<String> = source_nodes.iter().map(|id| id.to_string()).collect();
-        let _predicate = format!("source IN [{}]", source_strings.join(", "));
-
-        // For now, use a simpler approach - filter manually
         let sources = self.sources()?;
         let source_set: std::collections::HashSet<_> = source_nodes.iter().collect();
 
@@ -202,23 +162,25 @@ impl EdgesTable {
         Self::from_base_table(filtered_base)
     }
 
-    /// Add edge attributes from a HashMap
+    /// Replace a property column by edge ID; unspecified rows become null.
     pub fn with_attributes(
-        mut self,
+        self,
         attr_name: String,
         attributes: HashMap<EdgeId, AttrValue>,
     ) -> GraphResult<Self> {
-        let edge_ids = self.edge_ids()?;
-        let mut attr_values = Vec::new();
+        self.with_attribute_entries(attr_name, attributes.into_iter().collect())
+    }
 
-        for edge_id in &edge_ids {
-            attr_values.push(attributes.get(edge_id).cloned().unwrap_or(AttrValue::Null));
-        }
-
-        let attr_column = BaseArray::from_attr_values(attr_values);
-        self.base = self.base.with_column(attr_name, attr_column)?;
-
-        Ok(self)
+    /// ID-mapped attribute input preserving duplicate entries for checked rejection.
+    pub fn with_attribute_entries(
+        &self,
+        attr_name: String,
+        entries: Vec<(EdgeId, AttrValue)>,
+    ) -> GraphResult<Self> {
+        Self::from_base_table(
+            self.base
+                .with_identity_attributes("edge_id", attr_name, entries)?,
+        )
     }
 
     /// Convert back to BaseTable (loses edge-specific typing)
@@ -242,52 +204,14 @@ impl EdgesTable {
 
     /// Auto-assign edge IDs for null values (useful for meta nodes)
     pub fn auto_assign_edge_ids(mut self) -> GraphResult<Self> {
-        let edge_id_column = self
-            .base
-            .column("edge_id")
-            .ok_or_else(|| GraphError::InvalidInput("Missing edge_id column".to_string()))?;
-
-        // Find null edge_id values
-        let mut null_indices = Vec::new();
-        for i in 0..edge_id_column.len() {
-            if let Some(AttrValue::Null) = edge_id_column.get(i) {
-                null_indices.push(i);
-            }
+        let ids = super::structural::materialized_edge_ids(&self.base)?;
+        let has_nulls = super::structural::column(&self.base, "edge_id")?
+            .iter()
+            .any(|value| matches!(value, AttrValue::Null));
+        if has_nulls {
+            let values = crate::storage::array::BaseArray::try_from_node_ids(ids)?;
+            self.base = self.base.with_column("edge_id".into(), values)?;
         }
-
-        if null_indices.is_empty() {
-            return Ok(self); // No nulls to fix
-        }
-
-        // Find the maximum existing edge_id to avoid conflicts
-        let mut max_edge_id = 0i64;
-        for i in 0..edge_id_column.len() {
-            if let Some(AttrValue::Int(id)) = edge_id_column.get(i) {
-                max_edge_id = max_edge_id.max(*id);
-            }
-        }
-
-        // Create new column data with auto-assigned IDs
-        let mut new_edge_ids = Vec::new();
-        let mut next_id = max_edge_id + 1;
-
-        for i in 0..edge_id_column.len() {
-            if null_indices.contains(&i) {
-                new_edge_ids.push(AttrValue::Int(next_id));
-                next_id += 1;
-            } else if let Some(value) = edge_id_column.get(i) {
-                new_edge_ids.push(value.clone());
-            } else {
-                new_edge_ids.push(AttrValue::Null);
-            }
-        }
-
-        // Replace the edge_id column
-        let new_edge_id_array = crate::storage::array::BaseArray::from_attr_values(new_edge_ids);
-        self.base = self
-            .base
-            .with_column("edge_id".to_string(), new_edge_id_array)?;
-
         Ok(self)
     }
 
@@ -413,7 +337,7 @@ impl EdgesTable {
         // Find the row with matching edge_id
         for i in 0..edge_id_column.len() {
             match edge_id_column.get(i) {
-                Some(AttrValue::Int(id)) if (*id) as EdgeId == edge_id => {
+                Some(value) if super::structural::id(value, "edge_id", i).ok() == Some(edge_id) => {
                     // Found the row, collect all column values
                     let mut row = HashMap::new();
                     for col_name in self.column_names() {
@@ -442,20 +366,11 @@ impl EdgesTable {
 
         (0..self.nrows()).filter_map(move |i| {
             // Get edge info for this row
-            let edge_id = match edge_id_column?.get(i) {
-                Some(AttrValue::Int(id)) => (*id) as EdgeId,
-                _ => return None,
-            };
+            let edge_id = super::structural::id(edge_id_column?.get(i)?, "edge_id", i).ok()?;
 
-            let source = match source_column?.get(i) {
-                Some(AttrValue::Int(id)) => (*id) as NodeId,
-                _ => return None,
-            };
+            let source = super::structural::id(source_column?.get(i)?, "source", i).ok()?;
 
-            let target = match target_column?.get(i) {
-                Some(AttrValue::Int(id)) => (*id) as NodeId,
-                _ => return None,
-            };
+            let target = super::structural::id(target_column?.get(i)?, "target", i).ok()?;
 
             // Collect row data
             let mut row = HashMap::new();
@@ -519,16 +434,7 @@ impl EdgesTable {
 
     /// Filter edges by attribute value
     pub fn filter_by_attr(&self, attr_name: &str, value: &AttrValue) -> GraphResult<Self> {
-        let predicate = match value {
-            AttrValue::Text(s) => format!("{} == \"{}\"", attr_name, s),
-            AttrValue::Int(i) => format!("{} == {}", attr_name, i),
-            AttrValue::Float(f) => format!("{} == {}", attr_name, f),
-            AttrValue::Bool(b) => format!("{} == {}", attr_name, b),
-            _ => format!("{} == null", attr_name),
-        };
-
-        let filtered_base = self.base.filter(&predicate)?;
-        Self::from_base_table(filtered_base)
+        Self::from_base_table(self.base.filter_by_value(attr_name, value)?)
     }
 
     /// Get unique values for an attribute
@@ -630,6 +536,8 @@ impl Table for EdgesTable {
     }
 
     fn select(&self, column_names: &[String]) -> GraphResult<Self> {
+        self.base
+            .key_columns(&column_names.iter().map(String::as_str).collect::<Vec<_>>())?;
         // Ensure required columns are always included
         let mut cols = vec![
             "edge_id".to_string(),
@@ -674,11 +582,11 @@ impl Table for EdgesTable {
         values_col: &str,
         agg_func: &str,
     ) -> GraphResult<Self> {
-        Ok(Self {
-            base: self
-                .base
-                .pivot_table(index_cols, columns_col, values_col, agg_func)?,
-        })
+        let base = self
+            .base
+            .pivot_table(index_cols, columns_col, values_col, agg_func)?;
+        super::structural::validate_reshape(&base, &["edge_id", "source", "target"])?;
+        Self::from_base_table(base)
     }
 
     fn melt(
@@ -688,9 +596,9 @@ impl Table for EdgesTable {
         var_name: Option<String>,
         value_name: Option<String>,
     ) -> GraphResult<Self> {
-        Ok(Self {
-            base: self.base.melt(id_vars, value_vars, var_name, value_name)?,
-        })
+        let base = self.base.melt(id_vars, value_vars, var_name, value_name)?;
+        super::structural::validate_reshape(&base, &["edge_id", "source", "target"])?;
+        Self::from_base_table(base)
     }
 }
 
@@ -712,6 +620,11 @@ impl From<Vec<(EdgeId, NodeId, NodeId)>> for EdgesTable {
 // =============================================================================
 
 impl DataSource for EdgesTable {
+    fn validate(&self) -> GraphResult<()> {
+        super::visualization::validate_rows(self.base(), &["edge_id", "source", "target"], None)
+            .map(|_| ())
+    }
+
     fn total_rows(&self) -> usize {
         self.nrows()
     }
@@ -764,7 +677,7 @@ impl DataSource for EdgesTable {
                                     data_type = DataType::Integer;
                                     break;
                                 }
-                                Some(AttrValue::Float(_)) => {
+                                Some(AttrValue::Float(_) | AttrValue::Float64(_)) => {
                                     data_type = DataType::Float;
                                     break;
                                 }
@@ -883,6 +796,7 @@ impl DataSource for EdgesTable {
                     .or_else(|| attributes.get("cost"))
                     .and_then(|v| match v {
                         AttrValue::Float(f) => Some(*f as f64),
+                        AttrValue::Float64(f) => Some(*f),
                         AttrValue::Int(i) => Some(*i as f64),
                         _ => None,
                     });
@@ -895,6 +809,7 @@ impl DataSource for EdgesTable {
                         AttrValue::Text(s) => s.clone(),
                         AttrValue::Int(i) => i.to_string(),
                         AttrValue::Float(f) => f.to_string(),
+                        AttrValue::Float64(f) => f.to_string(),
                         _ => edge_id.to_string(),
                     });
 

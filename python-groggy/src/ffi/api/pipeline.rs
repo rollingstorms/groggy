@@ -1,10 +1,12 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList, PyNone};
+use pyo3::types::{PyDict, PyFloat, PyList, PyNone};
 
 use crate::ffi::types::PyAttrValue;
 
@@ -50,6 +52,29 @@ fn next_id() -> usize {
     current
 }
 
+// Algorithm configuration floats are f64. Explicit AttrValue inputs retain
+// their property-storage precision; do not narrow raw Python floats first.
+fn algorithm_params_from_python(
+    input: &PyAny,
+) -> PyResult<HashMap<String, groggy::algorithms::AlgorithmParamValue>> {
+    use groggy::algorithms::AlgorithmParamValue as Param;
+    let mut params = HashMap::new();
+    if input.is_none() {
+        return Ok(params);
+    }
+    for (key, raw) in input.downcast::<PyDict>()?.iter() {
+        let key: String = key.extract()?;
+        if raw.is_instance_of::<PyFloat>() {
+            params.insert(key, Param::Float(raw.extract::<f64>()?));
+            continue;
+        }
+        let value: PyAttrValue = raw.extract()?;
+        let param = Param::from_attr_value(value.inner).unwrap_or(Param::None);
+        params.insert(key, param);
+    }
+    Ok(params)
+}
+
 #[pyfunction]
 #[pyo3(name = "build_pipeline")]
 pub fn py_build_pipeline(py: Python, spec: &PyAny) -> PyResult<PyPipelineHandle> {
@@ -63,81 +88,10 @@ pub fn py_build_pipeline(py: Python, spec: &PyAny) -> PyResult<PyPipelineHandle>
         let params_any = item
             .get_item("params")
             .unwrap_or_else(|_| PyNone::get(py).into());
-        let params_dict: HashMap<String, PyAttrValue> = if params_any.is_none() {
-            HashMap::new()
-        } else {
-            params_any.extract()?
-        };
+        let params_dict = algorithm_params_from_python(params_any)?;
         builder = builder.with_algorithm(id, |params| {
             for (key, value) in &params_dict {
-                // Convert PyAttrValue (wrapping AttrValue) to AlgorithmParamValue
-                let param_value = match &value.inner {
-                    groggy::types::AttrValue::Int(i) => {
-                        groggy::algorithms::AlgorithmParamValue::Int(*i)
-                    }
-                    groggy::types::AttrValue::SmallInt(i) => {
-                        groggy::algorithms::AlgorithmParamValue::Int(*i as i64)
-                    }
-                    groggy::types::AttrValue::Float(f) => {
-                        groggy::algorithms::AlgorithmParamValue::Float(*f as f64)
-                    }
-                    groggy::types::AttrValue::Bool(b) => {
-                        groggy::algorithms::AlgorithmParamValue::Bool(*b)
-                    }
-                    groggy::types::AttrValue::Text(s) => {
-                        groggy::algorithms::AlgorithmParamValue::Text(s.clone())
-                    }
-                    groggy::types::AttrValue::CompactText(s) => {
-                        groggy::algorithms::AlgorithmParamValue::Text(s.as_str().to_string())
-                    }
-                    groggy::types::AttrValue::CompressedText(data) => {
-                        // Decompress and convert
-                        if let Ok(text) = data.decompress_text() {
-                            groggy::algorithms::AlgorithmParamValue::Text(text)
-                        } else {
-                            continue; // Skip decompression errors
-                        }
-                    }
-                    groggy::types::AttrValue::IntVec(v) => {
-                        groggy::algorithms::AlgorithmParamValue::IntList(v.clone())
-                    }
-                    groggy::types::AttrValue::FloatVec(v) => {
-                        groggy::algorithms::AlgorithmParamValue::FloatList(
-                            v.iter().map(|&f| f as f64).collect(),
-                        )
-                    }
-                    groggy::types::AttrValue::CompressedFloatVec(data) => {
-                        // Decompress float vec
-                        if let Ok(floats) = data.decompress_float_vec() {
-                            groggy::algorithms::AlgorithmParamValue::FloatList(
-                                floats.iter().map(|&f| f as f64).collect(),
-                            )
-                        } else {
-                            continue; // Skip decompression errors
-                        }
-                    }
-                    groggy::types::AttrValue::BoolVec(v) => {
-                        groggy::algorithms::AlgorithmParamValue::BoolList(v.clone())
-                    }
-                    groggy::types::AttrValue::TextVec(v) => {
-                        groggy::algorithms::AlgorithmParamValue::TextList(v.clone())
-                    }
-                    groggy::types::AttrValue::Json(json_str) => {
-                        match serde_json::from_str::<serde_json::Value>(json_str) {
-                            Ok(value) => groggy::algorithms::AlgorithmParamValue::Json(value),
-                            Err(_) => continue,
-                        }
-                    }
-                    // Skip types that don't have algorithm param equivalents
-                    groggy::types::AttrValue::Bytes(_)
-                    | groggy::types::AttrValue::Null
-                    | groggy::types::AttrValue::SubgraphRef(_)
-                    | groggy::types::AttrValue::NodeArray(_)
-                    | groggy::types::AttrValue::EdgeArray(_) => {
-                        continue;
-                    }
-                };
-                params.insert(key.clone(), param_value);
+                params.insert(key.clone(), value.clone());
             }
         });
     }
@@ -169,82 +123,16 @@ pub fn py_build_sample_pipeline(py: Python, spec: &PyAny) -> PyResult<PySamplePi
     let params_any = spec
         .get_item("params")
         .unwrap_or_else(|_| PyNone::get(py).into());
-    let params_dict: HashMap<String, PyAttrValue> = if params_any.is_none() {
-        HashMap::new()
-    } else {
-        params_any.extract()?
-    };
-
+    let values = algorithm_params_from_python(params_any)?;
     let mut params = groggy::algorithms::AlgorithmParams::new();
-    for (key, value) in &params_dict {
-        let param_value = match &value.inner {
-            groggy::types::AttrValue::Int(i) => groggy::algorithms::AlgorithmParamValue::Int(*i),
-            groggy::types::AttrValue::SmallInt(i) => {
-                groggy::algorithms::AlgorithmParamValue::Int(*i as i64)
-            }
-            groggy::types::AttrValue::Float(f) => {
-                groggy::algorithms::AlgorithmParamValue::Float(*f as f64)
-            }
-            groggy::types::AttrValue::Bool(b) => groggy::algorithms::AlgorithmParamValue::Bool(*b),
-            groggy::types::AttrValue::Text(s) => {
-                groggy::algorithms::AlgorithmParamValue::Text(s.clone())
-            }
-            groggy::types::AttrValue::CompactText(s) => {
-                groggy::algorithms::AlgorithmParamValue::Text(s.as_str().to_string())
-            }
-            groggy::types::AttrValue::CompressedText(data) => {
-                if let Ok(text) = data.decompress_text() {
-                    groggy::algorithms::AlgorithmParamValue::Text(text)
-                } else {
-                    continue;
-                }
-            }
-            groggy::types::AttrValue::IntVec(v) => {
-                groggy::algorithms::AlgorithmParamValue::IntList(v.clone())
-            }
-            groggy::types::AttrValue::FloatVec(v) => {
-                groggy::algorithms::AlgorithmParamValue::FloatList(
-                    v.iter().map(|&f| f as f64).collect(),
-                )
-            }
-            groggy::types::AttrValue::CompressedFloatVec(data) => {
-                if let Ok(floats) = data.decompress_float_vec() {
-                    groggy::algorithms::AlgorithmParamValue::FloatList(
-                        floats.iter().map(|&f| f as f64).collect(),
-                    )
-                } else {
-                    continue;
-                }
-            }
-            groggy::types::AttrValue::BoolVec(v) => {
-                groggy::algorithms::AlgorithmParamValue::BoolList(v.clone())
-            }
-            groggy::types::AttrValue::TextVec(v) => {
-                groggy::algorithms::AlgorithmParamValue::TextList(v.clone())
-            }
-            groggy::types::AttrValue::Json(json_str) => {
-                match serde_json::from_str::<serde_json::Value>(json_str) {
-                    Ok(value) => groggy::algorithms::AlgorithmParamValue::Json(value),
-                    Err(_) => continue,
-                }
-            }
-            groggy::types::AttrValue::Bytes(_)
-            | groggy::types::AttrValue::Null
-            | groggy::types::AttrValue::SubgraphRef(_)
-            | groggy::types::AttrValue::NodeArray(_)
-            | groggy::types::AttrValue::EdgeArray(_) => {
-                continue;
-            }
-        };
-        params.insert(key, param_value);
+    for (key, value) in values {
+        params.insert(key, value);
     }
 
     let spec = groggy::algorithms::AlgorithmSpec { id, params };
     let build_start = Instant::now();
-    let pipeline =
-        groggy::algorithms::builder::StepSamplePipeline::try_from_spec(&spec).map_err(|e| {
-            PyRuntimeError::new_err(format!("failed to build sample pipeline: {e}"))
-        })?;
+    let pipeline = groggy::algorithms::builder::StepSamplePipeline::try_from_spec(&spec)
+        .map_err(|e| PyRuntimeError::new_err(format!("failed to build sample pipeline: {e}")))?;
     let build_time_seconds = build_start.elapsed().as_secs_f64();
 
     let handle_id = next_id();
@@ -259,13 +147,127 @@ pub fn py_build_sample_pipeline(py: Python, spec: &PyAny) -> PyResult<PySamplePi
     Ok(PySamplePipelineHandle { handle_id })
 }
 
+fn outputs_to_python<'py>(
+    py: Python<'py>,
+    outputs: HashMap<String, groggy::algorithms::AlgorithmOutput>,
+) -> PyResult<&'py PyDict> {
+    let py_outputs = PyDict::new(py);
+    for (key, output) in outputs {
+        match output {
+            groggy::algorithms::AlgorithmOutput::GraphView(inner) => {
+                py_outputs.set_item(
+                    key,
+                    Py::new(py, crate::ffi::subgraphs::view::PyGraphView { inner })?,
+                )?;
+            }
+            groggy::algorithms::AlgorithmOutput::Table(table) => {
+                py_outputs.set_item(
+                    key,
+                    Py::new(
+                        py,
+                        crate::ffi::storage::table::PyBaseTable::from_table((*table).clone()),
+                    )?,
+                )?;
+            }
+            groggy::algorithms::AlgorithmOutput::Histogram(counts) => {
+                py_outputs.set_item(key, counts)?;
+            }
+            groggy::algorithms::AlgorithmOutput::NodeAttributes(values)
+            | groggy::algorithms::AlgorithmOutput::EdgeAttributes(values) => {
+                let rows = PyList::empty(py);
+                for (id, value) in values {
+                    rows.append((
+                        id,
+                        crate::ffi::utils::attr_value_to_python_value(py, &value)?,
+                    ))?;
+                }
+                py_outputs.set_item(key, rows)?;
+            }
+            groggy::algorithms::AlgorithmOutput::NodeIntegers(values) => {
+                py_outputs.set_item(key, values)?;
+            }
+            groggy::algorithms::AlgorithmOutput::NodeScores(scores) => {
+                py_outputs.set_item(key, scores)?;
+            }
+            groggy::algorithms::AlgorithmOutput::Components(components) => {
+                let py_components = PyList::empty(py);
+                for component in components {
+                    let py_nodes = PyList::empty(py);
+                    for node in component {
+                        py_nodes.append(node)?;
+                    }
+                    py_components.append(py_nodes)?;
+                }
+                py_outputs.set_item(key, py_components)?;
+            }
+        }
+    }
+    Ok(py_outputs)
+}
+
+/// Execute owned native preparation without the GIL; durable acceptance stays
+/// on the creator thread. All semantic dispatch lives in the Rust core.
 #[pyfunction]
-#[pyo3(name = "run_pipeline", signature = (handle, subgraph, *, persist_results = true))]
+#[pyo3(name = "run_durable_pipeline", signature = (handle, store, selected = None, *, schema = None))]
+pub fn py_run_durable_pipeline(
+    py: Python<'_>,
+    handle: &PyPipelineHandle,
+    store: &mut super::durable::PyDurableGraph,
+    selected: Option<&crate::ffi::subgraphs::view::PyGraphView>,
+    schema: Option<&PyDict>,
+) -> PyResult<(crate::ffi::subgraphs::view::PyGraphView, PyObject)> {
+    let (pipeline, build_time) = {
+        let guard = registry()
+            .lock()
+            .map_err(|_| PyRuntimeError::new_err("pipeline registry poisoned"))?;
+        let entry = guard
+            .get(&handle.handle_id)
+            .ok_or_else(|| PyRuntimeError::new_err("invalid pipeline handle"))?;
+        (Arc::clone(&entry.pipeline), entry.build_time_seconds)
+    };
+    let selected = match selected {
+        Some(view) => view.inner.clone(),
+        None => store
+            .core()?
+            .read_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+    };
+    let schema = schema.map(super::graph::parse_schema).transpose()?;
+    let plan = pipeline
+        .prepare_durable(store.core()?, &selected)
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let started = Instant::now();
+    let (prepared, mut context) = py.allow_threads(move || {
+        let mut context = groggy::algorithms::Context::new();
+        let prepared = plan.execute(&mut context);
+        (prepared, context)
+    });
+    let prepared = prepared.map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let result = match schema.as_ref() {
+        Some(schema) => prepared.accept_with_schema(store.core_mut()?, schema),
+        None => prepared.accept(store.core_mut()?),
+    }
+    .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let profile = PyDict::new(py);
+    profile.set_item("build_time", build_time)?;
+    profile.set_item("run_time", started.elapsed().as_secs_f64())?;
+    profile.set_item("atomic", true)?;
+    profile.set_item("persist_results", true)?;
+    profile.set_item("outputs", outputs_to_python(py, context.take_outputs())?)?;
+    Ok((
+        crate::ffi::subgraphs::view::PyGraphView { inner: result },
+        profile.into(),
+    ))
+}
+
+#[pyfunction]
+#[pyo3(name = "run_pipeline", signature = (handle, subgraph, *, persist_results = true, atomic = false))]
 pub fn py_run_pipeline(
     py: Python,
     handle: &PyPipelineHandle,
     subgraph: &crate::ffi::subgraphs::subgraph::PySubgraph,
     persist_results: bool,
+    atomic: bool,
 ) -> PyResult<(crate::ffi::subgraphs::subgraph::PySubgraph, PyObject)> {
     let total_start = Instant::now();
 
@@ -284,23 +286,22 @@ pub fn py_run_pipeline(
     let clone_elapsed = clone_start.elapsed();
 
     let context_start = Instant::now();
-    // NOTE: GIL Release Limitation
-    // We cannot release the GIL here because Subgraph contains Rc<RefCell<Graph>>,
-    // which is not Send. To enable GIL release for long-running algorithms:
-    // 1. Refactor Graph to use Arc<RwLock<GraphInner>> instead of Rc<RefCell<Graph>>
-    // 2. Ensure all Subgraph clones use Arc for thread-safe reference counting
-    // 3. Update all graph operations to use RwLock instead of RefCell
-    // This would allow: py.allow_threads(|| pipeline.run(...))
-    // For now, Python threads will be blocked during algorithm execution.
+    // Shared ownership is Send, but live borrowing remains creator-thread bound.
+    // Keep this connected pipeline on its owner; detached read plans retain their
+    // separately certified GIL-release paths. Safe destruction does not authorize
+    // concurrent mutation or general pipeline scheduling on worker threads.
 
     let mut context = groggy::algorithms::Context::new();
     context.set_persist_results(persist_results);
     let context_elapsed = context_start.elapsed();
 
     let run_start = Instant::now();
-    let result = pipeline
-        .run(&mut context, subgraph_inner)
-        .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
+    let result = if atomic {
+        pipeline.run_atomic_properties(&mut context, subgraph_inner)
+    } else {
+        pipeline.run(&mut context, subgraph_inner)
+    }
+    .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
     let run_elapsed = run_start.elapsed();
     let run_time_seconds = run_elapsed.as_secs_f64();
 
@@ -338,24 +339,9 @@ pub fn py_run_pipeline(
     stats.set_item("stats", py_stats)?;
     stats.set_item("subgraph_clone_time", clone_elapsed.as_secs_f64())?;
     stats.set_item("persist_results", persist_results)?;
+    stats.set_item("atomic", atomic)?;
 
-    let outputs = context.take_outputs();
-    let py_outputs = PyDict::new(py);
-    for (key, output) in outputs {
-        match output {
-            groggy::algorithms::AlgorithmOutput::Components(components) => {
-                let py_components = PyList::empty(py);
-                for component in components {
-                    let py_nodes = PyList::empty(py);
-                    for node in component {
-                        py_nodes.append(node)?;
-                    }
-                    py_components.append(py_nodes)?;
-                }
-                py_outputs.set_item(key, py_components)?;
-            }
-        }
-    }
+    let py_outputs = outputs_to_python(py, context.take_outputs())?;
     stats.set_item("outputs", py_outputs)?;
 
     let py_subgraph = crate::ffi::subgraphs::subgraph::PySubgraph::from_core_subgraph(result)?;
@@ -382,6 +368,62 @@ pub fn py_run_pipeline(
 }
 
 #[pyfunction]
+#[pyo3(name = "run_durable_sample_pipeline", signature = (handle, store, selected = None, *, schema = None))]
+pub fn py_run_durable_sample_pipeline(
+    py: Python<'_>,
+    handle: &PySamplePipelineHandle,
+    store: &mut super::durable::PyDurableGraph,
+    selected: Option<&crate::ffi::subgraphs::view::PyGraphView>,
+    schema: Option<&PyDict>,
+) -> PyResult<(Vec<crate::ffi::subgraphs::view::PyGraphView>, PyObject)> {
+    let (pipeline, build_time) = {
+        let guard = sample_registry()
+            .lock()
+            .map_err(|_| PyRuntimeError::new_err("sample pipeline registry poisoned"))?;
+        let entry = guard
+            .get(&handle.handle_id)
+            .ok_or_else(|| PyRuntimeError::new_err("invalid sample pipeline handle"))?;
+        (Arc::clone(&entry.pipeline), entry.build_time_seconds)
+    };
+    let selected = match selected {
+        Some(view) => view.inner.clone(),
+        None => store
+            .core()?
+            .read_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+    };
+    let schema = schema.map(super::graph::parse_schema).transpose()?;
+    let plan = pipeline
+        .prepare_durable(store.core()?, &selected)
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let started = Instant::now();
+    let (prepared, mut context) = py.allow_threads(move || {
+        let mut context = groggy::algorithms::Context::new();
+        let prepared = plan.execute(&mut context);
+        (prepared, context)
+    });
+    let prepared = prepared.map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let samples = match schema.as_ref() {
+        Some(schema) => prepared.accept_with_schema(store.core_mut()?, schema),
+        None => prepared.accept(store.core_mut()?),
+    }
+    .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+    let profile = PyDict::new(py);
+    profile.set_item("build_time", build_time)?;
+    profile.set_item("run_time", started.elapsed().as_secs_f64())?;
+    profile.set_item("atomic", true)?;
+    profile.set_item("persist_results", true)?;
+    profile.set_item("outputs", outputs_to_python(py, context.take_outputs())?)?;
+    Ok((
+        samples
+            .into_iter()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .collect(),
+        profile.into(),
+    ))
+}
+
+#[pyfunction]
 #[pyo3(name = "run_sample_pipeline", signature = (handle, subgraph))]
 pub fn py_run_sample_pipeline(
     py: Python,
@@ -398,7 +440,13 @@ pub fn py_run_sample_pipeline(
 
     let mut ctx = groggy::algorithms::Context::new();
     let subgraphs = pipeline
-        .run(&mut ctx, subgraph.inner.clone())
+        .run(
+            &mut ctx,
+            subgraph
+                .inner
+                .execution_scope(true)
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )
         .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
     let py_subgraphs = subgraphs
         .into_iter()
@@ -422,8 +470,8 @@ pub fn py_get_pipeline_context_info() -> PyResult<HashMap<String, PyAttrValue>> 
     info.insert(
         "reason".to_string(),
         PyAttrValue::new(groggy::types::AttrValue::Text(
-            "Subgraph uses Rc<RefCell<Graph>> which is not Send. \
-             Refactor to Arc<RwLock<>> to enable parallel execution."
+            "Connected pipeline execution retains creator-thread graph access. \
+             Detached read plans have separately supported GIL-release paths."
                 .to_string(),
         )),
     );
@@ -544,10 +592,8 @@ pub fn py_get_algorithm_metadata(algorithm_id: &str) -> PyResult<HashMap<String,
 
 #[pyfunction]
 #[pyo3(name = "validate_algorithm_params")]
-pub fn py_validate_algorithm_params(
-    algorithm_id: &str,
-    params: HashMap<String, PyAttrValue>,
-) -> PyResult<Vec<String>> {
+pub fn py_validate_algorithm_params(algorithm_id: &str, params: &PyAny) -> PyResult<Vec<String>> {
+    let params = algorithm_params_from_python(params)?;
     groggy::algorithms::ensure_algorithms_registered();
     let registry = groggy::algorithms::global_registry();
 
@@ -580,50 +626,37 @@ pub fn py_validate_algorithm_params(
     // Type validation (basic)
     for param_meta in &metadata.parameters {
         if let Some(value) = params.get(&param_meta.name) {
+            use groggy::algorithms::{AlgorithmParamValue as Param, ParameterType as Kind};
+            // Match Rust AlgorithmParams::get_float numeric widening; bool stays distinct.
             let type_matches = matches!(
-                (&param_meta.value_type, &value.inner),
-                (
-                    groggy::algorithms::ParameterType::Int,
-                    groggy::types::AttrValue::Int(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Int,
-                    groggy::types::AttrValue::SmallInt(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Float,
-                    groggy::types::AttrValue::Float(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Bool,
-                    groggy::types::AttrValue::Bool(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Text,
-                    groggy::types::AttrValue::Text(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Text,
-                    groggy::types::AttrValue::CompactText(_)
-                ) | (
-                    groggy::algorithms::ParameterType::IntList,
-                    groggy::types::AttrValue::IntVec(_)
-                ) | (
-                    groggy::algorithms::ParameterType::FloatList,
-                    groggy::types::AttrValue::FloatVec(_)
-                ) | (
-                    groggy::algorithms::ParameterType::BoolList,
-                    groggy::types::AttrValue::BoolVec(_)
-                ) | (
-                    groggy::algorithms::ParameterType::TextList,
-                    groggy::types::AttrValue::TextVec(_)
-                ) | (
-                    groggy::algorithms::ParameterType::Json,
-                    groggy::types::AttrValue::Json(_)
-                )
+                (&param_meta.value_type, value),
+                (Kind::Int, Param::Int(_))
+                    | (Kind::Float, Param::Float(_) | Param::Int(_))
+                    | (Kind::Bool, Param::Bool(_))
+                    | (Kind::Text, Param::Text(_))
+                    | (Kind::IntList, Param::IntList(_))
+                    | (Kind::FloatList, Param::FloatList(_))
+                    | (Kind::BoolList, Param::BoolList(_))
+                    | (Kind::TextList, Param::TextList(_))
+                    | (Kind::Json, Param::Json(_))
             );
+            let actual_kind = match value {
+                Param::Int(_) => "Int",
+                Param::Float(_) => "Float",
+                Param::Bool(_) => "Bool",
+                Param::Text(_) => "Text",
+                Param::IntList(_) => "IntList",
+                Param::FloatList(_) => "FloatList",
+                Param::BoolList(_) => "BoolList",
+                Param::TextList(_) => "TextList",
+                Param::Json(_) => "Json",
+                Param::None => "None",
+            };
 
             if !type_matches {
                 errors.push(format!(
                     "Parameter '{}' has wrong type: expected {:?}, got {:?}",
-                    param_meta.name,
-                    param_meta.value_type,
-                    value.inner.type_name()
+                    param_meta.name, param_meta.value_type, actual_kind
                 ));
             }
         }
@@ -724,9 +757,11 @@ pub fn pipeline(_py: Python<'_>, m: &PyModule) -> PyResult<()> {
     m.add_class::<PySamplePipelineHandle>()?;
     m.add_function(wrap_pyfunction!(py_build_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_run_pipeline, m)?)?;
+    m.add_function(wrap_pyfunction!(py_run_durable_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_drop_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_build_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_run_sample_pipeline, m)?)?;
+    m.add_function(wrap_pyfunction!(py_run_durable_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_drop_sample_pipeline, m)?)?;
     m.add_function(wrap_pyfunction!(py_list_algorithms, m)?)?;
     m.add_function(wrap_pyfunction!(py_get_algorithm_metadata, m)?)?;

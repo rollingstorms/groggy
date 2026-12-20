@@ -8,7 +8,7 @@ use groggy::{EdgeId, NodeId};
 use pyo3::prelude::*;
 
 /// Python wrapper for ComponentSubgraph - Pure delegation to existing traits
-#[pyclass(name = "ComponentSubgraph", unsendable)]
+#[pyclass(name = "ComponentSubgraph")]
 #[derive(Clone)]
 pub struct PyComponentSubgraph {
     pub inner: ComponentSubgraph,
@@ -16,13 +16,25 @@ pub struct PyComponentSubgraph {
 
 impl PyComponentSubgraph {
     /// Create from Rust ComponentSubgraph
-    pub fn from_core_component(component: ComponentSubgraph) -> Self {
-        Self { inner: component }
+    pub fn from_core_component(component: ComponentSubgraph) -> PyResult<Self> {
+        Ok(Self {
+            inner: component
+                .freeze()
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        })
     }
 }
 
 #[pymethods]
 impl PyComponentSubgraph {
+    /// Capture selected values/topology independently of later owner changes.
+    fn pin_view(&self) -> PyResult<crate::ffi::subgraphs::view::PyGraphView> {
+        self.inner
+            .pin_view()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
     // === ComponentOperations - Specialized methods (these are unique) ===
 
     #[getter]

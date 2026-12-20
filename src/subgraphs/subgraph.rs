@@ -17,17 +17,18 @@
 //! - Consistent API regardless of graph or subgraph context
 //! - Performance: operations stay in Rust core
 
+mod binding;
 use crate::api::graph::Graph;
 use crate::errors::{GraphError, GraphResult};
-use crate::query::traversal::TraversalEngine;
+use crate::ownership::OwnerCell;
 use crate::state::topology::{build_csr_from_edges_with_scratch, Csr, CsrOptions};
 use crate::traits::{GraphEntity, SubgraphOperations};
 use crate::types::{AttrName, AttrValue, EdgeId, EntityId, NodeId, SubgraphId};
 use crate::viz::VizModule;
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::OnceLock;
 
 /// Similarity metrics for comparing subgraphs
 #[derive(Debug, Clone, PartialEq)]
@@ -57,7 +58,7 @@ pub(crate) struct ComponentCacheComponent {
 
 #[derive(Debug, Clone)]
 pub(crate) struct ComponentCacheEntry {
-    pub(crate) version: u64,
+    pub(crate) version: crate::state::space::SpaceVersion,
     pub(crate) assignments: Arc<Vec<(NodeId, i64)>>,
     pub(crate) components: Arc<Vec<ComponentCacheComponent>>,
 }
@@ -68,7 +69,11 @@ struct ComponentCacheStore {
 }
 
 /// A Subgraph represents a subset of nodes and edges from a parent Graph
-/// with full Graph API capabilities through delegation.
+/// with graph operations delegated through a selected scope.
+/// `new` constructs a current-owner execution scope; `freeze` binds immutable
+/// reads while retaining an explicit checked write owner. Default Python results
+/// are frozen. Derived frozen reads preserve their source; execution resolves
+/// only against matching owner state.
 ///
 /// CORE CONCEPT: Subgraph IS-A Graph
 /// - All Graph operations work: filter_nodes, bfs, dfs, algorithms
@@ -79,8 +84,9 @@ struct ComponentCacheStore {
 pub struct Subgraph {
     /// Reference to the parent graph (shared across all subgraphs)
     /// This enables all Graph operations to work on Subgraphs
-    /// Uses RefCell for interior mutability to allow batch operations
-    graph: Rc<RefCell<Graph>>,
+    /// Uses OwnerCell for interior mutability to allow batch operations
+    graph: Arc<OwnerCell<Graph>>,
+    frozen: Option<crate::GraphView>,
 
     /// Set of node IDs that are included in this subgraph
     /// Operations are filtered to only these nodes
@@ -99,7 +105,7 @@ pub struct Subgraph {
     subgraph_id: SubgraphId,
 
     /// Cached component computations keyed by traversal mode
-    component_cache: Rc<RefCell<ComponentCacheStore>>,
+    component_cache: Arc<OwnerCell<ComponentCacheStore>>,
 
     /// Cached ascending node order for deterministic algorithms
     ordered_nodes_cache: Arc<OnceLock<Arc<[NodeId]>>>,
@@ -108,7 +114,8 @@ pub struct Subgraph {
     ordered_edges_cache: Arc<OnceLock<Arc<[EdgeId]>>>,
 
     /// Cached CSR adjacency keyed by traversal mode (reverse flag)
-    topology_cache: RefCell<HashMap<CsrCacheKey, CsrCacheEntry>>,
+    topology_cache: OwnerCell<HashMap<CsrCacheKey, CsrCacheEntry>>,
+    validated_scope: OwnerCell<Option<crate::state::space::SpaceVersion>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -118,7 +125,7 @@ struct CsrCacheKey {
 
 #[derive(Debug, Clone)]
 struct CsrCacheEntry {
-    version: u64,
+    version: crate::state::space::SpaceVersion,
     csr: Arc<Csr>,
 }
 
@@ -133,7 +140,7 @@ impl Subgraph {
     /// Use `new_with_content_id()` if you specifically need content-based IDs for
     /// pool storage or deduplication regardless of size.
     pub fn new(
-        graph: Rc<RefCell<Graph>>,
+        graph: Arc<OwnerCell<Graph>>,
         nodes: HashSet<NodeId>,
         edges: HashSet<EdgeId>, // FIXED: Must be EdgeId, not NodeId
         subgraph_type: String,
@@ -168,7 +175,7 @@ impl Subgraph {
     /// - Deduplication of identical subgraphs
     /// - Subgraphs that will be looked up by content
     pub fn new_with_content_id(
-        graph: Rc<RefCell<Graph>>,
+        graph: Arc<OwnerCell<Graph>>,
         nodes: HashSet<NodeId>,
         edges: HashSet<EdgeId>,
         subgraph_type: String,
@@ -176,7 +183,8 @@ impl Subgraph {
         // Generate subgraph ID using hash-based approach
         let subgraph_id = {
             use std::collections::hash_map::DefaultHasher;
-            use std::hash::{Hash, Hasher};
+            use std::hash::Hash;
+            use std::hash::Hasher;
             let mut hasher = DefaultHasher::new();
             let mut sorted_nodes: Vec<_> = nodes.iter().collect();
             sorted_nodes.sort();
@@ -197,20 +205,23 @@ impl Subgraph {
 
         Self {
             graph,
+            frozen: None,
             nodes,
             edges,
             subgraph_type,
             subgraph_id,
-            component_cache: Rc::new(RefCell::new(ComponentCacheStore::default())),
+            component_cache: Arc::new(OwnerCell::new(ComponentCacheStore::default())),
             ordered_nodes_cache: Arc::new(OnceLock::new()),
             ordered_edges_cache: Arc::new(OnceLock::new()),
-            topology_cache: RefCell::new(HashMap::new()),
+            topology_cache: OwnerCell::new(HashMap::new()),
+            validated_scope: OwnerCell::new(None),
         }
     }
 
     /// Generate a unique simple ID using atomic counter
     fn generate_simple_id() -> SubgraphId {
-        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::atomic::AtomicUsize;
+        use std::sync::atomic::Ordering;
         // Start at 100 to avoid reserved IDs (0, 1 used for special views)
         static COUNTER: AtomicUsize = AtomicUsize::new(100);
         COUNTER.fetch_add(1, Ordering::Relaxed)
@@ -218,7 +229,7 @@ impl Subgraph {
 
     /// Create a new Subgraph with just nodes, calculating induced edges
     pub fn from_nodes(
-        graph: Rc<RefCell<Graph>>,
+        graph: Arc<OwnerCell<Graph>>,
         nodes: HashSet<NodeId>,
         subgraph_type: String,
     ) -> GraphResult<Self> {
@@ -234,7 +245,7 @@ impl Subgraph {
     /// Most users should call `new()` which automatically chooses between
     /// simple and content-based IDs based on size.
     pub fn new_with_simple_id(
-        graph: Rc<RefCell<Graph>>,
+        graph: Arc<OwnerCell<Graph>>,
         nodes: HashSet<NodeId>,
         edges: HashSet<EdgeId>,
         subgraph_type: String,
@@ -245,14 +256,16 @@ impl Subgraph {
 
         Self {
             graph,
+            frozen: None,
             nodes,
             edges,
             subgraph_type,
             subgraph_id: simple_id,
-            component_cache: Rc::new(RefCell::new(ComponentCacheStore::default())),
+            component_cache: Arc::new(OwnerCell::new(ComponentCacheStore::default())),
             ordered_nodes_cache: Arc::new(OnceLock::new()),
             ordered_edges_cache: Arc::new(OnceLock::new()),
-            topology_cache: RefCell::new(HashMap::new()),
+            topology_cache: OwnerCell::new(HashMap::new()),
+            validated_scope: OwnerCell::new(None),
         }
     }
 
@@ -262,7 +275,7 @@ impl Subgraph {
     ) -> Option<ComponentCacheEntry> {
         let version = {
             let graph = self.graph.borrow();
-            graph.space().get_version()
+            graph.space().cache_version()
         };
 
         let cache = self.component_cache.borrow();
@@ -281,7 +294,7 @@ impl Subgraph {
     ) {
         let version = {
             let graph = self.graph.borrow();
-            graph.space().get_version()
+            graph.space().cache_version()
         };
 
         let mut cache = self.component_cache.borrow_mut();
@@ -300,7 +313,7 @@ impl Subgraph {
     /// Uses columnar topology vectors for O(k) performance where k = number of active edges,
     /// which is much better than O(E) over all edges in the graph.
     pub fn calculate_induced_edges(
-        graph: &Rc<RefCell<Graph>>,
+        graph: &Arc<OwnerCell<Graph>>,
         nodes: &HashSet<NodeId>,
     ) -> GraphResult<HashSet<EdgeId>> {
         let mut induced_edges = HashSet::new();
@@ -324,8 +337,22 @@ impl Subgraph {
         Ok(induced_edges)
     }
 
+    /// Explicitly freeze this selection's current values/topology, without changing its write owner.
+    /// Fails if selected IDs are no longer active; does not reconstruct a historical state.
+    pub fn pin_view(&self) -> GraphResult<crate::subgraphs::GraphView> {
+        if let Some(view) = &self.frozen {
+            return Ok(view.clone());
+        }
+
+        crate::subgraphs::GraphView::from_membership(
+            self.graph.borrow().pin_current_state()?,
+            self.nodes.as_ref().clone(),
+            self.edges.as_ref().clone(),
+        )
+    }
+
     /// Get reference to the parent graph (for read operations)
-    pub fn graph(&self) -> Rc<RefCell<Graph>> {
+    pub fn graph(&self) -> Arc<OwnerCell<Graph>> {
         self.graph.clone()
     }
 
@@ -364,14 +391,14 @@ impl Subgraph {
         self.edges.contains(&edge_id)
     }
 
-    /// Get all node IDs as a Vec (for compatibility with existing APIs)
+    /// Get ascending node IDs, aligned with native complete-column readers.
     pub fn node_ids(&self) -> Vec<NodeId> {
-        self.nodes.iter().copied().collect()
+        self.ordered_nodes().to_vec()
     }
 
-    /// Get all edge IDs as a Vec (for compatibility with existing APIs)
+    /// Get ascending edge IDs, aligned with native complete-column readers.
     pub fn edge_ids(&self) -> Vec<EdgeId> {
-        self.edges.iter().copied().collect()
+        self.ordered_edges().to_vec()
     }
 
     /// Deterministic ordered node list (ascending).
@@ -394,11 +421,39 @@ impl Subgraph {
         Arc::clone(cache)
     }
 
+    /// Compute an owned numerical snapshot of this view's selected edges.
+    /// Stale membership or endpoints outside the selection reject instead of shrinking output.
+    /// Frozen bindings use captured properties/topology; explicit live scopes
+    /// validate the current owner before exporting.
+    pub fn adjacency_matrix(
+        &self,
+        sparse: bool,
+        weight_attr: Option<&str>,
+    ) -> GraphResult<crate::storage::matrix::GraphMatrix<f64>> {
+        if let Some(view) = &self.frozen {
+            return view.adjacency_matrix::<f64>(sparse, weight_attr);
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let nodes = self.ordered_nodes();
+        let edges = self.ordered_edges();
+        graph.adjacency_from_entities(&nodes, &edges, sparse, weight_attr)
+    }
+
+    /// Borrow the selected endpoint source once for bulk algorithm preparation.
+    pub(crate) fn endpoint_read(&self) -> super::adjacency::EndpointRead<'_> {
+        match &self.frozen {
+            Some(view) => super::adjacency::EndpointRead::Frozen(view),
+            None => super::adjacency::EndpointRead::Live(self.graph.borrow()),
+        }
+    }
+
     /// Retrieve a cached CSR adjacency if the current version matches.
     pub(crate) fn csr_cache_get(&self, add_reverse: bool) -> Option<Arc<Csr>> {
         let version = {
             let graph = self.graph.borrow();
-            graph.space().get_version()
+            graph.space().cache_version()
         };
 
         let key = CsrCacheKey { add_reverse };
@@ -413,7 +468,7 @@ impl Subgraph {
     pub(crate) fn csr_cache_store(&self, add_reverse: bool, csr: Arc<Csr>) {
         let version = {
             let graph = self.graph.borrow();
-            graph.space().get_version()
+            graph.space().cache_version()
         };
 
         let key = CsrCacheKey { add_reverse };
@@ -432,7 +487,20 @@ impl Subgraph {
     ///
     /// # Returns
     /// Arc to cached or newly built CSR
-    fn get_or_build_csr_internal(&self, add_reverse: bool) -> GraphResult<Arc<Csr>> {
+    pub(crate) fn get_or_build_csr_internal(&self, add_reverse: bool) -> GraphResult<Arc<Csr>> {
+        if let Some(view) = &self.frozen {
+            return Ok(crate::algorithms::AlgorithmRead::with_topology(
+                view.clone(),
+                add_reverse,
+                false,
+            )?
+            .shared_csr());
+        }
+
+        // Retained pool endpoints are historical storage, not proof of current
+        // liveness. Validate even on cache hits; the stamp makes unchanged reads
+        // cheap and distinguishes restored spaces with equal numeric versions.
+        self.validate_query_scope(&self.graph.borrow())?;
         // Check cache first
         if let Some(cached) = self.csr_cache_get(add_reverse) {
             return Ok(cached);
@@ -477,204 +545,148 @@ impl Subgraph {
         Ok(csr_arc)
     }
 
-    /// Get a NodesTable representation of subgraph nodes
-    /// Uses new BaseTable system
-    pub fn nodes_table(&self) -> crate::errors::GraphResult<crate::storage::table::NodesTable> {
-        use crate::storage::array::BaseArray;
-        use crate::storage::table::{BaseTable, NodesTable};
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-
-        // Collect nodes with their attributes (only nodes in this subgraph)
-        let mut attribute_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-
-        // Initialize with node_id column
-        attribute_columns.insert("node_id".to_string(), Vec::new());
-
-        // Collect all nodes in this subgraph
-        for &node_id in self.nodes.iter() {
-            attribute_columns
-                .get_mut("node_id")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(node_id as i64));
-
-            // Get all attributes for this node
-            if let Ok(attrs) = graph.get_node_attrs(node_id) {
-                for (attr_name, attr_value) in attrs {
-                    attribute_columns
-                        .entry(attr_name)
-                        .or_insert_with(|| Vec::with_capacity(self.nodes.len()))
-                        .push(attr_value);
-                }
-            }
-        }
-
-        // Ensure all columns have same length (fill with nulls)
-        let num_rows = self.nodes.len();
-        for column in attribute_columns.values_mut() {
-            while column.len() < num_rows {
-                column.push(crate::types::AttrValue::Null);
-            }
-        }
-
-        // Convert to BaseArrays and create BaseTable
-        let mut columns_map = HashMap::new();
-
-        for (name, data) in attribute_columns {
-            columns_map.insert(name, BaseArray::from_attr_values(data));
-        }
-
-        let base_table = BaseTable::from_columns(columns_map)?;
-        NodesTable::from_base_table(base_table)
+    /// Capture the current selection and export source-bound node columns.
+    pub fn nodes_table(&self) -> GraphResult<crate::storage::table::NodesTable> {
+        self.pin_view()?.nodes_table()
     }
 
-    /// Get an EdgesTable representation of subgraph edges
-    /// Uses new BaseTable system
-    pub fn edges_table(&self) -> crate::errors::GraphResult<crate::storage::table::EdgesTable> {
-        use crate::storage::array::BaseArray;
-        use crate::storage::table::{BaseTable, EdgesTable};
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-
-        // Collect edges with their attributes (only edges in this subgraph)
-        let mut attribute_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-
-        // Initialize required columns
-        attribute_columns.insert("edge_id".to_string(), Vec::new());
-        attribute_columns.insert("source".to_string(), Vec::new());
-        attribute_columns.insert("target".to_string(), Vec::new());
-
-        // Collect all edges in this subgraph
-        for &edge_id in self.edges.iter() {
-            let (source, target) = graph.edge_endpoints(edge_id)?;
-
-            // Add required column values
-            attribute_columns
-                .get_mut("edge_id")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(edge_id as i64));
-            attribute_columns
-                .get_mut("source")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(source as i64));
-            attribute_columns
-                .get_mut("target")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(target as i64));
-
-            // Get all attributes for this edge
-            if let Ok(attrs) = graph.get_edge_attrs(edge_id) {
-                for (attr_name, attr_value) in attrs {
-                    attribute_columns
-                        .entry(attr_name)
-                        .or_insert_with(|| Vec::with_capacity(self.edges.len()))
-                        .push(attr_value);
-                }
-            }
-        }
-
-        // Ensure all columns have same length (fill with nulls)
-        let num_rows = self.edges.len();
-        for column in attribute_columns.values_mut() {
-            while column.len() < num_rows {
-                column.push(crate::types::AttrValue::Null);
-            }
-        }
-
-        // Convert to BaseArrays and create BaseTable
-        let mut columns_map = HashMap::new();
-
-        for (name, data) in attribute_columns {
-            columns_map.insert(name, BaseArray::from_attr_values(data));
-        }
-
-        let base_table = BaseTable::from_columns(columns_map)?;
-        EdgesTable::from_base_table(base_table)
+    /// Capture the current selection and export source-bound edge columns.
+    pub fn edges_table(&self) -> GraphResult<crate::storage::table::EdgesTable> {
+        self.pin_view()?.edges_table()
     }
 
-    /// Get a GraphTable representation containing both nodes and edges
-    /// This is the comprehensive table view of the subgraph
-    pub fn table(&self) -> crate::errors::GraphResult<crate::storage::table::GraphTable> {
-        use crate::storage::table::GraphTable;
-
-        let nodes = self.nodes_table()?;
-        let edges = self.edges_table()?;
-
-        Ok(GraphTable::new(nodes, edges))
+    /// Export both components from one immutable capture of the current selection.
+    /// The returned table is pinned; this legacy Subgraph itself remains connected.
+    pub fn table(&self) -> GraphResult<crate::storage::table::GraphTable> {
+        self.pin_view()?.table()
     }
 }
 
 /// Core Graph operations implemented for Subgraph through delegation
 /// This makes Subgraph truly behave like a Graph
 impl Subgraph {
-    /// Filter nodes within this subgraph using attribute filters
-    /// This enables infinite composability: subgraph.filter_nodes().filter_nodes()
+    pub(crate) fn validate_query_scope(&self, graph: &Graph) -> GraphResult<()> {
+        let version = graph.space().cache_version();
+        if self.validated_scope.borrow().as_ref() == Some(&version) {
+            return Ok(());
+        }
+        for &node in self.nodes.iter() {
+            if !graph.space().contains_node(node) {
+                return Err(GraphError::InvalidInput(format!(
+                    "Inactive query node {node}"
+                )));
+            }
+        }
+        for &edge in self.edges.iter() {
+            let (source, target) = graph.edge_endpoints(edge)?;
+            if !self.nodes.contains(&source) || !self.nodes.contains(&target) {
+                return Err(GraphError::InvalidInput(
+                    "Query edge endpoints must belong to the selection".into(),
+                ));
+            }
+        }
+        *self.validated_scope.borrow_mut() = Some(version);
+        Ok(())
+    }
+    /// Filter the current selection without reintroducing excluded nodes or edges.
+    pub fn filter_nodes(&self, filter: &crate::query::NodeFilter) -> GraphResult<Self> {
+        self.filter_nodes_named(filter, "filtered_nodes")
+    }
+    fn filter_nodes_named(
+        &self,
+        filter: &crate::query::NodeFilter,
+        suffix: &str,
+    ) -> GraphResult<Self> {
+        if let Some(view) = &self.frozen {
+            return Ok(self.bound_selection(
+                view.filter_nodes(filter)?,
+                format!("{}_{suffix}", self.subgraph_type),
+            ));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let pool = graph.pool();
+        let source = crate::query::filtering::Live::new(&pool, graph.space(), Some(&self.edges));
+        let nodes: HashSet<_> =
+            crate::query::filtering::nodes(&source, &self.ordered_nodes(), filter)?
+                .into_iter()
+                .collect();
+        let mut edges = HashSet::new();
+        for &edge in self.edges.iter() {
+            let (s, t) = graph.edge_endpoints(edge)?;
+            if nodes.contains(&s) && nodes.contains(&t) {
+                edges.insert(edge);
+            }
+        }
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_{suffix}", self.subgraph_type),
+        ))
+    }
+    /// Filter current selected edge instances, keeping only their selected endpoints.
+    pub fn filter_edges(&self, filter: &crate::query::EdgeFilter) -> GraphResult<Self> {
+        if let Some(view) = &self.frozen {
+            return Ok(self.bound_selection(
+                view.filter_edges(filter)?,
+                format!("{}_filtered_edges", self.subgraph_type),
+            ));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let pool = graph.pool();
+        let source = crate::query::filtering::Live::new(&pool, graph.space(), Some(&self.edges));
+        let edges: HashSet<_> =
+            crate::query::filtering::edges(&source, &self.ordered_edges(), filter)?
+                .into_iter()
+                .collect();
+        let mut nodes = HashSet::new();
+        for &edge in &edges {
+            let (s, t) = graph.edge_endpoints(edge)?;
+            nodes.extend([s, t]);
+        }
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_filtered_edges", self.subgraph_type),
+        ))
+    }
+    /// Conjoin attribute predicates within the current selection; an empty map keeps it.
     pub fn filter_nodes_by_attributes(
         &self,
-        filters: &std::collections::HashMap<AttrName, crate::query::query::AttributeFilter>,
-    ) -> GraphResult<Subgraph> {
-        let mut filtered_nodes = HashSet::new();
-        let graph_borrow = self.graph.borrow();
-
-        // Only consider nodes that are already in this subgraph
-        for &node_id in self.nodes.iter() {
-            let mut matches_all = true;
-
-            // Check all filters
-            for (attr_name, filter) in filters {
-                if let Some(attr_value) = graph_borrow.get_node_attr(node_id, attr_name)? {
-                    if !filter.matches(&attr_value) {
-                        matches_all = false;
-                        break;
-                    }
-                } else {
-                    // Node doesn't have the attribute, so it doesn't match
-                    matches_all = false;
-                    break;
-                }
-            }
-
-            if matches_all {
-                filtered_nodes.insert(node_id);
-            }
-        }
-        drop(graph_borrow); // Release borrow before creating new subgraph
-
-        // Create new subgraph with filtered nodes
-        Self::from_nodes(
-            self.graph.clone(),
-            filtered_nodes,
-            format!("{}_attr_filtered", self.subgraph_type),
-        )
+        filters: &HashMap<AttrName, crate::query::AttributeFilter>,
+    ) -> GraphResult<Self> {
+        let filter = if filters.is_empty() {
+            crate::query::NodeFilter::NodeSet(self.nodes.as_ref().clone())
+        } else {
+            crate::query::NodeFilter::And(
+                filters
+                    .iter()
+                    .map(|(name, filter)| crate::query::NodeFilter::AttributeFilter {
+                        name: name.clone(),
+                        filter: filter.clone(),
+                    })
+                    .collect(),
+            )
+        };
+        self.filter_nodes_named(&filter, "attr_filtered")
     }
-
-    /// Filter nodes within this subgraph by a simple attribute value match
-    /// This is a convenience method for the most common case
+    /// Filter by a property value without expanding the parent edge scope.
     pub fn filter_nodes_by_attribute(
         &self,
-        attr_name: &AttrName,
-        attr_value: &AttrValue,
-    ) -> GraphResult<Subgraph> {
-        let mut filtered_nodes = HashSet::new();
-        let graph_borrow = self.graph.borrow();
-
-        // Only consider nodes that are already in this subgraph
-        for &node_id in self.nodes.iter() {
-            if let Some(node_attr_value) = graph_borrow.get_node_attr(node_id, attr_name)? {
-                if &node_attr_value == attr_value {
-                    filtered_nodes.insert(node_id);
-                }
-            }
-        }
-        drop(graph_borrow); // Release borrow before creating new subgraph
-
-        // Create new subgraph with filtered nodes
-        Self::from_nodes(
-            self.graph.clone(),
-            filtered_nodes,
-            format!("{}_value_filtered", self.subgraph_type),
+        name: &AttrName,
+        value: &AttrValue,
+    ) -> GraphResult<Self> {
+        self.filter_nodes_named(
+            &crate::query::NodeFilter::AttributeEquals {
+                name: name.clone(),
+                value: value.clone(),
+            },
+            "value_filtered",
         )
     }
 
@@ -734,44 +746,17 @@ impl Subgraph {
     /// # }
     /// ```ignore
     pub fn has_path(&self, node1_id: NodeId, node2_id: NodeId) -> GraphResult<bool> {
-        // Quick checks first
-        if node1_id == node2_id {
-            return Ok(self.nodes.contains(&node1_id));
+        if let Some(view) = &self.frozen {
+            return view.has_path(node1_id, node2_id);
         }
-
-        if !self.nodes.contains(&node1_id) || !self.nodes.contains(&node2_id) {
-            return Ok(false);
-        }
-
-        // Use BFS to check for reachability - more efficient than Dijkstra for just connectivity
-        use std::collections::{HashSet, VecDeque};
-
-        let mut visited = HashSet::new();
-        let mut queue = VecDeque::new();
-
-        queue.push_back(node1_id);
-        visited.insert(node1_id);
 
         let graph = self.graph.borrow();
-
-        while let Some(current_node) = queue.pop_front() {
-            if current_node == node2_id {
-                return Ok(true);
-            }
-
-            // Get neighbors of current node
-            if let Ok(neighbors) = graph.neighbors(current_node) {
-                for neighbor in neighbors {
-                    // Only consider neighbors that are in this subgraph and not yet visited
-                    if self.nodes.contains(&neighbor) && !visited.contains(&neighbor) {
-                        visited.insert(neighbor);
-                        queue.push_back(neighbor);
-                    }
-                }
-            }
-        }
-
-        Ok(false)
+        self.validate_query_scope(&graph)?;
+        crate::query::scoped_traversal::has_path(
+            &crate::query::scoped_traversal::Live::new(&graph, &self.nodes, &self.edges),
+            node1_id,
+            node2_id,
+        )
     }
 
     /// Create visualization module for this subgraph
@@ -786,67 +771,69 @@ impl Subgraph {
     }
 }
 
-/// Column access operations for bulk attribute extraction
+/// Aligned native columns from captured state or an explicit current execution scope.
 impl Subgraph {
-    /// Get all values for a node attribute within this subgraph
-    /// This is the key column access operation: subgraph[attr_name] -> Vec<AttrValue>
+    /// Values aligned with ascending node_ids(); absent properties project to Null.
+    /// Live scopes require active IDs; frozen bindings keep their captured values.
     pub fn get_node_attribute_column(&self, attr_name: &AttrName) -> GraphResult<Vec<AttrValue>> {
-        let mut values = Vec::new();
-        let graph_borrow = self.graph.borrow();
-
-        for &node_id in self.nodes.iter() {
-            if let Some(attr_value) = graph_borrow.get_node_attr(node_id, attr_name)? {
-                values.push(attr_value);
-            } else {
-                // Handle missing attributes - could use None or skip
-                // For now, we'll skip missing attributes
-            }
-        }
-
-        Ok(values)
+        self.get_node_attributes_for_nodes(&self.ordered_nodes(), attr_name)
     }
 
-    /// Get all values for an edge attribute within this subgraph
+    /// Values aligned with ascending edge_ids(); absent properties project to Null.
     pub fn get_edge_attribute_column(&self, attr_name: &AttrName) -> GraphResult<Vec<AttrValue>> {
-        let mut values = Vec::new();
-        let graph_borrow = self.graph.borrow();
-
-        for &edge_id in self.edges.iter() {
-            if let Some(attr_value) = graph_borrow.get_edge_attr(edge_id, attr_name)? {
-                values.push(attr_value);
-            } else {
-                // Handle missing attributes - skip for now
-            }
+        if let Some(view) = &self.frozen {
+            return self
+                .ordered_edges()
+                .iter()
+                .map(|&id| {
+                    view.edge_attr(id, attr_name)
+                        .map(|value| value.unwrap_or(AttrValue::Null))
+                })
+                .collect();
         }
 
-        Ok(values)
+        let graph = self.graph.borrow();
+        let ids = self.ordered_edges();
+        for &id in ids.iter() {
+            if !graph.has_edge(id) {
+                return Err(GraphError::edge_not_found(id, "subgraph column access"));
+            }
+        }
+        Ok(graph
+            .get_edges_attrs(attr_name, &ids)?
+            .into_iter()
+            .map(|value| value.unwrap_or(AttrValue::Null))
+            .collect())
     }
 
-    /// Get node attribute values for specific nodes within this subgraph
-    /// This enables: g.nodes[[1,2,3]][attr_name] -> [val1, val2, val3]
+    /// Values aligned with the caller's exact ID sequence, including repeats and missing cells.
+    /// Out-of-scope/inactive requested IDs reject before any values are copied.
     pub fn get_node_attributes_for_nodes(
         &self,
         node_ids: &[NodeId],
         attr_name: &AttrName,
     ) -> GraphResult<Vec<AttrValue>> {
-        let mut values = Vec::new();
-        let graph_borrow = self.graph.borrow();
-
-        for &node_id in node_ids {
-            // Ensure the node is in this subgraph
-            if !self.has_node(node_id) {
-                return Err(GraphError::node_not_found(
-                    node_id,
-                    "subgraph attribute access",
-                ));
-            }
-
-            if let Some(attr_value) = graph_borrow.get_node_attr(node_id, attr_name)? {
-                values.push(attr_value);
-            }
+        if let Some(view) = &self.frozen {
+            return node_ids
+                .iter()
+                .map(|&id| {
+                    view.node_attr(id, attr_name)
+                        .map(|value| value.unwrap_or(AttrValue::Null))
+                })
+                .collect();
         }
 
-        Ok(values)
+        let graph = self.graph.borrow();
+        for &id in node_ids {
+            if !self.nodes.contains(&id) || !graph.has_node(id) {
+                return Err(GraphError::node_not_found(id, "subgraph attribute access"));
+            }
+        }
+        Ok(graph
+            .get_nodes_attrs(attr_name, node_ids)?
+            .into_iter()
+            .map(|value| value.unwrap_or(AttrValue::Null))
+            .collect())
     }
 }
 
@@ -946,178 +933,105 @@ impl Subgraph {
         attr_name: &AttrName,
         attr_value: AttrValue,
     ) -> GraphResult<()> {
-        let mut graph_borrow = self.graph.borrow_mut();
-
-        for &edge_id in self.edges.iter() {
-            graph_borrow.set_edge_attr(edge_id, attr_name.clone(), attr_value.clone())?;
-        }
-
-        Ok(())
+        let values = self
+            .edges
+            .iter()
+            .map(|&edge| (edge, attr_value.clone()))
+            .collect();
+        self.set_edge_attrs(HashMap::from([(attr_name.clone(), values)]))
     }
 
     // === STRUCTURAL METRICS ===
     // Remember: All operations are on this subgraph (active nodes/edges)
 
-    /// Calculate clustering coefficient for a node or average for all nodes
-    /// Formula: 2 * triangles / (degree * (degree - 1)) for directed graphs
-    pub fn clustering_coefficient(&self, node_id: Option<NodeId>) -> GraphResult<f64> {
-        match node_id {
-            Some(nid) => {
-                if !self.has_node(nid) {
-                    return Err(GraphError::InvalidInput(format!(
-                        "Node {} not in this subgraph",
-                        nid
-                    )));
-                }
-                self.calculate_node_clustering_coefficient(nid)
-            }
-            None => {
-                // Average clustering coefficient for all nodes in subgraph
-                let mut total = 0.0;
-                let mut count = 0;
-
-                for &node_id in self.nodes.iter() {
-                    let coefficient = self.calculate_node_clustering_coefficient(node_id)?;
-                    total += coefficient;
-                    count += 1;
-                }
-
-                if count == 0 {
-                    Ok(0.0)
-                } else {
-                    Ok(total / count as f64)
-                }
-            }
+    /// Prepare immutable topology-only summaries without capturing property/history payloads.
+    pub fn structural_read(&self) -> GraphResult<crate::algorithms::UndirectedStructure> {
+        if let Some(view) = &self.frozen {
+            return view.structural_read();
         }
+
+        {
+            let graph = self.graph.borrow();
+            if graph.is_directed() {
+                return Err(GraphError::InvalidInput(
+                    "Structural clustering/transitivity require an undirected graph".into(),
+                ));
+            }
+            self.validate_query_scope(&graph)?;
+        }
+        Ok(crate::algorithms::UndirectedStructure::new(
+            self.ordered_nodes(),
+            self.get_or_build_csr_internal(true)?,
+        ))
     }
 
-    /// Helper method to calculate clustering coefficient for a single node
-    fn calculate_node_clustering_coefficient(&self, node_id: NodeId) -> GraphResult<f64> {
-        let graph = self.graph.borrow();
-
-        // Get neighbors of this node that are also in the subgraph
-        let neighbors = graph.neighbors_filtered(node_id, &self.nodes)?;
-        let degree = neighbors.len();
-
-        if degree < 2 {
-            return Ok(0.0); // Clustering coefficient is 0 for nodes with degree < 2
-        }
-
-        // Count triangles: edges between neighbors
-        let mut triangles = 0;
-        for i in 0..neighbors.len() {
-            for j in (i + 1)..neighbors.len() {
-                if graph.has_edge_between_filtered(neighbors[i], neighbors[j], &self.edges)? {
-                    triangles += 1;
-                }
-            }
-        }
-
-        // Calculate clustering coefficient
-        let possible_edges = degree * (degree - 1) / 2; // For undirected graphs
-        Ok(triangles as f64 / possible_edges as f64)
+    /// Simple loop-free undirected local clustering or mean including isolates.
+    pub fn clustering_coefficient(&self, node: Option<NodeId>) -> GraphResult<f64> {
+        self.structural_read()?.clustering_coefficient(node)
     }
 
-    /// Calculate global clustering coefficient (transitivity)
-    /// Formula: 3 * triangles / triads
+    /// Simple loop-free undirected global clustering.
     pub fn transitivity(&self) -> GraphResult<f64> {
-        let mut total_triangles = 0;
-        let mut total_triads = 0;
-
-        let graph = self.graph.borrow();
-
-        // Count each triangle only once by using node ordering
-        let mut nodes_vec: Vec<_> = self.nodes.iter().copied().collect();
-        nodes_vec.sort();
-
-        for (i, &node_a) in nodes_vec.iter().enumerate() {
-            let neighbors_a = graph.neighbors_filtered(node_a, &self.nodes)?;
-
-            for (j, &node_b) in nodes_vec.iter().enumerate().skip(i + 1) {
-                if !neighbors_a.contains(&node_b) {
-                    continue; // No edge between a and b
-                }
-
-                for &node_c in nodes_vec.iter().skip(j + 1) {
-                    if neighbors_a.contains(&node_c) {
-                        let neighbors_b = graph.neighbors_filtered(node_b, &self.nodes)?;
-                        if neighbors_b.contains(&node_c) {
-                            // Triangle found: a-b-c
-                            total_triangles += 1;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Count triads (connected triples)
-        for &node_id in self.nodes.iter() {
-            let neighbors = graph.neighbors_filtered(node_id, &self.nodes)?;
-            let degree = neighbors.len();
-
-            if degree >= 2 {
-                total_triads += degree * (degree - 1) / 2;
-            }
-        }
-
-        if total_triads == 0 {
-            Ok(0.0)
-        } else {
-            Ok(3.0 * total_triangles as f64 / total_triads as f64)
-        }
+        self.structural_read()?.transitivity()
     }
 
-    /// Calculate subgraph density
-    /// Formula: 2 * edges / (nodes * (nodes - 1)) for undirected graphs
+    /// Edge-instance density with the directed/undirected denominator; may exceed one.
     pub fn density(&self) -> f64 {
-        let node_count = self.nodes.len();
-
-        if node_count < 2 {
-            return 0.0;
+        if let Some(view) = &self.frozen {
+            return view.density();
         }
 
-        let edge_count = self.edges.len();
-        let max_possible_edges = node_count * (node_count - 1) / 2; // Undirected graph
-
-        edge_count as f64 / max_possible_edges as f64
+        crate::algorithms::structural::density(
+            self.nodes.len(),
+            self.edges.len(),
+            self.graph.borrow().is_directed(),
+        )
     }
 
     // === SUBGRAPH SET OPERATIONS ===
 
-    /// Merge with another subgraph (union operation)
-    /// Returns new subgraph containing all nodes and edges from both subgraphs
+    fn common_views(&self, other: &Subgraph) -> GraphResult<(super::GraphView, super::GraphView)> {
+        if self.frozen.is_some() || other.frozen.is_some() {
+            return Ok((self.pin_view()?, other.pin_view()?));
+        }
+
+        if !Arc::ptr_eq(&self.graph, &other.graph) {
+            return Err(GraphError::InvalidInput(
+                "Subgraph algebra requires the same graph owner".into(),
+            ));
+        }
+        let left = self.pin_view()?;
+        let right = super::GraphView::from_membership(
+            left.read_state().clone(),
+            other.nodes.as_ref().clone(),
+            other.edges.as_ref().clone(),
+        )?;
+        Ok((left, right))
+    }
+
+    fn connected_named_result(&self, view: super::GraphView, name: String) -> Self {
+        if self.frozen.is_some() {
+            return self.bound_selection(view, name);
+        }
+
+        let (nodes, edges) = view.into_membership();
+        Self::new(self.graph.clone(), nodes, edges, name)
+    }
+
+    /// Exact membership union; reject unrelated graph owners.
     pub fn merge_with(&self, other: &Subgraph) -> GraphResult<Subgraph> {
-        // Union of nodes and edges
-        let mut merged_nodes: HashSet<NodeId> = self.nodes.iter().copied().collect();
-        merged_nodes.extend(other.nodes.iter().copied());
-
-        let mut merged_edges: HashSet<EdgeId> = self.edges.iter().copied().collect();
-        merged_edges.extend(other.edges.iter().copied());
-
-        // Create merged subgraph with union of nodes and edges
-        Ok(Subgraph::new(
-            self.graph.clone(),
-            merged_nodes,
-            merged_edges,
+        let (left, right) = self.common_views(other)?;
+        Ok(self.connected_named_result(
+            left.merge_with(&right)?,
             format!("merge_{}_{}", self.subgraph_type, other.subgraph_type),
         ))
     }
 
-    /// Intersect with another subgraph
-    /// Returns new subgraph containing only nodes and edges present in both subgraphs
+    /// Exact membership intersection; reject unrelated graph owners.
     pub fn intersect_with(&self, other: &Subgraph) -> GraphResult<Subgraph> {
-        // Intersection of nodes
-        let intersected_nodes: HashSet<NodeId> =
-            self.nodes.intersection(&other.nodes).copied().collect();
-
-        // Intersection of edges
-        let intersected_edges: HashSet<EdgeId> =
-            self.edges.intersection(&other.edges).copied().collect();
-
-        Ok(Subgraph::new(
-            self.graph.clone(),
-            intersected_nodes,
-            intersected_edges,
+        let (left, right) = self.common_views(other)?;
+        Ok(self.connected_named_result(
+            left.intersect_with(&right)?,
             format!(
                 "intersection_{}_{}",
                 self.subgraph_type, other.subgraph_type
@@ -1125,211 +1039,67 @@ impl Subgraph {
         ))
     }
 
-    /// Subtract another subgraph from this one (difference operation)
-    /// Returns new subgraph with other's nodes and edges removed
+    /// Remove nodes/edges and prune edges incident to removed nodes.
     pub fn subtract_from(&self, other: &Subgraph) -> GraphResult<Subgraph> {
-        // Remove other's nodes from this subgraph
-        let remaining_nodes: HashSet<NodeId> =
-            self.nodes.difference(&other.nodes).copied().collect();
-
-        // Remove other's edges from this subgraph
-        let remaining_edges: HashSet<EdgeId> =
-            self.edges.difference(&other.edges).copied().collect();
-
-        Ok(Subgraph::new(
-            self.graph.clone(),
-            remaining_nodes,
-            remaining_edges,
+        let (left, right) = self.common_views(other)?;
+        Ok(self.connected_named_result(
+            left.subtract_from(&right)?,
             format!("difference_{}_{}", self.subgraph_type, other.subgraph_type),
         ))
     }
 
-    /// Calculate similarity with another subgraph using specified metric
+    /// Compare node membership only, within the same graph owner.
     pub fn calculate_similarity(
         &self,
         other: &Subgraph,
         metric: SimilarityMetric,
     ) -> GraphResult<f64> {
-        match metric {
-            SimilarityMetric::Jaccard => {
-                // |A ∩ B| / |A ∪ B| for nodes
-                let intersection_size = self.nodes.intersection(&other.nodes).count();
-                let union_size = self.nodes.union(&other.nodes).count();
-
-                if union_size == 0 {
-                    Ok(0.0)
-                } else {
-                    Ok(intersection_size as f64 / union_size as f64)
-                }
-            }
-            SimilarityMetric::Dice => {
-                // 2 * |A ∩ B| / (|A| + |B|) for nodes
-                let intersection_size = self.nodes.intersection(&other.nodes).count();
-                let total_size = self.nodes.len() + other.nodes.len();
-
-                if total_size == 0 {
-                    Ok(0.0)
-                } else {
-                    Ok(2.0 * intersection_size as f64 / total_size as f64)
-                }
-            }
-            SimilarityMetric::Overlap => {
-                // |A ∩ B| / min(|A|, |B|) for nodes
-                let intersection_size = self.nodes.intersection(&other.nodes).count();
-                let min_size = self.nodes.len().min(other.nodes.len());
-
-                if min_size == 0 {
-                    Ok(0.0)
-                } else {
-                    Ok(intersection_size as f64 / min_size as f64)
-                }
-            }
-            SimilarityMetric::Cosine => {
-                // Simplified cosine similarity based on node presence (binary vectors)
-                let intersection_size = self.nodes.intersection(&other.nodes).count();
-                let magnitude_product =
-                    (self.nodes.len() as f64).sqrt() * (other.nodes.len() as f64).sqrt();
-
-                if magnitude_product == 0.0 {
-                    Ok(0.0)
-                } else {
-                    Ok(intersection_size as f64 / magnitude_product)
-                }
-            }
+        if !Arc::ptr_eq(&self.graph, &other.graph) {
+            return Err(GraphError::InvalidInput(
+                "Subgraph similarity requires the same graph owner".into(),
+            ));
         }
+        Ok(super::view_algebra::membership_similarity(
+            self.nodes(),
+            other.nodes(),
+            metric,
+        ))
     }
 
-    /// Find overlapping regions with multiple other subgraphs
-    /// Returns vector of intersection subgraphs with each input subgraph
+    /// Nonempty intersections in caller order.
     pub fn find_overlaps(&self, others: Vec<&Subgraph>) -> GraphResult<Vec<Subgraph>> {
-        let mut overlaps = Vec::new();
-
-        for other in others {
-            let overlap = self.intersect_with(other)?;
-            if !overlap.nodes.is_empty() || !overlap.edges.is_empty() {
-                overlaps.push(overlap);
-            }
-        }
-
-        Ok(overlaps)
+        others
+            .into_iter()
+            .map(|other| self.intersect_with(other))
+            .filter_map(|result| match result {
+                Ok(view) if view.node_count() == 0 => None,
+                other => Some(other),
+            })
+            .collect()
     }
 
-    /// Group nodes by attribute value, returning a vector of subgraphs
-    /// Each subgraph contains nodes with the same attribute value and their induced edges
-    ///
-    /// # Arguments
-    /// * `attr_name` - The node attribute to group by
-    ///
-    /// # Returns
-    /// Vector of subgraphs, one for each unique attribute value
-    ///
-    /// # Example
-    /// ```ignore
-    /// let dept_groups = subgraph.group_by_nodes("department")?;
-    /// // Returns subgraphs for each department
-    /// ```ignore
-    pub fn group_by_nodes(&self, attr_name: &AttrName) -> GraphResult<Vec<Subgraph>> {
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-        let mut groups: HashMap<AttrValue, HashSet<NodeId>> = HashMap::new();
-
-        // Group nodes by attribute value
-        for &node_id in self.nodes.iter() {
-            if let Some(attr_value) = graph.get_node_attr(node_id, attr_name)? {
-                groups.entry(attr_value).or_default().insert(node_id);
-            }
-            // Skip nodes without the attribute
-        }
-
-        // Create subgraphs for each group - sort by attribute value for deterministic order
-        let mut result_subgraphs = Vec::new();
-        let mut sorted_groups: Vec<_> = groups.into_iter().collect();
-        sorted_groups.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-
-        for (attr_value, node_group) in sorted_groups {
-            if !node_group.is_empty() {
-                // Find induced edges for this group of nodes
-                let mut induced_edges = HashSet::new();
-                for &edge_id in self.edges.iter() {
-                    if let Ok((source, target)) = graph.edge_endpoints(edge_id) {
-                        if node_group.contains(&source) && node_group.contains(&target) {
-                            induced_edges.insert(edge_id);
-                        }
-                    }
-                }
-
-                // Create subgraph with descriptive name
-                let subgraph_name = format!("{}_group_{:?}", attr_name, attr_value);
-                let subgraph =
-                    Subgraph::new(self.graph.clone(), node_group, induced_edges, subgraph_name);
-                result_subgraphs.push(subgraph);
-            }
-        }
-
-        Ok(result_subgraphs)
+    /// Group present node values with the canonical immutable grouping kernel.
+    pub fn group_by_nodes(&self, attr: &AttrName) -> GraphResult<Vec<Subgraph>> {
+        Ok(self
+            .pin_view()?
+            .grouped_nodes(attr)?
+            .into_iter()
+            .map(|(value, view)| {
+                self.connected_named_result(view, format!("{attr}_group_{value:?}"))
+            })
+            .collect())
     }
 
-    /// Group edges by attribute value, returning a vector of subgraphs
-    /// Each subgraph contains edges with the same attribute value and their connected nodes
-    ///
-    /// # Arguments
-    /// * `attr_name` - The edge attribute to group by
-    ///
-    /// # Returns
-    /// Vector of subgraphs, one for each unique attribute value
-    ///
-    /// # Example
-    /// ```ignore
-    /// let type_groups = subgraph.group_by_edges("interaction_type")?;
-    /// // Returns subgraphs for each interaction type
-    /// ```ignore
-    pub fn group_by_edges(&self, attr_name: &AttrName) -> GraphResult<Vec<Subgraph>> {
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-        let mut groups: HashMap<AttrValue, HashSet<EdgeId>> = HashMap::new();
-
-        // Group edges by attribute value
-        for &edge_id in self.edges.iter() {
-            if let Some(attr_value) = graph.get_edge_attr(edge_id, attr_name)? {
-                groups.entry(attr_value).or_default().insert(edge_id);
-            }
-            // Skip edges without the attribute
-        }
-
-        // Create subgraphs for each group - sort by attribute value for deterministic order
-        let mut result_subgraphs = Vec::new();
-        let mut sorted_groups: Vec<_> = groups.into_iter().collect();
-        sorted_groups.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-
-        for (attr_value, edge_group) in sorted_groups {
-            if !edge_group.is_empty() {
-                // Find connected nodes for this group of edges
-                let mut connected_nodes = HashSet::new();
-                for &edge_id in &edge_group {
-                    if let Ok((source, target)) = graph.edge_endpoints(edge_id) {
-                        connected_nodes.insert(source);
-                        connected_nodes.insert(target);
-                    }
-                }
-
-                // Only include nodes that are in the original subgraph
-                connected_nodes.retain(|node_id| self.nodes.contains(node_id));
-
-                // Create subgraph with descriptive name
-                let subgraph_name = format!("{}_edge_group_{:?}", attr_name, attr_value);
-                let subgraph = Subgraph::new(
-                    self.graph.clone(),
-                    connected_nodes,
-                    edge_group,
-                    subgraph_name,
-                );
-                result_subgraphs.push(subgraph);
-            }
-        }
-
-        Ok(result_subgraphs)
+    /// Group present edge values, preserving exact selected instances.
+    pub fn group_by_edges(&self, attr: &AttrName) -> GraphResult<Vec<Subgraph>> {
+        Ok(self
+            .pin_view()?
+            .grouped_edges(attr)?
+            .into_iter()
+            .map(|(value, view)| {
+                self.connected_named_result(view, format!("{attr}_edge_group_{value:?}"))
+            })
+            .collect())
     }
 }
 
@@ -1359,14 +1129,16 @@ impl GraphEntity for Subgraph {
         "subgraph"
     }
 
-    fn graph_ref(&self) -> Rc<RefCell<Graph>> {
+    fn graph_ref(&self) -> Arc<OwnerCell<Graph>> {
         self.graph.clone()
     }
 
+    fn captured_view(&self) -> Option<&crate::GraphView> {
+        self.frozen_view()
+    }
+
     fn related_entities(&self) -> GraphResult<Vec<Box<dyn GraphEntity>>> {
-        // Return node entities contained in this subgraph
-        // TODO: Create EntityNode wrappers for the nodes in this subgraph
-        Ok(Vec::new()) // Placeholder for now
+        self.related_node_entities(&self.ordered_nodes())
     }
 
     fn summary(&self) -> String {
@@ -1383,6 +1155,9 @@ impl GraphEntity for Subgraph {
 /// SubgraphOperations trait implementation for Subgraph
 /// This provides the standard subgraph interface using existing efficient storage
 impl SubgraphOperations for Subgraph {
+    fn frozen_view(&self) -> Option<&crate::GraphView> {
+        self.frozen.as_ref()
+    }
     fn node_set(&self) -> &HashSet<NodeId> {
         self.nodes.as_ref()
     }
@@ -1392,129 +1167,19 @@ impl SubgraphOperations for Subgraph {
     }
 
     fn induced_subgraph(&self, nodes: &[NodeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Filter to nodes that exist in this subgraph
-        let filtered_nodes: HashSet<NodeId> = nodes
-            .iter()
-            .filter(|&&node_id| self.nodes.contains(&node_id))
-            .cloned()
-            .collect();
-
-        // Create induced subgraph using existing method
-        let induced = Subgraph::from_nodes(
-            self.graph.clone(),
-            filtered_nodes,
-            format!("{}_induced", self.subgraph_type),
-        )?;
-
-        Ok(Box::new(induced))
+        Ok(Box::new(self.induced_selection(nodes)?))
     }
 
     fn subgraph_from_edges(&self, edges: &[EdgeId]) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Filter to edges that exist in this subgraph
-        let filtered_edges: HashSet<EdgeId> = edges
-            .iter()
-            .filter(|&&edge_id| self.edges.contains(&edge_id))
-            .cloned()
-            .collect();
-
-        // Calculate nodes from edge endpoints using existing method
-        let mut endpoint_nodes = HashSet::new();
-        let graph_borrow = self.graph.borrow();
-        for &edge_id in &filtered_edges {
-            if let Ok((source, target)) = graph_borrow.edge_endpoints(edge_id) {
-                if self.nodes.contains(&source) {
-                    endpoint_nodes.insert(source);
-                }
-                if self.nodes.contains(&target) {
-                    endpoint_nodes.insert(target);
-                }
-            }
-        }
-
-        let edge_subgraph = Subgraph::new(
-            self.graph.clone(),
-            endpoint_nodes,
-            filtered_edges,
-            format!("{}_from_edges", self.subgraph_type),
-        );
-
-        Ok(Box::new(edge_subgraph))
+        Ok(Box::new(self.edge_selection(edges)?))
     }
 
     fn connected_components(&self) -> GraphResult<Vec<Box<dyn SubgraphOperations>>> {
-        if let Some(cached) = self.component_cache_get(ComponentCacheMode::Undirected) {
-            let mut component_subgraphs = Vec::with_capacity(cached.components.len());
-            for (i, component) in cached.components.iter().enumerate() {
-                // Convert Vec to HashSet on demand - cheaper than storing HashSet
-                let nodes_set: HashSet<NodeId> = component.nodes.iter().copied().collect();
-                let edges_set: HashSet<EdgeId> = component.edges.iter().copied().collect();
-                let component_subgraph = Subgraph::new(
-                    self.graph.clone(),
-                    nodes_set,
-                    edges_set,
-                    format!("{}_component_{}", self.subgraph_type, i),
-                );
-                component_subgraphs
-                    .push(Box::new(component_subgraph) as Box<dyn SubgraphOperations>);
-            }
-            return Ok(component_subgraphs);
-        }
-
-        // Use existing efficient TraversalEngine for connected components
-        let graph = self.graph.borrow();
-        let nodes_vec: Vec<NodeId> = self.nodes.iter().cloned().collect();
-        let options = crate::query::traversal::TraversalOptions::default();
-
-        // Use TraversalEngine directly - no Graph API indirection needed
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.connected_components_for_nodes(
-            &graph.pool(),
-            graph.space(),
-            nodes_vec.clone(),
-            options,
-        )?;
-
-        let mut component_subgraphs = Vec::new();
-        let mut cache_components = Vec::with_capacity(result.components.len());
-        let mut cache_assignments = Vec::with_capacity(nodes_vec.len());
-        for (i, component) in result.components.into_iter().enumerate() {
-            // Store as Vec instead of HashSet - much more memory efficient
-            let component_nodes: Vec<NodeId> = component.nodes;
-            let component_edges: Vec<EdgeId> = component.edges;
-
-            for node in &component_nodes {
-                cache_assignments.push((*node, i as i64));
-            }
-
-            cache_components.push(ComponentCacheComponent {
-                nodes: Arc::new(component_nodes.clone()),
-                edges: Arc::new(component_edges.clone()),
-            });
-
-            // Convert to HashSet for Subgraph construction
-            let nodes_set: HashSet<NodeId> = component_nodes.into_iter().collect();
-            let edges_set: HashSet<EdgeId> = component_edges.into_iter().collect();
-
-            let component_subgraph = Subgraph::new(
-                self.graph.clone(),
-                nodes_set,
-                edges_set,
-                format!("{}_component_{}", self.subgraph_type, i),
-            );
-            component_subgraphs.push(Box::new(component_subgraph) as Box<dyn SubgraphOperations>);
-        }
-
-        drop(graph);
-
-        if !cache_components.is_empty() {
-            self.component_cache_store(
-                ComponentCacheMode::Undirected,
-                Arc::new(cache_assignments),
-                Arc::new(cache_components),
-            );
-        }
-
-        Ok(component_subgraphs)
+        Ok(self
+            .component_selections()?
+            .into_iter()
+            .map(|selection| Box::new(selection) as Box<dyn SubgraphOperations>)
+            .collect())
     }
 
     fn bfs(
@@ -1522,138 +1187,23 @@ impl SubgraphOperations for Subgraph {
         start: NodeId,
         max_depth: Option<usize>,
     ) -> GraphResult<Box<dyn SubgraphOperations>> {
-        if !self.nodes.contains(&start) {
-            return Err(GraphError::NodeNotFound {
-                node_id: start,
-                operation: "bfs_subgraph".to_string(),
-                suggestion: "Ensure start node is within this subgraph".to_string(),
-            });
-        }
-
-        // Use existing efficient TraversalEngine for BFS
-        let graph = self.graph.borrow_mut();
-        let mut options = crate::query::traversal::TraversalOptions::default();
-        if let Some(depth) = max_depth {
-            options.max_depth = Some(depth);
-        }
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.bfs(&graph.pool(), graph.space(), start, options)?;
-
-        // Filter result to nodes that exist in this subgraph
-        let filtered_nodes: std::collections::HashSet<NodeId> = result
-            .nodes
-            .into_iter()
-            .filter(|node| self.nodes.contains(node))
-            .collect();
-        let filtered_edges: std::collections::HashSet<EdgeId> = result
-            .edges
-            .into_iter()
-            .filter(|edge| self.edges.contains(edge))
-            .collect();
-
-        let bfs_subgraph = Subgraph::new(
-            self.graph.clone(),
-            filtered_nodes,
-            filtered_edges,
-            format!("{}_bfs_from_{}", self.subgraph_type, start),
-        );
-
-        Ok(Box::new(bfs_subgraph))
+        Ok(Box::new(self.bfs_selection(start, max_depth)?))
     }
-
     fn dfs(
         &self,
         start: NodeId,
         max_depth: Option<usize>,
     ) -> GraphResult<Box<dyn SubgraphOperations>> {
-        if !self.nodes.contains(&start) {
-            return Err(GraphError::NodeNotFound {
-                node_id: start,
-                operation: "dfs_subgraph".to_string(),
-                suggestion: "Ensure start node is within this subgraph".to_string(),
-            });
-        }
-
-        // Use existing efficient TraversalEngine for DFS
-        let graph = self.graph.borrow_mut();
-        let mut options = crate::query::traversal::TraversalOptions::default();
-        if let Some(depth) = max_depth {
-            options.max_depth = Some(depth);
-        }
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let result = traversal_engine.dfs(&graph.pool(), graph.space(), start, options)?;
-
-        // Filter result to nodes that exist in this subgraph
-        let filtered_nodes: std::collections::HashSet<NodeId> = result
-            .nodes
-            .into_iter()
-            .filter(|node| self.nodes.contains(node))
-            .collect();
-        let filtered_edges: std::collections::HashSet<EdgeId> = result
-            .edges
-            .into_iter()
-            .filter(|edge| self.edges.contains(edge))
-            .collect();
-
-        let dfs_subgraph = Subgraph::new(
-            self.graph.clone(),
-            filtered_nodes,
-            filtered_edges,
-            format!("{}_dfs_from_{}", self.subgraph_type, start),
-        );
-
-        Ok(Box::new(dfs_subgraph))
+        Ok(Box::new(self.dfs_selection(start, max_depth)?))
     }
-
     fn shortest_path_subgraph(
         &self,
         source: NodeId,
         target: NodeId,
     ) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
-        if !self.nodes.contains(&source) || !self.nodes.contains(&target) {
-            return Ok(None);
-        }
-
-        // Use existing efficient TraversalEngine for shortest path
-        let graph = self.graph.borrow_mut();
-        let options = crate::query::traversal::PathFindingOptions::default();
-
-        // Use TraversalEngine directly
-        let mut traversal_engine = TraversalEngine::new();
-        let x = if let Some(path_result) =
-            traversal_engine.shortest_path(&graph.pool(), graph.space(), source, target, options)?
-        {
-            // Filter path to nodes/edges that exist in this subgraph
-            let filtered_nodes: std::collections::HashSet<NodeId> = path_result
-                .nodes
-                .into_iter()
-                .filter(|node| self.nodes.contains(node))
-                .collect();
-            let filtered_edges: std::collections::HashSet<EdgeId> = path_result
-                .edges
-                .into_iter()
-                .filter(|edge| self.edges.contains(edge))
-                .collect();
-
-            if !filtered_nodes.is_empty() {
-                let path_subgraph = Subgraph::new(
-                    self.graph.clone(),
-                    filtered_nodes,
-                    filtered_edges,
-                    format!("{}_path_{}_{}", self.subgraph_type, source, target),
-                );
-                Ok(Some(Box::new(path_subgraph) as Box<dyn SubgraphOperations>))
-            } else {
-                Ok(None)
-            }
-        } else {
-            Ok(None)
-        };
-        x
+        Ok(self
+            .path_selection(source, target)?
+            .map(|selection| Box::new(selection) as Box<dyn SubgraphOperations>))
     }
 
     /// Create a VizModule for this subgraph to enable visualization
@@ -1678,6 +1228,10 @@ impl SubgraphOperations for Subgraph {
     // Following STYLE_ALGO pattern used by PageRank, LPA, and other algorithms
 
     fn neighbors(&self, node_id: NodeId) -> GraphResult<Vec<NodeId>> {
+        if let Some(view) = &self.frozen {
+            return view.neighbors(node_id);
+        }
+
         // Build CSR with reverse edges when the backing graph is undirected so that
         // single stored edges appear for both endpoints.
         let add_reverse = {
@@ -1712,14 +1266,13 @@ impl SubgraphOperations for Subgraph {
     }
 
     fn degree(&self, node_id: NodeId) -> GraphResult<usize> {
-        // Match neighbors() behavior: include reverse edges for undirected graphs.
-        let add_reverse = {
-            let graph = self.graph.borrow();
-            graph.is_undirected()
-        };
+        if let Some(view) = &self.frozen {
+            return view.degree(node_id);
+        }
 
-        // Get or build CSR (cached across calls)
-        let csr = self.get_or_build_csr_internal(add_reverse)?;
+        // Degree counts incident edge instances, including incoming directed
+        // edges; reverse CSR inserts self-loops only once.
+        let csr = self.get_or_build_csr_internal(true)?;
 
         // Get ordered nodes for indexing
         let ordered_nodes = self.ordered_nodes();
@@ -1739,20 +1292,404 @@ impl SubgraphOperations for Subgraph {
     }
 }
 
+// Typed results keep metadata adapters from cloning membership through trait objects.
+impl Subgraph {
+    pub(super) fn induced_selection(&self, nodes: &[NodeId]) -> GraphResult<Subgraph> {
+        if let Some(view) = &self.frozen {
+            let ids: Vec<_> = nodes
+                .iter()
+                .copied()
+                .filter(|id| view.contains_node(*id))
+                .collect();
+            return Ok(self.bound_selection(
+                view.select_nodes(&ids)?,
+                format!("{}_induced", self.subgraph_type),
+            ));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        // Connected results need membership, not a frozen copy of owner values.
+        let nodes: HashSet<_> = nodes
+            .iter()
+            .copied()
+            .filter(|node| self.nodes.contains(node))
+            .collect();
+        let mut edges = HashSet::new();
+        for &edge in self.edges.iter() {
+            let (source, target) = graph.edge_endpoints(edge)?;
+            if nodes.contains(&source) && nodes.contains(&target) {
+                edges.insert(edge);
+            }
+        }
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_induced", self.subgraph_type),
+        ))
+    }
+    pub(super) fn edge_selection(&self, edges: &[EdgeId]) -> GraphResult<Subgraph> {
+        if let Some(view) = &self.frozen {
+            let ids: Vec<_> = edges
+                .iter()
+                .copied()
+                .filter(|id| view.contains_edge(*id))
+                .collect();
+            return Ok(self.bound_selection(
+                view.select_edges(&ids)?,
+                format!("{}_from_edges", self.subgraph_type),
+            ));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let edges: HashSet<_> = edges
+            .iter()
+            .copied()
+            .filter(|edge| self.edges.contains(edge))
+            .collect();
+        let mut nodes = HashSet::new();
+        for &edge in &edges {
+            let (source, target) = graph.edge_endpoints(edge)?;
+            nodes.extend([source, target]);
+        }
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_from_edges", self.subgraph_type),
+        ))
+    }
+    pub(super) fn component_selections(&self) -> GraphResult<Vec<Subgraph>> {
+        if let Some(view) = &self.frozen {
+            return view
+                .connected_components(crate::algorithms::community::ComponentMode::Weak)?
+                .into_iter()
+                .map(|child| Ok(self.bound_selection(child, "component".into())))
+                .collect();
+        }
+
+        if let Some(cached) = self.component_cache_get(ComponentCacheMode::Undirected) {
+            let mut component_subgraphs = Vec::with_capacity(cached.components.len());
+            for (i, component) in cached.components.iter().enumerate() {
+                // Convert Vec to HashSet on demand - cheaper than storing HashSet
+                let nodes_set: HashSet<NodeId> = component.nodes.iter().copied().collect();
+                let edges_set: HashSet<EdgeId> = component.edges.iter().copied().collect();
+                let component_subgraph = Subgraph::new(
+                    self.graph.clone(),
+                    nodes_set,
+                    edges_set,
+                    format!("{}_component_{}", self.subgraph_type, i),
+                );
+                component_subgraphs.push(component_subgraph);
+            }
+            return Ok(component_subgraphs);
+        }
+
+        {
+            let graph = self.graph.borrow();
+            self.validate_query_scope(&graph)?;
+        }
+        let nodes = self.ordered_nodes();
+        if nodes.len() >= u32::MAX as usize {
+            return Err(GraphError::InvalidInput(
+                "Components require fewer than u32::MAX nodes".into(),
+            ));
+        }
+        let csr = self.get_or_build_csr_internal(true)?;
+        let mut labels = vec![0; nodes.len()];
+        let count =
+            crate::algorithms::community::components::bfs_components(&csr, &mut labels, None, None)
+                .map_err(|error| GraphError::InvalidInput(error.to_string()))? as usize;
+        let mut grouped_nodes = vec![Vec::new(); count];
+        let mut grouped_edges = vec![Vec::new(); count];
+        let positions: HashMap<_, _> = nodes
+            .iter()
+            .enumerate()
+            .map(|(index, &node)| (node, index))
+            .collect();
+        for (index, &node) in nodes.iter().enumerate() {
+            grouped_nodes[labels[index] as usize].push(node);
+        }
+        {
+            let graph = self.graph.borrow();
+            for &edge in self.ordered_edges().iter() {
+                let (source, target) = graph.edge_endpoints(edge)?;
+                let group = labels[positions[&source]] as usize;
+                if group == labels[positions[&target]] as usize {
+                    grouped_edges[group].push(edge);
+                }
+            }
+        }
+        let mut component_subgraphs = Vec::with_capacity(count);
+        let mut cache_components = Vec::with_capacity(count);
+        let assignments = nodes
+            .iter()
+            .zip(&labels)
+            .map(|(&node, &label)| (node, i64::from(label)))
+            .collect();
+        for (index, (nodes, edges)) in grouped_nodes.into_iter().zip(grouped_edges).enumerate() {
+            component_subgraphs.push(Self::new(
+                self.graph.clone(),
+                nodes.iter().copied().collect(),
+                edges.iter().copied().collect(),
+                format!("{}_component_{index}", self.subgraph_type),
+            ));
+            cache_components.push(ComponentCacheComponent {
+                nodes: Arc::new(nodes),
+                edges: Arc::new(edges),
+            });
+        }
+        if !cache_components.is_empty() {
+            self.component_cache_store(
+                ComponentCacheMode::Undirected,
+                Arc::new(assignments),
+                Arc::new(cache_components),
+            );
+        }
+
+        Ok(component_subgraphs)
+    }
+    pub(super) fn bfs_selection(
+        &self,
+        start: NodeId,
+        max_depth: Option<usize>,
+    ) -> GraphResult<Subgraph> {
+        if let Some(view) = &self.frozen {
+            return Ok(self.bound_selection(view.bfs(start, max_depth)?, "traversal".into()));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let (nodes, edges) = crate::query::scoped_traversal::bfs(
+            &crate::query::scoped_traversal::Live::new(&graph, &self.nodes, &self.edges),
+            start,
+            max_depth,
+        )?;
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_bfs_from_{start}", self.subgraph_type),
+        ))
+    }
+    pub(super) fn dfs_selection(
+        &self,
+        start: NodeId,
+        max_depth: Option<usize>,
+    ) -> GraphResult<Subgraph> {
+        if let Some(view) = &self.frozen {
+            return Ok(self.bound_selection(view.dfs(start, max_depth)?, "traversal".into()));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        let (nodes, edges) = crate::query::scoped_traversal::dfs(
+            &crate::query::scoped_traversal::Live::new(&graph, &self.nodes, &self.edges),
+            start,
+            max_depth,
+        )?;
+        Ok(Self::new(
+            self.graph.clone(),
+            nodes,
+            edges,
+            format!("{}_dfs_from_{start}", self.subgraph_type),
+        ))
+    }
+    pub(super) fn path_selection(
+        &self,
+        source: NodeId,
+        target: NodeId,
+    ) -> GraphResult<Option<Subgraph>> {
+        if let Some(view) = &self.frozen {
+            return Ok(view
+                .shortest_path_subgraph(source, target)?
+                .map(|child| self.bound_selection(child, "path".into())));
+        }
+
+        let graph = self.graph.borrow();
+        self.validate_query_scope(&graph)?;
+        Ok(crate::query::scoped_traversal::shortest_path(
+            &crate::query::scoped_traversal::Live::new(&graph, &self.nodes, &self.edges),
+            source,
+            target,
+        )?
+        .map(|(nodes, edges)| {
+            Self::new(
+                self.graph.clone(),
+                nodes,
+                edges,
+                format!("{}_path_{source}_{target}", self.subgraph_type),
+            )
+        }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::api::graph::Graph;
     use crate::types::AttrValue;
 
+    fn mutation_fixture(publishing: bool) -> (Arc<OwnerCell<Graph>>, Subgraph) {
+        let mut graph = if publishing {
+            Graph::new_publishing()
+        } else {
+            Graph::new_manual()
+        };
+        graph.insert_nodes(3).expect("nodes");
+        graph.add_edges(&[(0, 1), (1, 2)]).expect("edges");
+        if !publishing {
+            graph
+                .commit("fixture".into(), "test".into())
+                .expect("initial state");
+        }
+        let shared = Arc::new(OwnerCell::new(graph));
+        let selection = Subgraph::from_nodes(
+            shared.clone(),
+            [0, 1, 2].into_iter().collect(),
+            "mutation".into(),
+        )
+        .expect("selection");
+        (shared, selection)
+    }
+
+    #[test]
+    fn node_bulk_and_column_reject_inactive_rows_without_partial_changes() {
+        for publishing in [false, true] {
+            let (shared, selection) = mutation_fixture(publishing);
+            shared.borrow_mut().remove_node(2).expect("deactivate");
+            if !publishing {
+                shared
+                    .borrow_mut()
+                    .commit("remove".into(), "test".into())
+                    .expect("publish removal");
+            }
+            let state = shared.borrow().current_state_id();
+            for column in [false, true] {
+                let values = vec![
+                    (0, AttrValue::Int(10)),
+                    (2, AttrValue::Int(20)),
+                    (0, AttrValue::Int(30)),
+                    (99, AttrValue::Int(40)),
+                ];
+                let error = if column {
+                    selection.set_node_attr_column("score".into(), values)
+                } else {
+                    selection.set_node_attrs(HashMap::from([
+                        ("score".into(), values),
+                        ("valid".into(), vec![(1, AttrValue::Int(50))]),
+                    ]))
+                }
+                .expect_err("whole operation must reject")
+                .to_string();
+                assert!(error.contains("score[1]: node 2"), "{error}");
+                assert!(error.contains("score[2]: duplicate node"), "{error}");
+                assert!(error.contains("score[3]: node 99"), "{error}");
+                let graph = shared.borrow();
+                assert_eq!(graph.current_state_id(), state);
+                assert!(!graph.has_uncommitted_changes());
+                assert_eq!(
+                    graph.get_node_attr(0, &"score".into()).expect("score"),
+                    None
+                );
+                assert_eq!(
+                    graph.get_node_attr(1, &"valid".into()).expect("valid"),
+                    None
+                );
+            }
+            assert!(selection
+                .set_node_attr_column("score".into(), vec![(2, AttrValue::Int(1))])
+                .is_err());
+        }
+    }
+
+    #[test]
+    fn convenience_node_and_edge_writes_reject_stale_membership_as_a_whole() {
+        for publishing in [false, true] {
+            let (shared, selection) = mutation_fixture(publishing);
+            shared.borrow_mut().remove_node(2).expect("deactivate");
+            if !publishing {
+                shared
+                    .borrow_mut()
+                    .commit("remove".into(), "test".into())
+                    .expect("publish removal");
+            }
+            let state = shared.borrow().current_state_id();
+            assert!(selection
+                .set_node_attribute_bulk(&"x".into(), AttrValue::Int(1))
+                .is_err());
+            assert!(selection
+                .set_node_attributes_for_nodes(&[0, 2], &"x".into(), AttrValue::Int(1))
+                .is_err());
+            assert!(selection
+                .set_node_attributes_bulk(HashMap::from([
+                    ("x".into(), AttrValue::Int(1)),
+                    ("y".into(), AttrValue::Int(2))
+                ]))
+                .is_err());
+            assert!(selection
+                .set_edge_attribute_bulk(&"w".into(), AttrValue::Int(1))
+                .is_err());
+            let graph = shared.borrow();
+            assert_eq!(graph.get_node_attr(0, &"x".into()).expect("x"), None);
+            assert_eq!(graph.get_edge_attr(0, &"w".into()).expect("w"), None);
+            assert_eq!(graph.current_state_id(), state);
+            assert!(!graph.has_uncommitted_changes());
+        }
+    }
+
+    #[test]
+    fn valid_convenience_bulk_writes_accept_once_and_empty_writes_are_noops() {
+        let (shared, selection) = mutation_fixture(true);
+        let before = shared.borrow().current_state_id();
+        selection
+            .set_edge_attribute_bulk(&"w".into(), AttrValue::Int(7))
+            .expect("bulk edges");
+        assert_eq!(shared.borrow().current_state_id(), before + 1);
+        selection
+            .set_node_attributes_bulk(HashMap::from([
+                ("x".into(), AttrValue::Int(1)),
+                ("y".into(), AttrValue::Int(2)),
+            ]))
+            .expect("bulk columns");
+        assert_eq!(shared.borrow().current_state_id(), before + 2);
+        let graph = shared.borrow();
+        assert!(!graph.has_uncommitted_changes());
+        for edge in [0, 1] {
+            assert_eq!(
+                graph.get_edge_attr(edge, &"w".into()).expect("w"),
+                Some(AttrValue::Int(7))
+            );
+        }
+        drop(graph);
+        selection
+            .set_node_attrs(HashMap::new())
+            .expect("empty attributes");
+        selection
+            .set_node_attr_column("x".into(), Vec::new())
+            .expect("empty column");
+        let empty = Subgraph::new(
+            shared.clone(),
+            HashSet::new(),
+            HashSet::new(),
+            "empty".into(),
+        );
+        empty
+            .set_edge_attribute_bulk(&"w".into(), AttrValue::Int(8))
+            .expect("empty edges");
+        assert_eq!(shared.borrow().current_state_id(), before + 2);
+    }
+
     #[test]
     fn test_subgraph_creation() {
         // Test basic subgraph creation and functionality
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_manual();
 
         // Add test nodes
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
 
         // Set attributes
         graph
@@ -1771,7 +1708,7 @@ mod tests {
             .unwrap();
 
         // Create subgraph
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let node_subset = HashSet::from([node1, node2]);
         let subgraph = Subgraph::from_nodes(graph_rc, node_subset, "test".to_string()).unwrap();
 
@@ -1790,19 +1727,19 @@ mod tests {
     #[test]
     fn test_subgraph_algorithms() {
         // Test the core SubgraphOperations algorithms
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_manual();
 
         // Create a small connected graph for testing
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
-        let node3 = graph.add_node();
-        let node4 = graph.add_node(); // Isolated node to test components
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
+        let node3 = graph.add_node().unwrap();
+        let node4 = graph.add_node().unwrap(); // Isolated node to test components
 
         let edge1 = graph.add_edge(node1, node2).unwrap();
         let edge2 = graph.add_edge(node2, node3).unwrap();
         let _edge3 = graph.add_edge(node3, node1).unwrap(); // Triangle
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let node_subset = HashSet::from([node1, node2, node3, node4]);
         let subgraph = Subgraph::from_nodes(graph_rc, node_subset, "test".to_string()).unwrap();
 
@@ -1845,10 +1782,10 @@ mod tests {
     #[test]
     fn test_structural_metrics() {
         // Create a triangle graph for testing clustering coefficient
-        let mut graph = Graph::new();
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
-        let node3 = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
+        let node3 = graph.add_node().unwrap();
 
         // Create edges to form a triangle
         graph.add_edge(node1, node2).unwrap();
@@ -1856,7 +1793,7 @@ mod tests {
         graph.add_edge(node3, node1).unwrap();
 
         // Create subgraph with all nodes
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let all_nodes = HashSet::from([node1, node2, node3]);
         let subgraph = Subgraph::from_nodes(graph_rc, all_nodes, "triangle".to_string()).unwrap();
 
@@ -1878,17 +1815,17 @@ mod tests {
 
     #[test]
     fn test_subgraph_set_operations() {
-        let mut graph = Graph::new();
-        let node1 = graph.add_node();
-        let node2 = graph.add_node();
-        let node3 = graph.add_node();
-        let node4 = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node1 = graph.add_node().unwrap();
+        let node2 = graph.add_node().unwrap();
+        let node3 = graph.add_node().unwrap();
+        let node4 = graph.add_node().unwrap();
 
         graph.add_edge(node1, node2).unwrap();
         graph.add_edge(node2, node3).unwrap();
         graph.add_edge(node3, node4).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
 
         // Create two overlapping subgraphs
         let subgraph1_nodes = HashSet::from([node1, node2, node3]);

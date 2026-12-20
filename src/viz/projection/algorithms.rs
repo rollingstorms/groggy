@@ -6,7 +6,7 @@ use crate::errors::{GraphError, GraphResult};
 use crate::storage::matrix::GraphMatrix;
 use crate::viz::streaming::data_source::Position;
 
-/// PCA-based projection (fastest, linear)
+/// Two-component PCA projection using a scaled feature-space scatter matrix.
 #[derive(Debug)]
 pub struct PCAProjection {
     center: bool,
@@ -21,66 +21,100 @@ impl PCAProjection {
         }
     }
 
-    /// Compute PCA projection of embedding matrix
-    fn compute_pca(&self, embedding: &GraphMatrix) -> GraphResult<GraphMatrix> {
-        let (n_samples, n_features) = embedding.shape();
-
-        // Center the data if requested
-        let centered = if self.center {
-            let means = embedding.column_means()?;
-            let mut centered = embedding.clone();
-            for i in 0..n_samples {
-                for j in 0..n_features {
-                    let val = centered.get_checked(i, j)?;
-                    let mean = means[j];
-                    centered.set(i, j, val - mean)?;
+    /// Return owned two-component scores in input row order, retaining row labels.
+    /// Standardization uses population deviation; constant features use scale one.
+    pub fn project_matrix(&self, embedding: &GraphMatrix) -> GraphResult<GraphMatrix> {
+        self.validate_embedding(embedding)?;
+        let (rows, cols) = embedding.shape();
+        let mut prepared = GraphMatrix::zeros(rows, cols);
+        for col in 0..cols {
+            let mut scale = 0.0_f64;
+            for row in 0..rows {
+                let value = embedding.get_checked(row, col)?;
+                if !value.is_finite() {
+                    return Err(GraphError::InvalidInput(
+                        "PCA requires finite input values".into(),
+                    ));
                 }
+                scale = scale.max(value.abs());
             }
-            centered
-        } else {
-            embedding.clone()
-        };
-
-        // Standardize if requested
-        let standardized = if self.standardize {
-            let variances = centered.column_variances()?;
-            let mut standardized = centered;
-            for i in 0..n_samples {
-                for j in 0..n_features {
-                    let val = standardized.get_checked(i, j)?;
-                    let std_dev = (variances[j]).sqrt().max(1e-12);
-                    standardized.set(i, j, val / std_dev)?;
+            if scale == 0.0 {
+                continue;
+            }
+            // Normalized columns keep mean/deviation arithmetic bounded even
+            // when the original values would overflow a sum or square.
+            let mut mean = 0.0;
+            for row in 0..rows {
+                let value = embedding.get_checked(row, col)? / scale;
+                mean += (value - mean) / (row + 1) as f64;
+            }
+            let mut variance = 0.0;
+            if self.standardize {
+                for row in 0..rows {
+                    let difference = embedding.get_checked(row, col)? / scale - mean;
+                    variance += difference * difference;
                 }
+                variance /= rows as f64;
             }
-            standardized
-        } else {
-            centered
-        };
-
-        // Compute covariance matrix
-        let transposed = standardized.transpose()?;
-        let covariance = transposed.multiply(&standardized)?;
-        let scale = 1.0 / (n_samples - 1) as f64;
-        let covariance = covariance.scalar_multiply(scale)?;
-
-        // Compute eigendecomposition
-        let (eigenvalues, eigenvectors) = covariance.eigenvalue_decomposition()?;
-
-        // Sort eigenvalues in descending order and get top 2 components
-        let mut eigen_pairs: Vec<(f64, usize)> = eigenvalues
-            .iter()
-            .enumerate()
-            .map(|(i, &val)| (val, i))
-            .collect();
-        eigen_pairs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
-
-        // Select top 2 principal components
-        let pc_indices = vec![eigen_pairs[0].1, eigen_pairs[1].1];
-        let principal_components = eigenvectors.select_columns(&pc_indices)?;
-
-        // Project data onto principal components
-        let projected = standardized.multiply(&principal_components)?;
-
+            let deviation = variance.sqrt();
+            for row in 0..rows {
+                let normalized = embedding.get_checked(row, col)? / scale;
+                let value = if self.center {
+                    normalized - mean
+                } else {
+                    normalized
+                };
+                let prepared_value = if self.standardize && deviation > 0.0 {
+                    value / deviation
+                } else {
+                    // A constant feature is unchanged by scaling alone.
+                    value * scale
+                };
+                if !prepared_value.is_finite() {
+                    return Err(GraphError::InvalidInput(
+                        "PCA preprocessing exceeds finite f64 range".into(),
+                    ));
+                }
+                prepared.set(row, col, prepared_value)?;
+            }
+        }
+        let mut scaling = 0.0_f64;
+        for row in 0..rows {
+            for col in 0..cols {
+                scaling = scaling.max(prepared.get_checked(row, col)?.abs());
+            }
+        }
+        if scaling == 0.0 {
+            scaling = 1.0;
+        }
+        for row in 0..rows {
+            for col in 0..cols {
+                prepared.set(row, col, prepared.get_checked(row, col)? / scaling)?;
+            }
+        }
+        // Common positive scaling leaves the principal directions unchanged.
+        // Use mean scatter rather than dividing by rows-1: singleton projection
+        // is well-defined and scores do not depend on covariance normalization.
+        let scatter = prepared
+            .transpose()?
+            .multiply(&prepared)?
+            .scalar_multiply(1.0 / rows as f64)?;
+        let (_, vectors) = scatter.eigenvalue_decomposition()?; // descending
+        let axes = vectors.select_columns(&[0, 1])?;
+        let mut projected = prepared.multiply(&axes)?;
+        for row in 0..rows {
+            for col in 0..2 {
+                let value = projected.get_checked(row, col)? * scaling;
+                if !value.is_finite() {
+                    return Err(GraphError::InvalidInput(
+                        "PCA scores exceed finite f64 range".into(),
+                    ));
+                }
+                projected.set(row, col, value)?;
+            }
+        }
+        projected.set_row_labels(embedding.row_labels().map(<[String]>::to_vec));
+        projected.set_column_names(vec!["pc_1".into(), "pc_2".into()]);
         Ok(projected)
     }
 }
@@ -91,10 +125,7 @@ impl ProjectionEngine for PCAProjection {
         embedding: &GraphMatrix,
         _graph: &Graph,
     ) -> GraphResult<Vec<Position>> {
-        self.validate_embedding(embedding)?;
-
-        // Compute PCA projection
-        let projected = self.compute_pca(embedding)?;
+        let projected = self.project_matrix(embedding)?;
 
         // Convert to positions
         let (n_samples, _) = projected.shape();
@@ -120,342 +151,9 @@ impl ProjectionEngine for PCAProjection {
     }
 }
 
-/// t-SNE inspired projection (good for clustering)
-#[derive(Debug)]
-pub struct TSNEProjection {
-    perplexity: f64,
-    iterations: usize,
-    learning_rate: f64,
-    early_exaggeration: f64,
-}
+pub use super::tsne::TSNEProjection;
 
-impl TSNEProjection {
-    pub fn new(
-        perplexity: f64,
-        iterations: usize,
-        learning_rate: f64,
-        early_exaggeration: f64,
-    ) -> Self {
-        Self {
-            perplexity,
-            iterations,
-            learning_rate,
-            early_exaggeration,
-        }
-    }
-
-    /// Compute pairwise distances in high-dimensional space
-    fn compute_distances(&self, embedding: &GraphMatrix) -> GraphResult<GraphMatrix> {
-        let (n, _) = embedding.shape();
-        let mut distances = GraphMatrix::<f64>::zeros(n, n);
-
-        for i in 0..n {
-            for j in i + 1..n {
-                let mut dist_sq = 0.0;
-                for k in 0..embedding.shape().1 {
-                    let diff = embedding.get_checked(i, k)? - embedding.get_checked(j, k)?;
-                    dist_sq += diff * diff;
-                }
-                let dist = dist_sq.sqrt();
-                distances.set(i, j, dist)?;
-                distances.set(j, i, dist)?;
-            }
-        }
-
-        Ok(distances)
-    }
-
-    /// Compute probability matrix from distances
-    fn compute_probabilities(&self, distances: &GraphMatrix) -> GraphResult<GraphMatrix> {
-        let (n, _) = distances.shape();
-        let mut probabilities = GraphMatrix::<f64>::zeros(n, n);
-
-        // For simplicity, use a fixed variance based on perplexity
-        // In a full t-SNE implementation, this would be computed per-point
-        let variance = self.perplexity / 3.0;
-
-        for i in 0..n {
-            let mut row_sum = 0.0;
-            for j in 0..n {
-                if i != j {
-                    let dist = distances.get_checked(i, j)?;
-                    let prob = (-dist * dist / (2.0 * variance)).exp();
-                    probabilities.set(i, j, prob)?;
-                    row_sum += prob;
-                }
-            }
-
-            // Normalize row
-            if row_sum > 1e-12 {
-                for j in 0..n {
-                    if i != j {
-                        let prob = probabilities.get_checked(i, j)?;
-                        probabilities.set(i, j, prob / row_sum)?;
-                    }
-                }
-            }
-        }
-
-        Ok(probabilities)
-    }
-
-    /// Optimize 2D embedding using gradient descent
-    fn optimize_embedding(&self, probabilities: &GraphMatrix) -> GraphResult<GraphMatrix> {
-        let (n, _) = probabilities.shape();
-
-        // Initialize random 2D positions
-        let mut positions = GraphMatrix::<f64>::zeros(n, 2);
-        let mut rng = fastrand::Rng::new();
-        for i in 0..n {
-            for j in 0..2 {
-                positions.set(i, j, rng.f64() * 2.0 - 1.0)?;
-            }
-        }
-
-        // Gradient descent optimization (simplified)
-        for iteration in 0..self.iterations {
-            let mut gradients = GraphMatrix::<f64>::zeros(n, 2);
-
-            // Compute gradients
-            for i in 0..n {
-                for j in 0..n {
-                    if i != j {
-                        let pi = positions.get_checked(i, 0)?;
-                        let pj = positions.get_checked(j, 0)?;
-                        let qi = positions.get_checked(i, 1)?;
-                        let qj = positions.get_checked(j, 1)?;
-
-                        let dx = pi - pj;
-                        let dy = qi - qj;
-                        let dist_sq = dx * dx + dy * dy + 1e-12;
-
-                        let q_ij = 1.0 / (1.0 + dist_sq);
-                        let p_ij = probabilities.get_checked(i, j)?;
-
-                        let factor = 4.0 * (p_ij - q_ij) * q_ij;
-
-                        let grad_x = gradients.get_checked(i, 0)? + factor * dx;
-                        let grad_y = gradients.get_checked(i, 1)? + factor * dy;
-                        gradients.set(i, 0, grad_x)?;
-                        gradients.set(i, 1, grad_y)?;
-                    }
-                }
-            }
-
-            // Update positions
-            let current_lr = if iteration < 250 {
-                self.learning_rate * self.early_exaggeration
-            } else {
-                self.learning_rate
-            };
-
-            for i in 0..n {
-                for j in 0..2 {
-                    let pos = positions.get_checked(i, j)?;
-                    let grad = gradients.get_checked(i, j)?;
-                    positions.set(i, j, pos - current_lr * grad)?;
-                }
-            }
-        }
-
-        Ok(positions)
-    }
-}
-
-impl ProjectionEngine for TSNEProjection {
-    fn project_embedding(
-        &self,
-        embedding: &GraphMatrix,
-        _graph: &Graph,
-    ) -> GraphResult<Vec<Position>> {
-        self.validate_embedding(embedding)?;
-
-        // Compute pairwise distances
-        let distances = self.compute_distances(embedding)?;
-
-        // Compute probability matrix
-        let probabilities = self.compute_probabilities(&distances)?;
-
-        // Optimize 2D embedding
-        let projected = self.optimize_embedding(&probabilities)?;
-
-        // Convert to positions
-        let (n_samples, _) = projected.shape();
-        let mut positions = Vec::with_capacity(n_samples);
-
-        for i in 0..n_samples {
-            let x = projected.get_checked(i, 0)?;
-            let y = projected.get_checked(i, 1)?;
-            positions.push(Position { x, y });
-        }
-
-        Ok(positions)
-    }
-
-    fn supports_incremental(&self) -> bool {
-        false
-    }
-    fn supports_interpolation(&self) -> bool {
-        true
-    }
-    fn name(&self) -> &str {
-        "tsne"
-    }
-}
-
-/// UMAP-inspired projection (balanced global/local preservation)
-#[derive(Debug)]
-pub struct UMAPProjection {
-    n_neighbors: usize,
-    min_dist: f64,
-    n_epochs: usize,
-    negative_sample_rate: f64,
-}
-
-impl UMAPProjection {
-    pub fn new(
-        n_neighbors: usize,
-        min_dist: f64,
-        n_epochs: usize,
-        negative_sample_rate: f64,
-    ) -> Self {
-        Self {
-            n_neighbors,
-            min_dist,
-            n_epochs,
-            negative_sample_rate,
-        }
-    }
-
-    /// Find k-nearest neighbors for each point
-    fn compute_knn_graph(&self, embedding: &GraphMatrix) -> GraphResult<Vec<Vec<(usize, f64)>>> {
-        let (n, _) = embedding.shape();
-        let mut knn_graph = Vec::with_capacity(n);
-
-        for i in 0..n {
-            let mut distances = Vec::new();
-
-            for j in 0..n {
-                if i != j {
-                    let mut dist_sq = 0.0;
-                    for k in 0..embedding.shape().1 {
-                        let diff = embedding.get_checked(i, k)? - embedding.get_checked(j, k)?;
-                        dist_sq += diff * diff;
-                    }
-                    distances.push((j, dist_sq.sqrt()));
-                }
-            }
-
-            // Sort by distance and take k nearest
-            distances.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
-            distances.truncate(self.n_neighbors.min(distances.len()));
-
-            knn_graph.push(distances);
-        }
-
-        Ok(knn_graph)
-    }
-
-    /// Optimize embedding using UMAP-like forces
-    fn optimize_umap(&self, knn_graph: &[Vec<(usize, f64)>]) -> GraphResult<GraphMatrix> {
-        let n = knn_graph.len();
-
-        // Initialize random positions
-        let mut positions = GraphMatrix::<f64>::zeros(n, 2);
-        let mut rng = fastrand::Rng::new();
-        for i in 0..n {
-            for j in 0..2 {
-                positions.set(i, j, rng.f64() * 20.0 - 10.0)?;
-            }
-        }
-
-        // Optimization loop
-        for _epoch in 0..self.n_epochs {
-            // Attractive forces (to neighbors)
-            for i in 0..n {
-                for &(j, _weight) in &knn_graph[i] {
-                    let xi = positions.get_checked(i, 0)?;
-                    let yi = positions.get_checked(i, 1)?;
-                    let xj = positions.get_checked(j, 0)?;
-                    let yj = positions.get_checked(j, 1)?;
-
-                    let dx = xj - xi;
-                    let dy = yj - yi;
-                    let dist = (dx * dx + dy * dy).sqrt().max(1e-12);
-
-                    if dist > self.min_dist {
-                        let force = 0.01 * (dist - self.min_dist) / dist;
-                        positions.set(i, 0, xi + force * dx)?;
-                        positions.set(i, 1, yi + force * dy)?;
-                    }
-                }
-            }
-
-            // Repulsive forces (sample random pairs)
-            for _ in 0..(n as f64 * self.negative_sample_rate) as usize {
-                let i = rng.usize(0..n);
-                let j = rng.usize(0..n);
-
-                if i != j {
-                    let xi = positions.get_checked(i, 0)?;
-                    let yi = positions.get_checked(i, 1)?;
-                    let xj = positions.get_checked(j, 0)?;
-                    let yj = positions.get_checked(j, 1)?;
-
-                    let dx = xj - xi;
-                    let dy = yj - yi;
-                    let dist_sq = dx * dx + dy * dy;
-
-                    if dist_sq > 0.0 {
-                        let force = 0.001 / (1.0 + dist_sq);
-                        positions.set(i, 0, xi - force * dx)?;
-                        positions.set(i, 1, yi - force * dy)?;
-                    }
-                }
-            }
-        }
-
-        Ok(positions)
-    }
-}
-
-impl ProjectionEngine for UMAPProjection {
-    fn project_embedding(
-        &self,
-        embedding: &GraphMatrix,
-        _graph: &Graph,
-    ) -> GraphResult<Vec<Position>> {
-        self.validate_embedding(embedding)?;
-
-        // Compute k-nearest neighbor graph
-        let knn_graph = self.compute_knn_graph(embedding)?;
-
-        // Optimize embedding
-        let projected = self.optimize_umap(&knn_graph)?;
-
-        // Convert to positions
-        let (n_samples, _) = projected.shape();
-        let mut positions = Vec::with_capacity(n_samples);
-
-        for i in 0..n_samples {
-            let x = projected.get_checked(i, 0)?;
-            let y = projected.get_checked(i, 1)?;
-            positions.push(Position { x, y });
-        }
-
-        Ok(positions)
-    }
-
-    fn supports_incremental(&self) -> bool {
-        false
-    }
-    fn supports_interpolation(&self) -> bool {
-        true
-    }
-    fn name(&self) -> &str {
-        "umap"
-    }
-}
+pub use super::umap::UMAPProjection;
 
 /// Multi-scale projection combining global and local methods
 #[derive(Debug)]
@@ -719,9 +417,9 @@ mod tests {
     }
 
     fn create_test_graph() -> Graph {
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_manual();
         for _ in 0..5 {
-            graph.add_node();
+            graph.add_node().unwrap();
         }
         graph
     }
@@ -749,7 +447,12 @@ mod tests {
     fn test_tsne_projection() {
         let embedding = create_test_embedding();
         let graph = create_test_graph();
-        let engine = TSNEProjection::new(3.0, 100, 100.0, 4.0);
+        // The fifth row is equidistant from all four others: perplexity below
+        // four cannot be calibrated without inventing tie-breaking distances.
+        assert!(TSNEProjection::new(3.0, 100, 100.0, 4.0)
+            .project_embedding(&embedding, &graph)
+            .is_err());
+        let engine = TSNEProjection::new(4.0, 100, 100.0, 4.0);
 
         let positions = engine.project_embedding(&embedding, &graph);
         assert!(positions.is_ok());

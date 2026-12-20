@@ -3,29 +3,30 @@
 //! Lazy array of connected components - only materializes PySubgraphs on access
 
 use groggy::api::graph::Graph;
+use groggy::ownership::OwnerCell;
 use groggy::storage::array::{ArrayIterator, ArrayOps, SubgraphLike};
 use groggy::subgraphs::Subgraph;
-use groggy::traits::SubgraphOperations;
 use groggy::{EdgeId, NodeId};
 use pyo3::exceptions::{PyIndexError, PyRuntimeError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
+use pyo3::types::PyDict;
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use crate::ffi::entities::meta_node::PyMetaNode;
 use crate::ffi::subgraphs::subgraph::PySubgraph;
 
 /// Lazy array of connected components - avoids creating hundreds of PySubgraphs immediately
-#[pyclass(name = "ComponentsArray", unsendable)]
+#[pyclass(name = "ComponentsArray")]
 pub struct PyComponentsArray {
     // Store only the lightweight metadata, not materialized subgraphs!
     components_data: Vec<(HashSet<NodeId>, HashSet<EdgeId>)>,
-    graph_ref: Rc<RefCell<Graph>>,
+    graph_ref: Arc<OwnerCell<Graph>>,
+    source: groggy::GraphView,
 
     // Lazy cache for materialized components (only created when accessed)
-    materialized_cache: RefCell<HashMap<usize, PySubgraph>>,
+    materialized_cache: OwnerCell<HashMap<usize, PySubgraph>>,
 }
 
 impl PyComponentsArray {
@@ -42,19 +43,21 @@ impl PyComponentsArray {
     /// Create new ComponentsArray from trait objects (internal use)
     pub fn from_components(
         components: Vec<Box<dyn groggy::traits::SubgraphOperations>>,
-        graph_ref: Rc<RefCell<Graph>>,
-    ) -> Self {
+        graph_ref: Arc<OwnerCell<Graph>>,
+        source: groggy::GraphView,
+    ) -> PyResult<Self> {
         // Extract lightweight data from trait objects
         let components_data: Vec<(HashSet<NodeId>, HashSet<EdgeId>)> = components
             .into_iter()
             .map(|comp| (comp.node_set().clone(), comp.edge_set().clone()))
             .collect();
 
-        Self {
+        Ok(Self {
+            source,
             components_data,
             graph_ref,
-            materialized_cache: RefCell::new(HashMap::new()),
-        }
+            materialized_cache: OwnerCell::new(HashMap::new()),
+        })
     }
 }
 
@@ -91,13 +94,17 @@ impl PyComponentsArray {
 
         // Lazy materialization - create PySubgraph on-demand
         let (nodes, edges) = &self.components_data[actual_index];
-        let subgraph = Subgraph::new(
-            self.graph_ref.clone(),
+        let view = groggy::GraphView::from_membership(
+            self.source.read_state().clone(),
             nodes.clone(),
             edges.clone(),
+        )
+        .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let subgraph = Subgraph::from_frozen_view(
+            self.graph_ref.clone(),
+            view,
             format!("component_{}", actual_index),
         );
-
         let py_subgraph = PySubgraph::from_core_subgraph(subgraph).map_err(|e| {
             PyRuntimeError::new_err(format!("Failed to create component subgraph: {}", e))
         })?;
@@ -127,13 +134,14 @@ impl PyComponentsArray {
     #[pyo3(signature = (
         node_aggs = None,
         edge_aggs = None,
-        edge_strategy = "aggregate",
+        edge_strategy = None,
         node_strategy = "extract",
         preset = None,
-        include_edge_count = true,
-        mark_entity_type = true,
-        entity_type = "meta",
-        allow_missing_attributes = true
+        include_edge_count = None,
+        mark_entity_type = None,
+        entity_type = None,
+        allow_missing_attributes = true,
+        meta_targets = None
     ))]
     // TODO: Refactor to use config/builder pattern
     #[allow(clippy::too_many_arguments)]
@@ -142,35 +150,39 @@ impl PyComponentsArray {
         py: Python,
         node_aggs: Option<&PyAny>,
         edge_aggs: Option<&PyAny>,
-        edge_strategy: &str,
+        edge_strategy: Option<&str>,
         node_strategy: &str,
         preset: Option<String>,
-        include_edge_count: bool,
-        mark_entity_type: bool,
-        entity_type: &str,
+        include_edge_count: Option<bool>,
+        mark_entity_type: Option<bool>,
+        entity_type: Option<&str>,
         allow_missing_attributes: bool,
+        meta_targets: Option<Vec<usize>>,
     ) -> PyResult<Vec<Py<PyMetaNode>>> {
-        let mut meta_nodes = Vec::with_capacity(self.components_data.len());
-
-        for index in 0..self.components_data.len() {
-            let component = self.__getitem__(index as isize)?;
-            let meta_node = component.collapse(
-                py,
-                node_aggs,
-                edge_aggs,
-                edge_strategy,
-                node_strategy,
-                preset.clone(),
-                include_edge_count,
-                mark_entity_type,
-                entity_type,
-                allow_missing_attributes,
-            )?;
-
-            meta_nodes.push(meta_node.extract::<Py<PyMetaNode>>(py)?);
-        }
-
-        Ok(meta_nodes)
+        use crate::ffi::subgraphs::composer::{collapse_many, parse_composer_options};
+        let options = parse_composer_options(
+            node_aggs,
+            edge_aggs,
+            edge_strategy,
+            node_strategy,
+            preset,
+            include_edge_count,
+            mark_entity_type,
+            entity_type,
+        )?;
+        let selections = (0..self.components_data.len())
+            .map(|index| {
+                self.__getitem__(index as isize)
+                    .map(|component| component.inner)
+            })
+            .collect::<PyResult<Vec<_>>>()?;
+        collapse_many(
+            py,
+            selections,
+            options,
+            allow_missing_attributes,
+            meta_targets.as_deref(),
+        )
     }
 
     /// Convert to regular Python list (materializes all components)
@@ -210,20 +222,12 @@ impl PyComponentsArray {
 
     /// Direct delegation: Apply table() to each component and return PyTableArray
     fn table(&self) -> PyResult<crate::ffi::storage::table_array::PyTableArray> {
-        let mut tables = Vec::new();
-
         Python::with_gil(|py| {
-            for i in 0..self.components_data.len() {
-                if let Ok(component) = self.__getitem__(i as isize) {
-                    match component.table(py) {
-                        Ok(table) => tables.push(table),
-                        Err(_) => continue, // Skip failed components
-                    }
-                }
-            }
-        });
-
-        Ok(crate::ffi::storage::table_array::PyTableArray::new(tables))
+            let tables = (0..self.components_data.len())
+                .map(|index| self.__getitem__(index as isize)?.table(py))
+                .collect::<PyResult<Vec<_>>>()?;
+            Ok(crate::ffi::storage::table_array::PyTableArray::new(tables))
+        })
     }
 
     /// Direct delegation: Apply sample(k) to each component and return PySubgraphArray
@@ -231,12 +235,8 @@ impl PyComponentsArray {
         let mut sampled = Vec::new();
 
         for i in 0..self.components_data.len() {
-            if let Ok(component) = self.__getitem__(i as isize) {
-                match component.sample_k(k) {
-                    Ok(sampled_component) => sampled.push(sampled_component),
-                    Err(_) => continue, // Skip failed components
-                }
-            }
+            let component = self.__getitem__(i as isize)?;
+            sampled.push(component.sample_k(k)?);
         }
 
         Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
@@ -245,61 +245,38 @@ impl PyComponentsArray {
     }
 
     /// Direct delegation: Apply neighborhood() to each component and return PySubgraphArray
-    fn neighborhood(&self) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
-        let mut neighborhoods = Vec::new();
-
-        Python::with_gil(|py| {
-            for i in 0..self.components_data.len() {
-                if let Ok(component) = self.__getitem__(i as isize) {
-                    // For simplicity, use first node as central and 1 hop
-                    let node_ids: Vec<groggy::NodeId> =
-                        component.inner.node_set().iter().take(1).copied().collect();
-                    if !node_ids.is_empty() {
-                        let node_list = PyList::new(py, &node_ids);
-                        let node_any: &PyAny = node_list.as_ref();
-                        match component.neighborhood(py, Some(node_any), 1) {
-                            Ok(_neighborhood_result) => {
-                                // For now, return the original component as placeholder
-                                neighborhoods.push(component);
-                            }
-                            Err(_) => continue, // Skip failed components
-                        }
-                    } else {
-                        neighborhoods.push(component); // No nodes, just return original
-                    }
-                }
-            }
-        });
-
-        Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
-            neighborhoods,
-        ))
+    fn neighborhood(
+        &self,
+        py: Python,
+    ) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
+        component_neighborhoods(
+            py,
+            (0..self.components_data.len()).map(|index| self.__getitem__(index as isize)),
+        )
     }
 
     /// Direct delegation: Apply filter to components
     fn filter(&self, predicate: PyObject) -> PyResult<Self> {
-        let mut filtered_data = Vec::new();
-
-        Python::with_gil(|py| {
-            for i in 0..self.components_data.len() {
-                if let Ok(component) = self.__getitem__(i as isize) {
-                    // Apply Python predicate function to each component
-                    match predicate.call1(py, (component.clone(),)) {
-                        Ok(result) => {
-                            if result.is_true(py).unwrap_or(false) {
-                                filtered_data.push(self.components_data[i].clone());
-                            }
-                        }
-                        Err(_) => continue, // Skip on error
-                    }
+        let filtered_data = Python::with_gil(|py| {
+            if !predicate.as_ref(py).is_callable() {
+                return Err(pyo3::exceptions::PyTypeError::new_err(
+                    "component filter requires a callable",
+                ));
+            }
+            let mut selected = Vec::new();
+            for index in 0..self.components_data.len() {
+                let component = self.__getitem__(index as isize)?;
+                if predicate.call1(py, (component,))?.is_true(py)? {
+                    selected.push(self.components_data[index].clone());
                 }
             }
-        });
-
+            Ok(selected)
+        })?;
         Ok(Self {
+            source: self.source.clone(),
             components_data: filtered_data,
             graph_ref: self.graph_ref.clone(),
-            materialized_cache: RefCell::new(HashMap::new()),
+            materialized_cache: OwnerCell::new(HashMap::new()),
         })
     }
 
@@ -308,56 +285,22 @@ impl PyComponentsArray {
     fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
         use groggy::viz::streaming::GraphDataSource;
 
-        // Create a combined graph from all components
-        let mut viz_graph = groggy::api::graph::Graph::new();
-        let mut node_mapping = std::collections::HashMap::new();
-
-        // Add all nodes and edges from all components to viz graph
-        for (component_nodes, component_edges) in &self.components_data {
-            // Add nodes from this component
-            for &node_id in component_nodes {
-                use std::collections::hash_map::Entry;
-                if let Entry::Vacant(e) = node_mapping.entry(node_id) {
-                    let new_node_id = viz_graph.add_node();
-                    e.insert(new_node_id);
-
-                    // Copy node attributes
-                    if let Ok(attrs) = self.graph_ref.borrow().get_node_attrs(node_id) {
-                        for (attr_name, attr_value) in attrs {
-                            let _ = viz_graph.set_node_attr(
-                                new_node_id,
-                                attr_name.to_string(),
-                                attr_value.clone(),
-                            );
-                        }
-                    }
-                }
-            }
-
-            // Add edges from this component
-            for &edge_id in component_edges {
-                if let Ok((source, target)) = self.graph_ref.borrow().edge_endpoints(edge_id) {
-                    if let (Some(&viz_source), Some(&viz_target)) =
-                        (node_mapping.get(&source), node_mapping.get(&target))
-                    {
-                        if let Ok(new_edge_id) = viz_graph.add_edge(viz_source, viz_target) {
-                            // Copy edge attributes
-                            if let Ok(attrs) = self.graph_ref.borrow().get_edge_attrs(edge_id) {
-                                for (attr_name, attr_value) in attrs {
-                                    let _ = viz_graph.set_edge_attr(
-                                        new_edge_id,
-                                        attr_name.to_string(),
-                                        attr_value.clone(),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = GraphDataSource::new(&viz_graph);
+        let source = &self.source;
+        let nodes = self
+            .components_data
+            .iter()
+            .flat_map(|(nodes, _)| nodes.iter().copied())
+            .collect();
+        let edges = self
+            .components_data
+            .iter()
+            .flat_map(|(_, edges)| edges.iter().copied())
+            .collect();
+        let view = groggy::GraphView::from_membership(source.read_state().clone(), nodes, edges)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let graph_data_source = py
+            .allow_threads(|| GraphDataSource::from_view(&view))
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
         let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
             graph_data_source,
             "ComponentsArray".to_string(),
@@ -437,7 +380,7 @@ impl SubgraphLike for PySubgraph {
 // =============================================================================
 
 /// Python wrapper for ArrayIterator<PySubgraph> that supports method chaining
-#[pyclass(name = "ComponentsIterator", unsendable)]
+#[pyclass(name = "ComponentsIterator")]
 pub struct PyComponentsIterator {
     inner: ArrayIterator<PySubgraph>,
 }
@@ -517,10 +460,7 @@ impl PyComponentsIterator {
         let mut sampled = Vec::new();
 
         for component in components {
-            match component.sample_k(k) {
-                Ok(sampled_component) => sampled.push(sampled_component),
-                Err(_) => continue, // Skip failed components
-            }
+            sampled.push(component.sample_k(k)?);
         }
 
         Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
@@ -528,41 +468,45 @@ impl PyComponentsIterator {
         ))
     }
 
-    /// Apply neighborhood() to each component and return PySubgraphArray (simplified version)
-    fn neighborhood(&mut self) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
-        let components = self.inner.clone().into_vec();
-        let mut neighborhoods = Vec::new();
-
-        Python::with_gil(|py| {
-            for component in components {
-                // For simplicity, use first node as central and 1 hop
-                let node_ids: Vec<groggy::NodeId> =
-                    component.inner.node_set().iter().take(1).copied().collect();
-                if !node_ids.is_empty() {
-                    let node_list = PyList::new(py, &node_ids);
-                    let node_any: &PyAny = node_list.as_ref();
-                    match component.neighborhood(py, Some(node_any), 1) {
-                        Ok(_neighborhood_result) => {
-                            // For now, return the original component as placeholder
-                            // In full implementation, would extract subgraph from neighborhood result
-                            neighborhoods.push(component);
-                        }
-                        Err(_) => continue, // Skip failed components
-                    }
-                } else {
-                    neighborhoods.push(component); // No nodes, just return original
-                }
-            }
-        });
-
-        Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
-            neighborhoods,
-        ))
+    /// Return captured one-hop neighborhoods from each component's lowest node ID.
+    fn neighborhood(
+        &mut self,
+        py: Python,
+    ) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
+        component_neighborhoods(py, self.inner.clone().into_vec().into_iter().map(Ok))
     }
 }
 
+/// Default argument adaptation only; native captured traversal owns the policy.
+fn component_neighborhoods(
+    py: Python,
+    components: impl IntoIterator<Item = PyResult<PySubgraph>>,
+) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
+    let mut neighborhoods = Vec::new();
+    for component in components {
+        let component = component?;
+        let view = component
+            .inner
+            .pin_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let child = py
+            .allow_threads(|| {
+                view.neighborhood_from_first(1, groggy::query::selection::TraversalDirection::Both)
+            })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        neighborhoods.push(PySubgraph::from_core_subgraph(Subgraph::from_frozen_view(
+            component.inner.graph(),
+            child,
+            "neighborhood".into(),
+        ))?);
+    }
+    Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
+        neighborhoods,
+    ))
+}
+
 /// Python wrapper for ArrayIterator<MetaNode>
-#[pyclass(name = "MetaNodeIterator", unsendable)]
+#[pyclass(name = "MetaNodeIterator")]
 pub struct PyMetaNodeIterator {
     inner: ArrayIterator<()>, // Placeholder for now
 }

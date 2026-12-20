@@ -177,6 +177,19 @@ pub fn get_preset(name: &str) -> GraphResult<ComposerPreset> {
     }
 }
 
+/// Optional caller overrides, applied after a preset without guessing which values were supplied.
+#[derive(Debug, Clone, Default)]
+pub struct ComposerOptions {
+    pub preset: Option<String>,
+    pub node_aggs: Vec<(String, String, Option<String>)>,
+    pub edge_aggs: Vec<(String, String)>,
+    pub edge_strategy: Option<EdgeStrategy>,
+    pub node_strategy: Option<NodeStrategy>,
+    pub include_edge_count: Option<bool>,
+    pub mark_entity_type: Option<bool>,
+    pub entity_type: Option<String>,
+}
+
 /// A plan for creating a meta-node (not yet executed)
 ///
 /// This provides a clean separation between configuration and execution,
@@ -228,6 +241,40 @@ impl MetaNodePlan {
             source_nodes,
             source_edges,
         }
+    }
+
+    /// Resolve preset defaults in Rust, then apply caller-supplied overrides.
+    pub fn from_options(
+        source_nodes: std::collections::HashSet<NodeId>,
+        source_edges: std::collections::HashSet<crate::EdgeId>,
+        options: ComposerOptions,
+    ) -> GraphResult<Self> {
+        let mut plan = Self::new(source_nodes, source_edges);
+        if let Some(preset) = options.preset {
+            plan = plan.with_preset(&preset)?;
+        }
+        for (target, function, source) in options.node_aggs {
+            plan = plan.with_node_agg(target, function, source);
+        }
+        for (attr, function) in options.edge_aggs {
+            plan = plan.with_edge_agg(attr, function);
+        }
+        if let Some(value) = options.edge_strategy {
+            plan.edge_strategy = value;
+        }
+        if let Some(value) = options.node_strategy {
+            plan.node_strategy = value;
+        }
+        if let Some(value) = options.include_edge_count {
+            plan.include_edge_count = value;
+        }
+        if let Some(value) = options.mark_entity_type {
+            plan.mark_entity_type = value;
+        }
+        if let Some(value) = options.entity_type {
+            plan.entity_type = value;
+        }
+        Ok(plan)
     }
 
     /// Apply a preset configuration
@@ -339,291 +386,124 @@ impl MetaNodePlan {
     /// # Returns
     /// A `MetaNode` representing the newly created meta-node
     pub fn add_to_graph<T: SubgraphOperations>(&self, subgraph: &T) -> GraphResult<MetaNode> {
-        use crate::subgraphs::hierarchical::AggregationFunction;
-        use crate::types::AttrValue;
-        use std::collections::HashMap;
-
-        let binding = subgraph.graph_ref();
-        let mut graph = binding.borrow_mut();
-
-        // Store subgraph reference in GraphPool first
-        let subgraph_id = graph.pool_mut().store_subgraph(
-            subgraph.node_set().clone(),
-            subgraph.edge_set().clone(),
-            subgraph.entity_type().to_string(),
-        )?;
-
-        // Create meta-node atomically with all required attributes
-        let meta_node_id = graph.add_node();
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "entity_type".to_string(),
-            AttrValue::Text("meta".to_string()),
-        )?;
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "contains_subgraph".to_string(),
-            AttrValue::SubgraphRef(subgraph_id),
-        )?;
-
-        // Mark original nodes as absorbed, but preserve existing meta-nodes
-        drop(graph); // Release borrow for bulk operation
-        {
-            let binding = subgraph.graph_ref();
-            let graph_ref = binding.borrow();
-            let mut entity_type_attrs = Vec::new();
-
-            for &node_id in subgraph.node_set() {
-                // Check if node is already a meta-node
-                let current_entity_type = graph_ref
-                    .get_node_attr(node_id, &"entity_type".into())
-                    .unwrap_or(None);
-
-                let new_entity_type = match current_entity_type {
-                    Some(AttrValue::Text(ref s)) if s == "meta" => {
-                        // Preserve meta-nodes
-                        AttrValue::Text("meta".to_string())
-                    }
-                    Some(AttrValue::CompactText(ref s)) if s.as_str() == "meta" => {
-                        // Preserve meta-nodes
-                        AttrValue::Text("meta".to_string())
-                    }
-                    _ => {
-                        // Mark non-meta nodes as base
-                        AttrValue::Text("base".to_string())
-                    }
-                };
-
-                entity_type_attrs.push((node_id, new_entity_type));
-            }
-
-            drop(graph_ref);
-            drop(binding);
-
-            let mut bulk_attrs = HashMap::new();
-            bulk_attrs.insert("entity_type".into(), entity_type_attrs);
-            subgraph.set_node_attrs(bulk_attrs)?;
-        }
-
-        // Calculate aggregated attributes with proper source->target mapping
-        let mut aggregated_attrs = Vec::new();
-        for agg in &self.node_aggs {
-            let target_attr = agg.target_attr();
-            let source_attr = agg.source_attr();
-            let function_str = agg.function();
-            let agg_func = AggregationFunction::from_string(function_str)?;
-
-            // Special handling for Count aggregation
-            let aggregated_value = if matches!(agg_func, AggregationFunction::Count) {
-                AttrValue::Int(subgraph.node_set().len() as i64)
-            } else if source_attr.is_empty() {
-                // Count doesn't need a source attribute
-                AttrValue::Int(0)
-            } else {
-                // Collect values from the source attribute
-                let mut values = Vec::new();
-                let binding = subgraph.graph_ref();
-                let graph = binding.borrow();
-
-                for &node_id in subgraph.node_set() {
-                    if let Some(value) = graph.get_node_attr(node_id, &source_attr.into())? {
-                        values.push(value);
-                    }
-                }
-
-                drop(graph);
-                drop(binding);
-
-                if values.is_empty() {
-                    // Provide sensible defaults based on aggregation function
-                    match function_str {
-                        "sum" => AttrValue::Int(0),
-                        "mean" | "min" | "max" => AttrValue::Float(0.0),
-                        "first" | "concat" => AttrValue::Text("".to_string()),
-                        _ => AttrValue::Int(0),
-                    }
-                } else {
-                    // Apply aggregation function to collected values
-                    agg_func.aggregate(&values)?
-                }
-            };
-
-            aggregated_attrs.push((target_attr.into(), aggregated_value));
-        }
-
-        // Set all aggregated attributes in bulk
-        if !aggregated_attrs.is_empty() {
-            let mut bulk_attrs = HashMap::new();
-            for (attr_name, aggregated_value) in aggregated_attrs {
-                let node_value_pairs = vec![(meta_node_id, aggregated_value)];
-                bulk_attrs.insert(attr_name, node_value_pairs);
-            }
-            subgraph.set_node_attrs(bulk_attrs)?;
-        }
-
-        // Handle edges with existing edge configuration
-        let edge_config = self.convert_to_edge_config()?;
-        subgraph.create_meta_edges_with_config(meta_node_id, &edge_config)?;
-
-        // Create MetaNode wrapper
-        let meta_node = MetaNode::new(meta_node_id, subgraph.graph_ref())?;
-
-        Ok(meta_node)
+        self.execute_configured(subgraph, false, None)
     }
 
-    /// Execute the plan with defaults for missing attributes (lenient)
+    /// Execute the plan, substituting defaults when no source observations exist.
     pub fn add_to_graph_with_defaults<T: SubgraphOperations>(
         &self,
         subgraph: &T,
     ) -> GraphResult<MetaNode> {
-        use crate::subgraphs::hierarchical::AggregationFunction;
-        use crate::types::AttrValue;
-        use std::collections::HashMap;
+        self.execute_configured(subgraph, true, None)
+    }
 
+    /// Execute with optional explicit external meta targets and missing-value policy.
+    pub fn execute_configured<T: SubgraphOperations + ?Sized>(
+        &self,
+        subgraph: &T,
+        lenient: bool,
+        meta_targets: Option<&[NodeId]>,
+    ) -> GraphResult<MetaNode> {
         let binding = subgraph.graph_ref();
-        let mut graph = binding.borrow_mut();
-
-        // Store subgraph reference in GraphPool first
-        let subgraph_id = graph.pool_mut().store_subgraph(
-            subgraph.node_set().clone(),
-            subgraph.edge_set().clone(),
-            subgraph.entity_type().to_string(),
-        )?;
-
-        // Create meta-node atomically with all required attributes
-        let meta_node_id = graph.add_node();
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "entity_type".to_string(),
-            AttrValue::Text("meta".to_string()),
-        )?;
-        graph.set_node_attr_internal(
-            meta_node_id,
-            "contains_subgraph".to_string(),
-            AttrValue::SubgraphRef(subgraph_id),
-        )?;
-
-        // Mark original nodes as absorbed, but preserve existing meta-nodes
-        drop(graph); // Release borrow for bulk operation
-        {
-            let binding = subgraph.graph_ref();
-            let graph_ref = binding.borrow();
-            let mut entity_type_attrs = Vec::new();
-
-            for &node_id in subgraph.node_set() {
-                // Check if node is already a meta-node
-                let current_entity_type = graph_ref
-                    .get_node_attr(node_id, &"entity_type".into())
-                    .unwrap_or(None);
-
-                let new_entity_type = match current_entity_type {
-                    Some(AttrValue::Text(ref s)) if s == "meta" => {
-                        // Preserve meta-nodes
-                        AttrValue::Text("meta".to_string())
-                    }
-                    Some(AttrValue::CompactText(ref s)) if s.as_str() == "meta" => {
-                        // Preserve meta-nodes
-                        AttrValue::Text("meta".to_string())
-                    }
-                    _ => {
-                        // Mark non-meta nodes as base
-                        AttrValue::Text("base".to_string())
-                    }
-                };
-
-                entity_type_attrs.push((node_id, new_entity_type));
+        let node = {
+            let mut graph = binding.borrow_mut();
+            if let Some(view) = subgraph.frozen_view() {
+                graph.validate_bound_source(view, true)?;
             }
+            let prepared = self.prepare_configured(
+                &graph,
+                subgraph,
+                lenient,
+                meta_targets,
+                graph.pool().statistics().node_count,
+            )?;
+            graph.apply_meta_composition(prepared)?
+        };
+        MetaNode::new(node, binding)
+    }
 
-            drop(graph_ref);
-            drop(binding);
-
-            let mut bulk_attrs = HashMap::new();
-            bulk_attrs.insert("entity_type".into(), entity_type_attrs);
-            subgraph.set_node_attrs(bulk_attrs)?;
-        }
-
-        // Calculate aggregated attributes with proper source->target mapping (LENIENT MODE)
-        let mut aggregated_attrs = Vec::new();
-        for agg in &self.node_aggs {
-            let target_attr = agg.target_attr();
-            let source_attr = agg.source_attr();
-            let function_str = agg.function();
-            let agg_func = AggregationFunction::from_string(function_str)?;
-
-            // Special handling for Count aggregation
-            let aggregated_value = if matches!(agg_func, AggregationFunction::Count) {
-                AttrValue::Int(subgraph.node_set().len() as i64)
-            } else if source_attr.is_empty() {
-                // Count doesn't need a source attribute
-                AttrValue::Int(0)
-            } else {
-                // Collect values from the source attribute
-                let mut values = Vec::new();
-                let binding = subgraph.graph_ref();
-                let graph = binding.borrow();
-
-                for &node_id in subgraph.node_set() {
-                    if let Some(value) = graph.get_node_attr(node_id, &source_attr.into())? {
-                        values.push(value);
-                    }
+    /// Evaluate every plan against the same owner state, then apply one mutation.
+    /// Errors preserve topology, properties, retained groups and allocation IDs.
+    /// Destructive overlapping selections and boundaries targeting removed nodes
+    /// reject explicitly; no implicit cross-plan rewiring is performed.
+    pub fn execute_many(
+        plans: &[(Self, crate::subgraphs::Subgraph)],
+        lenient: bool,
+        meta_targets: Option<&[NodeId]>,
+    ) -> GraphResult<Vec<MetaNode>> {
+        let Some((_, first)) = plans.first() else {
+            return Ok(Vec::new());
+        };
+        let binding = first.graph();
+        let nodes = {
+            let mut graph = binding.borrow_mut();
+            let mut prepared = Vec::with_capacity(plans.len());
+            let first_meta = graph.pool().statistics().node_count;
+            for (position, (plan, selection)) in plans.iter().enumerate() {
+                if !std::sync::Arc::ptr_eq(&binding, &selection.graph()) {
+                    return Err(GraphError::InvalidInput(
+                        "Composition plans have different graph owners".into(),
+                    ));
                 }
-
-                drop(graph);
-                drop(binding);
-
-                if values.is_empty() {
-                    // LENIENT MODE: Provide sensible defaults based on aggregation function
-                    match function_str {
-                        "sum" => AttrValue::Int(0),
-                        "mean" | "min" | "max" => AttrValue::Float(0.0),
-                        "first" | "concat" => AttrValue::Text("".to_string()),
-                        _ => AttrValue::Int(0),
-                    }
-                } else {
-                    // Apply aggregation function to collected values
-                    agg_func.aggregate(&values)?
+                if let Some(view) = selection.frozen_view() {
+                    graph.validate_bound_source(view, true)?;
                 }
-            };
-
-            aggregated_attrs.push((target_attr.into(), aggregated_value));
-        }
-
-        // Set all aggregated attributes in bulk
-        if !aggregated_attrs.is_empty() {
-            let mut bulk_attrs = HashMap::new();
-            for (attr_name, aggregated_value) in aggregated_attrs {
-                let node_value_pairs = vec![(meta_node_id, aggregated_value)];
-                bulk_attrs.insert(attr_name, node_value_pairs);
+                prepared.push(plan.prepare_configured(
+                    &graph,
+                    selection,
+                    lenient,
+                    meta_targets,
+                    first_meta.checked_add(position).ok_or_else(|| {
+                        GraphError::InvalidInput("Meta node allocation exceeds ID range".into())
+                    })?,
+                )?);
             }
-            subgraph.set_node_attrs(bulk_attrs)?;
+            graph.apply_meta_compositions(prepared)?
+        };
+        nodes
+            .into_iter()
+            .map(|node| MetaNode::new(node, binding.clone()))
+            .collect()
+    }
+
+    fn prepare_configured<T: SubgraphOperations + ?Sized>(
+        &self,
+        graph: &crate::Graph,
+        subgraph: &T,
+        lenient: bool,
+        meta_targets: Option<&[NodeId]>,
+        meta: NodeId,
+    ) -> GraphResult<crate::api::graph::composition::MetaComposition> {
+        if &self.source_nodes != subgraph.node_set() || &self.source_edges != subgraph.edge_set() {
+            return Err(GraphError::InvalidInput(
+                "Composition plan selection has changed".into(),
+            ));
         }
-
-        // Handle edges with existing edge configuration
-        let edge_config = self.convert_to_edge_config()?;
-        subgraph.create_meta_edges_with_config(meta_node_id, &edge_config)?;
-
-        // Handle original nodes based on node strategy AFTER all processing is complete
-        match self.node_strategy {
-            NodeStrategy::Extract => {
-                // Extract: Mark original nodes as absorbed but keep them in graph (current behavior)
-                // This is already done above in the current implementation, so nothing more needed
-            }
-            NodeStrategy::Collapse => {
-                // Collapse: Remove original nodes from the graph completely
-                let binding = subgraph.graph_ref();
-                let mut graph = binding.borrow_mut();
-                let nodes_to_remove: Vec<crate::types::NodeId> =
-                    subgraph.node_set().iter().copied().collect();
-                for node_id in nodes_to_remove {
-                    graph.remove_node(node_id)?;
-                }
-            }
+        let specs: Vec<_> = self
+            .node_aggs
+            .iter()
+            .map(|agg| crate::traits::subgraph_operations::AggregationSpec {
+                target_attr: agg.target_attr().into(),
+                source_attr: Some(agg.source_attr().into()),
+                function: agg.function().into(),
+                default_value: None,
+            })
+            .collect();
+        let mut config = self.convert_to_edge_config()?;
+        if let Some(targets) = meta_targets {
+            config.edge_to_meta = crate::traits::subgraph_operations::MetaEdgeStrategy::selected(
+                targets.iter().copied(),
+            )?;
         }
-
-        // Create MetaNode wrapper
-        let meta_node = MetaNode::new(meta_node_id, subgraph.graph_ref())?;
-
-        Ok(meta_node)
+        crate::subgraphs::composition::prepare_composition(
+            graph,
+            subgraph,
+            &specs,
+            &config,
+            lenient,
+            Some(&self.entity_type),
+            meta,
+        )
     }
 
     /// Convert node aggregations to HashMap format expected by existing code
@@ -653,7 +533,7 @@ impl MetaNodePlan {
             EdgeStrategy::Aggregate => ExternalEdgeStrategy::Aggregate,
             EdgeStrategy::KeepExternal => ExternalEdgeStrategy::Copy,
             EdgeStrategy::DropAll => ExternalEdgeStrategy::None,
-            EdgeStrategy::ContractAll => ExternalEdgeStrategy::Aggregate, // TODO: Implement contract properly
+            EdgeStrategy::ContractAll => ExternalEdgeStrategy::Contract,
         };
 
         // Convert edge aggregations

@@ -3,13 +3,19 @@
 //! Provides a common interface for all data structures to support streaming,
 //! virtual scrolling, and real-time updates.
 
+use crate::display::render::{ColumnSchema, DataType};
 use crate::types::AttrValue;
-use crate::viz::display::{ColumnSchema, DataType};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// Unified interface that ALL data structures implement via delegation
 pub trait DataSource: Send + Sync + std::fmt::Debug {
+    /// Validate captured input before rendering or starting a server. Legacy
+    /// infallible adapters retain capture errors here instead of rendering partial data.
+    fn validate(&self) -> crate::GraphResult<()> {
+        Ok(())
+    }
+
     /// Total number of rows in the data source
     fn total_rows(&self) -> usize;
 

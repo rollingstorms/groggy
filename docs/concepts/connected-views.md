@@ -1,4 +1,6 @@
-# Connected Views: The Transformation Graph
+# Object relationships and transformations
+
+This page maps conversions between Groggy objects. For captured reads, mutable owners and explicit connected compatibility selections, read [views and ownership](views-and-ownership.md).
 
 ## Everything is a Graph
 
@@ -67,10 +69,9 @@ nodes_table = graph_table.nodes()
 edges_table = graph_table.edges()
 ```
 
-This graph bundle is built by:
-
-- `notes/meta_api_discovery/meta_api_graph_builder.py`
-- analyzed in `notes/meta_api_discovery/Meta_API_Discovery_Analysis_Dynamic_Pure_Groggy.ipynb`
+This historical graph bundle was built and analyzed by an earlier development
+prototype, retained in [Git history](https://github.com/rollingstorms/groggy/tree/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/meta_api_discovery).
+It is not a maintained user workflow.
 
 ### Why the docs keep a smaller diagram
 

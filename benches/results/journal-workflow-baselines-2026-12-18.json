@@ -1,0 +1,875 @@
+{
+  "status": "completed",
+  "runtime_source_equivalent": "b6742b0fdfb63bb87732732af4a229064bc35523",
+  "checkout": "63b10070573877d3d2f709aa354d8e749e199923",
+  "production_source_tree_sha256": "2358030a371838edc9d0d45bbb2f80819cdff7aace3c7400746cfd36343a1174",
+  "scope": "Unchanged maintained native durable_pipeline and storage_checkpoint fixtures. Three fresh processes each, alternating workload order; durable program has seven within-process observations at1/1000/10000 base nodes (not independent processes). Setup/program construction excluded from phase timers. Durable acceptance includes validation/encoding/append/fsync; memory continuation is not interchangeable with an accepted immutable durable result. Storage checkpoint compares replay stream to an explicit materialized baseline, retaining raw pool values after branch prune;1000/10000 property updates. Mac local baseline, no before/after optimization or hardware latency/RSS budget. Process peak RSS spans every within-process case and phase, not per-case memory. No local build/test overlaps timing; host context retained. Fresh/temp journals removed after successful process completion. All existing fixture assertions retained.",
+  "fixture_sha256": {
+    "benches/durable_pipeline.rs": "b8062ca4ab3e3fc1e212348e7093ea2a88baee6630ec95ad2eaff3737a76fbbb",
+    "benches/storage_checkpoint.rs": "a7656b4d82a327aab19e5ca38505842de47bffba3ed5719278401ac9aa7da3e2",
+    "Cargo.toml": "ef9b4137c1a90725e3a47f82e68f24df3a65e75a316fea3147d185cb68cdd389",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+  },
+  "binary_sha256": {
+    "storage_checkpoint": "991a2a8eb2939f501f24b6194d7aedeef175a9c19d00545af19ebd696dd10e6d",
+    "durable_pipeline": "654ba0197242c3c1242b4845ba3d3cbab30cfd91b33c8e66ba5cccd8a0f6fb13"
+  },
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+  "measurement_driver_source": "import json,os,signal,subprocess,sys,tempfile,time\nfrom pathlib import Path\nrepo=Path('/Users/michaelroth/Documents/Code/groggy');sys.path.insert(0,str(repo/'benches'))\nfrom run_retained_archives import context,digest,write_report,rss_bytes\npaths={}\nfor line in Path('/tmp/groggy-journal-baseline-build.jsonl').read_text().splitlines():\n row=json.loads(line)\n if row.get('executable') and row['target']['name'] in ['durable_pipeline','storage_checkpoint']:paths[row['target']['name']]=row['executable']\nassert len(paths)==2\nout=repo/'benches/results/journal-workflow-baselines-2026-12-18.json';assert not out.exists()\nreport={'status':'running','runtime_source_equivalent':'b6742b0fdfb63bb87732732af4a229064bc35523','checkout':subprocess.check_output(['git','rev-parse','HEAD'],cwd=repo,text=True).strip(),'production_source_tree_sha256':'2358030a371838edc9d0d45bbb2f80819cdff7aace3c7400746cfd36343a1174','scope':'Unchanged maintained native durable_pipeline and storage_checkpoint fixtures. Three fresh processes each, alternating workload order; durable program has seven within-process observations at1/1000/10000 base nodes (not independent processes). Setup/program construction excluded from phase timers. Durable acceptance includes validation/encoding/append/fsync; memory continuation is not interchangeable with an accepted immutable durable result. Storage checkpoint compares replay stream to an explicit materialized baseline, retaining raw pool values after branch prune;1000/10000 property updates. Mac local baseline, no before/after optimization or hardware latency/RSS budget. Process peak RSS spans every within-process case and phase, not per-case memory. No local build/test overlaps timing; host context retained. Fresh/temp journals removed after successful process completion. All existing fixture assertions retained.','fixture_sha256':{p:digest(repo/p) for p in ['benches/durable_pipeline.rs','benches/storage_checkpoint.rs','Cargo.toml','Cargo.lock']},'binary_sha256':{k:digest(v) for k,v in paths.items()},'rustc':subprocess.check_output(['rustc','-vV'],text=True),'measurement_driver_source':Path(__file__).read_text(),'start':context(),'attempts':[]}\nwrite_report(out,report)\ntry:\n for repeat in range(3):\n  for name in (['durable_pipeline','storage_checkpoint'] if repeat%2==0 else ['storage_checkpoint','durable_pipeline']):\n   start=context();t=time.monotonic()\n   with tempfile.TemporaryDirectory(prefix='groggy-journal-baselines-') as folder:\n    timing=Path(folder)/'time.txt';receipt=Path(folder)/'pipeline.json';argv=['/usr/bin/time','-l','-o',str(timing),paths[name]]\n    p=subprocess.Popen(argv,cwd=folder,env=dict(os.environ,GROGGY_DURABLE_PROFILE=str(receipt)),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)\n    timed_out=False\n    try:stdout,stderr=p.communicate(timeout=300)\n    except subprocess.TimeoutExpired:\n     os.killpg(p.pid,signal.SIGKILL);stdout,stderr=p.communicate();timed_out=True\n    except BaseException:\n     if p.poll() is None:os.killpg(p.pid,signal.SIGKILL)\n     p.communicate();raise\n    sample={'workload':name,'repeat':repeat,'start':start,'end':context(),'elapsed_seconds':time.monotonic()-t,'returncode':p.returncode,'timeout':timed_out,'stdout':stdout,'stderr':stderr,'time_output':timing.read_text() if timing.exists() else ''}\n    report['attempts'].append(sample);write_report(out,report)\n    assert p.returncode==0 and not timed_out,stderr\n    sample['result']=json.loads(receipt.read_text() if name=='durable_pipeline' else stdout)\n    sample['process_peak_rss_bytes']=rss_bytes(sample['time_output']);assert sample['process_peak_rss_bytes'] is not None\n    if name=='durable_pipeline':assert len(sample['result']['cases'])==3 and all(len(c['observations'])==7 for c in sample['result']['cases'])\n    else:assert len(sample['result']['cases'])==2\n    write_report(out,report);print(name,repeat,'passed',flush=True)\n assert all(digest(paths[k])==v for k,v in report['binary_sha256'].items())\n assert all(digest(repo/k)==v for k,v in report['fixture_sha256'].items())\n report['status']='completed'\nexcept BaseException as e:report.update(status='failed',error=str(e));raise\nfinally:report['end']=context();write_report(out,report)\n",
+  "start": {
+    "utc": "2026-12-18T14:58:26.042274+00:00",
+    "load_average": [
+      89.5966796875,
+      89.2470703125,
+      85.0908203125
+    ],
+    "disk_free_bytes": 14663106560,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                4333.\nPages active:                            279531.\nPages inactive:                          277514.\nPages speculative:                         1446.\nPages throttled:                              0.\nPages wired down:                        185981.\nPages purgeable:                           1351.\n\"Translation faults\":                2497053097.\nPages copy-on-write:                   71432215.\nPages zero filled:                   1023883641.\nPages reactivated:                    519507608.\nPages purged:                           8270916.\nFile-backed pages:                       150235.\nAnonymous pages:                         408256.\nPages stored in compressor:             1060722.\nPages occupied by compressor:            260248.\nDecompressions:                       581674081.\nCompressions:                         761754139.\nPageins:                               76874596.\nPageouts:                               1487116.\nSwapins:                                 176231.\nSwapouts:                                440947.\n"
+  },
+  "attempts": [
+    {
+      "workload": "durable_pipeline",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:58:26.055444+00:00",
+        "load_average": [
+          89.5966796875,
+          89.2470703125,
+          85.0908203125
+        ],
+        "disk_free_bytes": 14663094272,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                4234.\nPages active:                            279546.\nPages inactive:                          277534.\nPages speculative:                         1449.\nPages throttled:                              0.\nPages wired down:                        185981.\nPages purgeable:                           1343.\n\"Translation faults\":                2497053695.\nPages copy-on-write:                   71432337.\nPages zero filled:                   1023883714.\nPages reactivated:                    519507608.\nPages purged:                           8270916.\nFile-backed pages:                       150238.\nAnonymous pages:                         408291.\nPages stored in compressor:             1060697.\nPages occupied by compressor:            260246.\nDecompressions:                       581674106.\nCompressions:                         761754139.\nPageins:                               76874603.\nPageouts:                               1487116.\nSwapins:                                 176231.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:58:29.232661+00:00",
+        "load_average": [
+          89.5966796875,
+          89.2470703125,
+          85.0908203125
+        ],
+        "disk_free_bytes": 14658924544,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9512.\nPages active:                            273133.\nPages inactive:                          269410.\nPages speculative:                         3054.\nPages throttled:                              0.\nPages wired down:                        191209.\nPages purgeable:                            333.\n\"Translation faults\":                2497109293.\nPages copy-on-write:                   71433717.\nPages zero filled:                   1023897319.\nPages reactivated:                    519584352.\nPages purged:                           8271033.\nFile-backed pages:                       153673.\nAnonymous pages:                         391924.\nPages stored in compressor:             1062605.\nPages occupied by compressor:            262764.\nDecompressions:                       581691413.\nCompressions:                         761776853.\nPageins:                               76877505.\nPageouts:                               1487135.\nSwapins:                                 176418.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 3.1771862079622224,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "Wrote /var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-journal-baselines-7gs3jsfc/pipeline.json\n",
+      "stderr": "",
+      "time_output": "        3.16 real         2.34 user         0.09 sys\n            93945856  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6023  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 224  voluntary context switches\n                 639  involuntary context switches\n         22172479825  instructions retired\n          7053958413  cycles elapsed\n            48514304  peak memory footprint\n",
+      "result": {
+        "cases": [
+          {
+            "accepted_base_nodes": 1,
+            "base_edges": 0,
+            "medians": {
+              "durable_accept_seconds": 0.004731833,
+              "durable_prepare_seconds": 0.000171375,
+              "durable_reopen_seconds": 0.000461333,
+              "memory_atomic_seconds": 0.000186541
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.006954209,
+                "durable_prepare_seconds": 9.3584e-05,
+                "durable_reopen_seconds": 0.001269542,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 0.000435
+              },
+              {
+                "durable_accept_seconds": 0.00496825,
+                "durable_prepare_seconds": 0.000149417,
+                "durable_reopen_seconds": 0.000726667,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 0.001068583
+              },
+              {
+                "durable_accept_seconds": 0.004472375,
+                "durable_prepare_seconds": 0.000171375,
+                "durable_reopen_seconds": 0.000445,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 0.0001725
+              },
+              {
+                "durable_accept_seconds": 0.004294208,
+                "durable_prepare_seconds": 0.000211375,
+                "durable_reopen_seconds": 0.000461333,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 0.000171458
+              },
+              {
+                "durable_accept_seconds": 0.004103041,
+                "durable_prepare_seconds": 0.000153875,
+                "durable_reopen_seconds": 0.0004195,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 0.000186541
+              },
+              {
+                "durable_accept_seconds": 0.004731833,
+                "durable_prepare_seconds": 0.0005105,
+                "durable_reopen_seconds": 0.000459167,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 0.000168
+              },
+              {
+                "durable_accept_seconds": 0.00524225,
+                "durable_prepare_seconds": 0.000176,
+                "durable_reopen_seconds": 0.000464375,
+                "journal_bytes": 2171,
+                "memory_atomic_seconds": 0.00021325
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 1000,
+            "base_edges": 999,
+            "medians": {
+              "durable_accept_seconds": 0.007742875,
+              "durable_prepare_seconds": 0.002635,
+              "durable_reopen_seconds": 0.006292667,
+              "memory_atomic_seconds": 0.003425833
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.007742875,
+                "durable_prepare_seconds": 0.002635,
+                "durable_reopen_seconds": 0.006439417,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003540292
+              },
+              {
+                "durable_accept_seconds": 0.008415542,
+                "durable_prepare_seconds": 0.002802,
+                "durable_reopen_seconds": 0.006379875,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003416625
+              },
+              {
+                "durable_accept_seconds": 0.0098485,
+                "durable_prepare_seconds": 0.002765417,
+                "durable_reopen_seconds": 0.006292667,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003461
+              },
+              {
+                "durable_accept_seconds": 0.00779325,
+                "durable_prepare_seconds": 0.002539,
+                "durable_reopen_seconds": 0.006021833,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003425833
+              },
+              {
+                "durable_accept_seconds": 0.007613041,
+                "durable_prepare_seconds": 0.002688958,
+                "durable_reopen_seconds": 0.006828125,
+                "journal_bytes": 230516,
+                "memory_atomic_seconds": 0.0040015
+              },
+              {
+                "durable_accept_seconds": 0.007511209,
+                "durable_prepare_seconds": 0.00254475,
+                "durable_reopen_seconds": 0.005915125,
+                "journal_bytes": 230512,
+                "memory_atomic_seconds": 0.003233
+              },
+              {
+                "durable_accept_seconds": 0.007605667,
+                "durable_prepare_seconds": 0.002612084,
+                "durable_reopen_seconds": 0.005958958,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003291167
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 10000,
+            "base_edges": 9999,
+            "medians": {
+              "durable_accept_seconds": 0.035564792,
+              "durable_prepare_seconds": 0.036004208,
+              "durable_reopen_seconds": 0.064723916,
+              "memory_atomic_seconds": 0.039360959
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.038212333,
+                "durable_prepare_seconds": 0.038429291,
+                "durable_reopen_seconds": 0.066227125,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.041988916
+              },
+              {
+                "durable_accept_seconds": 0.035653209,
+                "durable_prepare_seconds": 0.036536792,
+                "durable_reopen_seconds": 0.063667541,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.040458583
+              },
+              {
+                "durable_accept_seconds": 0.035564792,
+                "durable_prepare_seconds": 0.036004208,
+                "durable_reopen_seconds": 0.065013708,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.038115042
+              },
+              {
+                "durable_accept_seconds": 0.034881833,
+                "durable_prepare_seconds": 0.036497084,
+                "durable_reopen_seconds": 0.064723916,
+                "journal_bytes": 2327520,
+                "memory_atomic_seconds": 0.039360959
+              },
+              {
+                "durable_accept_seconds": 0.035733958,
+                "durable_prepare_seconds": 0.035483958,
+                "durable_reopen_seconds": 0.06495925,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.0384875
+              },
+              {
+                "durable_accept_seconds": 0.034735917,
+                "durable_prepare_seconds": 0.034709041,
+                "durable_reopen_seconds": 0.063421417,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.039529292
+              },
+              {
+                "durable_accept_seconds": 0.034486083,
+                "durable_prepare_seconds": 0.0340095,
+                "durable_reopen_seconds": 0.0642015,
+                "journal_bytes": 2327520,
+                "memory_atomic_seconds": 0.037413291
+              }
+            ]
+          }
+        ],
+        "measurement": "Instant wall time, seven observations per size. Fixture, journal initialization and program compilation excluded. Durable accept includes complete proposed snapshot, journal encoding, append and fsync; reopen includes replay. Memory returns its usual Subgraph continuation; durable returns an accepted immutable view. No interchangeable-operation speedup, RSS/allocation or cross-platform claim.",
+        "scope": "One supported program: create node/edge, initialize/attach, capture, BFS table. Local baseline; not a performance budget or historical speedup."
+      },
+      "process_peak_rss_bytes": 93945856
+    },
+    {
+      "workload": "storage_checkpoint",
+      "repeat": 0,
+      "start": {
+        "utc": "2026-12-18T14:58:29.240829+00:00",
+        "load_average": [
+          89.5966796875,
+          89.2470703125,
+          85.0908203125
+        ],
+        "disk_free_bytes": 14658883584,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9416.\nPages active:                            273135.\nPages inactive:                          269418.\nPages speculative:                         3054.\nPages throttled:                              0.\nPages wired down:                        191209.\nPages purgeable:                            333.\n\"Translation faults\":                2497109892.\nPages copy-on-write:                   71433836.\nPages zero filled:                   1023897389.\nPages reactivated:                    519584352.\nPages purged:                           8271033.\nFile-backed pages:                       153673.\nAnonymous pages:                         391934.\nPages stored in compressor:             1062602.\nPages occupied by compressor:            262764.\nDecompressions:                       581691417.\nCompressions:                         761776853.\nPageins:                               76877506.\nPageouts:                               1487135.\nSwapins:                                 176418.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T14:59:17.397520+00:00",
+        "load_average": [
+          113.609375,
+          95.68701171875,
+          87.70166015625
+        ],
+        "disk_free_bytes": 14623260672,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7250.\nPages active:                            283905.\nPages inactive:                          282118.\nPages speculative:                         1463.\nPages throttled:                              0.\nPages wired down:                        191100.\nPages purgeable:                           3264.\n\"Translation faults\":                2497298222.\nPages copy-on-write:                   71437999.\nPages zero filled:                   1023988163.\nPages reactivated:                    519613730.\nPages purged:                           8271704.\nFile-backed pages:                       151990.\nAnonymous pages:                         415496.\nPages stored in compressor:             1026746.\nPages occupied by compressor:            243077.\nDecompressions:                       581722909.\nCompressions:                         761784878.\nPageins:                               76884103.\nPageouts:                               1487409.\nSwapins:                                 176494.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 48.15623937500641,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"benchmark\": \"storage_checkpoint\",\n  \"cases\": [\n    {\n      \"baseline_open_seconds\": 0.0024745,\n      \"checkpoint_bytes\": 235769,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.015407833,\n      \"original_property_versions\": 1000,\n      \"previous_bytes\": 392376,\n      \"previous_records\": 1007,\n      \"replay_open_seconds\": 0.0097115,\n      \"retained_raw_values\": 1001,\n      \"retained_versions\": 501\n    },\n    {\n      \"baseline_open_seconds\": 0.02263025,\n      \"checkpoint_bytes\": 2359893,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.079053625,\n      \"original_property_versions\": 10000,\n      \"previous_bytes\": 3924876,\n      \"previous_records\": 10007,\n      \"replay_open_seconds\": 0.085875792,\n      \"retained_raw_values\": 10001,\n      \"retained_versions\": 5001\n    }\n  ]\n}\n",
+      "stderr": "",
+      "time_output": "       48.14 real         1.31 user         2.34 sys\n            52215808  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                3376  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n               37495  voluntary context switches\n               19279  involuntary context switches\n          4539932093  instructions retired\n          7736269125  cycles elapsed\n            24773824  peak memory footprint\n",
+      "result": {
+        "benchmark": "storage_checkpoint",
+        "cases": [
+          {
+            "baseline_open_seconds": 0.0024745,
+            "checkpoint_bytes": 235769,
+            "checkpoint_seconds_including_sync_and_verification": 0.015407833,
+            "original_property_versions": 1000,
+            "previous_bytes": 392376,
+            "previous_records": 1007,
+            "replay_open_seconds": 0.0097115,
+            "retained_raw_values": 1001,
+            "retained_versions": 501
+          },
+          {
+            "baseline_open_seconds": 0.02263025,
+            "checkpoint_bytes": 2359893,
+            "checkpoint_seconds_including_sync_and_verification": 0.079053625,
+            "original_property_versions": 10000,
+            "previous_bytes": 3924876,
+            "previous_records": 10007,
+            "replay_open_seconds": 0.085875792,
+            "retained_raw_values": 10001,
+            "retained_versions": 5001
+          }
+        ]
+      },
+      "process_peak_rss_bytes": 52215808
+    },
+    {
+      "workload": "storage_checkpoint",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T14:59:17.407751+00:00",
+        "load_average": [
+          113.609375,
+          95.68701171875,
+          87.70166015625
+        ],
+        "disk_free_bytes": 14623240192,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7288.\nPages active:                            283952.\nPages inactive:                          282129.\nPages speculative:                         1464.\nPages throttled:                              0.\nPages wired down:                        191100.\nPages purgeable:                           3264.\n\"Translation faults\":                2497298868.\nPages copy-on-write:                   71438112.\nPages zero filled:                   1023988237.\nPages reactivated:                    519613730.\nPages purged:                           8271704.\nFile-backed pages:                       151991.\nAnonymous pages:                         415554.\nPages stored in compressor:             1026692.\nPages occupied by compressor:            243068.\nDecompressions:                       581722967.\nCompressions:                         761784878.\nPageins:                               76884104.\nPageouts:                               1487409.\nSwapins:                                 176494.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T15:00:07.126020+00:00",
+        "load_average": [
+          123.0830078125,
+          100.8720703125,
+          90.06591796875
+        ],
+        "disk_free_bytes": 14618406912,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7035.\nPages active:                            282857.\nPages inactive:                          281042.\nPages speculative:                         1152.\nPages throttled:                              0.\nPages wired down:                        190669.\nPages purgeable:                           3850.\n\"Translation faults\":                2497426367.\nPages copy-on-write:                   71442279.\nPages zero filled:                   1024036100.\nPages reactivated:                    519697132.\nPages purged:                           8271762.\nFile-backed pages:                       151659.\nAnonymous pages:                         413392.\nPages stored in compressor:             1029983.\nPages occupied by compressor:            246207.\nDecompressions:                       581741679.\nCompressions:                         761808534.\nPageins:                               76888652.\nPageouts:                               1487668.\nSwapins:                                 176658.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 49.717819207988214,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"benchmark\": \"storage_checkpoint\",\n  \"cases\": [\n    {\n      \"baseline_open_seconds\": 0.003277375,\n      \"checkpoint_bytes\": 235881,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.014877334,\n      \"original_property_versions\": 1000,\n      \"previous_bytes\": 392376,\n      \"previous_records\": 1007,\n      \"replay_open_seconds\": 0.012887708,\n      \"retained_raw_values\": 1001,\n      \"retained_versions\": 501\n    },\n    {\n      \"baseline_open_seconds\": 0.023805834,\n      \"checkpoint_bytes\": 2360313,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.060854334,\n      \"original_property_versions\": 10000,\n      \"previous_bytes\": 3924876,\n      \"previous_records\": 10007,\n      \"replay_open_seconds\": 0.089402917,\n      \"retained_raw_values\": 10001,\n      \"retained_versions\": 5001\n    }\n  ]\n}\n",
+      "stderr": "",
+      "time_output": "       49.70 real         1.33 user         2.39 sys\n            53657600  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                3548  page reclaims\n                   4  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n               37361  voluntary context switches\n               19428  involuntary context switches\n          4598537604  instructions retired\n          7837986992  cycles elapsed\n            45466752  peak memory footprint\n",
+      "result": {
+        "benchmark": "storage_checkpoint",
+        "cases": [
+          {
+            "baseline_open_seconds": 0.003277375,
+            "checkpoint_bytes": 235881,
+            "checkpoint_seconds_including_sync_and_verification": 0.014877334,
+            "original_property_versions": 1000,
+            "previous_bytes": 392376,
+            "previous_records": 1007,
+            "replay_open_seconds": 0.012887708,
+            "retained_raw_values": 1001,
+            "retained_versions": 501
+          },
+          {
+            "baseline_open_seconds": 0.023805834,
+            "checkpoint_bytes": 2360313,
+            "checkpoint_seconds_including_sync_and_verification": 0.060854334,
+            "original_property_versions": 10000,
+            "previous_bytes": 3924876,
+            "previous_records": 10007,
+            "replay_open_seconds": 0.089402917,
+            "retained_raw_values": 10001,
+            "retained_versions": 5001
+          }
+        ]
+      },
+      "process_peak_rss_bytes": 53657600
+    },
+    {
+      "workload": "durable_pipeline",
+      "repeat": 1,
+      "start": {
+        "utc": "2026-12-18T15:00:07.133943+00:00",
+        "load_average": [
+          123.0830078125,
+          100.8720703125,
+          90.06591796875
+        ],
+        "disk_free_bytes": 14618386432,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                7010.\nPages active:                            282902.\nPages inactive:                          281036.\nPages speculative:                         1185.\nPages throttled:                              0.\nPages wired down:                        190672.\nPages purgeable:                           3850.\n\"Translation faults\":                2497426998.\nPages copy-on-write:                   71442400.\nPages zero filled:                   1024036205.\nPages reactivated:                    519697132.\nPages purged:                           8271762.\nFile-backed pages:                       151717.\nAnonymous pages:                         413406.\nPages stored in compressor:             1029981.\nPages occupied by compressor:            246205.\nDecompressions:                       581741685.\nCompressions:                         761808534.\nPageins:                               76888705.\nPageouts:                               1487668.\nSwapins:                                 176658.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T15:00:10.108959+00:00",
+        "load_average": [
+          121.39453125,
+          100.890625,
+          90.1357421875
+        ],
+        "disk_free_bytes": 14618685440,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9147.\nPages active:                            284165.\nPages inactive:                          282125.\nPages speculative:                         1547.\nPages throttled:                              0.\nPages wired down:                        185889.\nPages purgeable:                           4316.\n\"Translation faults\":                2497440589.\nPages copy-on-write:                   71442732.\nPages zero filled:                   1024044158.\nPages reactivated:                    519697398.\nPages purged:                           8271764.\nFile-backed pages:                       152453.\nAnonymous pages:                         415384.\nPages stored in compressor:             1029459.\nPages occupied by compressor:            246084.\nDecompressions:                       581742495.\nCompressions:                         761808900.\nPageins:                               76889236.\nPageouts:                               1487680.\nSwapins:                                 176662.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.974982999963686,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "Wrote /var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-journal-baselines-nw0t007g/pipeline.json\n",
+      "stderr": "",
+      "time_output": "        2.96 real         2.35 user         0.09 sys\n            92618752  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                5681  page reclaims\n                 264  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 235  voluntary context switches\n                 501  involuntary context switches\n         22227435012  instructions retired\n          7053994916  cycles elapsed\n            48907456  peak memory footprint\n",
+      "result": {
+        "cases": [
+          {
+            "accepted_base_nodes": 1,
+            "base_edges": 0,
+            "medians": {
+              "durable_accept_seconds": 0.004467459,
+              "durable_prepare_seconds": 7.1875e-05,
+              "durable_reopen_seconds": 0.000249416,
+              "memory_atomic_seconds": 9.6959e-05
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.005042959,
+                "durable_prepare_seconds": 7.7125e-05,
+                "durable_reopen_seconds": 0.004275458,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 0.0013435
+              },
+              {
+                "durable_accept_seconds": 0.004467459,
+                "durable_prepare_seconds": 6.9708e-05,
+                "durable_reopen_seconds": 0.000319375,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 0.00010475
+              },
+              {
+                "durable_accept_seconds": 0.004487792,
+                "durable_prepare_seconds": 6.575e-05,
+                "durable_reopen_seconds": 0.000200333,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 9.0666e-05
+              },
+              {
+                "durable_accept_seconds": 0.00481425,
+                "durable_prepare_seconds": 7.1667e-05,
+                "durable_reopen_seconds": 0.000224791,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 9.6959e-05
+              },
+              {
+                "durable_accept_seconds": 0.00299425,
+                "durable_prepare_seconds": 7.7e-05,
+                "durable_reopen_seconds": 0.000240208,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 8.6042e-05
+              },
+              {
+                "durable_accept_seconds": 0.00390375,
+                "durable_prepare_seconds": 7.1875e-05,
+                "durable_reopen_seconds": 0.000249416,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 8.5291e-05
+              },
+              {
+                "durable_accept_seconds": 0.004299833,
+                "durable_prepare_seconds": 7.3625e-05,
+                "durable_reopen_seconds": 0.00025575,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 0.000103709
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 1000,
+            "base_edges": 999,
+            "medians": {
+              "durable_accept_seconds": 0.0074485,
+              "durable_prepare_seconds": 0.00257375,
+              "durable_reopen_seconds": 0.006183583,
+              "memory_atomic_seconds": 0.003296625
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.007460791,
+                "durable_prepare_seconds": 0.00257375,
+                "durable_reopen_seconds": 0.006633209,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.004788958
+              },
+              {
+                "durable_accept_seconds": 0.007943958,
+                "durable_prepare_seconds": 0.002546959,
+                "durable_reopen_seconds": 0.006183583,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003293959
+              },
+              {
+                "durable_accept_seconds": 0.007665,
+                "durable_prepare_seconds": 0.002559666,
+                "durable_reopen_seconds": 0.006071208,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003258667
+              },
+              {
+                "durable_accept_seconds": 0.0074485,
+                "durable_prepare_seconds": 0.002751958,
+                "durable_reopen_seconds": 0.006200334,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.00359325
+              },
+              {
+                "durable_accept_seconds": 0.006767708,
+                "durable_prepare_seconds": 0.002631083,
+                "durable_reopen_seconds": 0.006204542,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003304458
+              },
+              {
+                "durable_accept_seconds": 0.0068165,
+                "durable_prepare_seconds": 0.0024755,
+                "durable_reopen_seconds": 0.005921834,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003296625
+              },
+              {
+                "durable_accept_seconds": 0.006406625,
+                "durable_prepare_seconds": 0.004149292,
+                "durable_reopen_seconds": 0.006055,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003165625
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 10000,
+            "base_edges": 9999,
+            "medians": {
+              "durable_accept_seconds": 0.042318417,
+              "durable_prepare_seconds": 0.036327417,
+              "durable_reopen_seconds": 0.06395825,
+              "memory_atomic_seconds": 0.038647375
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.04291925,
+                "durable_prepare_seconds": 0.037965209,
+                "durable_reopen_seconds": 0.067435833,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.041417459
+              },
+              {
+                "durable_accept_seconds": 0.049890042,
+                "durable_prepare_seconds": 0.038010208,
+                "durable_reopen_seconds": 0.065943584,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.040605125
+              },
+              {
+                "durable_accept_seconds": 0.042318417,
+                "durable_prepare_seconds": 0.035268375,
+                "durable_reopen_seconds": 0.064933166,
+                "journal_bytes": 2327520,
+                "memory_atomic_seconds": 0.039669875
+              },
+              {
+                "durable_accept_seconds": 0.040935333,
+                "durable_prepare_seconds": 0.035675917,
+                "durable_reopen_seconds": 0.06395825,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.038647375
+              },
+              {
+                "durable_accept_seconds": 0.035129792,
+                "durable_prepare_seconds": 0.036327417,
+                "durable_reopen_seconds": 0.062958458,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.037619875
+              },
+              {
+                "durable_accept_seconds": 0.046451458,
+                "durable_prepare_seconds": 0.035764083,
+                "durable_reopen_seconds": 0.063626209,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.037533166
+              },
+              {
+                "durable_accept_seconds": 0.039448125,
+                "durable_prepare_seconds": 0.037557208,
+                "durable_reopen_seconds": 0.0617835,
+                "journal_bytes": 2327520,
+                "memory_atomic_seconds": 0.038206292
+              }
+            ]
+          }
+        ],
+        "measurement": "Instant wall time, seven observations per size. Fixture, journal initialization and program compilation excluded. Durable accept includes complete proposed snapshot, journal encoding, append and fsync; reopen includes replay. Memory returns its usual Subgraph continuation; durable returns an accepted immutable view. No interchangeable-operation speedup, RSS/allocation or cross-platform claim.",
+        "scope": "One supported program: create node/edge, initialize/attach, capture, BFS table. Local baseline; not a performance budget or historical speedup."
+      },
+      "process_peak_rss_bytes": 92618752
+    },
+    {
+      "workload": "durable_pipeline",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T15:00:10.115159+00:00",
+        "load_average": [
+          121.39453125,
+          100.890625,
+          90.1357421875
+        ],
+        "disk_free_bytes": 14618669056,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9099.\nPages active:                            284159.\nPages inactive:                          282133.\nPages speculative:                         1546.\nPages throttled:                              0.\nPages wired down:                        185889.\nPages purgeable:                           4316.\n\"Translation faults\":                2497441135.\nPages copy-on-write:                   71442845.\nPages zero filled:                   1024044213.\nPages reactivated:                    519697398.\nPages purged:                           8271764.\nFile-backed pages:                       152452.\nAnonymous pages:                         415386.\nPages stored in compressor:             1029459.\nPages occupied by compressor:            246084.\nDecompressions:                       581742499.\nCompressions:                         761808900.\nPageins:                               76889237.\nPageouts:                               1487680.\nSwapins:                                 176662.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T15:00:12.778660+00:00",
+        "load_average": [
+          121.39453125,
+          100.890625,
+          90.1357421875
+        ],
+        "disk_free_bytes": 14618558464,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9574.\nPages active:                            283661.\nPages inactive:                          281437.\nPages speculative:                         1773.\nPages throttled:                              0.\nPages wired down:                        185898.\nPages purgeable:                           3835.\n\"Translation faults\":                2497454705.\nPages copy-on-write:                   71443522.\nPages zero filled:                   1024052288.\nPages reactivated:                    519699803.\nPages purged:                           8271868.\nFile-backed pages:                       152873.\nAnonymous pages:                         413998.\nPages stored in compressor:             1030272.\nPages occupied by compressor:            246595.\nDecompressions:                       581743162.\nCompressions:                         761810379.\nPageins:                               76889509.\nPageouts:                               1487685.\nSwapins:                                 176662.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 2.6634824580396526,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "Wrote /var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-journal-baselines-a2_c33dx/pipeline.json\n",
+      "stderr": "",
+      "time_output": "        2.65 real         2.23 user         0.08 sys\n            99385344  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                6355  page reclaims\n                   0  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n                 235  voluntary context switches\n                 411  involuntary context switches\n         22190940453  instructions retired\n          6764306911  cycles elapsed\n            49677504  peak memory footprint\n",
+      "result": {
+        "cases": [
+          {
+            "accepted_base_nodes": 1,
+            "base_edges": 0,
+            "medians": {
+              "durable_accept_seconds": 0.0039865,
+              "durable_prepare_seconds": 7.3833e-05,
+              "durable_reopen_seconds": 0.000258458,
+              "memory_atomic_seconds": 8.6917e-05
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.005901625,
+                "durable_prepare_seconds": 7.7208e-05,
+                "durable_reopen_seconds": 0.00031975,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 0.000129792
+              },
+              {
+                "durable_accept_seconds": 0.003979833,
+                "durable_prepare_seconds": 7.4416e-05,
+                "durable_reopen_seconds": 0.000253458,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 9.1084e-05
+              },
+              {
+                "durable_accept_seconds": 0.00385875,
+                "durable_prepare_seconds": 7.3458e-05,
+                "durable_reopen_seconds": 0.000216584,
+                "journal_bytes": 2171,
+                "memory_atomic_seconds": 8.6917e-05
+              },
+              {
+                "durable_accept_seconds": 0.003987417,
+                "durable_prepare_seconds": 6.7916e-05,
+                "durable_reopen_seconds": 0.000237333,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 8.5417e-05
+              },
+              {
+                "durable_accept_seconds": 0.004463292,
+                "durable_prepare_seconds": 0.000142417,
+                "durable_reopen_seconds": 0.000260666,
+                "journal_bytes": 2179,
+                "memory_atomic_seconds": 8.6916e-05
+              },
+              {
+                "durable_accept_seconds": 0.0039865,
+                "durable_prepare_seconds": 6.5417e-05,
+                "durable_reopen_seconds": 0.000258458,
+                "journal_bytes": 2171,
+                "memory_atomic_seconds": 8.4458e-05
+              },
+              {
+                "durable_accept_seconds": 0.003969708,
+                "durable_prepare_seconds": 7.3833e-05,
+                "durable_reopen_seconds": 0.000266167,
+                "journal_bytes": 2175,
+                "memory_atomic_seconds": 8.7458e-05
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 1000,
+            "base_edges": 999,
+            "medians": {
+              "durable_accept_seconds": 0.007161,
+              "durable_prepare_seconds": 0.002539958,
+              "durable_reopen_seconds": 0.005986209,
+              "memory_atomic_seconds": 0.003245708
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.007161,
+                "durable_prepare_seconds": 0.003072208,
+                "durable_reopen_seconds": 0.006757792,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.004206041
+              },
+              {
+                "durable_accept_seconds": 0.007822708,
+                "durable_prepare_seconds": 0.002588917,
+                "durable_reopen_seconds": 0.005986209,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003245708
+              },
+              {
+                "durable_accept_seconds": 0.006813292,
+                "durable_prepare_seconds": 0.002539958,
+                "durable_reopen_seconds": 0.0058695,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003114916
+              },
+              {
+                "durable_accept_seconds": 0.007943916,
+                "durable_prepare_seconds": 0.002483417,
+                "durable_reopen_seconds": 0.006197041,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.003238625
+              },
+              {
+                "durable_accept_seconds": 0.006903291,
+                "durable_prepare_seconds": 0.002453708,
+                "durable_reopen_seconds": 0.005933083,
+                "journal_bytes": 230524,
+                "memory_atomic_seconds": 0.004633417
+              },
+              {
+                "durable_accept_seconds": 0.00929725,
+                "durable_prepare_seconds": 0.0025705,
+                "durable_reopen_seconds": 0.006202209,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003206041
+              },
+              {
+                "durable_accept_seconds": 0.006851333,
+                "durable_prepare_seconds": 0.002469542,
+                "durable_reopen_seconds": 0.005941,
+                "journal_bytes": 230520,
+                "memory_atomic_seconds": 0.003311542
+              }
+            ]
+          },
+          {
+            "accepted_base_nodes": 10000,
+            "base_edges": 9999,
+            "medians": {
+              "durable_accept_seconds": 0.0346455,
+              "durable_prepare_seconds": 0.034288042,
+              "durable_reopen_seconds": 0.063148958,
+              "memory_atomic_seconds": 0.037891625
+            },
+            "observations": [
+              {
+                "durable_accept_seconds": 0.03597275,
+                "durable_prepare_seconds": 0.03497325,
+                "durable_reopen_seconds": 0.067276292,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.039071833
+              },
+              {
+                "durable_accept_seconds": 0.039221125,
+                "durable_prepare_seconds": 0.02719875,
+                "durable_reopen_seconds": 0.063905541,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.042857
+              },
+              {
+                "durable_accept_seconds": 0.034400375,
+                "durable_prepare_seconds": 0.027682375,
+                "durable_reopen_seconds": 0.063148958,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.037821541
+              },
+              {
+                "durable_accept_seconds": 0.029708625,
+                "durable_prepare_seconds": 0.025608916,
+                "durable_reopen_seconds": 0.061633375,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.037943375
+              },
+              {
+                "durable_accept_seconds": 0.035960084,
+                "durable_prepare_seconds": 0.034288042,
+                "durable_reopen_seconds": 0.062549208,
+                "journal_bytes": 2327524,
+                "memory_atomic_seconds": 0.037891625
+              },
+              {
+                "durable_accept_seconds": 0.03460125,
+                "durable_prepare_seconds": 0.03454475,
+                "durable_reopen_seconds": 0.064430959,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.037406791
+              },
+              {
+                "durable_accept_seconds": 0.0346455,
+                "durable_prepare_seconds": 0.03716675,
+                "durable_reopen_seconds": 0.055367833,
+                "journal_bytes": 2327528,
+                "memory_atomic_seconds": 0.027314916
+              }
+            ]
+          }
+        ],
+        "measurement": "Instant wall time, seven observations per size. Fixture, journal initialization and program compilation excluded. Durable accept includes complete proposed snapshot, journal encoding, append and fsync; reopen includes replay. Memory returns its usual Subgraph continuation; durable returns an accepted immutable view. No interchangeable-operation speedup, RSS/allocation or cross-platform claim.",
+        "scope": "One supported program: create node/edge, initialize/attach, capture, BFS table. Local baseline; not a performance budget or historical speedup."
+      },
+      "process_peak_rss_bytes": 99385344
+    },
+    {
+      "workload": "storage_checkpoint",
+      "repeat": 2,
+      "start": {
+        "utc": "2026-12-18T15:00:12.785186+00:00",
+        "load_average": [
+          121.39453125,
+          100.890625,
+          90.1357421875
+        ],
+        "disk_free_bytes": 14618533888,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                9536.\nPages active:                            283662.\nPages inactive:                          281440.\nPages speculative:                         1772.\nPages throttled:                              0.\nPages wired down:                        185898.\nPages purgeable:                           3835.\n\"Translation faults\":                2497455260.\nPages copy-on-write:                   71443636.\nPages zero filled:                   1024052353.\nPages reactivated:                    519699803.\nPages purged:                           8271868.\nFile-backed pages:                       152872.\nAnonymous pages:                         414002.\nPages stored in compressor:             1030272.\nPages occupied by compressor:            246595.\nDecompressions:                       581743166.\nCompressions:                         761810379.\nPageins:                               76889510.\nPageouts:                               1487685.\nSwapins:                                 176662.\nSwapouts:                                440947.\n"
+      },
+      "end": {
+        "utc": "2026-12-18T15:01:00.949297+00:00",
+        "load_average": [
+          126.06982421875,
+          104.61474609375,
+          92.083984375
+        ],
+        "disk_free_bytes": 14616690688,
+        "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                6773.\nPages active:                            285554.\nPages inactive:                          283739.\nPages speculative:                          903.\nPages throttled:                              0.\nPages wired down:                        187648.\nPages purgeable:                           2050.\n\"Translation faults\":                2497580366.\nPages copy-on-write:                   71449782.\nPages zero filled:                   1024129775.\nPages reactivated:                    519722376.\nPages purged:                           8273893.\nFile-backed pages:                       151431.\nAnonymous pages:                         418765.\nPages stored in compressor:             1027641.\nPages occupied by compressor:            244361.\nDecompressions:                       581749293.\nCompressions:                         761815054.\nPageins:                               76892049.\nPageouts:                               1487876.\nSwapins:                                 176674.\nSwapouts:                                440947.\n"
+      },
+      "elapsed_seconds": 48.163669708999805,
+      "returncode": 0,
+      "timeout": false,
+      "stdout": "{\n  \"benchmark\": \"storage_checkpoint\",\n  \"cases\": [\n    {\n      \"baseline_open_seconds\": 0.003245375,\n      \"checkpoint_bytes\": 235781,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.0149085,\n      \"original_property_versions\": 1000,\n      \"previous_bytes\": 392376,\n      \"previous_records\": 1007,\n      \"replay_open_seconds\": 0.013633708,\n      \"retained_raw_values\": 1001,\n      \"retained_versions\": 501\n    },\n    {\n      \"baseline_open_seconds\": 0.025458792,\n      \"checkpoint_bytes\": 2360017,\n      \"checkpoint_seconds_including_sync_and_verification\": 0.063924375,\n      \"original_property_versions\": 10000,\n      \"previous_bytes\": 3924876,\n      \"previous_records\": 10007,\n      \"replay_open_seconds\": 0.086272625,\n      \"retained_raw_values\": 10001,\n      \"retained_versions\": 5001\n    }\n  ]\n}\n",
+      "stderr": "",
+      "time_output": "       48.14 real         1.32 user         2.44 sys\n            53297152  maximum resident set size\n                   0  average shared memory size\n                   0  average unshared data size\n                   0  average unshared stack size\n                3420  page reclaims\n                  19  page faults\n                   0  swaps\n                   0  block input operations\n                   0  block output operations\n                   0  messages sent\n                   0  messages received\n                   0  signals received\n               37440  voluntary context switches\n               19446  involuntary context switches\n          4710655481  instructions retired\n          7949024700  cycles elapsed\n            25429184  peak memory footprint\n",
+      "result": {
+        "benchmark": "storage_checkpoint",
+        "cases": [
+          {
+            "baseline_open_seconds": 0.003245375,
+            "checkpoint_bytes": 235781,
+            "checkpoint_seconds_including_sync_and_verification": 0.0149085,
+            "original_property_versions": 1000,
+            "previous_bytes": 392376,
+            "previous_records": 1007,
+            "replay_open_seconds": 0.013633708,
+            "retained_raw_values": 1001,
+            "retained_versions": 501
+          },
+          {
+            "baseline_open_seconds": 0.025458792,
+            "checkpoint_bytes": 2360017,
+            "checkpoint_seconds_including_sync_and_verification": 0.063924375,
+            "original_property_versions": 10000,
+            "previous_bytes": 3924876,
+            "previous_records": 10007,
+            "replay_open_seconds": 0.086272625,
+            "retained_raw_values": 10001,
+            "retained_versions": 5001
+          }
+        ]
+      },
+      "process_peak_rss_bytes": 53297152
+    }
+  ],
+  "end": {
+    "utc": "2026-12-18T15:01:00.965369+00:00",
+    "load_average": [
+      126.06982421875,
+      104.61474609375,
+      92.083984375
+    ],
+    "disk_free_bytes": 14616670208,
+    "memory_state": "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:                                5317.\nPages active:                            286143.\nPages inactive:                          284422.\nPages speculative:                          952.\nPages throttled:                              0.\nPages wired down:                        187648.\nPages purgeable:                           2050.\n\"Translation faults\":                2497581841.\nPages copy-on-write:                   71449904.\nPages zero filled:                   1024130705.\nPages reactivated:                    519722376.\nPages purged:                           8273893.\nFile-backed pages:                       151928.\nAnonymous pages:                         419589.\nPages stored in compressor:             1027638.\nPages occupied by compressor:            244361.\nDecompressions:                       581749300.\nCompressions:                         761815054.\nPageins:                               76892499.\nPageouts:                               1487876.\nSwapins:                                 176674.\nSwapouts:                                440947.\n"
+  }
+}

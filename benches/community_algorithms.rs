@@ -1,5 +1,5 @@
-use std::cell::RefCell;
-use std::rc::Rc;
+use groggy::ownership::OwnerCell;
+use std::sync::Arc;
 
 use criterion::{criterion_group, criterion_main, BatchSize, Criterion};
 use groggy::algorithms::community::{LabelPropagation, Louvain};
@@ -10,12 +10,12 @@ use groggy::types::NodeId;
 use std::collections::HashSet;
 
 fn build_subgraph(num_clusters: usize, cluster_size: usize) -> Subgraph {
-    let mut graph = Graph::new();
+    let mut graph = Graph::new_manual();
     let mut clusters: Vec<Vec<NodeId>> = Vec::with_capacity(num_clusters);
     for _ in 0..num_clusters {
         let mut nodes = Vec::with_capacity(cluster_size);
         for _ in 0..cluster_size {
-            nodes.push(graph.add_node());
+            nodes.push(graph.add_node().unwrap());
         }
         clusters.push(nodes);
     }
@@ -40,7 +40,7 @@ fn build_subgraph(num_clusters: usize, cluster_size: usize) -> Subgraph {
     }
 
     let all_nodes: HashSet<NodeId> = clusters.into_iter().flatten().collect();
-    Subgraph::from_nodes(Rc::new(RefCell::new(graph)), all_nodes, "bench".into()).unwrap()
+    Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), all_nodes, "bench".into()).unwrap()
 }
 
 fn bench_lpa(c: &mut Criterion) {

@@ -103,18 +103,17 @@ pub trait EdgeOperations: GraphEntity {
         Ok((source == node1 && target == node2) || (source == node2 && target == node1))
     }
 
-    /// All edge attributes from GraphPool
+    /// All attributes of an active edge
     ///
     /// # Returns
     /// HashMap of all attributes for this edge
     ///
     /// # Performance
-    /// Iterates through edge's attributes in GraphPool columnar storage
+    /// Uses the graph's active-state check before reading columnar values
     fn edge_attributes(&self) -> GraphResult<HashMap<AttrName, AttrValue>> {
         let binding = self.graph_ref();
         let graph = binding.borrow();
-        let x = graph.pool().get_all_edge_attributes(self.edge_id());
-        x
+        graph.get_edge_attrs(self.edge_id())
     }
 
     /// Get specific edge attribute from GraphPool
@@ -166,6 +165,7 @@ pub trait EdgeOperations: GraphEntity {
     fn weight(&self) -> GraphResult<Option<f64>> {
         match self.get_edge_attribute(&"weight".into())? {
             Some(AttrValue::Float(w)) => Ok(Some(w as f64)),
+            Some(AttrValue::Float64(w)) => Ok(Some(w)),
             Some(AttrValue::Int(w)) => Ok(Some(w as f64)),
             Some(AttrValue::SmallInt(w)) => Ok(Some(w as f64)),
             _ => Ok(None),
@@ -180,7 +180,7 @@ pub trait EdgeOperations: GraphEntity {
     /// # Performance
     /// Uses existing efficient attribute storage
     fn set_weight(&self, weight: f64) -> GraphResult<()> {
-        self.set_edge_attribute("weight".into(), AttrValue::Float(weight as f32))
+        self.set_edge_attribute("weight".into(), AttrValue::Float64(weight))
     }
 
     /// Get edge capacity if stored as attribute (for flow networks)
@@ -193,6 +193,7 @@ pub trait EdgeOperations: GraphEntity {
     fn capacity(&self) -> GraphResult<Option<f64>> {
         match self.get_edge_attribute(&"capacity".into())? {
             Some(AttrValue::Float(c)) => Ok(Some(c as f64)),
+            Some(AttrValue::Float64(c)) => Ok(Some(c)),
             Some(AttrValue::Int(c)) => Ok(Some(c as f64)),
             Some(AttrValue::SmallInt(c)) => Ok(Some(c as f64)),
             _ => Ok(None),
@@ -202,53 +203,44 @@ pub trait EdgeOperations: GraphEntity {
     /// Create subgraph containing just this edge and its endpoints
     ///
     /// # Returns
-    /// Subgraph containing this edge and its two endpoint nodes
+    /// Immutable source selection containing this edge and its endpoints
     ///
     /// # Performance
     /// Creates minimal subgraph using existing efficient subgraph creation
     fn as_subgraph(&self) -> GraphResult<Box<dyn SubgraphOperations>> {
-        let (source, target) = self.endpoints()?;
-        let nodes = [source, target].into_iter().collect();
-        let edges = [self.edge_id()].into_iter().collect();
-
-        let edge_subgraph = crate::subgraphs::subgraph::Subgraph::new(
-            self.graph_ref(),
-            nodes,
-            edges,
+        let owner = self.graph_ref();
+        let view = owner.borrow().view()?.select_edges(&[self.edge_id()])?;
+        Ok(Box::new(crate::subgraphs::Subgraph::from_frozen_view(
+            owner,
+            view,
             format!("edge_{}", self.edge_id()),
-        );
-
-        Ok(Box::new(edge_subgraph))
+        )))
     }
 
     /// Get parallel edges (other edges between the same endpoints)
     ///
     /// # Returns
-    /// Vector of edge IDs that connect the same endpoints as this edge
+    /// Ascending distinct edge IDs with the same endpoints, excluding this edge.
+    /// Directed graphs require the same orientation; undirected pairs may reverse.
     ///
     /// # Performance
     /// Uses existing efficient edge enumeration algorithms
     fn parallel_edges(&self) -> GraphResult<Vec<EdgeId>> {
-        let (source, target) = self.endpoints()?;
         let binding = self.graph_ref();
         let graph = binding.borrow();
-
-        // Get all edges between these nodes
+        let (source, target) = graph.edge_endpoints(self.edge_id())?;
         let mut parallel = Vec::new();
-        let source_edges = graph.incident_edges(source)?;
-
-        for edge_id in source_edges {
-            if edge_id != self.edge_id() {
-                if let Ok((edge_source, edge_target)) = graph.edge_endpoints(edge_id) {
-                    if (edge_source == source && edge_target == target)
-                        || (edge_source == target && edge_target == source)
-                    {
-                        parallel.push(edge_id);
-                    }
-                }
+        for edge in graph.incident_edges(source)? {
+            if edge == self.edge_id() {
+                continue;
+            }
+            let pair = graph.edge_endpoints(edge)?;
+            if pair == (source, target) || (!graph.is_directed() && pair == (target, source)) {
+                parallel.push(edge);
             }
         }
-
+        parallel.sort_unstable();
+        parallel.dedup();
         Ok(parallel)
     }
 

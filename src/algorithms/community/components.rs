@@ -17,12 +17,15 @@
 //! - Tracks node/edge processing statistics
 //! - Per-component metrics for bottleneck analysis
 
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{anyhow, Result};
 use rustc_hash::FxHashMap;
 
+use crate::algorithms::read::AlgorithmFrame;
 use crate::algorithms::registry::Registry;
 use crate::algorithms::{
     Algorithm, AlgorithmMetadata, AlgorithmOutput, AlgorithmParamValue, Context, CostHint,
@@ -46,7 +49,8 @@ pub enum ComponentMode {
 }
 
 impl ComponentMode {
-    fn from_str(s: &str) -> Result<Self> {
+    /// Parse a component orientation mode, case insensitively.
+    pub fn parse(s: &str) -> Result<Self> {
         match s.to_lowercase().as_str() {
             "undirected" => Ok(Self::Undirected),
             "weak" => Ok(Self::Weak),
@@ -81,7 +85,7 @@ impl From<ComponentMode> for ComponentCacheMode {
 
 /// Connected Components algorithm.
 ///
-/// Detects connected components using efficient Union-Find for undirected/weak
+/// Detects connected components using iterative BFS for undirected/weak
 /// connectivity, or Tarjan's algorithm for strongly connected components.
 #[derive(Clone, Debug)]
 pub struct ConnectedComponents {
@@ -98,7 +102,7 @@ struct ComponentComputation {
 /// High-performance node indexer: uses dense Vec when IDs are near-contiguous,
 /// falls back to FxHashMap for sparse ID spaces.
 /// This allows O(1) lookups for typical node ID distributions.
-enum NodeIndexer {
+pub(crate) enum NodeIndexer {
     Dense {
         min_id: NodeId,
         indices: Vec<u32>, // sentinel = u32::MAX for missing nodes
@@ -109,17 +113,19 @@ enum NodeIndexer {
 impl NodeIndexer {
     /// Constructs the optimal indexer based on node ID distribution.
     /// Uses dense array if the ID span is ≤ 1.5x node count.
-    fn new(nodes: &[NodeId]) -> Self {
+    pub(crate) fn new(nodes: &[NodeId]) -> Self {
         if nodes.is_empty() {
             return Self::Sparse(FxHashMap::default());
         }
 
-        let min = *nodes.iter().min().unwrap();
-        let max = *nodes.iter().max().unwrap();
-        let span = (max - min) as usize + 1;
+        let min = nodes.iter().copied().min().unwrap_or(0);
+        let max = nodes.iter().copied().max().unwrap_or(0);
+        let span = max.checked_sub(min).and_then(|delta| delta.checked_add(1));
 
         // Dense indexing threshold: span must be reasonable relative to node count
-        if span <= nodes.len() * 3 / 2 {
+        if let Some(span) = span.filter(|&span| {
+            span <= nodes.len().saturating_mul(3) / 2 && nodes.len() < u32::MAX as usize
+        }) {
             let mut indices = vec![u32::MAX; span];
             for (i, &node) in nodes.iter().enumerate() {
                 indices[(node - min) as usize] = i as u32;
@@ -141,7 +147,7 @@ impl NodeIndexer {
     /// Returns the dense index for a given node ID, or None if not present.
     /// Hot path: heavily inlined for minimal overhead.
     #[inline(always)]
-    fn get(&self, node: NodeId) -> Option<usize> {
+    pub(crate) fn get(&self, node: NodeId) -> Option<usize> {
         match self {
             Self::Dense { min_id, indices } => {
                 let offset = node.checked_sub(*min_id)? as usize;
@@ -172,19 +178,29 @@ impl NodeIndexer {
 /// - Tracks allocation time, component count, nodes/edges processed
 /// - Records per-component statistics for bottleneck analysis
 ///
-/// Returns the total number of components discovered.
-fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
+/// Returns the total number of components discovered. `None` skips per-component
+/// profiling for read-only adapters; algorithm execution retains its Context.
+pub(crate) fn bfs_components(
+    csr: &Csr,
+    labels: &mut [u32],
+    mut ctx: Option<&mut Context>,
+    cancel: Option<&AtomicBool>,
+) -> Result<u32> {
     let n = csr.node_count();
 
     // Track allocation time
-    let start = Instant::now();
+    let start = ctx.as_ref().map(|_| Instant::now());
     let mut visited = vec![false; n];
-    ctx.record_call("cc.bfs.alloc_visited", start.elapsed());
+    if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), start) {
+        ctx.record_call("cc.bfs.alloc_visited", start.elapsed());
+    }
 
     // Reusable queue: Vec with index-based traversal (no pop_front overhead)
-    let start = Instant::now();
+    let start = ctx.as_ref().map(|_| Instant::now());
     let mut queue = Vec::with_capacity(n.min(1024));
-    ctx.record_call("cc.bfs.alloc_queue", start.elapsed());
+    if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), start) {
+        ctx.record_call("cc.bfs.alloc_queue", start.elapsed());
+    }
 
     let mut component = 0u32;
     let mut total_nodes_processed = 0usize;
@@ -196,7 +212,7 @@ fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
         }
 
         // Start new component
-        let comp_start = Instant::now();
+        let comp_start = ctx.as_ref().map(|_| Instant::now());
 
         visited[start_node] = true;
         labels[start_node] = component;
@@ -211,6 +227,11 @@ fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
         let mut component_edges = 0;
 
         while idx < queue.len() {
+            if ctx.as_ref().is_some_and(|ctx| ctx.is_cancelled())
+                || cancel.is_some_and(|flag| flag.load(Ordering::Relaxed))
+            {
+                return Err(anyhow!("connected components cancelled"));
+            }
             let v = queue[idx];
             idx += 1;
             component_nodes += 1;
@@ -229,7 +250,9 @@ fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
             }
         }
 
-        ctx.record_call("cc.bfs.component_traversal", comp_start.elapsed());
+        if let (Some(ctx), Some(start)) = (ctx.as_deref_mut(), comp_start) {
+            ctx.record_call("cc.bfs.component_traversal", start.elapsed());
+        }
         total_nodes_processed += component_nodes;
         total_edges_scanned += component_edges;
 
@@ -237,11 +260,13 @@ fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
     }
 
     // Record summary statistics (stored as nanoseconds for count tracking)
-    ctx.record_stat("cc.count.components", component as f64);
-    ctx.record_stat("cc.count.nodes_processed", total_nodes_processed as f64);
-    ctx.record_stat("cc.count.edges_scanned", total_edges_scanned as f64);
+    if let Some(ctx) = ctx {
+        ctx.record_stat("cc.count.components", component as f64);
+        ctx.record_stat("cc.count.nodes_processed", total_nodes_processed as f64);
+        ctx.record_stat("cc.count.edges_scanned", total_edges_scanned as f64);
+    }
 
-    component
+    Ok(component)
 }
 
 /// Optimized iterative Tarjan's algorithm for strongly connected components with profiling.
@@ -257,7 +282,12 @@ fn bfs_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> u32 {
 /// - Records nodes/edges processed and stack operations
 ///
 /// Returns components as vectors of node indices (in reverse topological order).
-fn tarjan_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> Vec<Vec<usize>> {
+pub(crate) fn tarjan_components(
+    csr: &Csr,
+    labels: &mut [u32],
+    ctx: &mut Context,
+    cancel: Option<&AtomicBool>,
+) -> Result<Vec<Vec<usize>>> {
     let n = csr.node_count();
 
     // Track allocation time
@@ -300,6 +330,9 @@ fn tarjan_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> Vec<Ve
 
         // Iterative DFS with explicit stack
         while let Some(mut frame) = call_stack.pop() {
+            if ctx.is_cancelled() || cancel.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+                return Err(anyhow!("connected components cancelled"));
+            }
             let v = frame.v as usize;
 
             // Track recursion depth
@@ -353,7 +386,10 @@ fn tarjan_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> Vec<Ve
                 let scc_start = Instant::now();
                 let mut component = Vec::new();
                 loop {
-                    let w = stack.pop().expect("Tarjan stack underflow") as usize;
+                    let w = stack
+                        .pop()
+                        .ok_or_else(|| anyhow!("invalid Tarjan stack state"))?
+                        as usize;
                     stack_pops += 1;
                     on_stack[w] = false;
                     labels[w] = component_id;
@@ -385,7 +421,7 @@ fn tarjan_components(csr: &Csr, labels: &mut [u32], ctx: &mut Context) -> Vec<Ve
     ctx.record_stat("cc.count.stack_pushes", stack_pushes as f64);
     ctx.record_stat("cc.count.stack_pops", stack_pops as f64);
 
-    components
+    Ok(components)
 }
 
 impl ConnectedComponents {
@@ -400,9 +436,9 @@ impl ConnectedComponents {
             description: "High-performance connected components using CSR graph representation \
                          with optimized BFS (weak/undirected) or iterative Tarjan's algorithm (strong)."
                 .to_string(),
-            version: "0.2.0".to_string(),
+            version: "0.3.0".to_string(),
             cost_hint: CostHint::Linear, // O(V+E) with optimized constants
-            supports_cancellation: false,
+            supports_cancellation: true,
             parameters: vec![
                 ParameterMetadata {
                     name: "mode".to_string(),
@@ -478,12 +514,7 @@ impl ConnectedComponents {
         let edges_timer = Instant::now();
         let edges = subgraph.ordered_edges();
         ctx.record_call("cc.collect_edges", edges_timer.elapsed());
-        let is_directed = {
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            graph_ref.is_directed()
-        };
-        let add_reverse = !is_directed || matches!(self.mode, ComponentMode::Weak);
+        let add_reverse = true; // Both modes ignore orientation, including directed inputs.
 
         let csr_arc = if let Some(cached) = subgraph.csr_cache_get(add_reverse) {
             ctx.record_call("cc.csr_cache_hit", std::time::Duration::from_nanos(0));
@@ -491,9 +522,7 @@ impl ConnectedComponents {
         } else {
             ctx.record_call("cc.csr_cache_miss", std::time::Duration::from_nanos(0));
 
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            let pool_ref = graph_ref.pool();
+            let endpoints = subgraph.endpoint_read();
 
             let mut csr = Csr::default();
             let build_start = Instant::now();
@@ -502,7 +531,7 @@ impl ConnectedComponents {
                 nodes.len(),
                 edges.iter().copied(),
                 |node_id| index_by_node.get(node_id),
-                |edge_id| pool_ref.get_edge_endpoints(edge_id),
+                |edge_id| endpoints.get(edge_id).ok(),
                 CsrOptions {
                     add_reverse_edges: add_reverse,
                     sort_neighbors: false,
@@ -512,9 +541,6 @@ impl ConnectedComponents {
             let core_build = total_build.saturating_sub(endpoint_duration);
             ctx.record_call("cc.build_csr", core_build);
             ctx.record_call("cc.collect_edge_endpoints", endpoint_duration);
-
-            drop(pool_ref);
-            drop(graph_ref);
 
             let arc = Arc::new(csr);
             subgraph.csr_cache_store(add_reverse, arc.clone());
@@ -530,7 +556,7 @@ impl ConnectedComponents {
         let mut labels = vec![0u32; nodes.len()];
         ctx.record_call("cc.alloc_labels", start.elapsed());
 
-        let component_count = bfs_components(csr_arc.as_ref(), &mut labels, ctx);
+        let component_count = bfs_components(csr_arc.as_ref(), &mut labels, Some(ctx), None)?;
 
         // Build component node lists
         let start = Instant::now();
@@ -551,13 +577,11 @@ impl ConnectedComponents {
             let mut lists: Vec<Vec<EdgeId>> = vec![Vec::new(); component_nodes.len()];
             let mut edges_processed = 0usize;
 
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            let pool_ref = graph_ref.pool();
+            let endpoints = subgraph.endpoint_read();
 
             for &edge_id in edges.iter() {
                 edges_processed += 1;
-                if let Some((source, target)) = pool_ref.get_edge_endpoints(edge_id) {
+                if let Ok((source, target)) = endpoints.get(edge_id) {
                     if let (Some(src_idx), Some(tgt_idx)) =
                         (index_by_node.get(source), index_by_node.get(target))
                     {
@@ -569,9 +593,6 @@ impl ConnectedComponents {
                     }
                 }
             }
-
-            drop(pool_ref);
-            drop(graph_ref);
 
             ctx.record_call("cc.assign_edges", start.elapsed());
             ctx.record_stat("cc.count.edges_processed", edges_processed as f64);
@@ -681,7 +702,8 @@ impl ConnectedComponents {
         let edges_timer = Instant::now();
         let edges = subgraph.ordered_edges();
         ctx.record_call("cc.strong.collect_edges", edges_timer.elapsed());
-        let csr_arc = if let Some(cached) = subgraph.csr_cache_get(false) {
+        let add_reverse = !subgraph.read_is_directed();
+        let csr_arc = if let Some(cached) = subgraph.csr_cache_get(add_reverse) {
             ctx.record_call(
                 "cc.strong.csr_cache_hit",
                 std::time::Duration::from_nanos(0),
@@ -693,9 +715,7 @@ impl ConnectedComponents {
                 std::time::Duration::from_nanos(0),
             );
 
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            let pool_ref = graph_ref.pool();
+            let endpoints = subgraph.endpoint_read();
 
             let mut csr = Csr::default();
             let build_start = Instant::now();
@@ -705,9 +725,9 @@ impl ConnectedComponents {
                 nodes.len(),
                 edges.iter().copied(),
                 |node_id| index_by_node.get(node_id),
-                |edge_id| pool_ref.get_edge_endpoints(edge_id),
+                |edge_id| endpoints.get(edge_id).ok(),
                 CsrOptions {
-                    add_reverse_edges: false,
+                    add_reverse_edges: add_reverse,
                     sort_neighbors: false,
                 },
             );
@@ -716,11 +736,8 @@ impl ConnectedComponents {
             ctx.record_call("cc.strong.build_csr", core_build);
             ctx.record_call("cc.strong.collect_edge_endpoints", endpoint_duration);
 
-            drop(pool_ref);
-            drop(graph_ref);
-
             let arc = Arc::new(csr);
-            subgraph.csr_cache_store(false, arc.clone());
+            subgraph.csr_cache_store(add_reverse, arc.clone());
             arc
         };
 
@@ -733,7 +750,7 @@ impl ConnectedComponents {
         ctx.record_call("cc.strong.alloc_labels", start.elapsed());
 
         // Run optimized Tarjan's algorithm with profiling
-        let components_idx = tarjan_components(csr_arc.as_ref(), &mut labels, ctx);
+        let components_idx = tarjan_components(csr_arc.as_ref(), &mut labels, ctx, None)?;
 
         // Convert index-based components to NodeId-based
         let start = Instant::now();
@@ -761,13 +778,11 @@ impl ConnectedComponents {
             let mut lists: Vec<Vec<EdgeId>> = vec![Vec::new(); components.len()];
             let mut edges_processed = 0usize;
 
-            let graph = subgraph.graph();
-            let graph_ref = graph.borrow();
-            let pool_ref = graph_ref.pool();
+            let endpoints = subgraph.endpoint_read();
 
             for &edge_id in edges.iter() {
                 edges_processed += 1;
-                if let Some((source, target)) = pool_ref.get_edge_endpoints(edge_id) {
+                if let Ok((source, target)) = endpoints.get(edge_id) {
                     if let (Some(src_idx), Some(tgt_idx)) =
                         (index_by_node.get(source), index_by_node.get(target))
                     {
@@ -782,8 +797,6 @@ impl ConnectedComponents {
             ctx.record_call("cc.strong.assign_edges", start.elapsed());
             ctx.record_stat("cc.count.strong_edges_processed", edges_processed as f64);
 
-            drop(pool_ref);
-            drop(graph_ref);
             Some(lists)
         } else {
             ctx.record_call(
@@ -827,6 +840,17 @@ impl ConnectedComponents {
 }
 
 impl Algorithm for ConnectedComponents {
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
+    fn atomic_mutation_effects(&self) -> Option<crate::algorithms::AtomicMutationEffects> {
+        Some(crate::algorithms::AtomicMutationEffects {
+            accepts_staged_topology: true,
+            ..Default::default()
+        })
+    }
+
     fn id(&self) -> &'static str {
         "community.connected_components"
     }
@@ -836,7 +860,20 @@ impl Algorithm for ConnectedComponents {
     }
 
     fn execute(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Subgraph> {
+        let frame = AlgorithmFrame::new(ctx, subgraph)?;
+        let subgraph = frame.scope();
         let start_overall = Instant::now();
+        if ctx.is_cancelled() {
+            return Err(anyhow!("connected components cancelled"));
+        }
+        // This algorithm is unweighted. Validate the selected domain without
+        // allocating a pair-weight map whose values would immediately be discarded.
+        subgraph.validate_selected_read()?;
+        if subgraph.node_set().len() >= u32::MAX as usize {
+            return Err(anyhow!(
+                "connected components requires fewer than u32::MAX nodes"
+            ));
+        }
 
         let nodes_arc: Arc<[NodeId]> =
             ctx.with_counted_timer("cc.collect_nodes", || subgraph.ordered_nodes());
@@ -845,11 +882,14 @@ impl Algorithm for ConnectedComponents {
         // Compute components based on mode - returns assignments and component membership
         let computation = match self.mode {
             ComponentMode::Undirected | ComponentMode::Weak => {
-                self.compute_undirected_or_weak(ctx, &subgraph, nodes_slice)?
+                self.compute_undirected_or_weak(ctx, subgraph, nodes_slice)?
             }
-            ComponentMode::Strong => self.compute_strong(ctx, &subgraph, nodes_slice)?,
+            ComponentMode::Strong => self.compute_strong(ctx, subgraph, nodes_slice)?,
         };
 
+        if ctx.is_cancelled() {
+            return Err(anyhow!("connected components cancelled"));
+        }
         let ComponentComputation {
             node_assignments,
             components,
@@ -866,7 +906,7 @@ impl Algorithm for ConnectedComponents {
 
             // Write results in bulk
             let start = Instant::now();
-            subgraph.set_node_attr_column(self.output_attr.clone(), attr_values)?;
+            ctx.attach_node_column(subgraph, self.output_attr.clone(), attr_values)?;
             ctx.record_call("cc.write_attributes", start.elapsed());
         } else {
             let start = Instant::now();
@@ -885,7 +925,7 @@ impl Algorithm for ConnectedComponents {
             ctx.print_profiling_report("Connected Components");
         }
 
-        Ok(subgraph)
+        Ok(frame.finish())
     }
 }
 
@@ -896,7 +936,7 @@ pub fn register(registry: &Registry) -> Result<()> {
     registry.register_with_metadata(id.as_str(), metadata, |spec| {
         // Parse mode
         let mode_str = spec.params.get_text("mode").unwrap_or("undirected");
-        let mode = ComponentMode::from_str(mode_str)?;
+        let mode = ComponentMode::parse(mode_str)?;
 
         // Parse output_attr
         let output_attr = spec
@@ -913,16 +953,42 @@ pub fn register(registry: &Registry) -> Result<()> {
 mod tests {
     use super::*;
     use crate::api::graph::Graph;
-    use std::cell::RefCell;
+    use crate::ownership::OwnerCell;
     use std::collections::HashSet;
-    use std::rc::Rc;
+    use std::sync::Arc;
+
+    #[test]
+    fn optional_read_profiling_preserves_labels_algorithm_metrics_and_cancellation() {
+        let csr = Csr {
+            offsets: vec![0, 1, 2, 2, 2],
+            neighbors: vec![1, 0],
+        };
+        let mut profiled = vec![0; 4];
+        let mut context = Context::new();
+        assert_eq!(
+            bfs_components(&csr, &mut profiled, Some(&mut context), None).unwrap(),
+            3
+        );
+        assert_eq!(profiled, vec![0, 0, 1, 2]);
+        assert_eq!(context.stat_snapshot()["cc.count.nodes_processed"], 4.);
+        assert_eq!(context.stat_snapshot()["cc.count.edges_scanned"], 2.);
+        assert_eq!(
+            context.call_counters()["cc.bfs.component_traversal"].count(),
+            3
+        );
+        let mut quiet = vec![0; 4];
+        assert_eq!(bfs_components(&csr, &mut quiet, None, None).unwrap(), 3);
+        assert_eq!(quiet, profiled);
+        let cancelled = AtomicBool::new(true);
+        assert!(bfs_components(&csr, &mut quiet, None, Some(&cancelled)).is_err());
+    }
 
     #[test]
     fn test_undirected_components() -> Result<()> {
-        let graph = Rc::new(RefCell::new(Graph::new()));
+        let graph = Arc::new(OwnerCell::new(Graph::new_manual()));
         let nodes = {
             let mut g = graph.borrow_mut();
-            let ids = g.add_nodes(5);
+            let ids = g.add_nodes(5).unwrap();
             g.add_edge(ids[0], ids[1]).unwrap();
             g.add_edge(ids[1], ids[2]).unwrap();
             g.add_edge(ids[3], ids[4]).unwrap();
@@ -955,10 +1021,10 @@ mod tests {
 
     #[test]
     fn test_strong_components() -> Result<()> {
-        let graph = Rc::new(RefCell::new(Graph::new_directed()));
+        let graph = Arc::new(OwnerCell::new(Graph::new_directed_manual()));
         let nodes = {
             let mut g = graph.borrow_mut();
-            let ids = g.add_nodes(4);
+            let ids = g.add_nodes(4).unwrap();
             g.add_edge(ids[0], ids[1]).unwrap();
             g.add_edge(ids[1], ids[2]).unwrap();
             g.add_edge(ids[2], ids[0]).unwrap();
@@ -989,10 +1055,10 @@ mod tests {
 
     #[test]
     fn test_weak_vs_strong() -> Result<()> {
-        let graph = Rc::new(RefCell::new(Graph::new_directed()));
+        let graph = Arc::new(OwnerCell::new(Graph::new_directed_manual()));
         let nodes = {
             let mut g = graph.borrow_mut();
-            let ids = g.add_nodes(3);
+            let ids = g.add_nodes(3).unwrap();
             g.add_edge(ids[0], ids[1]).unwrap();
             g.add_edge(ids[1], ids[2]).unwrap();
             ids

@@ -7,10 +7,11 @@ This package provides a Pythonic interface to the high-performance Rust graph li
 # GraphTable now comes from Rust FFI
 # Import directly from Rust extension for Phase 3 functionality
 from ._groggy import StatsArray  # Backward compatibility alias for NumArray
+from ._groggy import detect_display_type, format_data_structure, storage_capabilities
 from ._groggy import (  # Version control classes; Statistical arrays and matrices; Array factory functions for backward compatibility; Table classes; Builder functions with auto-conversion; Display functionality; Display system; Hierarchical subgraph functionality
     AggregationFunction, AggregationResult, AttributeFilter, AttrValue,
     BaseArray, BaseTable, BranchInfo, Commit, ComponentsArray, DisplayConfig,
-    EdgeFilter, EdgesArray, EdgesTable, Graph, GraphMatrix, GraphTable,
+    ComplexEigenResult, MergePlan, MergeOutcome, WriteCoordinate, DurableGraph, EdgeFilter, EdgesArray, EdgesTable, Graph, GraphMatrix, GraphTable,
     GroupedAggregationResult, HistoricalView, HistoryStatistics, MetaNode,
     MetaNodeArray, NodeFilter, NodesArray, NodesTable, NumArray,
     PyAttributeCollection, PyResultHandle, Subgraph, SubgraphArray,
@@ -26,6 +27,8 @@ from .generators import (barabasi_albert, complete_graph, cycle_graph,
                          erdos_renyi, grid_graph, karate_club, path_graph,
                          social_network, star_graph, tree, watts_strogatz)
 from .types import AttrName, BranchName, EdgeId, NodeId, StateId
+from .batch import AddedEdge, AddedNode, GraphBatch
+from .writer import GraphWriter
 
 # Note: array, matrix, table are now imported directly as auto-converting builder functions
 # The classes BaseArray, GraphMatrix, GraphTable are still available for direct instantiation
@@ -62,12 +65,30 @@ if not _DISPLAY_AVAILABLE:
         return f"GraphTable(shape={shape})"
 
 
-__version__ = "0.5.1"
+__version__ = _groggy.__version__
+GraphView = _groggy.GraphView
+GraphViewEntity = _groggy.GraphViewEntity
+GraphViewEntities = _groggy.GraphViewEntities
+GraphQueryIndex = _groggy.GraphQueryIndex
+EffectiveTimeIndex = _groggy.EffectiveTimeIndex
+GroupMembershipIndex = _groggy.GroupMembershipIndex
+GraphPattern = _groggy.GraphPattern
+PatternMatches = _groggy.PatternMatches
+GraphPath = _groggy.GraphPath
+PageRankResult = _groggy.PageRankResult
 TemporalSnapshot = _groggy.TemporalSnapshot
 ExistenceIndex = _groggy.ExistenceIndex
 
 __all__ = [
     "Graph",
+    "DurableGraph",
+    "MergePlan",
+    "MergeOutcome",
+    "WriteCoordinate",
+    "GraphBatch",
+    "GraphWriter",
+    "AddedNode",
+    "AddedEdge",
     "Subgraph",
     "AttrValue",
     "NodeId",
@@ -107,6 +128,7 @@ __all__ = [
     "ones_bool",
     "zeros_bool",
     "GraphMatrix",
+    "ComplexEigenResult",
     "GraphTable",
     # Table classes
     "BaseTable",
@@ -119,6 +141,7 @@ __all__ = [
     "format_table",
     "format_data_structure",
     "detect_display_type",
+    "storage_capabilities",
     # Graph generators
     "generators",
     "complete_graph",
@@ -164,6 +187,16 @@ __all__ = [
     "builder",
     "AlgorithmBuilder",
     "VarHandle",
+    "GraphView",
+    "GraphViewEntity",
+    "GraphViewEntities",
+    "GraphQueryIndex",
+    "EffectiveTimeIndex",
+    "GroupMembershipIndex",
+    "GraphPattern",
+    "PatternMatches",
+    "GraphPath",
+    "PageRankResult",
     "TemporalSnapshot",
     "ExistenceIndex",
 ]
@@ -204,7 +237,7 @@ def _setup_widget_environment():
 
 
 # Add convenience method to Subgraph for method chaining
-def _subgraph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False):
+def _subgraph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False, *, atomic=False):
     """
     Apply an algorithm or pipeline to this subgraph.
 
@@ -214,6 +247,7 @@ def _subgraph_apply(self, algorithm_or_pipeline, persist=True, return_profile=Fa
         algorithm_or_pipeline: AlgorithmHandle, Pipeline, or list of algorithms
         persist: Whether to persist algorithm results as attributes (default: True)
         return_profile: If True, return (subgraph, profile_dict); otherwise just subgraph (default: False)
+        atomic: Stage certified property algorithms as one checked publication.
 
     Returns:
         Processed subgraph with algorithm results (or tuple with profile if return_profile=True)
@@ -224,7 +258,7 @@ def _subgraph_apply(self, algorithm_or_pipeline, persist=True, return_profile=Fa
         >>> result, profile = sg.apply(algo, return_profile=True)
     """
     return apply(
-        self, algorithm_or_pipeline, persist=persist, return_profile=return_profile
+        self, algorithm_or_pipeline, persist=persist, return_profile=return_profile, atomic=atomic
     )
 
 
@@ -233,7 +267,7 @@ Subgraph.apply = _subgraph_apply
 
 
 # Monkey-patch a direct apply method onto Graph to avoid expensive __getattr__ delegation
-def _graph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False):
+def _graph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False, *, atomic=False):
     """
     Apply an algorithm or pipeline to this graph.
 
@@ -244,6 +278,7 @@ def _graph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False
         algorithm_or_pipeline: AlgorithmHandle, Pipeline, or list of algorithms
         persist: Whether to persist algorithm results as attributes (default: True)
         return_profile: If True, return (subgraph, profile_dict); otherwise just subgraph (default: False)
+        atomic: Stage certified property algorithms as one checked publication.
 
     Returns:
         Processed subgraph with algorithm results (or tuple with profile if return_profile=True)
@@ -259,6 +294,7 @@ def _graph_apply(self, algorithm_or_pipeline, persist=True, return_profile=False
         algorithm_or_pipeline,
         persist=persist,
         return_profile=return_profile,
+        atomic=atomic,
     )
 
 

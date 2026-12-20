@@ -44,3 +44,27 @@ implemented in Rust.
 - [Builder User Guide](../guide/builder.md)
 - [Pipeline API](pipeline.md)
 - [Architecture Appendix](../appendices/graph-maintenance-rollup.md)
+
+## Nonpersistent attachment results
+
+With `persist=False, return_profile=True`, node/edge attachment and smoothing
+return owned typed columns instead of graph writes. See
+[transient builder outputs](transient-builder-outputs.md) for keys, validation,
+read semantics and the remaining persistent pipeline boundary.
+
+## Atomic property runs
+
+`build(atomic=True)` stages supported property-only steps and accepts one mixed
+mutation on success. It preserves original step order and rejects unmigrated step
+families. See [atomic builder properties](atomic-builder-properties.md) for
+read-after-write semantics, compatibility and limits.
+
+## Checked power
+
+See [builder power](builder-power.md) for `CoreOps.pow`, `**`, reflected power,
+checked integer/f64 domains, selected scope and atomic failure behavior.
+
+## Checked elementary math
+
+[Elementary builder math](builder-elementary-math.md) covers native `abs`, `sqrt`,
+`exp`, `log` and exact element-wise `min`/`max`, with domains and atomic behavior.

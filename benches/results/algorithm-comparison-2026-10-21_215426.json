@@ -1,0 +1,473 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-10-22T01:54:36Z",
+  "python": "3.9.6",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "library_versions": {
+    "groggy": "0.5.2",
+    "networkx": "3.2.1",
+    "igraph": "0.11.9",
+    "networkit": "11.0.1"
+  },
+  "git_revision": "af9d6ea7ff64a8af27f23e786bde55f6c6620029",
+  "script_sha256": "d88d833a3020147322720ab235ca6619116e49b7697704ca687876d0f7f8e9a7",
+  "graph_sha256": {
+    "1000:2000": "5e2f96d6a8df28a85b7242a0320ac570fa86723b029449a009cba05bd5d1e011",
+    "10000:20000": "c613d2badb9b874d432ebc749df8dabbadde6e2285122ca2c3ea14a5a2faf1f0"
+  },
+  "seed": 42,
+  "warmups": 1,
+  "repeats": 5,
+  "graph": "two-component undirected simple unweighted",
+  "timing": "public algorithm call plus result materialization; graph construction excluded",
+  "results": [
+    {
+      "library": "groggy",
+      "algorithm": "pagerank",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 4.278093222124385e-09
+      },
+      "samples_seconds": [
+        0.0010043329999995798,
+        0.0010216670000002814,
+        0.0009238339999999567,
+        0.0009013750000002041,
+        0.0008792920000000315
+      ],
+      "median_seconds": 0.0009238339999999567
+    },
+    {
+      "library": "networkx",
+      "algorithm": "pagerank",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 0.0
+      },
+      "samples_seconds": [
+        0.003780707999999855,
+        0.003936374999999881,
+        0.003865916999999719,
+        0.003909999999999858,
+        0.0038229169999999257
+      ],
+      "median_seconds": 0.003865916999999719
+    },
+    {
+      "library": "igraph",
+      "algorithm": "pagerank",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 1.0170680183468894e-10
+      },
+      "samples_seconds": [
+        0.0008720420000001283,
+        0.0008559579999998235,
+        0.0008478749999998314,
+        0.0008411669999999205,
+        0.0008377920000000039
+      ],
+      "median_seconds": 0.0008478749999998314
+    },
+    {
+      "library": "networkit",
+      "algorithm": "pagerank",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 1.5148319816409017e-09
+      },
+      "samples_seconds": [
+        0.005725999999999676,
+        0.006117791999999955,
+        0.006558500000000134,
+        0.0053958330000001276,
+        0.005707042000000051
+      ],
+      "median_seconds": 0.005725999999999676
+    },
+    {
+      "library": "groggy",
+      "algorithm": "connected_components",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.0006649169999999316,
+        0.000627750000000038,
+        0.0006281670000003459,
+        0.0005752910000000888,
+        0.0006219160000000556
+      ],
+      "median_seconds": 0.000627750000000038
+    },
+    {
+      "library": "networkx",
+      "algorithm": "connected_components",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.00039741599999976174,
+        0.0004391670000001291,
+        0.000394207999999896,
+        0.00041099999999971715,
+        0.0004632079999997707
+      ],
+      "median_seconds": 0.00041099999999971715
+    },
+    {
+      "library": "igraph",
+      "algorithm": "connected_components",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.00031845899999982663,
+        0.0003146659999999635,
+        0.0002887500000001708,
+        0.0002784999999998483,
+        0.00029941600000027435
+      ],
+      "median_seconds": 0.00029941600000027435
+    },
+    {
+      "library": "networkit",
+      "algorithm": "connected_components",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.0002792080000002528,
+        0.00026854200000014927,
+        0.00026695799999965075,
+        0.0002650840000000265,
+        0.0002657079999996981
+      ],
+      "median_seconds": 0.00026695799999965075
+    },
+    {
+      "library": "groggy",
+      "algorithm": "label_propagation",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.4601862500000002
+      },
+      "samples_seconds": [
+        0.0014528329999996537,
+        0.0013982079999999009,
+        0.001449707999999994,
+        0.0014177090000000447,
+        0.0016321249999999843
+      ],
+      "median_seconds": 0.001449707999999994
+    },
+    {
+      "library": "networkx",
+      "algorithm": "label_propagation",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.3846790000000007
+      },
+      "samples_seconds": [
+        0.013111374999999814,
+        0.013108165999999866,
+        0.013237957999999939,
+        0.013074375000000416,
+        0.013373542000000072
+      ],
+      "median_seconds": 0.013111374999999814
+    },
+    {
+      "library": "igraph",
+      "algorithm": "label_propagation",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.5420185000000001
+      },
+      "samples_seconds": [
+        0.0035365839999998983,
+        0.0037291659999998394,
+        0.00561725000000024,
+        0.0033337500000003573,
+        0.004710583000000046
+      ],
+      "median_seconds": 0.0037291659999998394
+    },
+    {
+      "library": "networkit",
+      "algorithm": "label_propagation",
+      "nodes": 1000,
+      "edges": 2000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.49963549999999995
+      },
+      "samples_seconds": [
+        0.000976708999999687,
+        0.0012649580000001492,
+        0.0018686660000000188,
+        0.0010818749999996768,
+        0.0008447500000001718
+      ],
+      "median_seconds": 0.0010818749999996768
+    },
+    {
+      "library": "groggy",
+      "algorithm": "pagerank",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 9.379374765969566e-09
+      },
+      "samples_seconds": [
+        0.011273708999999688,
+        0.011816750000000376,
+        0.010584999999999845,
+        0.010768666000000149,
+        0.011045416999999613
+      ],
+      "median_seconds": 0.011045416999999613
+    },
+    {
+      "library": "networkx",
+      "algorithm": "pagerank",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 0.0
+      },
+      "samples_seconds": [
+        0.030596250000000325,
+        0.030168375000000136,
+        0.030681916999999892,
+        0.07141379199999998,
+        0.03084441600000032
+      ],
+      "median_seconds": 0.030681916999999892
+    },
+    {
+      "library": "igraph",
+      "algorithm": "pagerank",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 9.50703748988117e-11
+      },
+      "samples_seconds": [
+        0.010274458000000042,
+        0.009312125000000115,
+        0.009410458000000066,
+        0.009325500000000098,
+        0.010453500000000115
+      ],
+      "median_seconds": 0.009410458000000066
+    },
+    {
+      "library": "networkit",
+      "algorithm": "pagerank",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 1.9474139286969555e-09
+      },
+      "samples_seconds": [
+        0.01243258299999983,
+        0.013376915999999905,
+        0.010160874999999958,
+        0.00919558300000034,
+        0.008193749999999778
+      ],
+      "median_seconds": 0.010160874999999958
+    },
+    {
+      "library": "groggy",
+      "algorithm": "connected_components",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.005568833999999967,
+        0.005587958000000004,
+        0.005399374999999651,
+        0.005484791000000211,
+        0.005668583000000282
+      ],
+      "median_seconds": 0.005568833999999967
+    },
+    {
+      "library": "networkx",
+      "algorithm": "connected_components",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.005499916999999854,
+        0.005625832999999858,
+        0.005647042000000102,
+        0.005818416999999965,
+        0.007107582999999806
+      ],
+      "median_seconds": 0.005647042000000102
+    },
+    {
+      "library": "igraph",
+      "algorithm": "connected_components",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.0029623750000000726,
+        0.00287483299999991,
+        0.0028554999999999,
+        0.0028519170000000926,
+        0.0028455830000000404
+      ],
+      "median_seconds": 0.0028554999999999
+    },
+    {
+      "library": "networkit",
+      "algorithm": "connected_components",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.002703083000000106,
+        0.002706417000000183,
+        0.002913374999999885,
+        0.002843541999999921,
+        0.0028204999999998925
+      ],
+      "median_seconds": 0.0028204999999998925
+    },
+    {
+      "library": "groggy",
+      "algorithm": "label_propagation",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.40545437625000325
+      },
+      "samples_seconds": [
+        0.015943791999999846,
+        0.016151499999999874,
+        0.015837416999999743,
+        0.015492500000000131,
+        0.015776583000000066
+      ],
+      "median_seconds": 0.015837416999999743
+    },
+    {
+      "library": "networkx",
+      "algorithm": "label_propagation",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.37496496500000265
+      },
+      "samples_seconds": [
+        0.13020008300000052,
+        0.1320580419999997,
+        0.12911270899999927,
+        0.12814574999999984,
+        0.13301895900000016
+      ],
+      "median_seconds": 0.13020008300000052
+    },
+    {
+      "library": "igraph",
+      "algorithm": "label_propagation",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.50021871125
+      },
+      "samples_seconds": [
+        0.13466704200000024,
+        0.17275687500000014,
+        0.15004062499999993,
+        0.10105550000000019,
+        0.16616891699999936
+      ],
+      "median_seconds": 0.15004062499999993
+    },
+    {
+      "library": "networkit",
+      "algorithm": "label_propagation",
+      "nodes": 10000,
+      "edges": 20000,
+      "validation": {
+        "status": "partition_valid",
+        "comparable": false,
+        "modularity": 0.5000178424999999
+      },
+      "samples_seconds": [
+        0.00633937500000048,
+        0.006079125000000296,
+        0.005291542000000149,
+        0.0055111669999998725,
+        0.00575691700000025
+      ],
+      "median_seconds": 0.00575691700000025
+    }
+  ]
+}

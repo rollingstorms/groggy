@@ -6,9 +6,9 @@
 //! - Change tracking within time windows
 //! - Temporal metadata access during pipeline execution
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
-use crate::errors::GraphResult;
+use crate::errors::{GraphError, GraphResult};
 use crate::temporal::TemporalSnapshot;
 use crate::types::{AttrName, AttrValue, EdgeId, NodeId, StateId};
 
@@ -118,6 +118,8 @@ pub struct TemporalDelta {
 
     /// Edges that were removed between snapshots.
     pub edges_removed: Vec<EdgeId>,
+    /// Endpoint revisions of surviving edge instances.
+    pub edge_endpoint_changes: Vec<crate::EdgeEndpointChange>,
 
     /// Node attribute changes: (node_id, attr_name, old_value, new_value)
     pub node_attr_changes: Vec<NodeAttrChange>,
@@ -147,31 +149,113 @@ pub struct EdgeAttrChange {
 impl TemporalDelta {
     /// Compute the delta between two temporal snapshots.
     ///
-    /// This compares the existence sets and attributes of both snapshots
-    /// to identify all changes that occurred.
+    /// Compare retained states from the same in-process history instance.
+    /// Results are sorted net membership/property differences; property changes
+    /// cover entities surviving in both states. Branch siblings and reverse
+    /// comparisons are allowed. Intermediate events are not replayed, and
+    /// endpoint rewiring rejects until represented by this delta type.
     pub fn compute(prev: &TemporalSnapshot, cur: &TemporalSnapshot) -> GraphResult<Self> {
+        Self::compute_cancellable(prev, cur, || false)
+    }
+
+    pub(crate) fn compute_cancellable(
+        prev: &TemporalSnapshot,
+        cur: &TemporalSnapshot,
+        cancelled: impl Fn() -> bool,
+    ) -> GraphResult<Self> {
+        let check = || {
+            if cancelled() {
+                Err(GraphError::InvalidInput("temporal diff cancelled".into()))
+            } else {
+                Ok(())
+            }
+        };
+        check()?;
+        if !prev.same_history(cur) {
+            return Err(GraphError::InvalidInput(
+                "Temporal snapshots must belong to the same history instance".into(),
+            ));
+        }
+        let before = prev.read_state().snapshot();
+        let after = cur.read_state().snapshot();
         let from_commit = prev.lineage().commit_id;
         let to_commit = cur.lineage().commit_id;
-
-        // Compute node changes
-        let prev_nodes: HashSet<NodeId> = prev.existence().nodes().clone();
-        let cur_nodes: HashSet<NodeId> = cur.existence().nodes().clone();
-
-        let nodes_added: Vec<NodeId> = cur_nodes.difference(&prev_nodes).copied().collect();
-        let nodes_removed: Vec<NodeId> = prev_nodes.difference(&cur_nodes).copied().collect();
-
-        // Compute edge changes
-        let prev_edges: HashSet<EdgeId> = prev.existence().edges().clone();
-        let cur_edges: HashSet<EdgeId> = cur.existence().edges().clone();
-
-        let edges_added: Vec<EdgeId> = cur_edges.difference(&prev_edges).copied().collect();
-        let edges_removed: Vec<EdgeId> = prev_edges.difference(&cur_edges).copied().collect();
-
-        // Note: Attribute change detection would require iterating through all
-        // attributes on all nodes/edges that exist in both snapshots.
-        // For now, we'll leave these empty as a placeholder for future implementation.
-        let node_attr_changes = Vec::new();
-        let edge_attr_changes = Vec::new();
+        let prev_nodes = prev.existence().nodes();
+        let cur_nodes = cur.existence().nodes();
+        let prev_edges = prev.existence().edges();
+        let cur_edges = cur.existence().edges();
+        let mut nodes_added = Vec::new();
+        let mut nodes_removed = Vec::new();
+        let mut edges_added = Vec::new();
+        let mut edges_removed = Vec::new();
+        let mut node_attr_changes = Vec::new();
+        let mut edge_attr_changes = Vec::new();
+        let mut edge_endpoint_changes = Vec::new();
+        for &id in cur_nodes {
+            check()?;
+            if !prev_nodes.contains(&id) {
+                nodes_added.push(id);
+            } else {
+                for (name, old_value, new_value) in property_changes(
+                    before.node_attributes.get(&id),
+                    after.node_attributes.get(&id),
+                    &check,
+                )? {
+                    node_attr_changes.push(NodeAttrChange {
+                        node_id: id,
+                        attr_name: name,
+                        old_value,
+                        new_value,
+                    });
+                }
+            }
+        }
+        for &id in prev_nodes {
+            check()?;
+            if !cur_nodes.contains(&id) {
+                nodes_removed.push(id);
+            }
+        }
+        for &id in cur_edges {
+            check()?;
+            if !prev_edges.contains(&id) {
+                edges_added.push(id);
+            } else {
+                if before.edges.get(&id) != after.edges.get(&id) {
+                    edge_endpoint_changes.push(crate::EdgeEndpointChange {
+                        edge_id: id,
+                        old_endpoints: before.edges[&id],
+                        new_endpoints: after.edges[&id],
+                    });
+                }
+                for (name, old_value, new_value) in property_changes(
+                    before.edge_attributes.get(&id),
+                    after.edge_attributes.get(&id),
+                    &check,
+                )? {
+                    edge_attr_changes.push(EdgeAttrChange {
+                        edge_id: id,
+                        attr_name: name,
+                        old_value,
+                        new_value,
+                    });
+                }
+            }
+        }
+        for &id in prev_edges {
+            check()?;
+            if !cur_edges.contains(&id) {
+                edges_removed.push(id);
+            }
+        }
+        nodes_added.sort_unstable();
+        nodes_removed.sort_unstable();
+        edges_added.sort_unstable();
+        edges_removed.sort_unstable();
+        edge_endpoint_changes.sort_unstable_by_key(|c| c.edge_id);
+        node_attr_changes.sort_by(|a, b| (a.node_id, &a.attr_name).cmp(&(b.node_id, &b.attr_name)));
+        edge_attr_changes.sort_by(|a, b| (a.edge_id, &a.attr_name).cmp(&(b.edge_id, &b.attr_name)));
+        check()?;
 
         Ok(Self {
             from_commit,
@@ -180,6 +264,7 @@ impl TemporalDelta {
             nodes_removed,
             edges_added,
             edges_removed,
+            edge_endpoint_changes,
             node_attr_changes,
             edge_attr_changes,
         })
@@ -191,6 +276,7 @@ impl TemporalDelta {
             && self.nodes_removed.is_empty()
             && self.edges_added.is_empty()
             && self.edges_removed.is_empty()
+            && self.edge_endpoint_changes.is_empty()
             && self.node_attr_changes.is_empty()
             && self.edge_attr_changes.is_empty()
     }
@@ -212,6 +298,12 @@ impl TemporalDelta {
             parts.push(format!("-{} edges", self.edges_removed.len()));
         }
 
+        if !self.edge_endpoint_changes.is_empty() {
+            parts.push(format!(
+                "{} endpoint changes",
+                self.edge_endpoint_changes.len()
+            ));
+        }
         let total_attr_changes = self.node_attr_changes.len() + self.edge_attr_changes.len();
         if total_attr_changes > 0 {
             parts.push(format!("{} attr changes", total_attr_changes));
@@ -240,11 +332,38 @@ impl TemporalDelta {
         let mut affected = HashSet::new();
         affected.extend(&self.edges_added);
         affected.extend(&self.edges_removed);
+        affected.extend(self.edge_endpoint_changes.iter().map(|c| c.edge_id));
         for change in &self.edge_attr_changes {
             affected.insert(change.edge_id);
         }
         affected
     }
+}
+
+type PropertyDifference = (AttrName, Option<AttrValue>, Option<AttrValue>);
+
+fn property_changes(
+    before: Option<&std::collections::HashMap<AttrName, AttrValue>>,
+    after: Option<&std::collections::HashMap<AttrName, AttrValue>>,
+    check: &impl Fn() -> GraphResult<()>,
+) -> GraphResult<Vec<PropertyDifference>> {
+    let mut names = BTreeSet::new();
+    for attrs in [before, after].into_iter().flatten() {
+        for name in attrs.keys() {
+            check()?;
+            names.insert(name);
+        }
+    }
+    let mut changes = Vec::new();
+    for name in names {
+        check()?;
+        let old = before.and_then(|attrs| attrs.get(name));
+        let new = after.and_then(|attrs| attrs.get(name));
+        if old != new {
+            changes.push((name.clone(), old.cloned(), new.cloned()));
+        }
+    }
+    Ok(changes)
 }
 
 /// Represents entities (nodes/edges) that changed within a time window.
@@ -290,21 +409,31 @@ impl ChangedEntities {
     /// Add a node change.
     pub fn add_node(&mut self, node_id: NodeId, change_type: ChangeType) {
         self.modified_nodes.insert(node_id);
-        self.node_change_types.insert(node_id, change_type);
+        self.node_change_types
+            .entry(node_id)
+            .and_modify(|value| *value = value.combine(change_type))
+            .or_insert(change_type);
     }
 
     /// Add an edge change.
     pub fn add_edge(&mut self, edge_id: EdgeId, change_type: ChangeType) {
         self.modified_edges.insert(edge_id);
-        self.edge_change_types.insert(edge_id, change_type);
+        self.edge_change_types
+            .entry(edge_id)
+            .and_modify(|value| *value = value.combine(change_type))
+            .or_insert(change_type);
     }
 
     /// Merge another ChangedEntities into this one.
     pub fn merge(&mut self, other: ChangedEntities) {
         self.modified_nodes.extend(other.modified_nodes);
         self.modified_edges.extend(other.modified_edges);
-        self.node_change_types.extend(other.node_change_types);
-        self.edge_change_types.extend(other.edge_change_types);
+        for (id, change) in other.node_change_types {
+            self.add_node(id, change);
+        }
+        for (id, change) in other.edge_change_types {
+            self.add_edge(id, change);
+        }
     }
 }
 
@@ -317,6 +446,8 @@ pub enum ChangeType {
     Deleted,
     /// Entity had attributes modified.
     AttributeModified,
+    /// A stable edge retained its identity while changing endpoints.
+    EndpointModified,
     /// Multiple types of changes (e.g., created and modified in same window).
     Multiple,
 }
@@ -335,6 +466,194 @@ impl ChangeType {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use crate::Graph;
+
+    #[test]
+    fn retained_delta_reports_sorted_logical_property_changes_and_membership() {
+        let mut graph = Graph::new_manual();
+        graph.add_nodes(4).unwrap();
+        let edge = graph.add_edge(0, 1).unwrap();
+        let removed_edge = graph.add_edge(2, 3).unwrap();
+        graph
+            .set_node_attr(0, "score".into(), AttrValue::Int(1))
+            .unwrap();
+        graph
+            .set_node_attr(0, "text".into(), AttrValue::Text("index_123".into()))
+            .unwrap();
+        graph
+            .set_edge_attr(edge, "weight".into(), AttrValue::Float64(1.0))
+            .unwrap();
+        let first = graph.commit("before".into(), "test".into()).unwrap();
+        let before = graph.snapshot_at_commit(first).unwrap();
+        graph
+            .set_node_attr(0, "score".into(), AttrValue::Int(2))
+            .unwrap();
+        graph
+            .set_node_attr(1, "nullable".into(), AttrValue::Null)
+            .unwrap();
+        graph
+            .set_edge_attr(edge, "weight".into(), AttrValue::Float64(2.0))
+            .unwrap();
+        graph.remove_node(3).unwrap();
+        let new = graph.add_node().unwrap();
+        let added_edge = graph.add_edge(0, new).unwrap();
+        let second = graph.commit("after".into(), "test".into()).unwrap();
+        let after = graph.snapshot_at_commit(second).unwrap();
+        let delta = TemporalDelta::compute(&before, &after).unwrap();
+        assert_eq!(delta.nodes_added, vec![new]);
+        assert_eq!(delta.nodes_removed, vec![3]);
+        assert_eq!(delta.edges_added, vec![added_edge]);
+        assert_eq!(delta.edges_removed, vec![removed_edge]);
+        assert_eq!(delta.node_attr_changes.len(), 2);
+        assert_eq!(delta.node_attr_changes[0].node_id, 0);
+        assert_eq!(
+            delta.node_attr_changes[0].old_value,
+            Some(AttrValue::Int(1))
+        );
+        assert_eq!(
+            delta.node_attr_changes[0].new_value,
+            Some(AttrValue::Int(2))
+        );
+        assert_eq!(delta.node_attr_changes[1].node_id, 1);
+        assert_eq!(delta.node_attr_changes[1].old_value, None);
+        assert_eq!(delta.node_attr_changes[1].new_value, Some(AttrValue::Null));
+        assert_eq!(delta.edge_attr_changes.len(), 1);
+        assert_eq!(delta.edge_attr_changes[0].edge_id, edge);
+        assert!(delta.affected_nodes().contains(&0));
+        assert!(delta.summary().contains("3 attr changes"));
+        let reverse = TemporalDelta::compute(&after, &before).unwrap();
+        assert_eq!(reverse.nodes_added, vec![3]);
+        assert_eq!(
+            reverse.node_attr_changes[1].old_value,
+            Some(AttrValue::Null)
+        );
+        assert_eq!(reverse.node_attr_changes[1].new_value, None);
+        drop(graph);
+        assert!(TemporalDelta::compute(&before, &before.clone())
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn retained_delta_rejects_foreign_history_even_when_numeric_ids_match() {
+        let mut first = Graph::new_manual();
+        let mut second = Graph::new_manual();
+        first.add_node().unwrap();
+        second.add_node().unwrap();
+        let id = first.commit("same".into(), "test".into()).unwrap();
+        assert_eq!(second.commit("same".into(), "test".into()).unwrap(), id);
+        let before = first.snapshot_at_commit(id).unwrap();
+        let after = second.snapshot_at_commit(id).unwrap();
+        assert!(TemporalDelta::compute(&before, &after).is_err());
+    }
+
+    #[test]
+    fn property_delta_preserves_absence_null_types_and_stable_name_order() {
+        use std::collections::HashMap;
+        let before: HashMap<_, _> = [
+            ("removed".into(), AttrValue::Int(1)),
+            ("type".into(), AttrValue::Int(3)),
+            ("unchanged".into(), AttrValue::Float64(f64::NAN)),
+        ]
+        .into_iter()
+        .collect();
+        let after: HashMap<_, _> = [
+            ("null".into(), AttrValue::Null),
+            ("type".into(), AttrValue::Text("3".into())),
+            ("unchanged".into(), AttrValue::Float64(f64::NAN)),
+        ]
+        .into_iter()
+        .collect();
+        let changes = property_changes(Some(&before), Some(&after), &|| Ok(())).unwrap();
+        assert_eq!(
+            changes.iter().map(|row| row.0.as_str()).collect::<Vec<_>>(),
+            vec!["null", "removed", "type"]
+        );
+        assert_eq!(changes[0].1, None);
+        assert_eq!(changes[0].2, Some(AttrValue::Null));
+        assert_eq!(changes[1].2, None);
+        assert_eq!(changes[2].2, Some(AttrValue::Text("3".into())));
+    }
+
+    #[test]
+    fn retained_delta_reports_typed_endpoint_rewiring() {
+        use crate::state::{change_tracker::ChangeSet, history::HistoryForest};
+        let mut history = HistoryForest::new();
+        let mut first = ChangeSet::new();
+        first.nodes_added = vec![0, 1, 2];
+        first.edges_added = vec![(0, 0, 1)];
+        let before_id = history
+            .create_commit(first, "first".into(), "test".into(), None)
+            .unwrap();
+        let before = TemporalSnapshot::at_commit(&history, before_id).unwrap();
+        let mut next = ChangeSet::new();
+        next.edge_endpoint_changes = vec![crate::EdgeEndpointChange {
+            edge_id: 0,
+            old_endpoints: (0, 1),
+            new_endpoints: (0, 2),
+        }];
+        let after_id = history
+            .create_commit(next, "next".into(), "test".into(), Some(before_id))
+            .unwrap();
+        let after = TemporalSnapshot::at_commit(&history, after_id).unwrap();
+        assert_eq!(
+            TemporalDelta::compute(&before, &after)
+                .unwrap()
+                .edge_endpoint_changes[0]
+                .new_endpoints,
+            (0, 2)
+        );
+    }
+
+    #[test]
+    fn retained_delta_checks_cancellation_during_traversal() {
+        use std::cell::Cell;
+        let mut graph = Graph::new_manual();
+        graph.add_nodes(20).unwrap();
+        let id = graph.commit("fixture".into(), "test".into()).unwrap();
+        let snapshot = graph.snapshot_at_commit(id).unwrap();
+        let checks = Cell::new(0);
+        let result = TemporalDelta::compute_cancellable(&snapshot, &snapshot, || {
+            checks.set(checks.get() + 1);
+            checks.get() > 5
+        });
+        assert!(result.is_err());
+        assert_eq!(checks.get(), 6);
+    }
+
+    #[test]
+    fn retained_delta_compares_sibling_branches_without_numeric_time_assumptions() {
+        let mut graph = Graph::new_manual();
+        graph.add_node().unwrap();
+        graph
+            .set_node_attr(0, "x".into(), AttrValue::Int(0))
+            .unwrap();
+        graph.commit("root".into(), "test".into()).unwrap();
+        graph.create_branch("sibling".into()).unwrap();
+        graph
+            .set_node_attr(0, "x".into(), AttrValue::Int(1))
+            .unwrap();
+        let left = graph.commit("left".into(), "test".into()).unwrap();
+        let before = graph.snapshot_at_commit(left).unwrap();
+        graph.checkout_branch("sibling".into()).unwrap();
+        graph
+            .set_node_attr(0, "x".into(), AttrValue::Int(2))
+            .unwrap();
+        let right = graph.commit("right".into(), "test".into()).unwrap();
+        let after = graph.snapshot_at_commit(right).unwrap();
+        let delta = TemporalDelta::compute(&before, &after).unwrap();
+        assert!(delta.nodes_added.is_empty());
+        assert_eq!(delta.node_attr_changes.len(), 1);
+        assert_eq!(
+            delta.node_attr_changes[0].old_value,
+            Some(AttrValue::Int(1))
+        );
+        assert_eq!(
+            delta.node_attr_changes[0].new_value,
+            Some(AttrValue::Int(2))
+        );
+    }
 
     #[test]
     fn test_temporal_scope_creation() {
@@ -361,6 +680,7 @@ mod tests {
             nodes_removed: Vec::new(),
             edges_added: Vec::new(),
             edges_removed: Vec::new(),
+            edge_endpoint_changes: Vec::new(),
             node_attr_changes: Vec::new(),
             edge_attr_changes: Vec::new(),
         };

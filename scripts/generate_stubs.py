@@ -75,6 +75,84 @@ def get_known_return_types() -> Dict[str, Dict[str, str]]:
             'edges': 'EdgesAccessor',
             'node_ids': 'NumArray',
             'edge_ids': 'NumArray',
+            'upsert_nodes': 'List[int]',
+            'upsert_edges': 'List[int]',
+            'node_by_external_id': 'Optional[int]',
+            'edge_by_external_id': 'Optional[int]',
+            'set_node_external_id': 'None',
+            'set_edge_external_id': 'None',
+            'allocated_entity_for_external_id': 'Optional[Tuple[str, int]]',
+            'set_node_labels': 'None',
+            'node_labels': 'List[str]',
+            'set_edge_relationship_type': 'None',
+            'edge_relationship_type': 'Optional[str]',
+            'nodes_with_label': 'List[int]',
+            'edges_with_relationship_type': 'List[int]',
+            'validate_schema': 'List[Dict[str, Any]]',
+            'apply_batch': 'Dict[str, Any]',
+            'apply_view_batch': 'Dict[str, Any]', 'read_view': 'GraphView',
+            'writer': 'GraphWriter',
+            'publication_metadata': 'Optional[Dict[str, Any]]',
+            'publish_upsert_nodes': 'Dict[str, Any]',
+            'publish_upsert_edges': 'Dict[str, Any]',
+            'load_from_path': 'Graph',
+            'save_to_path': 'None',
+        },
+        'DurableGraph': {
+            'create': 'DurableGraph', 'open': 'DurableGraph',
+            '__enter__': 'DurableGraph', '__exit__': 'bool',
+            'backup': 'None', 'close': 'None', 'is_closed': 'bool',
+            'current_state_id': 'int', 'schema_revision': 'int',
+            'recovered_tail_bytes': 'int', 'is_directed': 'bool',
+            'has_uncommitted_changes': 'bool', 'node_count': 'int', 'edge_count': 'int',
+            'node_ids': 'List[int]', 'edge_ids': 'List[int]',
+            'get_node_attr': 'Any', 'get_edge_attr': 'Any',
+            'node_by_external_id': 'Optional[int]', 'edge_by_external_id': 'Optional[int]',
+            'allocated_entity_for_external_id': 'Optional[Tuple[str, int]]',
+            'writer': 'GraphWriter', 'apply_batch': 'Dict[str, Any]',
+            'apply_view_batch': 'Dict[str, Any]', 'read_view': 'GraphView',
+            'publish_upsert_nodes': 'Dict[str, Any]', 'publish_upsert_edges': 'Dict[str, Any]',
+            'publication_metadata': 'Optional[Dict[str, Any]]',
+            'snapshot_at_commit': 'TemporalSnapshot', 'commit_history': 'List[Commit]',
+            'configuration': 'Dict[str, Any]', 'schema': 'Optional[Dict[str, Any]]',
+            'set_schema': 'int', 'create_branch': 'None', 'checkout_branch': 'None',
+            'list_branches': 'List[Dict[str, Any]]',
+        },
+        'BaseTable': {
+            'source_state_id': 'Optional[int]', 'source_entity_ids': 'Optional[List[int]]',
+            'source_entity_kind': 'Optional[str]', 'source_views': 'List[GraphView]',
+            'update_source_graph': 'Dict[str, Any]', 'join': 'BaseTable',
+            'stack': 'BaseTable', 'concat': 'BaseTable',
+            'union': 'BaseTable', 'intersect': 'BaseTable',
+        },
+        'GraphTable': {'update_source_graph': 'Dict[str, Any]', 'merge': 'GraphTable', 'from_federated_bundles': 'GraphTable'},
+        'TableArray': {name: 'BaseTable' for name in ('sum', 'mean', 'min', 'max', 'all', 'count', 'agg', 'concat')},
+        'GraphView': {
+            'write_state_id': 'Optional[int]', 'node_ids': 'List[int]', 'edge_ids': 'List[int]',
+            'node_count': 'int', 'edge_count': 'int', 'is_directed': 'bool',
+            'contains_node': 'bool', 'contains_edge': 'bool',
+            'has_node_attribute': 'bool', 'has_edge_attribute': 'bool',
+            'node_attribute_keys': 'List[str]', 'edge_attribute_keys': 'List[str]',
+            'node_attr': 'Any', 'edge_attr': 'Any', 'edge_endpoints': 'Tuple[int, int]',
+            'neighbors': 'List[int]', 'incident_edges': 'List[int]',
+            'degree': 'int', 'out_degree': 'int', 'in_degree': 'int',
+            'select_nodes': 'GraphView', 'select_edges': 'GraphView',
+            'filter_nodes': 'GraphView', 'filter_edges': 'GraphView', 'copy': 'GraphView',
+            'connected_components': 'List[GraphView]',
+            'adjacency_matrix': 'GraphMatrix', 'to_matrix': 'GraphMatrix',
+            'nodes_table': 'NodesTable', 'edges_table': 'EdgesTable', 'table': 'GraphTable',
+            'bfs_distances': 'List[Tuple[int, int]]', 'dfs_order': 'List[Tuple[int, int]]',
+            'dijkstra_distances': 'List[Tuple[int, float]]',
+        },
+        'AttrValue': {
+            'float_vec': 'AttrValue',
+            'int_vec': 'AttrValue',
+            'text_vec': 'AttrValue',
+            'bool_vec': 'AttrValue',
+        },
+        'TemporalSnapshot': {
+            'node_by_external_id': 'Optional[int]',
+            'edge_by_external_id': 'Optional[int]',
         },
         'Subgraph': {
             'filter_nodes': 'Subgraph',
@@ -223,6 +301,7 @@ def generate_stub_for_module(module_name: str, output_path: Path):
     lines.append("")
     lines.append("from __future__ import annotations  # Enable forward references")
     lines.append("from typing import Any, List, Dict, Optional, Tuple, Union, Iterator")
+    lines.append("from .writer import GraphWriter")
     lines.append("")
     
     # Get all members
@@ -312,7 +391,7 @@ def generate_class_stub(class_name: str, cls, return_types: Dict[str, str] = Non
         if name.startswith('_') and name not in ['__init__', '__len__', '__getitem__', 
                                                    '__setitem__', '__iter__', '__next__',
                                                    '__str__', '__repr__', '__eq__', '__hash__',
-                                                   '__getattr__']:
+                                                   '__getattr__', '__enter__', '__exit__']:
             continue  # Skip private methods except special ones
         
         # Check if it's a property (getset_descriptor from PyO3)
@@ -390,6 +469,33 @@ def generate_class_stub(class_name: str, cls, return_types: Dict[str, str] = Non
             lines.append(f"    def __getattr__(self, name: str) -> Any:")
             if not method_doc:
                 method_doc = "Dynamic attribute access for runtime attribute dictionaries"
+        elif class_name == 'TableArray' and method_name in ('sum', 'mean', 'min', 'max', 'all', 'count', 'concat'):
+            lines.append(f"    def {method_name}(self) -> BaseTable:")
+        elif class_name == 'TableArray' and method_name == 'agg':
+            lines.append("    def agg(self, agg_spec: Dict[str, str]) -> BaseTable:")
+        elif class_name == 'BaseTable' and method_name in ('union', 'intersect', 'stack', 'concat'):
+            lines.append(f"    def {method_name}(self, other: BaseTable) -> BaseTable:")
+        elif class_name == 'BaseTable' and method_name == 'join':
+            lines.append("    def join(self, other: BaseTable, on: Any, how: Optional[str] = None) -> BaseTable:")
+        elif class_name == 'BaseTable' and method_name == 'update_source_graph':
+            lines.append("    def update_source_graph(self, graph: Any, columns: List[str], *, effective_at: Optional[int] = None, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:")
+        elif class_name == 'GraphTable' and method_name == 'merge':
+            lines.append("    @staticmethod")
+            lines.append("    def merge(tables: List[GraphTable], strategy: str = 'domain_prefix') -> GraphTable:")
+        elif class_name == 'GraphTable' and method_name == 'from_federated_bundles':
+            lines.append("    @staticmethod")
+            lines.append("    def from_federated_bundles(bundle_paths: List[str], domain_names: Optional[List[str]] = None) -> GraphTable:")
+        elif class_name == 'GraphTable' and method_name == 'update_source_graph':
+            lines.append("    def update_source_graph(self, graph: Any, *, node_columns: List[str], edge_columns: List[str], effective_at: Optional[int] = None, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:")
+        elif class_name in ('NodesTable', 'EdgesTable') and method_name == 'from_base_table':
+            lines.append("    @staticmethod")
+            lines.append(f"    def from_base_table(table: BaseTable) -> {class_name}:")
+        elif class_name in ('Graph', 'DurableGraph') and method_name == 'apply_view_batch':
+            lines.append("    def apply_view_batch(self, view: GraphView, batch: Any, message: str, author: str, *, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:")
+        elif class_name in ('Graph', 'DurableGraph') and method_name == 'read_view':
+            lines.append("    def read_view(self) -> GraphView:")
+        elif class_name == 'Graph' and method_name == 'apply_batch':
+            lines.append("    def apply_batch(self, batch: Any, expected_state: int, message: str, author: str, *, schema: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:")
         elif method_name == 'experimental':
             # Special handling for experimental method
             lines.append(f"    def experimental(self, method_name: str, *args, **kwargs) -> Any:")
@@ -398,7 +504,11 @@ def generate_class_stub(class_name: str, cls, return_types: Dict[str, str] = Non
         else:
             # Use inferred return type if available, otherwise Any
             return_hint = inferred_return if inferred_return else "Any"
-            lines.append(f"    def {method_name}(self, *args, **kwargs) -> {return_hint}:")
+            if isinstance(inspect.getattr_static(cls, method_name), staticmethod):
+                lines.append("    @staticmethod")
+                lines.append(f"    def {method_name}(*args, **kwargs) -> {return_hint}:")
+            else:
+                lines.append(f"    def {method_name}(self, *args, **kwargs) -> {return_hint}:")
         
         # Add docstring
         if method_doc:

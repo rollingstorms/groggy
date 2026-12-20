@@ -6,6 +6,59 @@ use groggy::query::{AttributeFilter, EdgeFilter, NodeFilter};
 use groggy::{AttrName, NodeId};
 use pyo3::prelude::*;
 
+pub(crate) fn nonnegative_count(value: &PyAny, name: &str) -> PyResult<usize> {
+    if value.is_instance_of::<pyo3::types::PyBool>() {
+        return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+            "{name} must be a nonnegative integer, not bool"
+        )));
+    }
+    value.extract()
+}
+
+pub(crate) fn query_options(
+    order_by: Option<String>,
+    descending: bool,
+    offset: Option<&PyAny>,
+    limit: Option<&PyAny>,
+) -> PyResult<groggy::query::QueryOptions> {
+    Ok(groggy::query::QueryOptions {
+        order_by,
+        descending,
+        offset: offset
+            .map(|v| nonnegative_count(v, "offset"))
+            .transpose()?
+            .unwrap_or(0),
+        limit: limit.map(|v| nonnegative_count(v, "limit")).transpose()?,
+    })
+}
+
+pub(crate) fn node_filter_from_python(filter: &PyAny) -> PyResult<NodeFilter> {
+    if let Ok(filter) = filter.extract::<PyNodeFilter>() {
+        Ok(filter.inner)
+    } else if let Ok(query) = filter.extract::<String>() {
+        groggy::query::QueryParser::new()
+            .parse_node_query(&query)
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+    } else {
+        Err(pyo3::exceptions::PyTypeError::new_err(
+            "filter must be a NodeFilter or query string",
+        ))
+    }
+}
+pub(crate) fn edge_filter_from_python(filter: &PyAny) -> PyResult<EdgeFilter> {
+    if let Ok(filter) = filter.extract::<PyEdgeFilter>() {
+        Ok(filter.inner)
+    } else if let Ok(query) = filter.extract::<String>() {
+        groggy::query::QueryParser::new()
+            .parse_edge_query(&query)
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
+    } else {
+        Err(pyo3::exceptions::PyTypeError::new_err(
+            "filter must be an EdgeFilter or query string",
+        ))
+    }
+}
+
 // Import types from our FFI modules
 
 /// Python wrapper for AttributeFilter
@@ -100,6 +153,25 @@ impl PyNodeFilter {
                 name,
                 filter: filter.inner.clone(),
             },
+        }
+    }
+
+    #[staticmethod]
+    fn degree_range(min: usize, max: usize) -> Self {
+        Self {
+            inner: NodeFilter::DegreeRange { min, max },
+        }
+    }
+    #[staticmethod]
+    fn has_neighbor(neighbor_id: NodeId) -> Self {
+        Self {
+            inner: NodeFilter::HasNeighbor { neighbor_id },
+        }
+    }
+    #[staticmethod]
+    fn node_set(ids: Vec<NodeId>) -> Self {
+        Self {
+            inner: NodeFilter::NodeSet(ids.into_iter().collect()),
         }
     }
 

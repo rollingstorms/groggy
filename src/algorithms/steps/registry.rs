@@ -16,7 +16,7 @@ use super::attributes::{
     AttachEdgeAttrStep, AttachNodeAttrStep, EdgeWeightScaleStep, LoadEdgeAttrStep, LoadNodeAttrStep,
 };
 use super::community::{CommunitySeedStep, LabelPropagateStep, ModularityGainStep, SeedStrategy};
-use super::core::{global_step_registry, StepMetadata, StepRegistry};
+use super::core::{global_step_registry, StepMetadata, StepRegistry, StepSpec};
 use super::drawing::SmoothStrokeAttrsStep;
 use super::execution_block::{BlockBody, BlockOptions, ExecutionBlockStep, ExecutionMode};
 use super::expression::Expr;
@@ -28,46 +28,80 @@ use super::flow::{FlowUpdateStep, ResidualCapacityStep};
 use super::fused::{FusedAXPY, FusedMADD, FusedNeighborMulAgg};
 use super::init::{InitEdgesStep, InitNodesStep, InitNodesWithIndexStep};
 use super::normalization::{
-    ClipValuesStep, NormalizeMethod, NormalizeNodeValuesStep, NormalizeValuesStep, StandardizeStep,
+    validate_clip, validate_epsilon, ClipValuesStep, NormalizeMethod, NormalizeNodeValuesStep,
+    NormalizeValuesStep, StandardizeStep,
 };
 use super::pathfinding::{KShortestPathsStep, RandomWalkStep, ShortestPathMapStep};
 use super::structural::{
     EdgeWeightSumStep, KCoreMarkStep, NodeDegreeStep, TriangleCountStep, WeightedDegreeStep,
 };
 use super::temporal::{
-    AggregateFunction, DiffEdgesStep, DiffNodesStep, MarkChangedNodesStep, TemporalFilterStep,
-    TemporalPredicate, WindowAggregateStep,
+    validate_decay_controls, AggregateFunction, DecayStep, DiffEdgesStep, DiffNodesStep,
+    MarkChangedNodesStep, SnapshotAtStep, TemporalFilterStep, TemporalPredicate,
+    TemporalWindowStep, WindowAggregateStep,
 };
 use super::transformations::MapNodesExprStep;
 
-fn json_to_param(value: serde_json::Value) -> Result<AlgorithmParamValue> {
-    Ok(match value {
-        serde_json::Value::Null => AlgorithmParamValue::None,
-        serde_json::Value::Bool(b) => AlgorithmParamValue::Bool(b),
-        serde_json::Value::Number(num) => {
-            if let Some(i) = num.as_i64() {
-                AlgorithmParamValue::Int(i)
-            } else if let Some(f) = num.as_f64() {
-                AlgorithmParamValue::Float(f)
-            } else {
-                return Err(anyhow!("unsupported number format"));
-            }
+fn attachment_time(spec: &StepSpec) -> Result<Option<crate::TimestampMicros>> {
+    for (key, _) in spec.params.iter() {
+        if !matches!(key.as_str(), "source" | "attr" | "effective_at") {
+            return Err(anyhow!("{} does not support parameter '{key}'", spec.id));
         }
-        serde_json::Value::String(s) => AlgorithmParamValue::Text(s),
-        serde_json::Value::Array(items) => {
-            AlgorithmParamValue::Json(serde_json::Value::Array(items))
-        }
-        serde_json::Value::Object(map) => AlgorithmParamValue::Json(serde_json::Value::Object(map)),
-    })
+    }
+    match spec.params.get("effective_at") {
+        None => Ok(None),
+        Some(AlgorithmParamValue::Int(at)) => Ok(Some(*at)),
+        _ => Err(anyhow!(
+            "effective_at must be signed integer Unix microseconds"
+        )),
+    }
 }
 
-fn parse_body_steps(value: &AlgorithmParamValue) -> Result<Vec<super::core::StepSpec>> {
+fn temporal_coordinate(params: &AlgorithmParams, name: &str) -> Result<u64> {
+    match params.get(name) {
+        Some(AlgorithmParamValue::Int(value)) => {
+            u64::try_from(*value).map_err(|_| anyhow!("{name} must be non-negative"))
+        }
+        _ => Err(anyhow!("{name} must be a non-negative integer")),
+    }
+}
+
+fn optional_temporal_window(params: &AlgorithmParams) -> Result<Option<(u64, u64)>> {
+    match (params.get("start").is_some(), params.get("end").is_some()) {
+        (false, false) => Ok(None),
+        (true, true) => {
+            let start = temporal_coordinate(params, "start")?;
+            let end = temporal_coordinate(params, "end")?;
+            if start > end {
+                return Err(anyhow!("temporal range start exceeds end"));
+            }
+            Ok(Some((start, end)))
+        }
+        _ => Err(anyhow!("temporal window requires both start and end")),
+    }
+}
+
+fn optional_temporal_text(
+    params: &AlgorithmParams,
+    name: &str,
+    default: Option<&str>,
+) -> Result<Option<String>> {
+    if params.get(name).is_some() {
+        Ok(Some(params.expect_text(name)?.to_string()))
+    } else {
+        Ok(default.map(str::to_string))
+    }
+}
+
+use crate::algorithms::builder::json_to_param;
+
+pub(crate) fn parse_body_steps(value: &AlgorithmParamValue) -> Result<Vec<super::core::StepSpec>> {
     let json_value = match value {
         AlgorithmParamValue::Json(value) => value.clone(),
         AlgorithmParamValue::Text(text) => serde_json::from_str::<serde_json::Value>(text)?,
         other => {
             return Err(anyhow!(
-                "sample.for_each expected JSON for 'body', found {:?}",
+                "step body expected JSON for 'body', found {:?}",
                 other
             ))
         }
@@ -75,43 +109,40 @@ fn parse_body_steps(value: &AlgorithmParamValue) -> Result<Vec<super::core::Step
 
     let array = json_value
         .as_array()
-        .ok_or_else(|| anyhow!("sample.for_each body must be a JSON array"))?;
+        .ok_or_else(|| anyhow!("step body must be a JSON array"))?;
 
     let mut specs = Vec::with_capacity(array.len());
     for item in array {
         let obj = item
             .as_object()
-            .ok_or_else(|| anyhow!("sample.for_each body entries must be objects"))?;
+            .ok_or_else(|| anyhow!("step body entries must be objects"))?;
         let id = obj
             .get("id")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| anyhow!("sample.for_each body step missing id"))?
+            .ok_or_else(|| anyhow!("step body step missing id"))?
             .to_string();
-        let params_obj = obj.get("params").and_then(|v| v.as_object());
+        let params_obj = obj
+            .get("params")
+            .map(|value| {
+                value
+                    .as_object()
+                    .ok_or_else(|| anyhow!("step body params must be an object"))
+            })
+            .transpose()?;
         let mut params = AlgorithmParams::new();
         if let Some(map) = params_obj {
             for (key, value) in map {
                 params.insert(key.to_string(), json_to_param(value.clone())?);
             }
         }
-        let inputs = obj
-            .get("inputs")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect()
-            })
-            .unwrap_or_else(Vec::new);
-        let outputs = obj
-            .get("outputs")
-            .and_then(|v| v.as_array())
-            .map(|arr| {
-                arr.iter()
-                    .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                    .collect()
-            })
-            .unwrap_or_else(Vec::new);
+        let strings = |name: &str| -> Result<Vec<String>> {
+            obj.get(name)
+                .map(|value| serde_json::from_value(value.clone()).map_err(Into::into))
+                .transpose()
+                .map(|value| value.unwrap_or_default())
+        };
+        let inputs = strings("inputs")?;
+        let outputs = strings("outputs")?;
 
         specs.push(super::core::StepSpec {
             id,
@@ -124,8 +155,84 @@ fn parse_body_steps(value: &AlgorithmParamValue) -> Result<Vec<super::core::Step
     Ok(specs)
 }
 
+fn sampling_seed(params: &AlgorithmParams) -> Result<Option<u64>> {
+    params
+        .get("seed")
+        .map(|_| {
+            let seed = params.expect_int("seed")?;
+            u64::try_from(seed).map_err(|_| anyhow!("seed must be non-negative"))
+        })
+        .transpose()
+}
+
+fn sampling_spec(params: &AlgorithmParams) -> Result<super::sampling::SampleSpec> {
+    use super::sampling::SampleSpec;
+    match (params.get("count"), params.get("fraction")) {
+        (Some(_), None) => Ok(SampleSpec::Count {
+            count: usize::try_from(params.expect_int("count")?)
+                .map_err(|_| anyhow!("count must be non-negative and fit usize"))?,
+        }),
+        (None, Some(_)) => {
+            let fraction = params.expect_float("fraction")?;
+            if !fraction.is_finite() || !(0.0..=1.0).contains(&fraction) {
+                return Err(anyhow!("fraction must be finite and between 0 and 1"));
+            }
+            Ok(SampleSpec::Fraction { fraction })
+        }
+        _ => Err(anyhow!("Exactly one of count or fraction is required")),
+    }
+}
+
+// Defaults apply only to omitted controls. Explicit malformed values are errors.
+fn numeric_control(params: &AlgorithmParams, name: &str, default: f64) -> Result<f64> {
+    if params.get(name).is_some() {
+        params.expect_float(name)
+    } else {
+        Ok(default)
+    }
+}
+fn normalization_epsilon(params: &AlgorithmParams) -> Result<f64> {
+    let epsilon = numeric_control(params, "epsilon", 1e-9)?;
+    validate_epsilon(epsilon)?;
+    Ok(epsilon)
+}
+fn normalization_method(params: &AlgorithmParams) -> Result<NormalizeMethod> {
+    let method = if params.get("method").is_some() {
+        params.expect_text("method")?
+    } else {
+        "sum"
+    };
+    match method {
+        "sum" => Ok(NormalizeMethod::Sum),
+        "mean" => Ok(NormalizeMethod::Mean),
+        "min" => Ok(NormalizeMethod::Min),
+        "max" => Ok(NormalizeMethod::Max),
+        "minmax" => Ok(NormalizeMethod::MinMax),
+        other => Err(anyhow!("unknown normalization method '{other}'")),
+    }
+}
+fn clip_bound(params: &AlgorithmParams, primary: &str, alias: &str, default: f64) -> Result<f64> {
+    // Validate both explicit spellings, retaining the historical primary precedence.
+    let primary_value = params
+        .get(primary)
+        .map(|_| params.expect_float(primary))
+        .transpose()?;
+    let alias_value = params
+        .get(alias)
+        .map(|_| params.expect_float(alias))
+        .transpose()?;
+    Ok(primary_value.or(alias_value).unwrap_or(default))
+}
+
 /// Register the core steps that ship with the engine.
 pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
+    super::typed_values::register(registry)?;
+    super::grouped_values::register(registry)?;
+    super::neighbor_ids::register(registry)?;
+    super::component_labels::register(registry)?;
+    super::pathfinding::register_mask_shortest_paths(registry)?;
+    super::attributes::register_table_attachment(registry)?;
+    super::topology::register(registry)?;
     registry.register(
         "core.init_nodes",
         StepMetadata {
@@ -290,10 +397,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get_text("attr")
                 .ok_or_else(|| anyhow!("core.attach_node_attr requires 'attr' param"))?;
-            Ok(Box::new(AttachNodeAttrStep::new(
-                source.to_string(),
-                AttrName::from(attr_name.to_string()),
-            )))
+            Ok(Box::new(
+                AttachNodeAttrStep::new(source.to_string(), AttrName::from(attr_name.to_string()))
+                    .with_effective_at(attachment_time(spec)?),
+            ))
         },
     )?;
 
@@ -372,6 +479,87 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             )))
         },
     )?;
+
+    registry.register(
+        "core.pow",
+        StepMetadata {
+            id: "core.pow".to_string(),
+            description: BinaryOperation::Pow.description().to_string(),
+            cost_hint: CostHint::Linear,
+        },
+        |spec| {
+            let (left, right, target) = read_binary_operands(spec, "core.pow")?;
+            Ok(Box::new(BinaryArithmeticStep::new(
+                "core.pow",
+                left,
+                right,
+                target,
+                BinaryOperation::Pow,
+            )))
+        },
+    )?;
+
+    for (id, operation) in [
+        ("core.min", BinaryOperation::Min),
+        ("core.max", BinaryOperation::Max),
+    ] {
+        registry.register(
+            id,
+            StepMetadata {
+                id: id.into(),
+                description: operation.description().into(),
+                cost_hint: CostHint::Linear,
+            },
+            move |spec| {
+                let (left, right, target) = read_binary_operands(spec, id)?;
+                Ok(Box::new(BinaryArithmeticStep::new(
+                    id, left, right, target, operation,
+                )))
+            },
+        )?;
+    }
+
+    for (id, operation) in [
+        ("core.abs", super::expression::UnaryOp::Abs),
+        ("core.sqrt", super::expression::UnaryOp::Sqrt),
+        ("core.exp", super::expression::UnaryOp::Exp),
+        ("core.log", super::expression::UnaryOp::Log),
+    ] {
+        registry.register(
+            id,
+            StepMetadata {
+                id: id.into(),
+                description: "Checked element-wise math".into(),
+                cost_hint: CostHint::Linear,
+            },
+            move |spec| {
+                let source = spec
+                    .params
+                    .get_text("source")
+                    .or_else(|| spec.params.get_text("input"))
+                    .ok_or_else(|| anyhow!("{id} requires source"))?
+                    .to_string();
+                let target = spec
+                    .params
+                    .get_text("target")
+                    .or_else(|| spec.params.get_text("output"))
+                    .ok_or_else(|| anyhow!("{id} requires target"))?
+                    .to_string();
+                let base = spec
+                    .params
+                    .get("base")
+                    .map(|value| match value {
+                        AlgorithmParamValue::Int(v) => Ok(*v as f64),
+                        AlgorithmParamValue::Float(v) => Ok(*v),
+                        _ => Err(anyhow!("log base must be numeric")),
+                    })
+                    .transpose()?;
+                Ok(Box::new(super::arithmetic::UnaryMathStep::new(
+                    id, source, target, operation, base,
+                )?))
+            },
+        )?;
+    }
 
     registry.register(
         "core.recip",
@@ -630,9 +818,17 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .ok_or_else(|| anyhow!("core.update_in_place requires 'target' param"))?
                 .to_string();
 
-            let ordered = spec.params.get_bool("ordered").unwrap_or(false);
+            let ordered = if spec.params.get("ordered").is_some() {
+                spec.params.expect_bool("ordered")?
+            } else {
+                false
+            };
 
-            let output = spec.params.get_text("output").map(|s| s.to_string());
+            let output = if spec.params.get("output").is_some() {
+                Some(spec.params.expect_text("output")?.to_string())
+            } else {
+                None
+            };
 
             let mut step = super::transformations::UpdateInPlaceStep::new(source, target, ordered);
 
@@ -659,21 +855,33 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .ok_or_else(|| anyhow!("core.neighbor_mode_update requires 'target' param"))?
                 .to_string();
 
-            let include_self = spec.params.get_bool("include_self").unwrap_or(true);
+            let include_self = if spec.params.get("include_self").is_some() {
+                spec.params.expect_bool("include_self")?
+            } else {
+                true
+            };
 
-            let tie_break = spec
-                .params
-                .get_text("tie_break")
-                .map(|s| match s {
+            let tie_break = match spec.params.get("tie_break") {
+                None => super::arithmetic::ModeTieBreak::Lowest,
+                Some(_) => match spec.params.expect_text("tie_break")? {
+                    "lowest" => super::arithmetic::ModeTieBreak::Lowest,
                     "highest" => super::arithmetic::ModeTieBreak::Highest,
                     "keep" => super::arithmetic::ModeTieBreak::Keep,
-                    _ => super::arithmetic::ModeTieBreak::Lowest,
-                })
-                .unwrap_or(super::arithmetic::ModeTieBreak::Lowest);
+                    other => return Err(anyhow!("unknown neighbor mode tie_break: {}", other)),
+                },
+            };
 
-            let ordered = spec.params.get_bool("ordered").unwrap_or(false);
+            let ordered = if spec.params.get("ordered").is_some() {
+                spec.params.expect_bool("ordered")?
+            } else {
+                false
+            };
 
-            let output = spec.params.get_text("output").map(|s| s.to_string());
+            let output = if spec.params.get("output").is_some() {
+                Some(spec.params.expect_text("output")?.to_string())
+            } else {
+                None
+            };
 
             let step = super::transformations::NeighborModeUpdateStep::new(
                 target.clone(),
@@ -703,7 +911,12 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get_text("target")
                 .ok_or_else(|| anyhow!("core.reduce_nodes requires 'target' param"))?;
-            let reducer = match spec.params.get_text("reducer") {
+            let reducer_name = if spec.params.get("reducer").is_some() {
+                Some(spec.params.expect_text("reducer")?)
+            } else {
+                None
+            };
+            let reducer = match reducer_name {
                 Some("sum") | None => Reduction::Sum,
                 Some("min") => Reduction::Min,
                 Some("max") => Reduction::Max,
@@ -734,7 +947,12 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get_text("target")
                 .ok_or_else(|| anyhow!("core.neighbor_agg requires 'target' param"))?;
-            let agg_type = match spec.params.get_text("agg") {
+            let aggregation = if spec.params.get("agg").is_some() {
+                Some(spec.params.expect_text("agg")?)
+            } else {
+                None
+            };
+            let agg_type = match aggregation {
                 Some("sum") | None => NeighborAggType::Sum,
                 Some("mean") => NeighborAggType::Mean,
                 Some("mode") => NeighborAggType::Mode,
@@ -746,8 +964,18 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             let mut step =
                 NeighborAggregationStep::new(source.to_string(), target.to_string(), agg_type);
 
-            // Add optional weights
-            if let Some(weights) = spec.params.get_text("weights") {
+            if spec.params.get("direction").is_some() {
+                let direction = spec.params.expect_text("direction")?;
+                step = step.with_direction(
+                    super::direction::NeighborDirection::from_str(direction)
+                        .ok_or_else(|| anyhow!("Invalid neighbor direction: {}", direction))?,
+                );
+            }
+            if spec.params.get("weights").is_some() {
+                let weights = spec.params.expect_text("weights")?;
+                if !matches!(agg_type, NeighborAggType::Sum) {
+                    return Err(anyhow!("Neighbor weights are supported only for sum"));
+                }
                 step = step.with_weights(weights.to_string());
             }
 
@@ -845,6 +1073,9 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 Some(AlgorithmParamValue::Int(v)) => *v as f64,
                 _ => return Err(anyhow!("core.quantile requires 'q' float param")),
             };
+            if !(0.0..=1.0).contains(&q) {
+                return Err(anyhow!("Quantile q must be finite and in [0,1]"));
+            }
             Ok(Box::new(QuantileStep::new(
                 source.to_string(),
                 q,
@@ -893,8 +1124,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .get_text("target")
                 .ok_or_else(|| anyhow!("core.histogram requires 'target' param"))?;
             let bins = match spec.params.get("bins") {
-                Some(AlgorithmParamValue::Int(v)) => *v as usize,
-                _ => return Err(anyhow!("core.histogram requires 'bins' integer param")),
+                Some(AlgorithmParamValue::Int(v)) if *v > 0 => {
+                    usize::try_from(*v).map_err(|_| anyhow!("Histogram bins exceed usize"))?
+                }
+                _ => {
+                    return Err(anyhow!(
+                        "core.histogram requires positive 'bins' integer param"
+                    ))
+                }
             };
             Ok(Box::new(HistogramStep::new(
                 source.to_string(),
@@ -955,10 +1192,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let attr = spec.params.expect_text("attr")?.to_string();
-            Ok(Box::new(AttachEdgeAttrStep::new(
-                source,
-                AttrName::from(attr),
-            )))
+            Ok(Box::new(
+                AttachEdgeAttrStep::new(source, AttrName::from(attr))
+                    .with_effective_at(attachment_time(spec)?),
+            ))
         },
     )?;
 
@@ -1001,7 +1238,8 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             cost_hint: CostHint::Quadratic,
         },
         |spec| {
-            let k = spec.params.expect_int("k")? as usize;
+            let k = usize::try_from(spec.params.expect_int("k")?)
+                .map_err(|_| anyhow!("k_core_mark requires nonnegative k fitting usize"))?;
             let target = spec.params.expect_text("target")?.to_string();
             Ok(Box::new(KCoreMarkStep::new(k, target)))
         },
@@ -1046,7 +1284,11 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         },
         |spec| {
             let attr = spec.params.expect_text("attr")?.to_string();
-            let factor = spec.params.get_float("factor").unwrap_or(1.0);
+            let factor = if spec.params.get("factor").is_some() {
+                spec.params.expect_float("factor")?
+            } else {
+                1.0
+            };
             let target = spec.params.expect_text("target")?.to_string();
             Ok(Box::new(EdgeWeightScaleStep::new(
                 AttrName::from(attr),
@@ -1060,19 +1302,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         "core.normalize_node_values",
         StepMetadata {
             id: "core.normalize_node_values".to_string(),
-            description: "Normalize node map using sum/max/minmax".to_string(),
+            description: "Normalize node map using sum/mean/min/max/minmax".to_string(),
             cost_hint: CostHint::Linear,
         },
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let epsilon = spec.params.get_float("epsilon").unwrap_or(1e-9);
-            let method = match spec.params.get_text("method") {
-                Some("max") => NormalizeMethod::Max,
-                Some("minmax") => NormalizeMethod::MinMax,
-                Some("sum") | None => NormalizeMethod::Sum,
-                Some(other) => return Err(anyhow!("unknown normalization method '{other}'")),
-            };
+            let epsilon = normalization_epsilon(&spec.params)?;
+            let method = normalization_method(&spec.params)?;
             Ok(Box::new(NormalizeNodeValuesStep::new(
                 source, target, method, epsilon,
             )))
@@ -1083,19 +1320,15 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         "core.normalize_values",
         StepMetadata {
             id: "core.normalize_values".to_string(),
-            description: "Normalize values (node or edge map) using sum/max/minmax".to_string(),
+            description: "Normalize values (node or edge map) using sum/mean/min/max/minmax"
+                .to_string(),
             cost_hint: CostHint::Linear,
         },
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let epsilon = spec.params.get_float("epsilon").unwrap_or(1e-9);
-            let method = match spec.params.get_text("method") {
-                Some("max") => NormalizeMethod::Max,
-                Some("minmax") => NormalizeMethod::MinMax,
-                Some("sum") | None => NormalizeMethod::Sum,
-                Some(other) => return Err(anyhow!("unknown normalization method '{other}'")),
-            };
+            let epsilon = normalization_epsilon(&spec.params)?;
+            let method = normalization_method(&spec.params)?;
             Ok(Box::new(NormalizeValuesStep::new(
                 source, target, method, epsilon,
             )))
@@ -1112,7 +1345,7 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let epsilon = spec.params.get_float("epsilon").unwrap_or(1e-9);
+            let epsilon = normalization_epsilon(&spec.params)?;
             Ok(Box::new(StandardizeStep::new(source, target, epsilon)))
         },
     )?;
@@ -1128,16 +1361,9 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
             // Accept both "min"/"max" and "min_value"/"max_value" for compatibility
-            let min = spec
-                .params
-                .get_float("min_value")
-                .or_else(|| spec.params.get_float("min"))
-                .unwrap_or(f64::NEG_INFINITY);
-            let max = spec
-                .params
-                .get_float("max_value")
-                .or_else(|| spec.params.get_float("max"))
-                .unwrap_or(f64::INFINITY);
+            let min = clip_bound(&spec.params, "min_value", "min", f64::NEG_INFINITY)?;
+            let max = clip_bound(&spec.params, "max_value", "max", f64::INFINITY)?;
+            validate_clip(min, max)?;
             Ok(Box::new(ClipValuesStep::new(source, target, min, max)))
         },
     )?;
@@ -1171,7 +1397,11 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .map_err(|e| anyhow!("failed to parse expression: {}", e))?;
 
             // Check for async_update flag
-            let async_update = spec.params.get_bool("async_update").unwrap_or(false);
+            let async_update = if spec.params.get("async_update").is_some() {
+                spec.params.expect_bool("async_update")?
+            } else {
+                false
+            };
 
             let step = MapNodesExprStep::new(source, target, expr).with_async_update(async_update);
 
@@ -1216,10 +1446,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get("predicate")
                 .ok_or_else(|| anyhow!("'predicate' parameter is required"))?;
-            let json_value = serde_json::to_value(pred_value)
-                .map_err(|e| anyhow!("failed to convert predicate to JSON: {}", e))?;
+            let json_value = match pred_value {
+                AlgorithmParamValue::Json(value) => value.clone(),
+                other => serde_json::to_value(other)
+                    .map_err(|e| anyhow!("failed to convert predicate to JSON: {}", e))?,
+            };
             let predicate: Predicate = serde_json::from_value(json_value)
                 .map_err(|e| anyhow!("failed to parse predicate: {}", e))?;
+            predicate.validate()?;
 
             Ok(Box::new(FilterNodesByAttrStep::new(
                 attr, predicate, target,
@@ -1243,10 +1477,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get("predicate")
                 .ok_or_else(|| anyhow!("'predicate' parameter is required"))?;
-            let json_value = serde_json::to_value(pred_value)
-                .map_err(|e| anyhow!("failed to convert predicate to JSON: {}", e))?;
+            let json_value = match pred_value {
+                AlgorithmParamValue::Json(value) => value.clone(),
+                other => serde_json::to_value(other)
+                    .map_err(|e| anyhow!("failed to convert predicate to JSON: {}", e))?,
+            };
             let predicate: Predicate = serde_json::from_value(json_value)
                 .map_err(|e| anyhow!("failed to parse predicate: {}", e))?;
+            predicate.validate()?;
 
             Ok(Box::new(FilterEdgesByAttrStep::new(
                 attr, predicate, target,
@@ -1290,26 +1528,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             cost_hint: CostHint::Linear,
         },
         |spec| {
-            use super::sampling::{SampleNodesStep, SampleSpec};
-
+            use super::sampling::SampleNodesStep;
             let target = spec.params.expect_text("target")?.to_string();
-            let seed = spec.params.get_int("seed").map(|s| s as u64);
-
-            // Parse sampling spec
-            let sample_spec = if let Some(fraction) = spec.params.get_float("fraction") {
-                SampleSpec::Fraction { fraction }
-            } else if let Some(count) = spec.params.get_int("count") {
-                if count < 0 {
-                    return Err(anyhow!("count must be non-negative, got {}", count));
-                }
-                SampleSpec::Count {
-                    count: count as usize,
-                }
-            } else {
-                return Err(anyhow!(
-                    "Either 'fraction' or 'count' parameter is required"
-                ));
-            };
+            let seed = sampling_seed(&spec.params)?;
+            let sample_spec = sampling_spec(&spec.params)?;
 
             Ok(Box::new(SampleNodesStep::new(sample_spec, seed, target)))
         },
@@ -1323,25 +1545,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             cost_hint: CostHint::Linear,
         },
         |spec| {
-            use super::sampling::{SampleEdgesStep, SampleSpec};
-
+            use super::sampling::SampleEdgesStep;
             let target = spec.params.expect_text("target")?.to_string();
-            let seed = spec.params.get_int("seed").map(|s| s as u64);
-
-            let sample_spec = if let Some(fraction) = spec.params.get_float("fraction") {
-                SampleSpec::Fraction { fraction }
-            } else if let Some(count) = spec.params.get_int("count") {
-                if count < 0 {
-                    return Err(anyhow!("count must be non-negative, got {}", count));
-                }
-                SampleSpec::Count {
-                    count: count as usize,
-                }
-            } else {
-                return Err(anyhow!(
-                    "Either 'fraction' or 'count' parameter is required"
-                ));
-            };
+            let seed = sampling_seed(&spec.params)?;
+            let sample_spec = sampling_spec(&spec.params)?;
 
             Ok(Box::new(SampleEdgesStep::new(sample_spec, seed, target)))
         },
@@ -1383,7 +1590,12 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let hops = spec.params.get_int("hops").map(|v| v as usize).unwrap_or(1);
+            let hops = if spec.params.get("hops").is_some() {
+                usize::try_from(spec.params.expect_int("hops")?)
+                    .map_err(|_| anyhow!("hops must be non-negative and fit usize"))?
+            } else {
+                1
+            };
             Ok(Box::new(super::sampling::NeighborsStep::new(
                 source, hops, target,
             )))
@@ -1400,12 +1612,20 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let mode = match spec.params.get_text("mode") {
-                Some("unified") => super::sampling::EmitMode::Unified,
-                Some("per_item") | Some("per-item") | None => super::sampling::EmitMode::PerSeed,
-                Some(other) => return Err(anyhow!("unknown emit mode: {}", other)),
+            let mode = if spec.params.get("mode").is_some() {
+                match spec.params.expect_text("mode")? {
+                    "unified" => super::sampling::EmitMode::Unified,
+                    "per_item" | "per-item" => super::sampling::EmitMode::PerSeed,
+                    other => return Err(anyhow!("unknown emit mode: {}", other)),
+                }
+            } else {
+                super::sampling::EmitMode::PerSeed
             };
-            let induced = spec.params.get_bool("induced").unwrap_or(true);
+            let induced = if spec.params.get("induced").is_some() {
+                spec.params.expect_bool("induced")?
+            } else {
+                true
+            };
             Ok(Box::new(super::sampling::EmitSubgraphsStep::new(
                 source, target, mode, induced,
             )))
@@ -1457,22 +1677,19 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             if k < 0 {
                 return Err(anyhow!("k must be non-negative, got {}", k));
             }
-            let seed = spec.params.get_int("seed").map(|s| s as u64);
-
-            let entity_type = match spec.params.get_text("entity_type") {
-                Some("nodes") | None => EntityType::Nodes,
-                Some("edges") => EntityType::Edges,
-                Some(other) => {
-                    return Err(anyhow!(
-                        "unknown entity_type: {}, expected 'nodes' or 'edges'",
-                        other
-                    ))
-                }
+            let seed = sampling_seed(&spec.params)?;
+            let entity_type = match spec.params.get("entity_type") {
+                None => EntityType::Nodes,
+                Some(_) => match spec.params.expect_text("entity_type")? {
+                    "nodes" => EntityType::Nodes,
+                    "edges" => EntityType::Edges,
+                    other => return Err(anyhow!("unknown entity_type: {}", other)),
+                },
             };
 
             Ok(Box::new(ReservoirSampleStep::new(
                 source,
-                k as usize,
+                usize::try_from(k).map_err(|_| anyhow!("k must fit usize"))?,
                 seed,
                 target,
                 entity_type,
@@ -1481,6 +1698,55 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
     )?;
 
     // === Temporal Steps ===
+    registry.register(
+        "temporal.decay",
+        StepMetadata {
+            id: "temporal.decay".into(),
+            description: "Checked exponential decay of selected values".into(),
+            cost_hint: CostHint::Linear,
+        },
+        |spec| {
+            let attr = spec.params.expect_text("attr")?.to_string();
+            let output = spec.params.expect_text("output")?.to_string();
+            let half_life = spec.params.expect_float("half_life")?;
+            let time_delta = if spec.params.get("time_delta").is_some() {
+                spec.params.expect_float("time_delta")?
+            } else {
+                0.0
+            };
+            validate_decay_controls(half_life, time_delta)?;
+            Ok(Box::new(
+                DecayStep::new(attr, half_life, output).with_time_delta(time_delta),
+            ))
+        },
+    )?;
+    registry.register(
+        "temporal.snapshot_at",
+        StepMetadata {
+            id: "temporal.snapshot_at".into(),
+            description: "Capture an immutable retained owner state".into(),
+            cost_hint: CostHint::Linear,
+        },
+        |spec| {
+            let output = spec.params.expect_text("output")?.to_string();
+            match (
+                spec.params.get("state_id").is_some(),
+                spec.params.get("timestamp").is_some(),
+            ) {
+                (true, false) => Ok(Box::new(SnapshotAtStep::new_at_commit(
+                    temporal_coordinate(&spec.params, "state_id")?,
+                    output,
+                ))),
+                (false, true) => Ok(Box::new(SnapshotAtStep::new_at_timestamp(
+                    temporal_coordinate(&spec.params, "timestamp")?,
+                    output,
+                ))),
+                _ => Err(anyhow!(
+                    "temporal.snapshot_at requires exactly one of state_id or timestamp"
+                )),
+            }
+        },
+    )?;
 
     registry.register(
         "temporal.diff_nodes",
@@ -1490,13 +1756,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             cost_hint: CostHint::Linear,
         },
         |spec| {
-            let before_var = spec.params.get_text("before").map(|s| s.to_string());
-            let after_var = spec.params.get_text("after").map(|s| s.to_string());
-            let prefix = spec
-                .params
-                .get_text("output_prefix")
-                .unwrap_or("diff")
-                .to_string();
+            let before_var = optional_temporal_text(&spec.params, "before", None)?;
+            let after_var = optional_temporal_text(&spec.params, "after", None)?;
+            let prefix = optional_temporal_text(&spec.params, "output_prefix", Some("diff"))?
+                .ok_or_else(|| anyhow!("missing output_prefix"))?;
             Ok(Box::new(DiffNodesStep::new(before_var, after_var, prefix)))
         },
     )?;
@@ -1509,13 +1772,10 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             cost_hint: CostHint::Linear,
         },
         |spec| {
-            let before_var = spec.params.get_text("before").map(|s| s.to_string());
-            let after_var = spec.params.get_text("after").map(|s| s.to_string());
-            let prefix = spec
-                .params
-                .get_text("output_prefix")
-                .unwrap_or("diff")
-                .to_string();
+            let before_var = optional_temporal_text(&spec.params, "before", None)?;
+            let after_var = optional_temporal_text(&spec.params, "after", None)?;
+            let prefix = optional_temporal_text(&spec.params, "output_prefix", Some("diff"))?
+                .ok_or_else(|| anyhow!("missing output_prefix"))?;
             Ok(Box::new(DiffEdgesStep::new(before_var, after_var, prefix)))
         },
     )?;
@@ -1532,14 +1792,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             let function_str = spec.params.expect_text("function")?;
             let function = AggregateFunction::from_str(function_str)?;
             let output_var = spec.params.expect_text("output")?.to_string();
-            let index_var = spec
-                .params
-                .get_text("index_var")
-                .unwrap_or("temporal_index")
-                .to_string();
-            Ok(Box::new(WindowAggregateStep::new(
-                attr_name, function, output_var, index_var,
-            )))
+            let index_var =
+                optional_temporal_text(&spec.params, "index_var", Some("temporal_index"))?
+                    .ok_or_else(|| anyhow!("missing index_var"))?;
+            let mut step = WindowAggregateStep::new(attr_name, function, output_var, index_var);
+            if let Some((start, end)) = optional_temporal_window(&spec.params)? {
+                step = step.with_window(start, end);
+            }
+            Ok(Box::new(step))
         },
     )?;
 
@@ -1556,20 +1816,23 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
 
             let predicate = match predicate_type {
                 "created_after" => {
-                    let commit = spec.params.expect_int("commit")? as u64;
+                    let commit = temporal_coordinate(&spec.params, "commit")?;
                     TemporalPredicate::CreatedAfter(commit)
                 }
                 "created_before" => {
-                    let commit = spec.params.expect_int("commit")? as u64;
+                    let commit = temporal_coordinate(&spec.params, "commit")?;
                     TemporalPredicate::CreatedBefore(commit)
                 }
                 "existed_at" => {
-                    let commit = spec.params.expect_int("commit")? as u64;
+                    let commit = temporal_coordinate(&spec.params, "commit")?;
                     TemporalPredicate::ExistedAt(commit)
                 }
                 "modified_in_range" => {
-                    let start = spec.params.expect_int("start")? as u64;
-                    let end = spec.params.expect_int("end")? as u64;
+                    let start = temporal_coordinate(&spec.params, "start")?;
+                    let end = temporal_coordinate(&spec.params, "end")?;
+                    if start > end {
+                        return Err(anyhow!("temporal range start must not exceed end"));
+                    }
                     TemporalPredicate::ModifiedInRange(start, end)
                 }
                 other => return Err(anyhow!("Unknown temporal predicate: {}", other)),
@@ -1588,8 +1851,36 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         },
         |spec| {
             let output_var = spec.params.expect_text("output")?.to_string();
-            let change_type = spec.params.get_text("change_type").map(|s| s.to_string());
-            Ok(Box::new(MarkChangedNodesStep::new(output_var, change_type)))
+            let change_type = optional_temporal_text(&spec.params, "change_type", None)?;
+            if change_type
+                .as_deref()
+                .is_some_and(|value| !matches!(value, "created" | "deleted" | "modified" | "any"))
+            {
+                return Err(anyhow!("unknown temporal change_type"));
+            }
+            let mut step = MarkChangedNodesStep::new(output_var, change_type);
+            if let Some((start, end)) = optional_temporal_window(&spec.params)? {
+                step = step.with_window(start, end);
+            }
+            Ok(Box::new(step))
+        },
+    )?;
+
+    registry.register(
+        "temporal.window",
+        StepMetadata {
+            id: "temporal.window".into(),
+            description: "Mark selected existence within retained-state bounds".into(),
+            cost_hint: CostHint::Linear,
+        },
+        |spec| {
+            let (start, end) = optional_temporal_window(&spec.params)?
+                .ok_or_else(|| anyhow!("temporal.window requires start and end"))?;
+            Ok(Box::new(TemporalWindowStep::new(
+                start,
+                end,
+                spec.params.expect_text("output")?,
+            )))
         },
     )?;
 
@@ -1604,10 +1895,11 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let output = spec.params.expect_text("output")?.to_string();
-            let weight_attr = spec
-                .params
-                .get_text("weight_attr")
-                .map(|s| AttrName::from(s.to_string()));
+            let weight_attr = if spec.params.get("weight_attr").is_some() {
+                Some(AttrName::from(spec.params.expect_text("weight_attr")?))
+            } else {
+                None
+            };
             Ok(Box::new(ShortestPathMapStep::new(
                 source,
                 weight_attr,
@@ -1626,12 +1918,14 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         |spec| {
             let source = spec.params.expect_text("source")?.to_string();
             let target = spec.params.expect_text("target")?.to_string();
-            let k = spec.params.expect_int("k")? as usize;
+            let k = usize::try_from(spec.params.expect_int("k")?)
+                .map_err(|_| anyhow!("k must be non-negative and fit usize"))?;
             let output = spec.params.expect_text("output")?.to_string();
-            let weight_attr = spec
-                .params
-                .get_text("weight_attr")
-                .map(|s| AttrName::from(s.to_string()));
+            let weight_attr = if spec.params.get("weight_attr").is_some() {
+                Some(AttrName::from(spec.params.expect_text("weight_attr")?))
+            } else {
+                None
+            };
             Ok(Box::new(KShortestPathsStep::new(
                 source,
                 target,
@@ -1652,14 +1946,23 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         },
         |spec| {
             let start_nodes = spec.params.expect_text("start_nodes")?.to_string();
-            let length = spec.params.expect_int("length")? as usize;
+            let length = usize::try_from(spec.params.expect_int("length")?)
+                .map_err(|_| anyhow!("length must be non-negative and fit usize"))?;
             let output = spec.params.expect_text("output")?.to_string();
-            let restart_prob = spec.params.get_float("restart_prob").unwrap_or(0.0);
-            let weight_attr = spec
-                .params
-                .get_text("weight_attr")
-                .map(|s| AttrName::from(s.to_string()));
-            let seed = spec.params.get_int("seed").map(|i| i as u64);
+            let restart_prob = if spec.params.get("restart_prob").is_some() {
+                spec.params.expect_float("restart_prob")?
+            } else {
+                0.0
+            };
+            if !restart_prob.is_finite() || !(0.0..=1.0).contains(&restart_prob) {
+                return Err(anyhow!("restart_prob must be finite and in [0,1]"));
+            }
+            let weight_attr = if spec.params.get("weight_attr").is_some() {
+                Some(AttrName::from(spec.params.expect_text("weight_attr")?))
+            } else {
+                None
+            };
+            let seed = sampling_seed(&spec.params)?;
             Ok(Box::new(RandomWalkStep::new(
                 start_nodes,
                 length,
@@ -1683,8 +1986,23 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             let strategy_str = spec.params.expect_text("strategy")?;
             let strategy = SeedStrategy::from_str(strategy_str)?;
             let target = spec.params.expect_text("target")?.to_string();
-            let k = spec.params.get_int("k").map(|i| i as usize);
-            let seed = spec.params.get_int("seed").map(|i| i as u64);
+            let k = spec
+                .params
+                .get("k")
+                .map(|_| {
+                    let k = spec.params.expect_int("k")?;
+                    let k = usize::try_from(k)
+                        .map_err(|_| anyhow!("k must be positive and fit usize"))?;
+                    if k == 0 {
+                        return Err(anyhow!("k must be positive"));
+                    }
+                    Ok(k)
+                })
+                .transpose()?;
+            if strategy == SeedStrategy::Random && k.is_none() {
+                return Err(anyhow!("random strategy requires k"));
+            }
+            let seed = sampling_seed(&spec.params)?;
             Ok(Box::new(CommunitySeedStep::new(strategy, target, k, seed)))
         },
     )?;
@@ -1695,7 +2013,7 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
             id: "core.modularity_gain".to_string(),
             description: "Compute modularity change for each node relative to current partition"
                 .to_string(),
-            cost_hint: CostHint::Quadratic,
+            cost_hint: CostHint::Linear,
         },
         |spec| {
             let partition = spec.params.expect_text("partition")?.to_string();
@@ -1814,11 +2132,13 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 .params
                 .get("options")
                 .ok_or_else(|| anyhow!("core.execution_block requires 'options' param"))?;
-            let options: BlockOptions = serde_json::from_value(
-                serde_json::to_value(options_value)
+            let options_json = match options_value {
+                AlgorithmParamValue::Json(value) => value.clone(),
+                other => serde_json::to_value(other)
                     .map_err(|e| anyhow!("Failed to convert options: {}", e))?,
-            )
-            .map_err(|e| anyhow!("Failed to parse options: {}", e))?;
+            };
+            let options: BlockOptions = serde_json::from_value(options_json)
+                .map_err(|e| anyhow!("Failed to parse options: {}", e))?;
 
             // Parse body
             let body_value = spec
@@ -1854,11 +2174,8 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
         },
         |spec| {
             // Extract iterations
-            let iterations = spec
-                .params
-                .get_int("iterations")
-                .ok_or_else(|| anyhow!("iter.loop requires 'iterations' param"))?
-                as usize;
+            let iterations = usize::try_from(spec.params.expect_int("iterations")?)
+                .map_err(|_| anyhow!("iter.loop iterations must be non-negative and fit usize"))?;
 
             // Extract body exactly like ExecutionBlockStep does
             let body_value = spec
@@ -1930,6 +2247,22 @@ pub fn register_core_steps(registry: &StepRegistry) -> Result<()> {
                 super::loop_step::LoopStep::new(iterations, body_json, global_step_registry())
             };
 
+            let loop_step = match (spec.params.get("watched"), spec.params.get("tolerance")) {
+                (None, None) => loop_step,
+                (Some(AlgorithmParamValue::Text(watched)), Some(tolerance)) => {
+                    let tolerance = match tolerance {
+                        AlgorithmParamValue::Float(v) => *v,
+                        AlgorithmParamValue::Int(v) => *v as f64,
+                        _ => return Err(anyhow!("Convergence tolerance must be numeric")),
+                    };
+                    loop_step.with_convergence(watched.clone(), tolerance)?
+                }
+                _ => {
+                    return Err(anyhow!(
+                        "Convergence requires watched and tolerance together"
+                    ))
+                }
+            };
             Ok(Box::new(loop_step))
         },
     )?;
@@ -2023,4 +2356,114 @@ pub fn ensure_core_steps_registered() {
     CORE_STEPS_INIT.call_once(|| {
         register_core_steps(global_step_registry()).expect("register core steps");
     });
+}
+
+#[cfg(test)]
+mod nested_body_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn nested_programs_preserve_empty_bodies_typed_literals_and_dependency_names() {
+        let steps=parse_body_steps(&AlgorithmParamValue::Json(json!([
+            {"id":"core.init_nodes","params":{"target":"values","value":[1,2]},"inputs":["left"],"outputs":["right"]},
+            {"id":"sample.for_each","params":{"source":"seeds","target":"mapped","body":[]}}
+        ]))).unwrap();
+        assert_eq!(
+            steps[0].params.get("value"),
+            Some(&AlgorithmParamValue::IntList(vec![1, 2]))
+        );
+        assert_eq!(steps[0].inputs, ["left"]);
+        assert_eq!(steps[0].outputs, ["right"]);
+        assert_eq!(
+            steps[1].params.get("body"),
+            Some(&AlgorithmParamValue::Json(json!([])))
+        );
+    }
+
+    #[test]
+    fn malformed_nested_parameters_and_dependencies_do_not_silently_default() {
+        for body in [
+            json!([{"id":"x","params":3}]),
+            json!([{"id":"x","params":[]}]),
+            json!([{"id":"x","inputs":["valid",3]}]),
+            json!([{"id":"x","outputs":3}]),
+        ] {
+            assert!(parse_body_steps(&AlgorithmParamValue::Json(body)).is_err());
+        }
+    }
+}
+
+#[cfg(test)]
+mod normalization_control_tests {
+    use super::*;
+    use crate::algorithms::Step;
+    fn instantiate(id: &str, key: &str, value: AlgorithmParamValue) -> Result<Box<dyn Step>> {
+        ensure_core_steps_registered();
+        let mut params = AlgorithmParams::new();
+        params.insert("source", AlgorithmParamValue::Text("input".into()));
+        params.insert("target", AlgorithmParamValue::Text("output".into()));
+        params.insert(key, value);
+        global_step_registry().instantiate(&super::super::core::StepSpec {
+            id: id.into(),
+            params,
+            inputs: vec![],
+            outputs: vec![],
+        })
+    }
+    #[test]
+    fn normalization_factories_reject_malformed_or_nonfinite_explicit_controls() {
+        for id in [
+            "core.normalize_values",
+            "core.normalize_node_values",
+            "core.standardize",
+        ] {
+            for value in [
+                AlgorithmParamValue::None,
+                AlgorithmParamValue::Bool(false),
+                AlgorithmParamValue::Text("bad".into()),
+                AlgorithmParamValue::Float(f64::NAN),
+                AlgorithmParamValue::Float(f64::INFINITY),
+                AlgorithmParamValue::Float(-1.0),
+            ] {
+                assert!(instantiate(id, "epsilon", value).is_err());
+            }
+            assert!(instantiate(id, "epsilon", AlgorithmParamValue::Int(0)).is_ok());
+        }
+        for id in ["core.normalize_values", "core.normalize_node_values"] {
+            for value in [
+                AlgorithmParamValue::None,
+                AlgorithmParamValue::Bool(true),
+                AlgorithmParamValue::Int(42),
+            ] {
+                assert!(instantiate(id, "method", value).is_err());
+            }
+        }
+    }
+    #[test]
+    fn clip_factories_keep_unbounded_sides_but_reject_bad_aliases_and_nan() {
+        for key in ["min", "max", "min_value", "max_value"] {
+            for value in [
+                AlgorithmParamValue::None,
+                AlgorithmParamValue::Bool(false),
+                AlgorithmParamValue::Text("bad".into()),
+                AlgorithmParamValue::Float(f64::NAN),
+            ] {
+                assert!(instantiate("core.clip", key, value).is_err());
+            }
+            assert!(instantiate("core.clip", key, AlgorithmParamValue::Int(0)).is_ok());
+        }
+        assert!(instantiate(
+            "core.clip",
+            "min",
+            AlgorithmParamValue::Float(f64::NEG_INFINITY)
+        )
+        .is_ok());
+        assert!(instantiate(
+            "core.clip",
+            "max",
+            AlgorithmParamValue::Float(f64::INFINITY)
+        )
+        .is_ok());
+    }
 }

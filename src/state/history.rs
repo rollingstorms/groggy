@@ -10,11 +10,23 @@
 //! - Git-like branching model (lightweight branches, merge capabilities)
 //! - Efficient diff-based storage (only store what changed)
 
+mod archive;
+pub(crate) use archive::HistoryDocument;
+mod effective_topology;
+pub(crate) use effective_topology::TopologyPatch;
+
+mod recorded_read;
+pub(crate) use recorded_read::RetainedRecords;
+pub use recorded_read::{CommitDiffPlan, RecordedReadPlan};
+
+// Preserve legacy public names while sharing the snapshot diff representation.
+pub use crate::state::change::{AttributeChange, EdgeEndpointChange, EntityType};
+
 use crate::errors::{GraphError, GraphResult};
 use crate::state::change_tracker::ChangeSet;
 use crate::state::ref_manager::BranchInfo;
 use crate::state::state::{GraphSnapshot, StateDiff, StateMetadata};
-use crate::types::{AttrName, AttrValue, BranchName, EdgeId, NodeId, StateId};
+use crate::types::{AttrName, AttrValue, BranchName, EdgeId, GraphType, NodeId, StateId};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -50,6 +62,12 @@ KEY INSIGHTS:
 /// - Change tracking (that's ChangeTracker's job)
 #[derive(Debug)]
 pub struct HistoryForest {
+    /// In-process provenance shared by snapshots, independent of numeric state IDs.
+    identity: Arc<()>,
+    graph_type: GraphType,
+    read_context_cache:
+        parking_lot::Mutex<Option<(StateId, Arc<crate::state::effective_read::ReadContext>)>>,
+    effective_topology: parking_lot::Mutex<effective_topology::EffectiveTopology>,
     /*
     === COMMIT STORAGE ===
     The DAG of all commits in the system
@@ -61,6 +79,8 @@ pub struct HistoryForest {
     /// Content-addressed storage for deltas (automatic deduplication)
     /// If two commits have identical changes, they share the same delta
     deltas: HashMap<[u8; 32], Arc<Delta>>,
+    // Rare exact-payload collisions retain legacy logical hash compatibility.
+    delta_collisions: HashMap<[u8; 32], Vec<Arc<Delta>>>,
 
     /*
     === BRANCH MANAGEMENT ===
@@ -88,21 +108,109 @@ pub struct HistoryForest {
     */
     /// Next available state ID
     next_state_id: StateId,
+    checkpoints: Vec<crate::Checkpoint>,
 }
 
 impl HistoryForest {
+    /// Copy retained history into a new owner with distinct write provenance.
+    /// Immutable commit/delta payloads are shared; references and caches are independent.
+    pub(crate) fn detached_copy(&self) -> Self {
+        Self {
+            identity: Arc::new(()),
+            graph_type: self.graph_type,
+            read_context_cache: Default::default(),
+            effective_topology: Default::default(),
+            commits: self.commits.clone(),
+            deltas: self.deltas.clone(),
+            delta_collisions: self.delta_collisions.clone(),
+            branches: self.branches.clone(),
+            tags: self.tags.clone(),
+            children: self.children.clone(),
+            roots: self.roots.clone(),
+            next_state_id: self.next_state_id,
+            checkpoints: self.checkpoints.clone(),
+        }
+    }
+
+    pub(crate) fn identity(&self) -> &Arc<()> {
+        &self.identity
+    }
+
+    /// Reserved next acceptance ID while the caller holds exclusive graph ownership.
+    pub(crate) fn retained_version_count(&self) -> usize {
+        self.commits.len()
+    }
+
+    pub(crate) fn next_state_id(&self) -> StateId {
+        self.next_state_id
+    }
+
+    /// Explicit checkpoints in acceptance order, independent of version IDs.
+    pub fn checkpoints(&self) -> &[crate::Checkpoint] {
+        &self.checkpoints
+    }
+
+    pub(crate) fn reserve_checkpoint(&mut self) -> crate::GraphResult<()> {
+        self.checkpoints.try_reserve(1).map_err(|error| {
+            GraphError::InvalidInput(format!("Cannot reserve checkpoint metadata: {error}"))
+        })
+    }
+    pub(crate) fn record_checkpoint(&mut self, record: crate::Checkpoint) {
+        self.checkpoints.push(record);
+    }
+
     /// Create a new empty history system
     pub fn new() -> Self {
+        Self::new_with_type(GraphType::default())
+    }
+
+    // Failure to prove exact identity means a separate payload, never a failed
+    // ordinary publication after its storage writes have already executed.
+    pub(crate) fn has_exact_delta_collisions(&self) -> bool {
+        !self.delta_collisions.is_empty()
+    }
+
+    fn intern_delta(&mut self, delta: Delta) -> Arc<Delta> {
+        let hash = delta.content_hash;
+        let Some(existing) = self.deltas.get(&hash) else {
+            let delta = Arc::new(delta);
+            self.deltas.insert(hash, Arc::clone(&delta));
+            return delta;
+        };
+        if matches!(exact_delta(existing, &delta), Ok(true)) {
+            return Arc::clone(existing);
+        }
+        for existing in self.delta_collisions.get(&hash).into_iter().flatten() {
+            if matches!(exact_delta(existing, &delta), Ok(true)) {
+                return Arc::clone(existing);
+            }
+        }
+        let delta = Arc::new(delta);
+        self.delta_collisions
+            .entry(hash)
+            .or_default()
+            .push(Arc::clone(&delta));
+        delta
+    }
+
+    /// Create history for a graph with explicit directionality.
+    pub fn new_with_type(graph_type: GraphType) -> Self {
         let mut branches = HashMap::new();
         branches.insert("main".to_string(), 0); // main branch starts at state 0
 
         Self {
+            effective_topology: Default::default(),
+            read_context_cache: Default::default(),
+            identity: Arc::new(()),
+            graph_type,
             commits: HashMap::new(),
             deltas: HashMap::new(),
+            delta_collisions: HashMap::new(),
             branches,
             tags: HashMap::new(),
             children: HashMap::new(),
             roots: HashSet::new(),
+            checkpoints: Vec::new(),
             next_state_id: 1, // 0 is reserved for empty state
         }
     }
@@ -128,33 +236,78 @@ impl HistoryForest {
         author: String,
         parent: Option<StateId>,
     ) -> Result<StateId, GraphError> {
+        self.create_commit_with_publication(changes, message, author, parent, None)
+    }
+
+    /// Create a version with optional engine publication/effective-time metadata.
+    pub fn create_commit_with_publication(
+        &mut self,
+        changes: ChangeSet,
+        message: String,
+        author: String,
+        parent: Option<StateId>,
+        mut publication: Option<crate::PublicationMetadata>,
+    ) -> Result<StateId, GraphError> {
+        if let Some(metadata) = &mut publication {
+            use crate::ChangeKey;
+            let mut actual = std::collections::BTreeMap::new();
+            let mut add = |key: ChangeKey| {
+                actual.insert(
+                    key.clone(),
+                    metadata
+                        .change_times
+                        .get(&key)
+                        .copied()
+                        .unwrap_or(metadata.effective_at),
+                );
+            };
+            for id in &changes.nodes_added {
+                add(ChangeKey::NodeAdded(*id));
+            }
+            for id in &changes.nodes_removed {
+                add(ChangeKey::NodeRemoved(*id));
+            }
+            for (id, _, _) in &changes.edges_added {
+                add(ChangeKey::EdgeAdded(*id));
+            }
+            for id in &changes.edges_removed {
+                add(ChangeKey::EdgeRemoved(*id));
+            }
+            for change in &changes.edge_endpoint_changes {
+                add(ChangeKey::EdgeEndpoints(change.edge_id));
+            }
+            for (id, name, _, _) in &changes.node_attr_changes {
+                add(ChangeKey::NodeAttribute(*id, name.clone()));
+            }
+            for (id, name, _, _) in &changes.edge_attr_changes {
+                add(ChangeKey::EdgeAttribute(*id, name.clone()));
+            }
+            metadata.change_times = actual;
+        }
         // 1. Create Delta from the changes
         let delta = Delta::from_changes(changes);
 
-        // 2. Compute content hash of delta for deduplication
-        let content_hash = delta.content_hash;
-
-        // 3. Check if we already have this exact delta (reuse for deduplication)
-        let delta_arc = self
-            .deltas
-            .entry(content_hash)
-            .or_insert_with(|| Arc::new(delta));
+        // A legacy logical hash may normalize float bits. Reuse only an exact
+        // payload match, not merely the matching bucket key.
+        let delta_arc = self.intern_delta(delta);
 
         // 4. Create Commit with metadata
         let parents = match parent {
             Some(p) => vec![p],
             None => vec![],
         };
-        let commit = Commit::new(
+        let commit = Commit::with_publication(
             self.next_state_id,
             parents,
             delta_arc.clone(),
             message,
             author,
+            publication,
         );
 
         // 5. Store commit
         let commit_id = self.next_state_id;
+        self.effective_topology.get_mut().append_if_current(&commit);
         self.commits.insert(commit_id, Arc::new(commit));
 
         // 6. Update parent-child relationships
@@ -183,44 +336,52 @@ impl HistoryForest {
         author: String,
         parents: Vec<StateId>,
     ) -> Result<StateId, GraphError> {
-        // 1. Create Delta from the changes
-        let delta = Delta::from_changes(changes);
+        self.create_merge_commit_with_publication(changes, message, author, parents, None)
+    }
 
-        // 2. Compute content hash of delta for deduplication
-        let content_hash = delta.content_hash;
-
-        // 3. Check if we already have this exact delta (reuse for deduplication)
-        let delta_arc = self
-            .deltas
-            .entry(content_hash)
-            .or_insert_with(|| Arc::new(delta));
-
-        // 4. Create merge commit with multiple parents
-        let commit = Commit::new(
-            self.next_state_id,
-            parents.clone(),
-            delta_arc.clone(),
+    /// Accept an already resolved delta relative to the first parent. Conflict
+    /// detection/policy belongs to the merge planner, independently of replay.
+    pub fn create_merge_commit_with_publication(
+        &mut self,
+        changes: ChangeSet,
+        message: String,
+        author: String,
+        parents: Vec<StateId>,
+        publication: Option<crate::PublicationMetadata>,
+    ) -> GraphResult<StateId> {
+        if parents.len() < 2 {
+            return Err(GraphError::InvalidInput(
+                "Merge requires at least two parents".into(),
+            ));
+        }
+        let mut seen = HashSet::new();
+        for &parent in &parents {
+            if !seen.insert(parent) {
+                return Err(GraphError::InvalidInput("Duplicate merge parent".into()));
+            }
+            self.get_commit(parent)?;
+        }
+        let id = self.create_commit_with_publication(
+            changes,
             message,
             author,
+            Some(parents[0]),
+            publication,
+        )?;
+        let old = self.get_commit(id)?;
+        let commit = Commit::with_publication(
+            id,
+            parents.clone(),
+            old.delta.clone(),
+            old.message.clone(),
+            old.author.clone(),
+            old.publication.clone(),
         );
-
-        // 5. Store commit
-        let commit_id = self.next_state_id;
-        self.commits.insert(commit_id, Arc::new(commit));
-
-        // 6. Update parent-child relationships for all parents
-        for parent_id in parents {
-            self.children
-                .entry(parent_id)
-                .or_insert_with(Vec::new)
-                .push(commit_id);
+        self.commits.insert(id, Arc::new(commit));
+        for &parent in &parents[1..] {
+            self.children.entry(parent).or_default().push(id);
         }
-
-        // 7. Update state ID counter
-        self.next_state_id += 1;
-
-        // 8. Return new state ID
-        Ok(commit_id)
+        Ok(id)
     }
 
     /*
@@ -344,7 +505,7 @@ impl HistoryForest {
     /// Get all commits in chronological order
     pub fn get_commit_history(&self) -> Vec<Arc<Commit>> {
         let mut commits: Vec<Arc<Commit>> = self.commits.values().cloned().collect();
-        commits.sort_by_key(|commit| commit.timestamp);
+        commits.sort_by_key(|commit| (commit.timestamp, commit.id));
         commits
     }
 
@@ -353,8 +514,18 @@ impl HistoryForest {
         self.commits
             .values()
             .filter(|commit| commit.timestamp <= timestamp)
-            .max_by_key(|commit| commit.timestamp)
+            .max_by_key(|commit| (commit.timestamp, commit.id))
             .map(|commit| commit.id)
+    }
+
+    /// Select a recorded timestamp only on the retained first-parent lineage.
+    /// Equal second-resolution timestamps use accepted state ID order.
+    pub fn commit_at_or_before_on_lineage(
+        &self,
+        head: StateId,
+        timestamp: u64,
+    ) -> GraphResult<Option<StateId>> {
+        Ok(self.read_context(head)?.commit_at_or_before(timestamp))
     }
 
     /// Get the commit history for a specific branch (following parent chain)
@@ -387,7 +558,7 @@ impl HistoryForest {
         }
 
         // 3. Sort by timestamp (most recent first)
-        history.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        history.sort_by_key(|commit| std::cmp::Reverse((commit.timestamp, commit.id)));
         Ok(history)
     }
 
@@ -402,8 +573,10 @@ impl HistoryForest {
         Ok(commit.parents.clone())
     }
 
-    /// Check if one commit is an ancestor of another
+    /// Check ancestry between retained published versions; unknown/zero IDs reject.
     pub fn is_ancestor(&self, ancestor: StateId, descendant: StateId) -> Result<bool, GraphError> {
+        self.get_commit(ancestor)?;
+        self.get_commit(descendant)?;
         if ancestor == descendant {
             return Ok(true);
         }
@@ -411,7 +584,7 @@ impl HistoryForest {
         let mut to_visit = vec![descendant];
         let mut visited = HashSet::new();
 
-        // BFS from descendant back through parents to find ancestor
+        // Traverse all parents; visit each retained version at most once.
         while let Some(commit_id) = to_visit.pop() {
             if visited.contains(&commit_id) {
                 continue;
@@ -433,53 +606,57 @@ impl HistoryForest {
         Ok(false)
     }
 
-    /// Find the lowest common ancestor of two commits (useful for merging)
+    /// All best common ancestors, sorted by state ID. A common ancestor is
+    /// excluded when another common ancestor descends from it. Criss-cross merges
+    /// can have several equally valid bases; none is selected by traversal order.
+    /// Unknown states (including the unpublished zero root) reject explicitly.
+    pub fn merge_bases(&self, left: StateId, right: StateId) -> GraphResult<Vec<StateId>> {
+        let ancestors = |start: StateId| -> GraphResult<HashSet<StateId>> {
+            self.get_commit(start)?;
+            let mut seen = HashSet::new();
+            let mut pending = vec![start];
+            while let Some(id) = pending.pop() {
+                if seen.insert(id) {
+                    pending.extend(self.get_commit(id)?.parents.iter().copied());
+                }
+            }
+            Ok(seen)
+        };
+        let left = ancestors(left)?;
+        let right = ancestors(right)?;
+        let common: HashSet<_> = left.intersection(&right).copied().collect();
+        // Common ancestry is closed under parents, so each non-best ancestor is
+        // the direct parent of another common ancestor. One pass avoids pairwise
+        // ancestry searches even for long shared histories.
+        let mut shadowed = HashSet::new();
+        for &id in &common {
+            for &parent in &self.get_commit(id)?.parents {
+                if common.contains(&parent) {
+                    shadowed.insert(parent);
+                }
+            }
+        }
+        let mut best: Vec<_> = common.difference(&shadowed).copied().collect();
+        best.sort_unstable();
+        Ok(best)
+    }
+
+    /// Return the unique best common ancestor, or None for unrelated roots.
+    /// Ambiguous criss-cross bases reject so callers can choose an explicit base
+    /// or implement a separately defined recursive-base policy.
     pub fn find_common_ancestor(
         &self,
         commit1: StateId,
         commit2: StateId,
     ) -> Result<Option<StateId>, GraphError> {
-        if commit1 == commit2 {
-            return Ok(Some(commit1));
+        let bases = self.merge_bases(commit1, commit2)?;
+        match bases.as_slice() {
+            [] => Ok(None),
+            [base] => Ok(Some(*base)),
+            _ => Err(GraphError::InvalidInput(format!(
+                "Merge has multiple best common ancestors {bases:?}; choose an explicit base"
+            ))),
         }
-
-        // Get all ancestors of commit1
-        let mut ancestors1 = HashSet::new();
-        let mut to_visit = vec![commit1];
-        while let Some(commit_id) = to_visit.pop() {
-            if ancestors1.contains(&commit_id) {
-                continue;
-            }
-            ancestors1.insert(commit_id);
-
-            if let Some(commit) = self.commits.get(&commit_id) {
-                for &parent_id in &commit.parents {
-                    to_visit.push(parent_id);
-                }
-            }
-        }
-
-        // BFS from commit2 to find first common ancestor
-        let mut to_visit = vec![commit2];
-        let mut visited = HashSet::new();
-        while let Some(commit_id) = to_visit.pop() {
-            if visited.contains(&commit_id) {
-                continue;
-            }
-            visited.insert(commit_id);
-
-            if ancestors1.contains(&commit_id) {
-                return Ok(Some(commit_id));
-            }
-
-            if let Some(commit) = self.commits.get(&commit_id) {
-                for &parent_id in &commit.parents {
-                    to_visit.push(parent_id);
-                }
-            }
-        }
-
-        Ok(None)
     }
 
     /*
@@ -489,17 +666,7 @@ impl HistoryForest {
 
     /// Compute the changes between two commits
     pub fn diff_commits(&self, from: StateId, to: StateId) -> Result<CommitDiff, GraphError> {
-        let _ = (from, to); // Silence unused warnings
-                            // Basic implementation returns empty diff
-        Ok(CommitDiff {
-            from_commit: from,
-            to_commit: to,
-            nodes_added: Vec::new(),
-            nodes_removed: Vec::new(),
-            edges_added: Vec::new(),
-            edges_removed: Vec::new(),
-            attr_changes: Vec::new(),
-        })
+        self.prepare_commit_diff(from, to)?.execute()
     }
 
     /// Get the delta (direct changes) introduced by a specific commit
@@ -516,40 +683,69 @@ impl HistoryForest {
     /// Reconstruct the complete graph state at a specific commit
     /// This is expensive but necessary for time-travel functionality
     pub fn reconstruct_state_at(&self, commit_id: StateId) -> Result<GraphSnapshot, GraphError> {
-        // Collect all deltas from root to this commit
-        let mut deltas_to_apply = Vec::new();
-        let mut current_id = commit_id;
+        self.prepare_recorded_read(commit_id)?.execute()
+    }
 
-        // Trace back to root, collecting commits
-        let mut commit_chain = Vec::new();
-        while let Some(commit) = self.commits.get(&current_id) {
-            commit_chain.push((current_id, commit.clone()));
-            if commit.parents.is_empty() {
-                break; // Reached root
+    /// Shared recorded/effective first-parent context and lazy event index.
+    /// A merge's delta is its accepted resolution
+    /// relative to the first parent; sibling mutations are not replayed twice.
+    pub(crate) fn read_context(
+        &self,
+        head: StateId,
+    ) -> GraphResult<Arc<crate::state::effective_read::ReadContext>> {
+        let mut cached = self.read_context_cache.lock();
+        if let Some((state, context)) = cached.as_ref() {
+            if *state == head {
+                return Ok(context.clone());
             }
-            current_id = commit.parents[0]; // Follow first parent for linear reconstruction
         }
-
-        // Reverse to get chronological order (root -> target)
-        commit_chain.reverse();
-
-        // Convert commits to deltas with state IDs
-        for (state_id, commit) in &commit_chain {
-            // Convert our Delta to the format expected by GraphSnapshot
-            let history_delta = Delta {
-                content_hash: commit.delta.content_hash,
-                nodes_added: commit.delta.nodes_added.clone(),
-                nodes_removed: commit.delta.nodes_removed.clone(),
-                edges_added: commit.delta.edges_added.clone(),
-                edges_removed: commit.delta.edges_removed.clone(),
-                node_attr_changes: commit.delta.node_attr_changes.clone(),
-                edge_attr_changes: commit.delta.edge_attr_changes.clone(),
-            };
-            deltas_to_apply.push((history_delta, *state_id));
+        let mut commits = Vec::new();
+        let mut seen = HashSet::new();
+        let mut state = head;
+        while state != 0 {
+            if !seen.insert(state) {
+                return Err(GraphError::InvalidInput(
+                    "Cycle in effective read ancestry".into(),
+                ));
+            }
+            let commit = self.get_commit(state)?;
+            state = commit.parents.first().copied().unwrap_or(0);
+            commits.push(commit);
         }
-
-        // Start with empty state and apply all deltas
-        GraphSnapshot::reconstruct_from_deltas(None, &deltas_to_apply)
+        commits.reverse();
+        let context = Arc::new(crate::state::effective_read::ReadContext::new(commits));
+        *cached = Some((head, context.clone()));
+        Ok(context)
+    }
+    /// Prepare a detached temporal read of a selected first-parent lineage.
+    pub fn prepare_effective_read(
+        &self,
+        head: StateId,
+        effective_at: i64,
+        recorded_by: Option<i64>,
+        legacy_publications: std::collections::BTreeMap<StateId, crate::PublicationMetadata>,
+    ) -> GraphResult<crate::state::effective_read::EffectiveReadPlan> {
+        let context = self.read_context(head)?;
+        context.validate_legacy(&legacy_publications)?;
+        let legacy_clocks = legacy_publications
+            .iter()
+            .map(|(&id, time)| (id, (time.effective_at, time.recorded_at)))
+            .collect();
+        Ok(crate::state::effective_read::EffectiveReadPlan {
+            source_id: None,
+            context,
+            graph_type: self.graph_type,
+            time: crate::state::effective_read::ReadTime {
+                branch: "detached".into(),
+                published_head: head,
+                effective_at,
+                recorded_by,
+                legacy_clocks,
+                group_sources: Default::default(),
+            },
+            groups: Default::default(),
+            legacy_publications,
+        })
     }
 
     /// Get the sequence of deltas needed to go from one commit to another
@@ -568,82 +764,99 @@ impl HistoryForest {
     Cleaning up unreachable history
     */
 
-    /// Find all commits reachable from branches and tags
+    /// Find all commits reachable from branch/tag references, including merge parents.
     pub fn find_reachable_commits(&self) -> HashSet<StateId> {
-        let mut reachable = HashSet::new();
-        let mut to_visit = Vec::new();
+        self.reachable_commits(None, &HashSet::new())
+    }
 
-        // 1. Start from all branch heads and tags
-        for &head_id in self.branches.values() {
-            to_visit.push(head_id);
-        }
-        for &tag_id in self.tags.values() {
-            to_visit.push(tag_id);
-        }
-
-        // 2. DFS to find all reachable commits
-        while let Some(commit_id) = to_visit.pop() {
-            if reachable.contains(&commit_id) {
-                continue;
-            }
-            reachable.insert(commit_id);
-
-            if let Some(commit) = self.commits.get(&commit_id) {
-                for &parent_id in &commit.parents {
-                    if !reachable.contains(&parent_id) {
-                        to_visit.push(parent_id);
-                    }
+    fn reachable_commits(
+        &self,
+        excluded_branch: Option<&str>,
+        extra: &HashSet<StateId>,
+    ) -> HashSet<StateId> {
+        let mut keep = HashSet::new();
+        let mut pending: Vec<_> = self
+            .branches
+            .iter()
+            .filter(|(name, _)| Some(name.as_str()) != excluded_branch)
+            .map(|(_, &head)| head)
+            .chain(self.tags.values().copied())
+            .chain(extra.iter().copied())
+            .collect();
+        while let Some(state) = pending.pop() {
+            if let Some(commit) = self.commits.get(&state) {
+                if keep.insert(state) {
+                    pending.extend(commit.parents.iter().copied());
                 }
             }
         }
-
-        reachable
+        keep
     }
 
-    /// Remove unreachable commits and their deltas
+    pub(crate) fn collection_plan(
+        &self,
+        excluded_branch: Option<&str>,
+        extra: &HashSet<StateId>,
+    ) -> (HashSet<StateId>, Vec<StateId>) {
+        let keep = self.reachable_commits(excluded_branch, extra);
+        let mut removed: Vec<_> = self
+            .commits
+            .keys()
+            .filter(|state| !keep.contains(state))
+            .copied()
+            .collect();
+        removed.sort_unstable();
+        (keep, removed)
+    }
+
+    /// Explicit history collection. Branches/tags and ancestry of additional
+    /// requested states are retained. Open immutable payloads keep their own Arcs.
     pub fn garbage_collect(&mut self, keep_commits: &HashSet<StateId>) -> usize {
-        let mut removed_count = 0;
+        let keep = self.reachable_commits(None, keep_commits);
+        self.retain_commits(&keep)
+    }
 
-        // 1. Find commits not in keep_commits and collect their deltas
-        let mut removed_commits = Vec::new();
-        let mut delta_hashes_to_check = Vec::new();
-
-        for (&commit_id, commit) in &self.commits {
-            if !keep_commits.contains(&commit_id) {
-                removed_commits.push(commit_id);
-                delta_hashes_to_check.push(commit.delta.content_hash);
+    pub(crate) fn retain_commits(&mut self, keep: &HashSet<StateId>) -> usize {
+        let before = self.commits.len();
+        self.commits.retain(|state, _| keep.contains(state));
+        let removed = before - self.commits.len();
+        if removed == 0 {
+            return 0;
+        }
+        let retained = &self.commits;
+        self.deltas.clear();
+        self.delta_collisions.clear();
+        let mut seen = HashSet::new();
+        for commit in retained.values() {
+            if !seen.insert(Arc::as_ptr(&commit.delta)) {
+                continue;
+            }
+            let hash = commit.delta.content_hash;
+            match self.deltas.entry(hash) {
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(Arc::clone(&commit.delta));
+                }
+                std::collections::hash_map::Entry::Occupied(_) => {
+                    self.delta_collisions
+                        .entry(hash)
+                        .or_default()
+                        .push(Arc::clone(&commit.delta));
+                }
             }
         }
-
-        // 2. Remove commits from self.commits
-        for commit_id in &removed_commits {
-            self.commits.remove(commit_id);
-            removed_count += 1;
-        }
-
-        // 3. Check if deltas are still referenced by remaining commits
-        let mut still_referenced_deltas = HashSet::new();
-        for commit in self.commits.values() {
-            still_referenced_deltas.insert(commit.delta.content_hash);
-        }
-
-        // 4. Remove unreferenced deltas from self.deltas
-        for delta_hash in delta_hashes_to_check {
-            if !still_referenced_deltas.contains(&delta_hash) {
-                self.deltas.remove(&delta_hash);
-            }
-        }
-
-        // 5. Update children index
-        for commit_id in &removed_commits {
-            self.children.remove(commit_id);
-            // Remove this commit from all parent's children lists
-            for children_list in self.children.values_mut() {
-                children_list.retain(|&child_id| child_id != *commit_id);
-            }
-        }
-
-        removed_count
+        self.children.retain(|parent, children| {
+            children.retain(|child| retained.contains_key(child));
+            retained.contains_key(parent)
+        });
+        self.roots.retain(|state| retained.contains_key(state));
+        // Checkpoint labels are metadata, not permanent retention pins (A09).
+        self.checkpoints.retain(|checkpoint| {
+            checkpoint.state_id == 0 || retained.contains_key(&checkpoint.state_id)
+        });
+        *self.effective_topology.get_mut() = Default::default();
+        *self.read_context_cache.get_mut() = None;
+        // Acceptance IDs are lifetime reservations and never rewind after collection.
+        removed
     }
 
     /*
@@ -675,7 +888,8 @@ impl HistoryForest {
 
         // Calculate storage efficiency (higher is better)
         let total_commits = self.commits.len();
-        let unique_deltas = self.deltas.len();
+        let unique_deltas =
+            self.deltas.len() + self.delta_collisions.values().map(Vec::len).sum::<usize>();
         let storage_efficiency = if total_commits > 0 {
             unique_deltas as f64 / total_commits as f64
         } else {
@@ -731,6 +945,9 @@ pub struct Commit {
     /// When this commit was created (Unix timestamp)
     pub timestamp: u64,
 
+    /// Automatic publication metadata; absent on legacy manually grouped writes.
+    pub publication: Option<crate::PublicationMetadata>,
+
     /// Content hash for verification and deduplication
     pub content_hash: [u8; 32],
 }
@@ -744,15 +961,31 @@ impl Commit {
         message: String,
         author: String,
     ) -> Self {
+        Self::with_publication(id, parents, delta, message, author, None)
+    }
+
+    fn with_publication(
+        id: StateId,
+        parents: Vec<StateId>,
+        delta: Arc<Delta>,
+        message: String,
+        author: String,
+        publication: Option<crate::PublicationMetadata>,
+    ) -> Self {
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
         use std::time::{SystemTime, UNIX_EPOCH};
 
-        // Set timestamp to current time
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_secs();
+        // The legacy seconds field uses the same captured engine clock for batches.
+        let timestamp = publication
+            .as_ref()
+            .map(|metadata| (metadata.recorded_at.max(0) as u64) / 1_000_000)
+            .unwrap_or_else(|| {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0)
+            });
 
         // Compute content hash from all fields
         let mut hasher = DefaultHasher::new();
@@ -762,6 +995,7 @@ impl Commit {
         message.hash(&mut hasher);
         author.hash(&mut hasher);
         timestamp.hash(&mut hasher);
+        publication.hash(&mut hasher);
         let hash_u64 = hasher.finish();
 
         // Convert u64 hash to [u8; 32] (simple but deterministic)
@@ -778,6 +1012,7 @@ impl Commit {
             message,
             author,
             timestamp,
+            publication,
             content_hash,
         }
     }
@@ -813,26 +1048,47 @@ pub struct Delta {
     /// Edges that were removed in this commit
     pub edges_removed: Vec<EdgeId>,
 
+    /// Stable edge IDs with typed before/after endpoints.
+    pub edge_endpoint_changes: Vec<EdgeEndpointChange>,
+
     /// Node attribute changes: (node_id, attr_name, old_value, new_value)
-    pub node_attr_changes: Vec<(NodeId, AttrName, Option<AttrValue>, AttrValue)>,
+    pub node_attr_changes: Vec<(NodeId, AttrName, Option<AttrValue>, Option<AttrValue>)>,
 
     /// Edge attribute changes: (edge_id, attr_name, old_value, new_value)
-    pub edge_attr_changes: Vec<(EdgeId, AttrName, Option<AttrValue>, AttrValue)>,
+    pub edge_attr_changes: Vec<(EdgeId, AttrName, Option<AttrValue>, Option<AttrValue>)>,
 }
 
 impl Delta {
     /// Create a delta from a change set
-    pub fn from_changes(changes: ChangeSet) -> Self {
+    pub fn from_changes(mut changes: ChangeSet) -> Self {
+        // Stable hashes/replay must not depend on HashMap iteration seeds.
+        changes.nodes_added.sort_unstable();
+        changes.nodes_removed.sort_unstable();
+        changes.edges_added.sort_unstable_by_key(|(id, _, _)| *id);
+        changes.edges_removed.sort_unstable();
+        changes
+            .edge_endpoint_changes
+            .sort_unstable_by_key(|c| c.edge_id);
+        changes
+            .node_attr_changes
+            .sort_unstable_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        changes
+            .edge_attr_changes
+            .sort_unstable_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
 
-        // Extract changes from ChangeSet
-        let nodes_added = changes.nodes_added.clone();
-        let nodes_removed = Vec::new(); // TODO: when we implement node removal
-        let edges_added = changes.edges_added.clone();
-        let edges_removed = Vec::new(); // TODO: when we implement edge removal
-        let node_attr_changes = changes.node_attr_changes.clone();
-        let edge_attr_changes = changes.edge_attr_changes.clone();
+        // Move owned buffers; hashing below only borrows them. No property/vector
+        // payload is cloned during conversion to an immutable delta.
+        let ChangeSet {
+            nodes_added,
+            nodes_removed,
+            edges_added,
+            edges_removed,
+            edge_endpoint_changes,
+            node_attr_changes,
+            edge_attr_changes,
+        } = changes;
 
         // Compute content hash from all changes
         let mut hasher = DefaultHasher::new();
@@ -840,8 +1096,24 @@ impl Delta {
         nodes_removed.hash(&mut hasher);
         edges_added.hash(&mut hasher);
         edges_removed.hash(&mut hasher);
-        node_attr_changes.hash(&mut hasher);
-        edge_attr_changes.hash(&mut hasher);
+        // Preserve existing assignment-only hashes. Absence gets a distinct
+        // tag outside the AttrValue hash domain, never a fake Null value.
+        for changes in [&node_attr_changes, &edge_attr_changes] {
+            changes.len().hash(&mut hasher);
+            for (id, name, old, new) in changes {
+                id.hash(&mut hasher);
+                name.hash(&mut hasher);
+                old.hash(&mut hasher);
+                match new {
+                    Some(value) => value.hash(&mut hasher),
+                    None => "groggy:unset:v1".hash(&mut hasher),
+                }
+            }
+        }
+        if !edge_endpoint_changes.is_empty() {
+            "groggy:endpoint:v1".hash(&mut hasher);
+            edge_endpoint_changes.hash(&mut hasher);
+        }
         let hash_u64 = hasher.finish();
 
         // Convert u64 hash to [u8; 32]
@@ -857,6 +1129,7 @@ impl Delta {
             nodes_removed,
             edges_added,
             edges_removed,
+            edge_endpoint_changes,
             node_attr_changes,
             edge_attr_changes,
         }
@@ -868,6 +1141,7 @@ impl Delta {
             && self.nodes_removed.is_empty()
             && self.edges_added.is_empty()
             && self.edges_removed.is_empty()
+            && self.edge_endpoint_changes.is_empty()
             && self.node_attr_changes.is_empty()
             && self.edge_attr_changes.is_empty()
     }
@@ -889,6 +1163,12 @@ impl Delta {
             parts.push(format!("-{} edges", self.edges_removed.len()));
         }
 
+        if !self.edge_endpoint_changes.is_empty() {
+            parts.push(format!(
+                "{} endpoint changes",
+                self.edge_endpoint_changes.len()
+            ));
+        }
         let total_attr_changes = self.node_attr_changes.len() + self.edge_attr_changes.len();
         if total_attr_changes > 0 {
             parts.push(format!("{} attr changes", total_attr_changes));
@@ -911,23 +1191,9 @@ pub struct CommitDiff {
     pub nodes_removed: Vec<NodeId>,
     pub edges_added: Vec<(EdgeId, NodeId, NodeId)>,
     pub edges_removed: Vec<EdgeId>,
+    /// Endpoint changes of edge IDs present in both selected states.
+    pub edge_endpoint_changes: Vec<EdgeEndpointChange>,
     pub attr_changes: Vec<AttributeChange>,
-}
-
-/// A single attribute change
-#[derive(Debug, Clone)]
-pub struct AttributeChange {
-    pub entity_type: EntityType, // Node or Edge
-    pub entity_id: u64,          // NodeId or EdgeId
-    pub attr_name: AttrName,
-    pub old_value: Option<AttrValue>,
-    pub new_value: Option<AttrValue>,
-}
-
-#[derive(Debug, Clone)]
-pub enum EntityType {
-    Node,
-    Edge,
 }
 
 /// Statistics about the history system
@@ -1307,7 +1573,7 @@ impl<'a> HistoricalView<'a> {
         let our_snapshot = self.get_snapshot()?;
         let their_snapshot = other.get_snapshot()?;
 
-        Ok(our_snapshot.diff_with(their_snapshot))
+        our_snapshot.try_diff_with(their_snapshot)
     }
 
     /// Get the path of changes from this state to another state
@@ -1416,3 +1682,37 @@ FUTURE OPTIMIZATIONS:
 - Incremental garbage collection
 - Parallel state reconstruction
 */
+
+/// Compare payload identity only after a hash match; unique mutations keep the
+/// existing single-Arc fast path and allocate no collision bucket.
+pub(crate) fn exact_delta(a: &Delta, b: &Delta) -> GraphResult<bool> {
+    if a.nodes_added != b.nodes_added
+        || a.nodes_removed != b.nodes_removed
+        || a.edges_added != b.edges_added
+        || a.edges_removed != b.edges_removed
+        || a.edge_endpoint_changes != b.edge_endpoint_changes
+    {
+        return Ok(false);
+    }
+    for (left, right) in [
+        (&a.node_attr_changes, &b.node_attr_changes),
+        (&a.edge_attr_changes, &b.edge_attr_changes),
+    ] {
+        if left.len() != right.len() {
+            return Ok(false);
+        }
+        for ((i, n, ao, an), (j, m, bo, bn)) in left.iter().zip(right) {
+            if i != j || n != m {
+                return Ok(false);
+            }
+            for (a, b) in [(ao, bo), (an, bn)] {
+                match (a, b) {
+                    (None, None) => {}
+                    (Some(a), Some(b)) if super::change::same_value(a, b)? => {}
+                    _ => return Ok(false),
+                }
+            }
+        }
+    }
+    Ok(true)
+}

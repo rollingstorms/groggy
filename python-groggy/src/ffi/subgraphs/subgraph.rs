@@ -4,21 +4,19 @@
 //! This replaces the 800+ line complex version with pure delegation to existing trait methods.
 
 use crate::ffi::api::pipeline::{
-    py_build_pipeline, py_drop_pipeline, py_run_pipeline, py_build_sample_pipeline,
-    py_drop_sample_pipeline, py_run_sample_pipeline, PyPipelineHandle, PySamplePipelineHandle,
+    py_build_pipeline, py_build_sample_pipeline, py_drop_pipeline, py_drop_sample_pipeline,
+    py_run_pipeline, py_run_sample_pipeline, PyPipelineHandle, PySamplePipelineHandle,
 };
 use crate::ffi::storage::subgraph_array::PySubgraphArray;
 // use crate::ffi::core::path_result::PyPathResult; // Unused
 use groggy::storage::array::BaseArray;
 use groggy::subgraphs::Subgraph;
-use groggy::traits::{GraphEntity, SubgraphOperations};
+use groggy::traits::SubgraphOperations;
 use groggy::{AttrValue, EdgeId, NodeId, SimilarityMetric};
 use pyo3::exceptions::{PyRuntimeError, PyTypeError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
 use pyo3::{Py, PyCell, PyObject};
-use std::cell::RefCell;
-use std::collections::HashSet;
 use std::time::Instant;
 
 // Import FFI types we need to preserve compatibility
@@ -33,7 +31,7 @@ use crate::PyNumArray;
 ///
 /// This completely replaces the complex dual-mode PySubgraph with simple delegation
 /// to the existing SubgraphOperations trait methods. Same API, much simpler implementation.
-#[pyclass(name = "Subgraph", unsendable)]
+#[pyclass(name = "Subgraph", weakref)]
 #[derive(Clone)]
 pub struct PySubgraph {
     pub inner: Subgraph,
@@ -42,18 +40,71 @@ pub struct PySubgraph {
 impl PySubgraph {
     /// Create from Rust Subgraph
     pub fn from_core_subgraph(subgraph: Subgraph) -> PyResult<Self> {
-        Ok(Self { inner: subgraph })
+        Ok(Self {
+            inner: subgraph
+                .freeze()
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        })
     }
 
-    /// Create from trait object (used by trait delegation)
+    /// Explicit live compatibility scope, used only by owner execution adapters.
+    pub fn from_live_subgraph(inner: Subgraph) -> Self {
+        Self { inner }
+    }
+
+    /// Preserve a derived trait object's original immutable source.
     pub fn from_trait_object(
-        _subgraph: Box<dyn groggy::traits::SubgraphOperations>,
+        subgraph: Box<dyn groggy::traits::SubgraphOperations>,
     ) -> PyResult<Self> {
-        // For now, we'll use a simpler approach - assume we can only handle concrete Subgraph types
-        // In the future, we might need better trait object handling with proper Any downcasting
-        Err(PyRuntimeError::new_err(
-            "from_trait_object not yet implemented - use concrete Subgraph types",
-        ))
+        let graph = subgraph.graph_ref();
+        let inner = if let Some(view) = subgraph.frozen_view() {
+            Subgraph::from_frozen_view(graph, view.clone(), "derived".into())
+        } else {
+            Subgraph::new(
+                graph,
+                subgraph.node_set().clone(),
+                subgraph.edge_set().clone(),
+                "derived".into(),
+            )
+        };
+        Self::from_core_subgraph(inner)
+    }
+
+    fn degree_result(
+        &self,
+        py: Python,
+        nodes: Option<&PyAny>,
+        full_graph: bool,
+        mode: groggy::subgraphs::DegreeMode,
+    ) -> PyResult<PyObject> {
+        let scalar = nodes.and_then(|value| value.extract::<NodeId>().ok());
+        let ids = match (scalar, nodes) {
+            (Some(node), _) => vec![node],
+            (None, Some(value)) => value.extract::<Vec<NodeId>>()?,
+            (None, None) => self.inner.node_ids(),
+        };
+        let read = self
+            .inner
+            .degree_read(mode, full_graph)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let degrees = py
+            .allow_threads(|| read.counts(&ids))
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        if scalar.is_some() {
+            Ok(degrees[0].to_object(py))
+        } else {
+            let values = degrees
+                .into_iter()
+                .map(|value| {
+                    i64::try_from(value).map(AttrValue::Int).map_err(|_| {
+                        pyo3::exceptions::PyOverflowError::new_err(
+                            "Degree exceeds signed 64-bit range",
+                        )
+                    })
+                })
+                .collect::<PyResult<Vec<_>>>()?;
+            Ok(Py::new(py, PyNumArray::from_attr_values(values)?)?.to_object(py))
+        }
     }
 
     fn try_apply_pipeline_object(
@@ -61,6 +112,7 @@ impl PySubgraph {
         py: Python,
         candidate: &PyAny,
         persist: bool,
+        atomic: bool,
     ) -> PyResult<Option<(PySubgraph, PyObject)>> {
         if !(candidate.hasattr("_ensure_built")? && candidate.hasattr("_handle")?) {
             return Ok(None);
@@ -79,7 +131,7 @@ impl PySubgraph {
                 PyTypeError::new_err("apply() expected pipeline._handle to be a PyPipelineHandle")
             })?;
             let handle_ref = handle_cell.borrow();
-            py_run_pipeline(py, &handle_ref, self, persist)?
+            py_run_pipeline(py, &handle_ref, self, persist, atomic)?
         };
 
         Ok(Some(result))
@@ -134,55 +186,107 @@ impl PySubgraph {
 impl PySubgraph {
     // === Basic Properties - delegate to SubgraphOperations ===
 
+    fn query(&self) -> PyResult<crate::ffi::subgraphs::view::PyGraphView> {
+        self.inner
+            .query()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    fn build_group_index(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<crate::ffi::query::groups::PyGroupMembershipIndex> {
+        let view = self
+            .inner
+            .pin_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        py.allow_threads(|| view.build_group_index())
+            .map(|inner| crate::ffi::query::groups::PyGroupMembershipIndex { inner })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    #[pyo3(signature=(*, node_properties=Vec::new(), edge_properties=Vec::new(), topology=true))]
+    fn build_index(
+        &self,
+        py: Python<'_>,
+        node_properties: Vec<String>,
+        edge_properties: Vec<String>,
+        topology: bool,
+    ) -> PyResult<crate::ffi::query::index::PyGraphQueryIndex> {
+        let view = self
+            .inner
+            .pin_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        py.allow_threads(|| view.build_index(&node_properties, &edge_properties, topology))
+            .map(|inner| crate::ffi::query::index::PyGraphQueryIndex { inner })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
     /// Get nodes as a property that supports indexing and attribute access
     #[getter]
-    fn nodes(&self, py: Python) -> PyResult<Py<PyNodesAccessor>> {
-        let node_collection = self.inner.node_set().iter().copied().collect();
-
-        Py::new(
+    fn nodes(&self, py: Python) -> PyResult<PyObject> {
+        if let Some(view) = self.inner.frozen_view() {
+            return Ok(Py::new(
+                py,
+                super::view_entities::PyGraphViewEntities {
+                    inner: view.node_accessor(),
+                },
+            )?
+            .into_py(py));
+        }
+        Ok(Py::new(
             py,
             PyNodesAccessor {
                 graph: self.inner.graph(),
-                constrained_nodes: Some(node_collection),
+                constrained_nodes: Some(self.inner.node_ids()),
             },
-        )
+        )?
+        .into_py(py))
     }
 
-    /// Get edges as a property that supports indexing and attribute access
     #[getter]
-    fn edges(&self, py: Python) -> PyResult<Py<PyEdgesAccessor>> {
-        let edge_collection = self.inner.edge_set().iter().copied().collect();
-
-        Py::new(
+    fn edges(&self, py: Python) -> PyResult<PyObject> {
+        if let Some(view) = self.inner.frozen_view() {
+            return Ok(Py::new(
+                py,
+                super::view_entities::PyGraphViewEntities {
+                    inner: view.edge_accessor(),
+                },
+            )?
+            .into_py(py));
+        }
+        Ok(Py::new(
             py,
             PyEdgesAccessor {
                 graph: self.inner.graph(),
-                constrained_edges: Some(edge_collection),
+                constrained_edges: Some(self.inner.edge_ids()),
             },
-        )
+        )?
+        .into_py(py))
     }
 
     /// Get viz accessor for visualization operations
     #[getter]
     pub(crate) fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        use groggy::viz::streaming::GraphDataSource;
-
-        // Create GraphDataSource directly from the subgraph's underlying graph
-        // The subgraph already filters to the right nodes/edges
-        let graph_ref = self.inner.graph();
-        let graph_data_source = GraphDataSource::new(&graph_ref.borrow());
-
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "Subgraph".to_string(),
-        );
-
+        let view = self.inner.pin_view().map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let source = py.allow_threads(|| groggy::viz::streaming::GraphDataSource::from_view(&view))
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(source, "Subgraph".into());
         Py::new(py, viz_accessor)
     }
 
     /// Python len() support - returns number of nodes
     fn __len__(&self) -> usize {
         self.inner.node_count() // SubgraphOperations::node_count()
+    }
+
+    /// Explicit frozen read selection of the current working state.
+    fn pin_view(&self) -> PyResult<crate::ffi::subgraphs::view::PyGraphView> {
+        self.inner
+            .pin_view()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     /// Node count property
@@ -198,16 +302,16 @@ impl PySubgraph {
     /// Get node IDs as PyIntArray
     #[getter]
     fn node_ids(&self, py: Python) -> PyResult<Py<crate::ffi::storage::num_array::PyIntArray>> {
-        let node_ids: Vec<usize> = self.inner.node_set().iter().copied().collect();
-        let py_int_array = crate::ffi::storage::num_array::PyIntArray::from_node_ids(node_ids);
+        let node_ids = self.inner.node_ids();
+        let py_int_array = crate::ffi::storage::num_array::PyIntArray::from_node_ids(node_ids)?;
         Py::new(py, py_int_array)
     }
 
     /// Get edge IDs as PyIntArray
     #[getter]
     fn edge_ids(&self, py: Python) -> PyResult<Py<crate::ffi::storage::num_array::PyIntArray>> {
-        let edge_ids: Vec<usize> = self.inner.edge_set().iter().copied().collect();
-        let py_int_array = crate::ffi::storage::num_array::PyIntArray::from_node_ids(edge_ids);
+        let edge_ids = self.inner.edge_ids();
+        let py_int_array = crate::ffi::storage::num_array::PyIntArray::from_node_ids(edge_ids)?;
         Py::new(py, py_int_array)
     }
 
@@ -229,18 +333,19 @@ impl PySubgraph {
     /// 3. `subgraph.apply(pipeline.Pipeline([...]))`
     ///
     /// Use `return_profile=True` to receive `(subgraph, profile)`; otherwise returns the subgraph alone.
-    #[pyo3(signature = (algorithm_or_pipeline, persist = true, return_profile = false))]
+    #[pyo3(signature = (algorithm_or_pipeline, persist = true, return_profile = false, *, atomic = false))]
     pub fn apply(
         &self,
         py: Python,
         algorithm_or_pipeline: &PyAny,
         persist: bool,
         return_profile: bool,
+        atomic: bool,
     ) -> PyResult<PyObject> {
         let apply_total_start = Instant::now();
-        
+
         if let Some((result, profile)) =
-            self.try_apply_pipeline_object(py, algorithm_or_pipeline, persist)?
+            self.try_apply_pipeline_object(py, algorithm_or_pipeline, persist, atomic)?
         {
             let subgraph_obj = Py::new(py, result)?.into_py(py);
             if return_profile {
@@ -263,14 +368,14 @@ impl PySubgraph {
         let build_elapsed = build_start.elapsed();
 
         let run_call_start = Instant::now();
-        let run_result = py_run_pipeline(py, &handle, self, persist);
+        let run_result = py_run_pipeline(py, &handle, self, persist, atomic);
         let run_call_elapsed = run_call_start.elapsed();
 
         let drop_start = Instant::now();
         py_drop_pipeline(&handle);
         let drop_elapsed = drop_start.elapsed();
         let (result, profile) = run_result?;
-        
+
         let create_subgraph_obj_start = Instant::now();
         let subgraph_obj = Py::new(py, result)?.into_py(py);
         let create_subgraph_obj_elapsed = create_subgraph_obj_start.elapsed();
@@ -281,7 +386,10 @@ impl PySubgraph {
             python_apply.set_item("build_pipeline_py", build_elapsed.as_secs_f64())?;
             python_apply.set_item("run_pipeline_py", run_call_elapsed.as_secs_f64())?;
             python_apply.set_item("drop_pipeline_py", drop_elapsed.as_secs_f64())?;
-            python_apply.set_item("create_subgraph_obj_py", create_subgraph_obj_elapsed.as_secs_f64())?;
+            python_apply.set_item(
+                "create_subgraph_obj_py",
+                create_subgraph_obj_elapsed.as_secs_f64(),
+            )?;
 
             if let Ok(Some(run_time_obj)) = profile_dict.get_item("run_time") {
                 if let Ok(run_time) = run_time_obj.extract::<f64>() {
@@ -295,7 +403,11 @@ impl PySubgraph {
                 + run_call_elapsed
                 + drop_elapsed
                 + create_subgraph_obj_elapsed;
-            let remaining = apply_total_start.elapsed().checked_sub(accounted).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+            let remaining = apply_total_start
+                .elapsed()
+                .checked_sub(accounted)
+                .map(|d| d.as_secs_f64())
+                .unwrap_or(0.0);
             python_apply.set_item("apply_remaining_py", remaining)?;
 
             profile_dict.set_item("python_apply", python_apply)?;
@@ -310,25 +422,8 @@ impl PySubgraph {
 
     // === Analysis Methods - delegate to SubgraphOperations ===
 
-    /// Calculate density of this subgraph
-    fn density(&self) -> f64 {
-        // Use same calculation as original but with trait data
-        let num_nodes = self.inner.node_count();
-        let num_edges = self.inner.edge_count();
-
-        if num_nodes <= 1 {
-            return 0.0;
-        }
-
-        // For undirected graph: max edges = n(n-1)/2
-        let max_possible_edges = (num_nodes * (num_nodes - 1)) / 2;
-
-        if max_possible_edges > 0 {
-            num_edges as f64 / max_possible_edges as f64
-        } else {
-            0.0
-        }
-    }
+    /// Edge-instance density using the native directed/undirected definition.
+    fn density(&self) -> f64 { self.inner.density() }
 
     /// Get connected components within this subgraph (lazy array)
     fn connected_components(&self) -> PyResult<PyComponentsArray> {
@@ -338,17 +433,22 @@ impl PySubgraph {
             .map_err(|e| PyRuntimeError::new_err(format!("Connected components error: {}", e)))?;
 
         // Create lazy ComponentsArray - no immediate PySubgraph materialization!
-        let components_array =
-            PyComponentsArray::from_components(components, self.inner.graph().clone());
+        let components_array = PyComponentsArray::from_components(
+            components,
+            self.inner.graph().clone(),
+            self.inner
+                .clone()
+                .freeze()
+                .and_then(|scope| scope.pin_view())
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )?;
 
         Ok(components_array)
     }
 
-    /// Check if this subgraph is connected
+    /// Empty selections are not connected; nonempty selections use weak connectivity.
     fn is_connected(&self) -> PyResult<bool> {
-        // Use connected_components to check - if only 1 component, it's connected
-        let components = self.connected_components()?;
-        Ok(components.len() <= 1)
+        self.inner.is_connected().map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     /// Check if there is a path between two nodes within this subgraph
@@ -382,32 +482,32 @@ impl PySubgraph {
     /// Convert subgraph to a GraphTable containing both nodes and edges
     /// Pure delegation to core GraphTable
     pub fn table(&self, py: Python) -> PyResult<PyObject> {
-        let core_table = self
+        let view = self
             .inner
-            .table()
-            .map_err(|e| PyRuntimeError::new_err(format!("Table creation error: {}", e)))?;
-
-        // Return as PyGraphTable
-        let py_table = crate::ffi::storage::table::PyGraphTable::from_table(core_table);
-        Ok(py_table.into_py(py))
+            .pin_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let table = py
+            .allow_threads(|| view.table())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(crate::ffi::storage::table::PyGraphTable::from_table(table).into_py(py))
     }
 
-    /// Convert subgraph edges to a table - pure delegation to core GraphTable
+    /// Export edge columns from one pinned current selection.
     fn edges_table(&self, py: Python) -> PyResult<PyObject> {
-        let core_table = self
+        let view = self
             .inner
-            .edges_table()
-            .map_err(|e| PyRuntimeError::new_err(format!("Edges table creation error: {}", e)))?;
-
-        // Return as PyEdgesTable
-        let py_table = crate::ffi::storage::table::PyEdgesTable { table: core_table };
-        Ok(Py::new(py, py_table)?.into_py(py))
+            .pin_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let table = py
+            .allow_threads(|| view.edges_table())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(Py::new(py, crate::ffi::storage::table::PyEdgesTable { table })?.into_py(py))
     }
 
     // === Filtering Methods - delegate to SubgraphOperations ===
 
     /// Filter nodes and return new subgraph  
-    fn filter_nodes(&self, _py: Python, filter: &PyAny) -> PyResult<PySubgraph> {
+    fn filter_nodes(&self, py: Python, filter: &PyAny) -> PyResult<PySubgraph> {
         // Extract the filter from Python object - support both NodeFilter objects and string queries
         let node_filter = if let Ok(filter_obj) =
             filter.extract::<crate::ffi::query::query::PyNodeFilter>()
@@ -425,30 +525,25 @@ impl PySubgraph {
             ));
         };
 
-        // Delegate to core Graph.find_nodes method
-        let graph_ref = self.inner.graph();
-        let filtered_nodes = graph_ref
-            .borrow_mut()
-            .find_nodes(node_filter)
-            .map_err(|e| PyErr::new::<PyRuntimeError, _>(format!("{:?}", e)))?;
-
-        // Create induced subgraph using core Subgraph
-        let filtered_node_set: HashSet<NodeId> = filtered_nodes.iter().copied().collect();
-        let induced_edges = Subgraph::calculate_induced_edges(&graph_ref, &filtered_node_set)
-            .map_err(|e| PyErr::new::<PyRuntimeError, _>(format!("{:?}", e)))?;
-
-        let new_subgraph = Subgraph::new(
-            graph_ref.clone(),
-            filtered_node_set,
-            induced_edges,
-            format!("{}_filtered_nodes", self.inner.subgraph_type()),
-        );
-
-        PySubgraph::from_core_subgraph(new_subgraph)
+        if let Some(view) = self.inner.frozen_view() {
+            let child = py
+                .allow_threads(|| view.filter_nodes(&node_filter))
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+            return Self::from_core_subgraph(Subgraph::from_frozen_view(
+                self.inner.graph(),
+                child,
+                "filtered".into(),
+            ));
+        }
+        let subgraph = self
+            .inner
+            .filter_nodes(&node_filter)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        PySubgraph::from_core_subgraph(subgraph)
     }
 
     /// Filter edges and return new subgraph
-    fn filter_edges(&self, _py: Python, filter: &PyAny) -> PyResult<PySubgraph> {
+    fn filter_edges(&self, py: Python, filter: &PyAny) -> PyResult<PySubgraph> {
         // Extract the filter from Python object - support both EdgeFilter objects and string queries
         let edge_filter = if let Ok(filter_obj) =
             filter.extract::<crate::ffi::query::query::PyEdgeFilter>()
@@ -466,52 +561,42 @@ impl PySubgraph {
             ));
         };
 
-        // Delegate to core Graph.find_edges method
-        let graph_ref = self.inner.graph();
-        let filtered_edges = graph_ref
-            .borrow_mut()
-            .find_edges(edge_filter)
-            .map_err(|e| PyErr::new::<PyRuntimeError, _>(format!("{:?}", e)))?;
-
-        // Create subgraph with filtered edges and their incident nodes
-        let filtered_edge_set: HashSet<EdgeId> = filtered_edges.iter().copied().collect();
-        let mut incident_nodes = HashSet::new();
-
-        // Collect all nodes incident to the filtered edges
-        for &edge_id in &filtered_edge_set {
-            if let Ok((source, target)) = graph_ref.borrow().edge_endpoints(edge_id) {
-                incident_nodes.insert(source);
-                incident_nodes.insert(target);
-            }
+        if let Some(view) = self.inner.frozen_view() {
+            let child = py
+                .allow_threads(|| view.filter_edges(&edge_filter))
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+            return Self::from_core_subgraph(Subgraph::from_frozen_view(
+                self.inner.graph(),
+                child,
+                "filtered".into(),
+            ));
         }
-
-        let new_subgraph = Subgraph::new(
-            graph_ref.clone(),
-            incident_nodes,
-            filtered_edge_set,
-            format!("{}_filtered_edges", self.inner.subgraph_type()),
-        );
-
-        PySubgraph::from_core_subgraph(new_subgraph)
+        let subgraph = self
+            .inner
+            .filter_edges(&edge_filter)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        PySubgraph::from_core_subgraph(subgraph)
     }
 
     // === Graph Conversion Methods ===
 
-    /// Convert to a new independent graph
-    fn to_graph(&self, py: Python) -> PyResult<PyObject> {
-        // Create new PyGraph with only this subgraph's nodes and edges
-        let graph_type = py.get_type::<PyGraph>();
-        let new_graph = graph_type.call0()?;
-
-        // Add nodes and edges from this subgraph to the new graph
-        // This would require copying data from inner subgraph
-
-        Ok(new_graph.to_object(py))
+    /// Materialize the validated selected state into an independent publishing graph.
+    fn to_graph(&self) -> PyResult<PyGraph> {
+        let graph = self
+            .inner
+            .pin_view()
+            .and_then(|view| view.to_graph())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(PyGraph {
+            inner: graph.into_shared(),
+            cached_view: groggy::ownership::OwnerCell::new(None),
+            cached_live_view: groggy::ownership::OwnerCell::new(None),
+        })
     }
 
     /// Convert to NetworkX graph (if available)
     ///
-    /// Returns a NetworkX Graph or DiGraph (depending on the parent graph type)
+    /// Returns a source-directed graph, with multigraph storage when needed
     /// containing only the nodes and edges from this subgraph, with all attributes preserved.
     ///
     /// # Returns
@@ -531,281 +616,54 @@ impl PySubgraph {
     /// subgraph = g.filter_nodes("age > 25")
     /// nx_subgraph = subgraph.to_networkx()
     /// ```
-    fn to_networkx(&self, py: Python) -> PyResult<PyObject> {
-        // Convert to our internal NetworkX representation
-        let nx_graph = self.inner.to_networkx().map_err(|e| {
-            PyRuntimeError::new_err(format!("Failed to convert subgraph to NetworkX: {}", e))
-        })?;
+    #[pyo3(signature = (directed = None, include_attributes = true, node_attr_prefix = "", edge_attr_prefix = ""))]
+    fn to_networkx(
+        &self,
+        py: Python,
+        directed: Option<bool>,
+        include_attributes: bool,
+        node_attr_prefix: &str,
+        edge_attr_prefix: &str,
+    ) -> PyResult<PyObject> {
+        let options = groggy::utils::convert::NetworkXExportOptions {
+            directed,
+            include_attributes,
+            node_attr_prefix,
+            edge_attr_prefix,
+        };
+        let nx_graph =
+            groggy::utils::convert::subgraph_to_networkx_with_options(&self.inner, &options)
+                .map_err(|e| {
+                    PyRuntimeError::new_err(format!("Failed to convert to NetworkX: {e}"))
+                })?;
 
-        // Convert to actual Python NetworkX graph
         crate::ffi::utils::convert::networkx_graph_to_python(py, &nx_graph)
     }
 
-    /// Get degree of nodes in subgraph as GraphArray
-    ///
-    /// Usage:
-    /// - degree(node_id, full_graph=False) -> int: degree of single node (local or full graph)
-    /// - degree(node_ids, full_graph=False) -> GraphArray: degrees for list of nodes
-    /// - degree(full_graph=False) -> GraphArray: degrees for all nodes in subgraph
-    ///
-    /// Parameters:
-    /// - nodes: Optional node ID, list of node IDs, or None for all nodes
-    /// - full_graph: If False (default), compute degrees within subgraph only.
-    ///               If True, compute degrees from the original full graph.
+    /// Count incident edge instances (loops once), in caller order or ascending IDs.
+    /// Invalid or stale selections fail instead of silently dropping result rows.
     #[pyo3(signature = (nodes = None, *, full_graph = false))]
     fn degree(&self, py: Python, nodes: Option<&PyAny>, full_graph: bool) -> PyResult<PyObject> {
-        let graph_ref = self.inner.graph();
-
-        match nodes {
-            // Single node case
-            Some(node_arg) if node_arg.extract::<NodeId>().is_ok() => {
-                let node_id = node_arg.extract::<NodeId>()?;
-
-                // Verify node is in subgraph
-                if !self.inner.node_set().contains(&node_id) {
-                    return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                        "Node {} is not in this subgraph",
-                        node_id
-                    )));
-                }
-
-                let deg = if full_graph {
-                    // Get degree from full graph
-                    let graph = graph_ref.borrow();
-                    graph.degree(node_id).map_err(|e| {
-                        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
-                    })?
-                } else {
-                    // Calculate local degree within subgraph
-                    self.inner
-                        .edge_set()
-                        .iter()
-                        .filter(|&&edge_id| {
-                            let graph = graph_ref.borrow();
-                            if let Ok((src, tgt)) = graph.edge_endpoints(edge_id) {
-                                src == node_id || tgt == node_id
-                            } else {
-                                false
-                            }
-                        })
-                        .count()
-                };
-
-                Ok(deg.to_object(py))
-            }
-
-            // List of nodes case
-            Some(node_arg) if node_arg.extract::<Vec<NodeId>>().is_ok() => {
-                let node_ids = node_arg.extract::<Vec<NodeId>>()?;
-                let mut degrees = Vec::new();
-
-                for node_id in node_ids {
-                    // Verify node is in subgraph
-                    if !self.inner.node_set().contains(&node_id) {
-                        continue; // Skip nodes not in subgraph
-                    }
-
-                    let deg = if full_graph {
-                        // Get degree from main graph
-                        let graph = graph_ref.borrow();
-                        match graph.degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((src, tgt)) = graph.edge_endpoints(edge_id) {
-                                    src == node_id || tgt == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    degrees.push(groggy::AttrValue::Int(deg as i64));
-                }
-
-                // Convert to NumArray for numerical operations and rich display
-                let py_num_array = PyNumArray::from_attr_values(degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-
-            // All nodes case (or None)
-            None => {
-                let mut degrees = Vec::new();
-
-                for &node_id in self.inner.node_set() {
-                    let deg = if full_graph {
-                        // Get degree from main graph
-                        let graph = graph_ref.borrow();
-                        match graph.degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((src, tgt)) = graph.edge_endpoints(edge_id) {
-                                    src == node_id || tgt == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    degrees.push(groggy::AttrValue::Int(deg as i64));
-                }
-
-                // Convert to NumArray for numerical operations and rich display
-                let py_num_array = PyNumArray::from_attr_values(degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-
-            // Invalid argument type
-            Some(_) => Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "degree() nodes argument must be a NodeId, list of NodeIds, or None",
-            )),
-        }
+        self.degree_result(
+            py,
+            nodes,
+            full_graph,
+            groggy::subgraphs::DegreeMode::Incident,
+        )
     }
 
-    /// Get in-degree of nodes within subgraph
+    /// Incoming instance counts; undirected inputs use incident degree.
     #[pyo3(signature = (nodes = None, full_graph = false))]
     fn in_degree(&self, py: Python, nodes: Option<&PyAny>, full_graph: bool) -> PyResult<PyObject> {
-        let graph_ref = self.inner.graph();
-
-        match nodes {
-            // Single node case
-            Some(node_arg) if node_arg.extract::<NodeId>().is_ok() => {
-                let node_id = node_arg.extract::<NodeId>()?;
-
-                // Verify node is in subgraph
-                if !self.inner.node_set().contains(&node_id) {
-                    return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                        "Node {} is not in this subgraph",
-                        node_id
-                    )));
-                }
-
-                let in_deg = if full_graph {
-                    // Get in-degree from full graph
-                    let graph = graph_ref.borrow();
-                    graph.in_degree(node_id).map_err(|e| {
-                        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
-                    })?
-                } else {
-                    // Calculate local in-degree within subgraph
-                    self.inner
-                        .edge_set()
-                        .iter()
-                        .filter(|&&edge_id| {
-                            let graph = graph_ref.borrow();
-                            if let Ok((_, tgt)) = graph.edge_endpoints(edge_id) {
-                                tgt == node_id
-                            } else {
-                                false
-                            }
-                        })
-                        .count()
-                };
-
-                Ok(in_deg.to_object(py))
-            }
-
-            // Multiple nodes case
-            Some(nodes_arg) => {
-                let node_ids: Vec<NodeId> = nodes_arg.extract()?;
-                let mut in_degrees = Vec::new();
-
-                for node_id in node_ids {
-                    // Verify node is in subgraph
-                    if !self.inner.node_set().contains(&node_id) {
-                        return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                            "Node {} is not in this subgraph",
-                            node_id
-                        )));
-                    }
-
-                    let in_deg = if full_graph {
-                        // Get in-degree from full graph
-                        let graph = graph_ref.borrow();
-                        match graph.in_degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local in-degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((_, tgt)) = graph.edge_endpoints(edge_id) {
-                                    tgt == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    in_degrees.push(groggy::AttrValue::Int(in_deg as i64));
-                }
-
-                // Convert to NumArray for rich display and comparison operations
-                let py_num_array = PyNumArray::from_attr_values(in_degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-
-            // All nodes case (or None)
-            None => {
-                let mut in_degrees = Vec::new();
-
-                for &node_id in self.inner.node_set() {
-                    let in_deg = if full_graph {
-                        // Get in-degree from main graph
-                        let graph = graph_ref.borrow();
-                        match graph.in_degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local in-degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((_, tgt)) = graph.edge_endpoints(edge_id) {
-                                    tgt == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    in_degrees.push(groggy::AttrValue::Int(in_deg as i64));
-                }
-
-                // Convert to NumArray for rich display and comparison operations
-                let py_num_array = PyNumArray::from_attr_values(in_degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-        }
+        self.degree_result(
+            py,
+            nodes,
+            full_graph,
+            groggy::subgraphs::DegreeMode::Incoming,
+        )
     }
 
-    /// Get out-degree of nodes within subgraph
+    /// Outgoing instance counts; undirected inputs use incident degree.
     #[pyo3(signature = (nodes = None, full_graph = false))]
     fn out_degree(
         &self,
@@ -813,127 +671,12 @@ impl PySubgraph {
         nodes: Option<&PyAny>,
         full_graph: bool,
     ) -> PyResult<PyObject> {
-        let graph_ref = self.inner.graph();
-
-        match nodes {
-            // Single node case
-            Some(node_arg) if node_arg.extract::<NodeId>().is_ok() => {
-                let node_id = node_arg.extract::<NodeId>()?;
-
-                // Verify node is in subgraph
-                if !self.inner.node_set().contains(&node_id) {
-                    return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                        "Node {} is not in this subgraph",
-                        node_id
-                    )));
-                }
-
-                let out_deg = if full_graph {
-                    // Get out-degree from full graph
-                    let graph = graph_ref.borrow();
-                    graph.out_degree(node_id).map_err(|e| {
-                        PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!("{}", e))
-                    })?
-                } else {
-                    // Calculate local out-degree within subgraph
-                    self.inner
-                        .edge_set()
-                        .iter()
-                        .filter(|&&edge_id| {
-                            let graph = graph_ref.borrow();
-                            if let Ok((src, _)) = graph.edge_endpoints(edge_id) {
-                                src == node_id
-                            } else {
-                                false
-                            }
-                        })
-                        .count()
-                };
-
-                Ok(out_deg.to_object(py))
-            }
-
-            // Multiple nodes case
-            Some(nodes_arg) => {
-                let node_ids: Vec<NodeId> = nodes_arg.extract()?;
-                let mut out_degrees = Vec::new();
-
-                for node_id in node_ids {
-                    // Verify node is in subgraph
-                    if !self.inner.node_set().contains(&node_id) {
-                        return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                            "Node {} is not in this subgraph",
-                            node_id
-                        )));
-                    }
-
-                    let out_deg = if full_graph {
-                        // Get out-degree from full graph
-                        let graph = graph_ref.borrow();
-                        match graph.out_degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local out-degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((src, _)) = graph.edge_endpoints(edge_id) {
-                                    src == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    out_degrees.push(groggy::AttrValue::Int(out_deg as i64));
-                }
-
-                // Convert to NumArray for rich display and comparison operations
-                let py_num_array = PyNumArray::from_attr_values(out_degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-
-            // All nodes case (or None)
-            None => {
-                let mut out_degrees = Vec::new();
-
-                for &node_id in self.inner.node_set() {
-                    let out_deg = if full_graph {
-                        // Get out-degree from main graph
-                        let graph = graph_ref.borrow();
-                        match graph.out_degree(node_id) {
-                            Ok(d) => d,
-                            Err(_) => continue, // Skip invalid nodes
-                        }
-                    } else {
-                        // Calculate local out-degree within subgraph
-                        self.inner
-                            .edge_set()
-                            .iter()
-                            .filter(|&&edge_id| {
-                                let graph = graph_ref.borrow();
-                                if let Ok((src, _)) = graph.edge_endpoints(edge_id) {
-                                    src == node_id
-                                } else {
-                                    false
-                                }
-                            })
-                            .count()
-                    };
-
-                    out_degrees.push(groggy::AttrValue::Int(out_deg as i64));
-                }
-
-                // Convert to NumArray for rich display and comparison operations
-                let py_num_array = PyNumArray::from_attr_values(out_degrees)?;
-                Ok(Py::new(py, py_num_array)?.to_object(py))
-            }
-        }
+        self.degree_result(
+            py,
+            nodes,
+            full_graph,
+            groggy::subgraphs::DegreeMode::Outgoing,
+        )
     }
 
     /// Calculate similarity between subgraphs using various metrics
@@ -959,38 +702,12 @@ impl PySubgraph {
             })
     }
 
-    /// Support attribute access via indexing: subgraph['attr_name'] -> BaseArray
-    fn __getitem__(&self, key: &PyAny, py: Python) -> PyResult<PyObject> {
-        // Only support string keys (attribute names) for now
-        if let Ok(attr_name) = key.extract::<String>() {
-            // Return BaseArray of attribute values for all nodes in the subgraph
-            let graph_ref = self.inner.graph();
-            let mut attr_values = Vec::new();
-
-            for &node_id in self.inner.node_set() {
-                let graph = graph_ref.borrow();
-                match graph.get_node_attr(node_id, &attr_name) {
-                    Ok(Some(attr_value)) => {
-                        attr_values.push(attr_value);
-                    }
-                    Ok(None) | Err(_) => {
-                        // Use null for missing attributes
-                        attr_values.push(AttrValue::Null);
-                    }
-                }
-            }
-
-            let py_base_array = PyBaseArray {
-                inner: BaseArray::new(attr_values),
-            };
-            return Ok(Py::new(py, py_base_array)?.to_object(py));
-        }
-
-        // For now, only support string attribute access
-        Err(PyTypeError::new_err(
-            "Subgraph indexing only supports string attribute names. \
-             Example: subgraph['community']",
-        ))
+    /// Attribute values aligned with ascending selected node IDs. Missing values
+    /// project to Null; invalid live IDs and corrupt columns remain errors.
+    fn __getitem__(&self, key: &str) -> PyResult<PyBaseArray> {
+        let values = self.inner.get_node_attribute_column(&key.to_owned())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(PyBaseArray { inner: BaseArray::new(values) })
     }
 
     /// Compute neighborhoods from this subgraph and return them as a SubgraphArray
@@ -1030,33 +747,59 @@ impl PySubgraph {
             ));
         }
 
+        if let Some(view) = self.inner.frozen_view() {
+            let mut subgraphs = Vec::with_capacity(central_nodes_vec.len());
+            for center in central_nodes_vec {
+                let child = view
+                    .within_hops(
+                        &[center],
+                        hops,
+                        groggy::query::selection::TraversalDirection::Both,
+                    )
+                    .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+                subgraphs.push(Self::from_core_subgraph(Subgraph::from_frozen_view(
+                    self.inner.graph(),
+                    child,
+                    "neighborhood".into(),
+                ))?);
+            }
+            return Ok(PySubgraphArray::new(subgraphs));
+        }
+
         // Create a temporary PyGraph wrapper
         let py_graph = PyGraph {
             inner: self.inner.graph(),
-            cached_view: std::cell::RefCell::new(None),
+            cached_view: groggy::ownership::OwnerCell::new(None),
+            cached_live_view: groggy::ownership::OwnerCell::new(None),
         };
 
         // Create PyGraphAnalysis and delegate to it
         let mut analysis_handler = PyGraphAnalysis::new(Py::new(py, py_graph)?)?;
         let result = analysis_handler.neighborhood(py, central_nodes_vec, Some(hops), None)?;
-        
+
         // Convert the NeighborhoodArray into a SubgraphArray for Python consumption
         Ok(result.inner().clone())
     }
 
     /// Sample using either a sampler pipeline or a simple k value.
-    #[pyo3(signature = (sampler_or_k))]
-    pub fn sample(&self, py: Python, sampler_or_k: &PyAny) -> PyResult<PyObject> {
-        if let Ok(k) = sampler_or_k.extract::<usize>() {
-            return Ok(self.sample_k(k)?.into_py(py));
+    #[pyo3(signature = (sampler_or_k, *, seed=None))]
+    pub fn sample(&self, py: Python, sampler_or_k: &PyAny, seed: Option<&PyAny>) -> PyResult<PyObject> {
+        let seed = crate::ffi::utils::optional_seed(seed)?;
+        if let Ok(k) = crate::ffi::utils::sample_count(sampler_or_k) {
+            return Ok(PySubgraph::from_core_subgraph(
+                self.inner.sample(k, seed).map_err(crate::ffi::utils::graph_error_to_py_err)?
+            )?.into_py(py));
         }
 
+        if seed.is_some() {
+            return Err(PyTypeError::new_err("seed is only supported for integer sampling; set sampler seeds in its specification"));
+        }
         if sampler_or_k.hasattr("to_spec")? {
             let spec_any = sampler_or_k.call_method0("to_spec")?;
             let handle = py_build_sample_pipeline(py, spec_any)?;
-            let result = py_run_sample_pipeline(py, &handle, self)?;
+            let result = py_run_sample_pipeline(py, &handle, self);
             py_drop_sample_pipeline(&handle);
-            return Ok(result.into_py(py));
+            return Ok(result?.into_py(py));
         }
 
         Err(PyTypeError::new_err(
@@ -1065,14 +808,9 @@ impl PySubgraph {
     }
 
     pub(crate) fn sample_k(&self, k: usize) -> PyResult<PySubgraph> {
-        let node_ids: Vec<NodeId> = self.inner.node_set().iter().copied().collect();
-
-        if k >= node_ids.len() {
-            return PySubgraph::from_core_subgraph(self.inner.clone());
-        }
-
-        let _sampled_nodes: Vec<NodeId> = node_ids.into_iter().take(k).collect();
-        PySubgraph::from_core_subgraph(self.inner.clone())
+        PySubgraph::from_core_subgraph(
+            self.inner.sample(k, None).map_err(crate::ffi::utils::graph_error_to_py_err)?
+        )
     }
 
     // === String representations ===
@@ -1114,14 +852,13 @@ impl PySubgraph {
 
     /// Get neighbors of a node within the subgraph
     fn neighbors(&self, py: Python, node_id: NodeId) -> PyResult<Py<PyNumArray>> {
-        match self.inner.neighbors(node_id) {
-            Ok(neighbor_ids) => {
-                let values: Vec<f64> = neighbor_ids.into_iter().map(|id| id as f64).collect();
-                let py_array = PyNumArray::new(values);
-                Py::new(py, py_array)
-            }
-            Err(e) => Err(PyRuntimeError::new_err(format!("Neighbors error: {}", e))),
+        let ids = if let Some(view) = self.inner.frozen_view() {
+            py.allow_threads(|| view.neighbors(node_id))
+        } else {
+            self.inner.neighbors(node_id)
         }
+        .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Py::new(py, PyNumArray::from_node_ids(ids)?)
     }
 
     /// Get edge endpoints (source, target)
@@ -1189,38 +926,42 @@ impl PySubgraph {
 
     /// Set multiple node attributes (bulk operation) - delegates to accessor
     fn set_node_attrs(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        // Get the nodes accessor and delegate to its internal method
-        let nodes_accessor = self.nodes(py)?;
-        let nodes_accessor_ref: PyRef<PyNodesAccessor> = nodes_accessor.extract(py)?;
-        nodes_accessor_ref.set_attrs_internal(py, attrs_dict)
+        let attrs = PyNodesAccessor {
+            graph: self.inner.graph(),
+            constrained_nodes: None,
+        }
+        .parse_attrs_internal(py, attrs_dict)?;
+        // Python conversion may invoke user code. Check the original capture at
+        // the native write boundary after every input has been decoded.
+        self.inner
+            .set_selected_node_attrs(attrs)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
-    /// Set multiple edge attributes (bulk operation) - delegates to accessor  
+    /// Publish an explicit checked bulk edge update; this read stays unchanged.
     fn set_edge_attrs(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
-        // Get the edges accessor and delegate to its internal method
-        let edges_accessor = self.edges(py)?;
-        let edges_accessor_ref: PyRef<PyEdgesAccessor> = edges_accessor.extract(py)?;
-        edges_accessor_ref.set_attrs_internal(py, attrs_dict)
+        let attrs = PyEdgesAccessor {
+            graph: self.inner.graph(),
+            constrained_edges: None,
+        }
+        .parse_attrs_internal(py, attrs_dict)?;
+        self.inner
+            .set_selected_edge_attrs(attrs)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     // === MISSING GRAPH METRICS ===
 
-    /// Calculate clustering coefficient for a node or entire subgraph
-    fn clustering_coefficient(&self, _py: Python, _node_id: Option<NodeId>) -> PyResult<f64> {
-        // Note: Clustering coefficient not yet implemented in core
-        // This is a placeholder for future implementation
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Clustering coefficient not yet implemented in core - coming in future version",
-        ))
+    /// Local or average simple undirected clustering; prepared topology crosses the GIL boundary.
+    #[pyo3(signature=(node_id=None))]
+    fn clustering_coefficient(&self, py: Python<'_>, node_id: Option<&PyAny>) -> PyResult<f64> {
+        let node = node_id.map(|v| crate::ffi::query::query::nonnegative_count(v, "node_id")).transpose()?;
+        let input = self.inner.structural_read().map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        py.allow_threads(|| input.clustering_coefficient(node)).map_err(crate::ffi::utils::graph_error_to_py_err)
     }
-
-    /// Calculate transitivity of the subgraph
-    fn transitivity(&self, _py: Python) -> PyResult<f64> {
-        // Note: Transitivity not yet implemented in core
-        // This is a placeholder for future implementation
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Transitivity not yet implemented in core - coming in future version",
-        ))
+    fn transitivity(&self, py: Python<'_>) -> PyResult<f64> {
+        let input = self.inner.structural_read().map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        py.allow_threads(|| input.transitivity()).map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     // === ENTITY TYPE METHOD ===
@@ -1232,145 +973,68 @@ impl PySubgraph {
 
     // === MISSING SUBGRAPH OPERATIONS ===
 
-    /// BFS traversal - returns subgraph result
+    /// Traverse the captured selection and preserve its source.
     fn bfs(&self, _py: Python, start: NodeId, max_depth: Option<usize>) -> PyResult<PySubgraph> {
-        let result = self.inner.bfs(start, max_depth);
-
-        match result {
-            Ok(boxed_subgraph) => {
-                // Create concrete Subgraph from the trait object data
-                use groggy::subgraphs::Subgraph;
-                let concrete_subgraph = Subgraph::new(
-                    self.inner.graph(),
-                    boxed_subgraph.node_set().clone(),
-                    boxed_subgraph.edge_set().clone(),
-                    format!("bfs_from_{}", start),
-                );
-                Ok(PySubgraph {
-                    inner: concrete_subgraph,
-                })
-            }
-            Err(e) => Err(PyRuntimeError::new_err(format!("BFS error: {}", e))),
-        }
+        Self::from_trait_object(
+            self.inner
+                .bfs(start, max_depth)
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )
     }
-
-    /// DFS traversal - returns subgraph result
     fn dfs(&self, _py: Python, start: NodeId, max_depth: Option<usize>) -> PyResult<PySubgraph> {
-        let result = self.inner.dfs(start, max_depth);
-
-        match result {
-            Ok(boxed_subgraph) => {
-                // Create concrete Subgraph from the trait object data
-                use groggy::subgraphs::Subgraph;
-                let concrete_subgraph = Subgraph::new(
-                    self.inner.graph(),
-                    boxed_subgraph.node_set().clone(),
-                    boxed_subgraph.edge_set().clone(),
-                    format!("dfs_from_{}", start),
-                );
-                Ok(PySubgraph {
-                    inner: concrete_subgraph,
-                })
-            }
-            Err(e) => Err(PyRuntimeError::new_err(format!("DFS error: {}", e))),
-        }
+        Self::from_trait_object(
+            self.inner
+                .dfs(start, max_depth)
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )
     }
-
-    /// Create subgraph representing shortest path between two nodes
     fn shortest_path_subgraph(
         &self,
         _py: Python,
         source: NodeId,
         target: NodeId,
     ) -> PyResult<Option<PySubgraph>> {
-        match self.inner.shortest_path_subgraph(source, target) {
-            Ok(Some(boxed_subgraph)) => {
-                // Create a concrete Subgraph from the trait object data
-                use groggy::subgraphs::Subgraph;
-
-                let concrete_subgraph = Subgraph::new(
-                    self.inner.graph(),
-                    boxed_subgraph.node_set().clone(),
-                    boxed_subgraph.edge_set().clone(),
-                    format!("shortest_path_{}_{}", source, target),
-                );
-                Ok(Some(PySubgraph {
-                    inner: concrete_subgraph,
-                }))
-            }
-            Ok(None) => Ok(None),
-            Err(e) => Err(PyRuntimeError::new_err(format!(
-                "Shortest path error: {}",
-                e
-            ))),
-        }
+        self.inner
+            .shortest_path_subgraph(source, target)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?
+            .map(Self::from_trait_object)
+            .transpose()
     }
-
-    /// Create induced subgraph from list of nodes
     fn induced_subgraph(&self, _py: Python, nodes: Vec<NodeId>) -> PyResult<PySubgraph> {
-        match self.inner.induced_subgraph(&nodes) {
-            Ok(boxed_subgraph) => {
-                // Create a concrete Subgraph from the trait object data
-                use groggy::subgraphs::Subgraph;
-
-                let concrete_subgraph = Subgraph::new(
-                    self.inner.graph(),
-                    boxed_subgraph.node_set().clone(),
-                    boxed_subgraph.edge_set().clone(),
-                    "induced_subgraph".to_string(),
-                );
-                Ok(PySubgraph {
-                    inner: concrete_subgraph,
-                })
-            }
-            Err(e) => Err(PyRuntimeError::new_err(format!(
-                "Induced subgraph error: {}",
-                e
-            ))),
-        }
+        Self::from_trait_object(
+            self.inner
+                .induced_subgraph(&nodes)
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )
     }
-
-    /// Create subgraph from list of edges
     fn subgraph_from_edges(&self, _py: Python, edges: Vec<EdgeId>) -> PyResult<PySubgraph> {
-        match self.inner.subgraph_from_edges(&edges) {
-            Ok(boxed_subgraph) => {
-                // Create a concrete Subgraph from the trait object data
-                use groggy::subgraphs::Subgraph;
-
-                let concrete_subgraph = Subgraph::new(
-                    self.inner.graph(),
-                    boxed_subgraph.node_set().clone(),
-                    boxed_subgraph.edge_set().clone(),
-                    "subgraph_from_edges".to_string(),
-                );
-                Ok(PySubgraph {
-                    inner: concrete_subgraph,
-                })
-            }
-            Err(e) => Err(PyRuntimeError::new_err(format!(
-                "Subgraph from edges error: {}",
-                e
-            ))),
-        }
+        Self::from_trait_object(
+            self.inner
+                .subgraph_from_edges(&edges)
+                .map_err(crate::ffi::utils::graph_error_to_py_err)?,
+        )
     }
 
-    /// Set operations - merge, intersect, subtract (placeholders)
-    fn merge_with(&self, _py: Python, _other: &PySubgraph) -> PyResult<PySubgraph> {
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Subgraph set operations not yet implemented - requires subgraph algebra in core",
-        ))
+    /// Exact membership algebra over a common live owner.
+    fn merge_with(&self, _py: Python, other: &PySubgraph) -> PyResult<PySubgraph> {
+        self.inner
+            .merge_with(&other.inner)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+            .and_then(Self::from_core_subgraph)
     }
 
-    fn intersect_with(&self, _py: Python, _other: &PySubgraph) -> PyResult<PySubgraph> {
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Subgraph set operations not yet implemented - requires subgraph algebra in core",
-        ))
+    fn intersect_with(&self, _py: Python, other: &PySubgraph) -> PyResult<PySubgraph> {
+        self.inner
+            .intersect_with(&other.inner)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+            .and_then(Self::from_core_subgraph)
     }
 
-    fn subtract_from(&self, _py: Python, _other: &PySubgraph) -> PyResult<PySubgraph> {
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Subgraph set operations not yet implemented - requires subgraph algebra in core",
-        ))
+    fn subtract_from(&self, _py: Python, other: &PySubgraph) -> PyResult<PySubgraph> {
+        self.inner
+            .subtract_from(&other.inner)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+            .and_then(Self::from_core_subgraph)
     }
 
     /// Enhanced collapse supporting three syntax forms for flexible aggregation
@@ -1474,13 +1138,14 @@ impl PySubgraph {
     #[pyo3(signature = (
         node_aggs = None,
         edge_aggs = None,
-        edge_strategy = "aggregate",
+        edge_strategy = None,
         node_strategy = "extract",
         preset = None,
-        include_edge_count = true,
-        mark_entity_type = true,
-        entity_type = "meta",
-        allow_missing_attributes = true
+        include_edge_count = None,
+        mark_entity_type = None,
+        entity_type = None,
+        allow_missing_attributes = true,
+        meta_targets = None
     ))]
     // TODO: Refactor to use config/builder pattern
     #[allow(clippy::too_many_arguments)]
@@ -1489,81 +1154,39 @@ impl PySubgraph {
         py: Python,
         node_aggs: Option<&PyAny>,
         edge_aggs: Option<&PyAny>,
-        edge_strategy: &str,
+        edge_strategy: Option<&str>,
         node_strategy: &str,
         preset: Option<String>,
-        include_edge_count: bool,
-        mark_entity_type: bool,
-        entity_type: &str,
+        include_edge_count: Option<bool>,
+        mark_entity_type: Option<bool>,
+        entity_type: Option<&str>,
         allow_missing_attributes: bool,
+        meta_targets: Option<Vec<usize>>,
     ) -> PyResult<PyObject> {
-        use crate::ffi::subgraphs::composer::{
-            parse_edge_aggs_from_python, parse_node_aggs_from_python,
-        };
-        use groggy::subgraphs::composer::EdgeStrategy;
-        use groggy::traits::subgraph_operations::NodeStrategy;
-
-        // Parse input parameters
-        let parsed_node_aggs = if let Some(aggs) = node_aggs {
-            parse_node_aggs_from_python(aggs)?
-        } else {
-            Vec::new()
-        };
-
-        let parsed_edge_aggs = if let Some(aggs) = edge_aggs {
-            parse_edge_aggs_from_python(aggs)?
-        } else {
-            Vec::new()
-        };
-
-        let strategy = EdgeStrategy::from_str(edge_strategy).map_err(|e| {
-            pyo3::exceptions::PyValueError::new_err(format!("Invalid edge strategy: {}", e))
+        let options = crate::ffi::subgraphs::composer::parse_composer_options(
+            node_aggs,
+            edge_aggs,
+            edge_strategy,
+            node_strategy,
+            preset,
+            include_edge_count,
+            mark_entity_type,
+            entity_type,
+        )?;
+        let plan = self.inner.collapse_with_options(options).map_err(|e| {
+            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to create plan: {e}"))
         })?;
-
-        let node_strategy = match node_strategy {
-            "extract" => NodeStrategy::Extract,
-            "collapse" => NodeStrategy::Collapse,
-            _ => {
-                return Err(pyo3::exceptions::PyValueError::new_err(format!(
-                    "Invalid node strategy '{}'. Must be 'extract' or 'collapse'",
-                    node_strategy
-                )))
-            }
-        };
-
-        // Call the trait method
-        let plan = self
-            .inner
-            .collapse(
-                parsed_node_aggs,
-                parsed_edge_aggs,
-                strategy,
-                node_strategy,
-                preset,
-                include_edge_count,
-                mark_entity_type,
-                entity_type.to_string(),
+        let meta_node = plan
+            .execute_configured(
+                &self.inner,
+                allow_missing_attributes,
+                meta_targets.as_deref(),
             )
             .map_err(|e| {
-                pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to create plan: {}", e))
+                pyo3::exceptions::PyRuntimeError::new_err(format!(
+                    "Failed to create meta-node: {e}"
+                ))
             })?;
-
-        // Execute using appropriate method based on allow_missing_attributes
-        let meta_node = if allow_missing_attributes {
-            plan.add_to_graph_with_defaults(&self.inner).map_err(|e| {
-                pyo3::exceptions::PyRuntimeError::new_err(format!(
-                    "Failed to create meta-node: {}",
-                    e
-                ))
-            })?
-        } else {
-            plan.add_to_graph(&self.inner).map_err(|e| {
-                pyo3::exceptions::PyRuntimeError::new_err(format!(
-                    "Failed to create meta-node: {}",
-                    e
-                ))
-            })?
-        };
 
         // Return the MetaNode directly using the new trait-based entity
         use crate::ffi::entities::PyMetaNode;
@@ -1584,13 +1207,9 @@ impl PySubgraph {
             result.push_str("\n  ID    Source → Target");
             result.push_str("\n  ----  ---------------");
 
-            // Get graph reference to access edge endpoints
-            let graph = self.inner.graph_ref();
-            let graph_borrowed = graph.borrow();
-
             // Iterate through edges in the subgraph
             for &edge_id in self.inner.edge_set() {
-                if let Ok((source, target)) = graph_borrowed.edge_endpoints(edge_id) {
+                if let Ok((source, target)) = self.inner.edge_endpoints(edge_id) {
                     result.push_str(&format!("\n  {:4}  {:6} → {}", edge_id, source, target));
                 }
             }
@@ -1603,93 +1222,59 @@ impl PySubgraph {
     // PHASE 3: Cross-Type Conversions - Enable unified delegation architecture
     // ========================================================================
 
-    /// Get nodes from this subgraph as a NodesAccessor
-    /// Enables chaining like: subgraph.to_nodes().table().stats()
-    pub fn to_nodes(&self) -> PyResult<crate::ffi::storage::accessors::PyNodesAccessor> {
-        let node_ids: Vec<groggy::types::NodeId> = self.inner.node_set().iter().copied().collect();
-
-        // Create a NodesAccessor using the same pattern as the getter method
-        Ok(crate::ffi::storage::accessors::PyNodesAccessor {
-            graph: self.inner.graph(),
-            constrained_nodes: Some(node_ids),
-        })
+    /// Return immutable node accessors sharing the captured source.
+    pub fn to_nodes(&self, py: Python) -> PyResult<PyObject> {
+        self.nodes(py)
     }
-
-    /// Get edges from this subgraph as an EdgesAccessor  
-    /// Enables chaining like: subgraph.to_edges().to_nodes().connected_components()
-    pub fn to_edges(&self) -> PyResult<crate::ffi::storage::accessors::PyEdgesAccessor> {
-        let edge_ids: Vec<groggy::types::EdgeId> = self.inner.edge_set().iter().copied().collect();
-
-        // Create an EdgesAccessor using the struct syntax
-        Ok(crate::ffi::storage::accessors::PyEdgesAccessor {
-            graph: self.inner.graph(),
-            constrained_edges: Some(edge_ids),
-        })
+    /// Return immutable edge accessors sharing the captured source.
+    pub fn to_edges(&self, py: Python) -> PyResult<PyObject> {
+        self.edges(py)
     }
 
     /// Convert this subgraph to its adjacency matrix representation
     /// Enables chaining like: subgraph.to_matrix().eigen().stats()
-    pub fn to_matrix(&self) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
-        self.adjacency_matrix()
+    pub fn to_matrix(&self, py: Python) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
+        self.adjacency_matrix(py, false, None)
     }
 
     // === ADJACENCY METHODS (moved from Graph to Subgraph) ===
 
     /// Convert this subgraph to its adjacency matrix representation
     /// Returns a GraphMatrix with rows/columns scoped to this subgraph
-    fn adjacency_matrix(&self) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
-        let node_ids: Vec<groggy::types::NodeId> = self.inner.node_set().iter().copied().collect();
-        let graph_ref = self.inner.graph();
-        let adjacency_matrix = {
-            let mut graph_borrowed = graph_ref.borrow_mut();
-            graph_borrowed
-                .subgraph_adjacency_matrix(&node_ids)
-                .map_err(crate::ffi::utils::graph_error_to_py_err)?
-        };
-
-        let temp_graph = PyGraph {
-            inner: graph_ref.clone(),
-            cached_view: RefCell::new(None),
-        };
-        let graph_matrix = temp_graph.adjacency_matrix_to_graph_matrix(adjacency_matrix)?;
-        Ok(crate::ffi::storage::matrix::PyGraphMatrix::from_graph_matrix(
-            graph_matrix,
-        ))
-    }
-
-    /// Get adjacency matrix (alias for adjacency_matrix)
-    fn adj(&self) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
-        self.adjacency_matrix()
-    }
-
-    /// Get adjacency list representation
-    /// Returns: Dict mapping node_id -> list of connected node_ids
-    fn adjacency_list(&self, py: Python) -> PyResult<PyObject> {
-        use pyo3::types::PyDict;
-
-        let result_dict = PyDict::new(py);
-        let graph_ref = self.inner.graph();
-        let graph_borrow = graph_ref.borrow();
-
-        // For each node in subgraph, find connected nodes
-        for &node_id in self.inner.node_set() {
-            let mut neighbors = Vec::new();
-
-            // Check all edges in subgraph to find neighbors
-            for &edge_id in self.inner.edge_set() {
-                if let Ok((source, target)) = graph_borrow.edge_endpoints(edge_id) {
-                    if source == node_id && self.inner.contains_node(target) {
-                        neighbors.push(target);
-                    } else if target == node_id && self.inner.contains_node(source) {
-                        neighbors.push(source);
-                    }
-                }
-            }
-
-            result_dict.set_item(node_id, neighbors)?;
+    #[pyo3(signature = (*, sparse=false, weight_attr=None))]
+    fn adjacency_matrix(
+        &self,
+        py: Python,
+        sparse: bool,
+        weight_attr: Option<&str>,
+    ) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
+        if let Some(view) = self.inner.frozen_view() {
+            return super::view::owned_matrix(py, view, |view| {
+                view.adjacency_matrix::<f64>(sparse, weight_attr)
+            });
         }
+        let matrix = self
+            .inner
+            .adjacency_matrix(sparse, weight_attr)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(crate::ffi::storage::matrix::PyGraphMatrix::from_graph_matrix(matrix))
+    }
 
-        Ok(result_dict.into())
+    /// Get adjacency matrix (alias for adjacency_matrix).
+    #[pyo3(signature = (*, sparse=false, weight_attr=None))]
+    fn adj(
+        &self,
+        py: Python,
+        sparse: bool,
+        weight_attr: Option<&str>,
+    ) -> PyResult<crate::ffi::storage::matrix::PyGraphMatrix> {
+        self.adjacency_matrix(py, sparse, weight_attr)
+    }
+
+    /// Selected outgoing adjacency from a detached topology-only read.
+    fn adjacency_list(&self, py: Python<'_>) -> PyResult<std::collections::BTreeMap<NodeId, Vec<NodeId>>> {
+        let input = self.inner.adjacency_read().map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(py.allow_threads(|| input.adjacency_list()))
     }
 
     /// Group subgraph by attribute value
@@ -1766,6 +1351,40 @@ impl PySubgraph {
                 )));
             }
             _ => {}
+        }
+
+        if let Some(view) = self.inner.frozen_view() {
+            let nodes = view.node_accessor();
+            let edges = view.edge_accessor();
+            let project = |accessor: groggy::subgraphs::GraphViewEntities| -> PyResult<PyObject> {
+                let result = PyDict::new(py);
+                for id in accessor.ids() {
+                    let value = accessor
+                        .by_id(*id)
+                        .map_err(crate::ffi::utils::graph_error_to_py_err)?
+                        .get(&name);
+                    result.set_item(
+                        id,
+                        match value {
+                            Some(value) => {
+                                crate::ffi::utils::attr_value_to_python_value(py, &value)?
+                            }
+                            None => py.None(),
+                        },
+                    )?;
+                }
+                Ok(result.into())
+            };
+            if nodes.attribute_names().contains(&name) {
+                return project(nodes);
+            }
+            if edges.attribute_names().contains(&name) {
+                return project(edges);
+            }
+            return Err(PyAttributeError::new_err(format!(
+                "'Subgraph' object has no attribute '{}'",
+                name
+            )));
         }
 
         // Get all available node attribute names in this subgraph
@@ -1892,29 +1511,7 @@ fn parse_enhanced_aggregation_spec(
                 .transpose()?;
 
             let default_value = if let Some(default_item) = dict.get_item("default")? {
-                // Convert Python value to AttrValue using the same logic as before
-                let attr_value = if let Ok(b) = default_item.extract::<bool>() {
-                    AttrValue::Bool(b)
-                } else if let Ok(i) = default_item.extract::<i64>() {
-                    AttrValue::Int(i)
-                } else if let Ok(f) = default_item.extract::<f64>() {
-                    AttrValue::Float(f as f32)
-                } else if let Ok(f) = default_item.extract::<f32>() {
-                    AttrValue::Float(f)
-                } else if let Ok(s) = default_item.extract::<String>() {
-                    AttrValue::Text(s)
-                } else if let Ok(vec) = default_item.extract::<Vec<f32>>() {
-                    AttrValue::FloatVec(vec)
-                } else if let Ok(vec) = default_item.extract::<Vec<f64>>() {
-                    let f32_vec: Vec<f32> = vec.into_iter().map(|f| f as f32).collect();
-                    AttrValue::FloatVec(f32_vec)
-                } else if let Ok(bytes) = default_item.extract::<Vec<u8>>() {
-                    AttrValue::Bytes(bytes)
-                } else {
-                    return Err(pyo3::exceptions::PyTypeError::new_err(
-                        "Unsupported default value type. Supported: int, float, str, bool, List[float], bytes"
-                    ));
-                };
+                let attr_value = crate::ffi::utils::python_value_to_attr_value(default_item)?;
                 Some(attr_value)
             } else {
                 None

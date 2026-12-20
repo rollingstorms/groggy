@@ -5,7 +5,7 @@ This module provides access to centrality algorithms like PageRank, Betweenness,
 and Closeness centrality.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from groggy.algorithms.base import RustAlgorithmHandle
 
@@ -21,13 +21,18 @@ def pagerank(
     PageRank centrality algorithm.
 
     Computes the PageRank score for each node, representing its importance
-    based on the graph's link structure.
+    based on the graph's link structure. Undirected edges are traversed in both
+    directions. Dangling mass follows the normalized personalization vector.
+    A bounded run can return an approximation: inspect pr.converged in the
+    execution profile. Nonpersistent runs return full-precision scores under
+    profile["outputs"]["centrality.pagerank.scores"].
 
     Args:
-        damping: Damping factor (default: 0.85)
+        damping: Finite link-following probability in [0, 1) (default: 0.85)
         max_iter: Maximum iterations (default: 100)
-        tolerance: Convergence tolerance (default: 1e-6)
-        personalization_attr: Optional node attribute for personalized PageRank
+        tolerance: Finite positive maximum-coordinate update threshold (default: 1e-6)
+        personalization_attr: Optional finite nonnegative numeric node weights;
+            missing values are one, and their total must be positive
         output_attr: Attribute name for results (default: "pagerank")
 
     Returns:
@@ -59,11 +64,13 @@ def betweenness(
     Betweenness centrality algorithm.
 
     Computes betweenness centrality for each node, measuring how often a node
-    appears on shortest paths between other nodes.
+    appears on shortest paths between other nodes. Equal-cost parallel edge
+    instances count as distinct paths. Directed raw scores count ordered pairs;
+    undirected raw scores count unordered pairs.
 
     Args:
         normalized: Whether to normalize scores (default: True)
-        weight_attr: Optional edge weight attribute
+        weight_attr: Optional strictly positive finite numeric edge lengths; missing is one
         output_attr: Attribute name for results (default: "betweenness")
 
     Returns:
@@ -85,16 +92,25 @@ def betweenness(
 
 
 def closeness(
-    weight_attr: Optional[str] = None, output_attr: str = "closeness"
+    weight_attr: Optional[str] = None,
+    output_attr: str = "closeness",
+    harmonic: bool = True,
+    direction: Literal["outgoing", "incoming"] = "outgoing",
+    normalized: bool = False,
 ) -> RustAlgorithmHandle:
     """
     Closeness centrality algorithm.
 
-    Computes closeness centrality for each node, measuring the average
-    distance from the node to all other reachable nodes.
+    Defaults to raw harmonic scores using outgoing distances. Classic scores
+    use reachable_count / distance_sum. Normalization divides harmonic scores
+    by n-1, or scales classic scores by the reachable fraction. Disconnected
+    isolates score zero. Weighted lengths must be finite and strictly positive.
 
     Args:
-        weight_attr: Optional edge weight attribute
+        weight_attr: Optional strictly positive numeric edge lengths; missing is one
+        harmonic: Sum reciprocal distances (default: True); False selects classic
+        direction: Outgoing distances by default; incoming reverses directed paths
+        normalized: Divide harmonic scores by n-1 or apply classic reachability correction
         output_attr: Attribute name for results (default: "closeness")
 
     Returns:
@@ -107,6 +123,9 @@ def closeness(
     """
     params = {
         "output_attr": output_attr,
+        "harmonic": harmonic,
+        "direction": direction,
+        "normalized": normalized,
     }
     if weight_attr is not None:
         params["weight_attr"] = weight_attr

@@ -6,13 +6,30 @@ use groggy::types::{AttrName, EdgeId, NodeId, StateId};
 use pyo3::prelude::*;
 use std::collections::HashMap;
 
-#[pyclass(name = "TemporalSnapshot", unsendable)]
+#[pyclass(name = "TemporalSnapshot")]
 pub struct PyTemporalSnapshot {
     pub inner: TemporalSnapshot,
 }
 
 #[pymethods]
 impl PyTemporalSnapshot {
+    fn read_view(&self) -> crate::ffi::subgraphs::view::PyGraphView {
+        crate::ffi::subgraphs::view::PyGraphView { inner: self.inner.read_view() }
+    }
+    #[getter]
+    fn source_id(&self) -> Option<String> {
+        self.inner.read_state().source_id().map(|id| id.to_string())
+    }
+    fn node_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "node ID")?;
+        self.inner.fact_identity(groggy::ExternalEntityRef::Node(id))
+            .map(crate::ffi::api::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
+    fn edge_identity(&self, id: &PyAny) -> PyResult<(String, &'static str, usize)> {
+        let id = crate::ffi::query::query::nonnegative_count(id, "edge ID")?;
+        self.inner.fact_identity(groggy::ExternalEntityRef::Edge(id))
+            .map(crate::ffi::api::graph::fact_identity_to_python).map_err(graph_error_to_py_err)
+    }
     #[getter]
     fn commit_id(&self) -> u64 {
         self.inner.lineage().commit_id
@@ -43,6 +60,16 @@ impl PyTemporalSnapshot {
 
     fn edge_exists(&self, edge_id: u64) -> bool {
         self.inner.existence().contains_edge(edge_id as EdgeId)
+    }
+
+    #[pyo3(signature = (external_id, group_id = None))]
+    fn node_by_external_id(&self, external_id: &str, group_id: Option<&str>) -> Option<NodeId> {
+        self.inner.node_by_external_id(external_id, group_id)
+    }
+
+    #[pyo3(signature = (external_id, group_id = None))]
+    fn edge_by_external_id(&self, external_id: &str, group_id: Option<&str>) -> Option<EdgeId> {
+        self.inner.edge_by_external_id(external_id, group_id)
     }
 
     fn node_attr(&self, node_id: u64, attr: &str) -> Option<PyAttrValue> {
@@ -81,6 +108,34 @@ impl PyTemporalSnapshot {
         }
     }
 
+    #[getter]
+    fn is_owned(&self) -> bool {
+        self.inner.is_owned()
+    }
+
+    fn configuration(&self, py: Python<'_>) -> PyResult<PyObject> {
+        match self.inner.configuration() {
+            None => Ok(py.None()),
+            Some(config) => {
+                let json = serde_json::to_string(config)
+                    .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+                Ok(py
+                    .import("json")?
+                    .call_method1("loads", (json,))?
+                    .to_object(py))
+            }
+        }
+    }
+
+    fn to_graph(&self) -> PyResult<crate::ffi::api::graph::PyGraph> {
+        let graph = self.inner.to_graph().map_err(graph_error_to_py_err)?;
+        Ok(crate::ffi::api::graph::PyGraph {
+            inner: graph.into_shared(),
+            cached_view: groggy::ownership::OwnerCell::new(None),
+            cached_live_view: groggy::ownership::OwnerCell::new(None),
+        })
+    }
+
     fn as_subgraph(&self, py: Python<'_>) -> PyResult<Py<PySubgraph>> {
         let subgraph = self.inner.as_subgraph().map_err(graph_error_to_py_err)?;
         let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
@@ -88,7 +143,7 @@ impl PyTemporalSnapshot {
     }
 }
 
-#[pyclass(name = "ExistenceIndex", unsendable)]
+#[pyclass(name = "ExistenceIndex")]
 pub struct PyExistenceIndex {
     pub inner: ExistenceIndex,
 }
@@ -113,50 +168,78 @@ impl PyExistenceIndex {
 }
 
 /// Python wrapper for TemporalIndex
-#[pyclass(name = "TemporalIndex", unsendable)]
+#[pyclass(name = "TemporalIndex")]
 pub struct PyTemporalIndex {
     pub inner: TemporalIndex,
 }
 
 #[pymethods]
 impl PyTemporalIndex {
-    fn node_exists_at(&self, node_id: u64, commit_id: u64) -> bool {
+    fn node_exists_at(&self, node_id: u64, commit_id: u64) -> PyResult<bool> {
         self.inner
-            .node_exists_at(node_id as NodeId, commit_id as StateId)
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
+            .node_exists_at(node_id as NodeId, commit_id as StateId))
     }
 
-    fn edge_exists_at(&self, edge_id: u64, commit_id: u64) -> bool {
+    fn edge_exists_at(&self, edge_id: u64, commit_id: u64) -> PyResult<bool> {
         self.inner
-            .edge_exists_at(edge_id as EdgeId, commit_id as StateId)
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
+            .edge_exists_at(edge_id as EdgeId, commit_id as StateId))
     }
 
-    fn nodes_at_commit(&self, commit_id: u64) -> Vec<u64> {
+    fn nodes_at_commit(&self, commit_id: u64) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .nodes_at_commit(commit_id as StateId)
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
-    fn edges_at_commit(&self, commit_id: u64) -> Vec<u64> {
+    fn edges_at_commit(&self, commit_id: u64) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .edges_at_commit(commit_id as StateId)
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
-    fn neighbors_at_commit(&self, node_id: u64, commit_id: u64) -> Vec<u64> {
+    fn neighbors_at_commit(&self, node_id: u64, commit_id: u64) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .neighbors_at_commit(node_id as NodeId, commit_id as StateId)
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
-    fn neighbors_bulk_at_commit(&self, nodes: Vec<u64>, commit_id: u64) -> HashMap<u64, Vec<u64>> {
-        let node_ids: Vec<NodeId> = nodes.iter().map(|id| *id as NodeId).collect();
+    fn neighbors_bulk_at_commit(
+        &self,
+        nodes: Vec<u64>,
+        commit_id: u64,
+    ) -> PyResult<HashMap<u64, Vec<u64>>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        let node_ids: Vec<NodeId> = nodes.iter().map(|id| *id as NodeId).collect();
+        Ok(self
+            .inner
             .neighbors_bulk_at_commit(&node_ids, commit_id as StateId)
             .into_iter()
             .map(|(node, neighbors)| {
@@ -165,11 +248,20 @@ impl PyTemporalIndex {
                     neighbors.into_iter().map(|n| n as u64).collect(),
                 )
             })
-            .collect()
+            .collect())
     }
 
-    fn neighbors_in_window(&self, node_id: u64, start_commit: u64, end_commit: u64) -> Vec<u64> {
+    fn neighbors_in_window(
+        &self,
+        node_id: u64,
+        start_commit: u64,
+        end_commit: u64,
+    ) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_range(start_commit as StateId, end_commit as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .neighbors_in_window(
                 node_id as NodeId,
                 start_commit as StateId,
@@ -177,17 +269,26 @@ impl PyTemporalIndex {
             )
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
-    fn node_attr_at_commit(&self, node_id: u64, attr: &str, commit_id: u64) -> Option<PyAttrValue> {
+    fn node_attr_at_commit(
+        &self,
+        node_id: u64,
+        attr: &str,
+        commit_id: u64,
+    ) -> PyResult<Option<PyAttrValue>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .node_attr_at_commit(
                 node_id as NodeId,
                 &AttrName::from(attr.to_string()),
                 commit_id as StateId,
             )
-            .map(PyAttrValue::new)
+            .map(PyAttrValue::new))
     }
 
     fn node_attr_history(
@@ -196,8 +297,12 @@ impl PyTemporalIndex {
         attr: &str,
         from_commit: u64,
         to_commit: u64,
-    ) -> Vec<(u64, PyAttrValue)> {
+    ) -> PyResult<Vec<(u64, Option<PyAttrValue>)>> {
         self.inner
+            .validate_range(from_commit as StateId, to_commit as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .node_attr_history(
                 node_id as NodeId,
                 &AttrName::from(attr.to_string()),
@@ -205,18 +310,27 @@ impl PyTemporalIndex {
                 to_commit as StateId,
             )
             .into_iter()
-            .map(|(cid, val)| (cid, PyAttrValue::new(val)))
-            .collect()
+            .map(|(cid, val)| (cid, val.map(PyAttrValue::new)))
+            .collect())
     }
 
-    fn edge_attr_at_commit(&self, edge_id: u64, attr: &str, commit_id: u64) -> Option<PyAttrValue> {
+    fn edge_attr_at_commit(
+        &self,
+        edge_id: u64,
+        attr: &str,
+        commit_id: u64,
+    ) -> PyResult<Option<PyAttrValue>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .edge_attr_at_commit(
                 edge_id as EdgeId,
                 &AttrName::from(attr.to_string()),
                 commit_id as StateId,
             )
-            .map(PyAttrValue::new)
+            .map(PyAttrValue::new))
     }
 
     fn edge_attr_history(
@@ -225,8 +339,12 @@ impl PyTemporalIndex {
         attr: &str,
         from_commit: u64,
         to_commit: u64,
-    ) -> Vec<(u64, PyAttrValue)> {
+    ) -> PyResult<Vec<(u64, Option<PyAttrValue>)>> {
         self.inner
+            .validate_range(from_commit as StateId, to_commit as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .edge_attr_history(
                 edge_id as EdgeId,
                 &AttrName::from(attr.to_string()),
@@ -234,31 +352,38 @@ impl PyTemporalIndex {
                 to_commit as StateId,
             )
             .into_iter()
-            .map(|(cid, val)| (cid, PyAttrValue::new(val)))
-            .collect()
+            .map(|(cid, val)| (cid, val.map(PyAttrValue::new)))
+            .collect())
     }
 
-    fn commits_in_time_range(&self, start_ts: u64, end_ts: u64) -> Vec<u64> {
+    fn commits_in_time_range(&self, start_ts: u64, end_ts: u64) -> PyResult<Vec<u64>> {
         self.inner
-            .commits_in_time_range(start_ts, end_ts)
-            .into_iter()
-            .collect()
+            .try_commits_in_time_range(start_ts, end_ts)
+            .map_err(graph_error_to_py_err)
     }
 
-    fn nodes_changed_in_commit(&self, commit_id: u64) -> Vec<u64> {
+    fn nodes_changed_in_commit(&self, commit_id: u64) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .nodes_changed_in_commit(commit_id as StateId)
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
-    fn edges_changed_in_commit(&self, commit_id: u64) -> Vec<u64> {
+    fn edges_changed_in_commit(&self, commit_id: u64) -> PyResult<Vec<u64>> {
         self.inner
+            .validate_state(commit_id as StateId)
+            .map_err(graph_error_to_py_err)?;
+        Ok(self
+            .inner
             .edges_changed_in_commit(commit_id as StateId)
             .into_iter()
             .map(|id| id as u64)
-            .collect()
+            .collect())
     }
 
     fn statistics(&self) -> PyIndexStatistics {
@@ -319,7 +444,7 @@ impl PyIndexStatistics {
 use groggy::algorithms::{ChangedEntities, TemporalDelta, TemporalScope};
 
 /// Python wrapper for TemporalScope
-#[pyclass(name = "TemporalScope", unsendable)]
+#[pyclass(name = "TemporalScope")]
 #[derive(Clone)]
 pub struct PyTemporalScope {
     pub inner: TemporalScope,
@@ -422,6 +547,14 @@ impl PyTemporalDelta {
             .iter()
             .map(|id| *id as u64)
             .collect()
+    }
+
+    #[getter]
+    fn edge_endpoint_changes(&self, py: Python) -> PyResult<PyObject> {
+        crate::ffi::api::graph_batch::endpoint_changes_to_python(
+            py,
+            &self.inner.edge_endpoint_changes,
+        )
     }
 
     fn is_empty(&self) -> bool {

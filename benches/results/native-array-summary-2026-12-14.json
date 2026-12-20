@@ -1,0 +1,1209 @@
+{
+  "runtime": "8efe96f48cc7d9fc1180610db9e88cee16632b0a",
+  "started_at": "2026-12-14T17:18:37.951177+00:00",
+  "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+  "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)",
+  "load_before": [
+    80.9658203125,
+    74.8203125,
+    82.51708984375
+  ],
+  "harness_sha256": "472875a66846af539fab650cec10843ec19c19a55b9e97a686bdfa466adab122",
+  "binary_sha256": "e1720971d30316938c300972473aa1ad4579d713ec8ae3ff65ed20ffeffbb0a8",
+  "finished_at": "2026-12-14T17:18:39.393739+00:00",
+  "load_after": [
+    79.44677734375,
+    74.607421875,
+    82.396484375
+  ],
+  "measurements": {
+    "cases": [
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          2.09e-07,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          0.0
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          8.3e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 3,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.0,
+          0.0,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 3,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": null,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.0,
+          0.0,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": null,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          0.0,
+          0.0,
+          0.0,
+          4.2e-08
+        ],
+        "slots": 0
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          0.0,
+          0.0,
+          4.1e-08
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          4.1e-08,
+          0.0,
+          0.0,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 3,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          0.0,
+          0.0
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 3,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          0.0,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1,
+        "null_period": null,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.0,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08,
+          4.1e-08,
+          0.0,
+          0.0
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1,
+        "null_period": null,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          4.2e-08,
+          4.2e-08,
+          0.0,
+          0.0,
+          4.1e-08,
+          4.2e-08,
+          4.2e-08
+        ],
+        "slots": 1
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          5e-07,
+          4.16e-07,
+          4.16e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.17e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          5e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 666,
+        "null_period": 3,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          4.59e-07,
+          4.59e-07,
+          4.59e-07,
+          4.59e-07,
+          4.17e-07,
+          4.17e-07,
+          4.58e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 666,
+        "null_period": 3,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          4.59e-07,
+          4.59e-07,
+          4.59e-07,
+          4.59e-07,
+          4.59e-07,
+          4.17e-07,
+          4.59e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1000,
+        "null_period": null,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          4.59e-07,
+          4.59e-07,
+          4.17e-07,
+          4.17e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1000,
+        "null_period": null,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          5e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.58e-07,
+          4.17e-07
+        ],
+        "slots": 1000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          7.8209e-05,
+          7.7583e-05,
+          7.7333e-05,
+          7.7708e-05,
+          7.7375e-05,
+          7.7417e-05,
+          7.7708e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          7.6458e-05,
+          7.65e-05,
+          7.6334e-05,
+          7.6917e-05,
+          7.6458e-05,
+          7.6458e-05,
+          7.6916e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 66666,
+        "null_period": 3,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.000197333,
+          0.000129459,
+          0.00011875,
+          0.000120667,
+          9.4334e-05,
+          9.0625e-05,
+          9.3458e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 66666,
+        "null_period": 3,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          8.9334e-05,
+          8.65e-05,
+          8.7666e-05,
+          9.0208e-05,
+          8.975e-05,
+          9.1375e-05,
+          8.7666e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 100000,
+        "null_period": null,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          9.2334e-05,
+          9.4625e-05,
+          9.2041e-05,
+          9.1625e-05,
+          9.4125e-05,
+          8.8625e-05,
+          8.9875e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 100000,
+        "null_period": null,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          9.2833e-05,
+          8.9416e-05,
+          8.975e-05,
+          8.875e-05,
+          8.8958e-05,
+          9.325e-05,
+          9.0209e-05
+        ],
+        "slots": 100000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.001371792,
+          0.001308167,
+          0.00128475,
+          0.001235292,
+          0.001288,
+          0.001274792,
+          0.001336459
+        ],
+        "slots": 1000000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 0,
+        "null_period": 1,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          0.001116709,
+          0.001122417,
+          0.001306875,
+          0.001269084,
+          0.001323792,
+          0.00129125,
+          0.0013225
+        ],
+        "slots": 1000000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 666666,
+        "null_period": 3,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.001264875,
+          0.001387166,
+          0.001116083,
+          0.001149,
+          0.000926,
+          0.000817583,
+          0.000832458
+        ],
+        "slots": 1000000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 666666,
+        "null_period": 3,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          0.000835416,
+          0.000813417,
+          0.000838708,
+          0.000822416,
+          0.000824334,
+          0.000843334,
+          0.000809541
+        ],
+        "slots": 1000000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1000000,
+        "null_period": null,
+        "operation": "array",
+        "requested_bytes": 0,
+        "seconds": [
+          0.000856458,
+          0.000814708,
+          0.000824708,
+          0.000823833,
+          0.000867625,
+          0.000845125,
+          0.000820542
+        ],
+        "slots": 1000000
+      },
+      {
+        "allocation_calls": 0,
+        "count": 1000000,
+        "null_period": null,
+        "operation": "aggregation",
+        "requested_bytes": 0,
+        "seconds": [
+          0.000830917,
+          0.000819375,
+          0.000819542,
+          0.000843875,
+          0.000830417,
+          0.000831542,
+          0.001034166
+        ],
+        "slots": 1000000
+      }
+    ],
+    "numeric_summaries": [
+      {
+        "fractional": false,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          }
+        ],
+        "slots": 0
+      },
+      {
+        "fractional": false,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          }
+        ],
+        "slots": 0
+      },
+      {
+        "fractional": true,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          }
+        ],
+        "slots": 0
+      },
+      {
+        "fractional": true,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 0.0
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.2e-08
+          },
+          {
+            "allocation_calls": 0,
+            "requested_bytes": 0,
+            "seconds": 4.1e-08
+          }
+        ],
+        "slots": 0
+      },
+      {
+        "fractional": false,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.625e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.292e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 4.542e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.125e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.167e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 4.958e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 6e-06
+          }
+        ],
+        "slots": 1000
+      },
+      {
+        "fractional": false,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.7125e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.6667e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.6667e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.6708e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.6667e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.6667e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.675e-05
+          }
+        ],
+        "slots": 1000
+      },
+      {
+        "fractional": true,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.708e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.875e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.833e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.833e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.416e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.458e-06
+          },
+          {
+            "allocation_calls": 16,
+            "requested_bytes": 16782,
+            "seconds": 3.375e-06
+          }
+        ],
+        "slots": 1000
+      },
+      {
+        "fractional": true,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2917e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2916e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2958e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2959e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2875e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2875e-05
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 1.2833e-05
+          }
+        ],
+        "slots": 1000
+      },
+      {
+        "fractional": false,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000302334
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000313708
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000342542
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.0003305
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000321
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000304916
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000313542
+          }
+        ],
+        "slots": 100000
+      },
+      {
+        "fractional": false,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001698666
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001705833
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001709
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001811209
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001723458
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001726
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001732834
+          }
+        ],
+        "slots": 100000
+      },
+      {
+        "fractional": true,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000325292
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000311833
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.00031875
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000302041
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000304959
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000320167
+          },
+          {
+            "allocation_calls": 23,
+            "requested_bytes": 2097550,
+            "seconds": 0.000302208
+          }
+        ],
+        "slots": 100000
+      },
+      {
+        "fractional": true,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001102083
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001103166
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001108333
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001441916
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.002308625
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001106125
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.001103
+          }
+        ],
+        "slots": 100000
+      },
+      {
+        "fractional": false,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.004205333
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.004335833
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.004572375
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.003933833
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.004317084
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.003837708
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.006690875
+          }
+        ],
+        "slots": 1000000
+      },
+      {
+        "fractional": false,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.017084125
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.017496583
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.017429375
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.016517334
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.015964167
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.01595025
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.016707167
+          }
+        ],
+        "slots": 1000000
+      },
+      {
+        "fractional": true,
+        "operation": "former",
+        "samples": [
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.005540625
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.0047545
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.005361125
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.0038275
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.003727
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.003454875
+          },
+          {
+            "allocation_calls": 26,
+            "requested_bytes": 16777614,
+            "seconds": 0.005044583
+          }
+        ],
+        "slots": 1000000
+      },
+      {
+        "fractional": true,
+        "operation": "shared",
+        "samples": [
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.010209791
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.010237625
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.010890417
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.011054666
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.011158459
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.01116775
+          },
+          {
+            "allocation_calls": 6,
+            "requested_bytes": 290,
+            "seconds": 0.010604875
+          }
+        ],
+        "slots": 1000000
+      }
+    ],
+    "numeric_summary_scope": "Same-binary former projection/naive algorithm versus current public numeric summary. Bounded integral/half-integral fixtures have identical outputs; seven observations after warmup, construction excluded. Correctness corrections for compact integers/cancellation/IEEE are separate regression cases. Allocation calls/volume include result maps, not RSS or peak heap. No universal speed guarantee.",
+    "scope": "Same-binary corrected non-null counts on numeric-independent text/Null inputs; 7 observations/case after warmup, fixture excluded. System allocation calls/requested bytes are not RSS. Not a before/after speedup or latency budget; the previous incorrect meta count used O(1) length instead of scanning values."
+  }
+}

@@ -15,7 +15,7 @@ use pyo3::types::{PyDict, PyType};
 use std::collections::HashMap;
 
 /// Python wrapper for AggregationFunction
-#[pyclass(name = "AggregationFunction", unsendable)]
+#[pyclass(name = "AggregationFunction")]
 #[derive(Clone)]
 pub struct PyAggregationFunction {
     pub inner: AggregationFunction,
@@ -127,7 +127,7 @@ impl PyAggregationFunction {
 }
 
 /// Python wrapper for ExternalEdgeStrategy
-#[pyclass(name = "ExternalEdgeStrategy", unsendable)]
+#[pyclass(name = "ExternalEdgeStrategy")]
 #[derive(Clone)]
 pub struct PyExternalEdgeStrategy {
     pub inner: ExternalEdgeStrategy,
@@ -177,7 +177,7 @@ impl PyExternalEdgeStrategy {
 }
 
 /// Python wrapper for MetaEdgeStrategy
-#[pyclass(name = "MetaEdgeStrategy", unsendable)]
+#[pyclass(name = "MetaEdgeStrategy")]
 #[derive(Clone)]
 pub struct PyMetaEdgeStrategy {
     pub inner: MetaEdgeStrategy,
@@ -201,6 +201,14 @@ impl PyMetaEdgeStrategy {
         }
     }
 
+    /// Select active external meta-node IDs explicitly.
+    #[classmethod]
+    fn selected(_cls: &PyType, targets: Vec<usize>) -> PyResult<Self> {
+        MetaEdgeStrategy::selected(targets)
+            .map(|inner| Self { inner })
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
+    }
+
     /// No meta-to-meta edges created automatically
     #[classmethod]
     fn none(_cls: &PyType) -> Self {
@@ -219,7 +227,7 @@ impl PyMetaEdgeStrategy {
 }
 
 /// Python wrapper for EdgeAggregationFunction
-#[pyclass(name = "EdgeAggregationFunction", unsendable)]
+#[pyclass(name = "EdgeAggregationFunction")]
 #[derive(Clone)]
 pub struct PyEdgeAggregationFunction {
     pub inner: EdgeAggregationFunction,
@@ -309,7 +317,7 @@ impl PyEdgeAggregationFunction {
 }
 
 /// Python wrapper for EdgeAggregationConfig
-#[pyclass(name = "EdgeAggregationConfig", unsendable)]
+#[pyclass(name = "EdgeAggregationConfig")]
 #[derive(Clone, Default)]
 pub struct PyEdgeAggregationConfig {
     pub inner: EdgeAggregationConfig,
@@ -440,7 +448,7 @@ pub fn parse_edge_config(edge_config_dict: Option<&PyDict>) -> PyResult<EdgeAggr
 }
 
 /// DEPRECATED: Old Python wrapper for MetaNode - use crate::ffi::entities::PyMetaNode instead
-#[pyclass(name = "OldMetaNode", unsendable)]
+#[pyclass(name = "OldMetaNode")]
 pub struct PyMetaNodeOld {
     pub inner: MetaNode,
 }
@@ -475,37 +483,7 @@ impl PyMetaNodeOld {
     /// Get the contained subgraph as a PySubgraph
     #[getter]
     fn subgraph(&self, py: Python) -> PyResult<Option<PyObject>> {
-        use crate::ffi::subgraphs::subgraph::PySubgraph;
-        use groggy::subgraphs::Subgraph;
-
-        if let Some(subgraph_id) = self.inner.contained_subgraph_id() {
-            // Get the graph reference
-            let graph_ref = self.inner.graph_ref();
-
-            // Reconstruct the subgraph from stored data
-            let (nodes, edges, subgraph_type) = {
-                let graph = graph_ref.borrow();
-                let result = match graph.pool().get_subgraph(subgraph_id) {
-                    Ok(data) => data,
-                    Err(e) => {
-                        return Err(PyValueError::new_err(format!(
-                            "Failed to get subgraph data: {}",
-                            e
-                        )))
-                    }
-                };
-                result
-            };
-
-            // Create new Subgraph with the stored nodes and edges
-            let subgraph = Subgraph::new(graph_ref.clone(), nodes, edges, subgraph_type);
-
-            // Wrap in PySubgraph
-            let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
-            Ok(Some(Py::new(py, py_subgraph)?.to_object(py)))
-        } else {
-            Ok(None)
-        }
+        self.expand(py)
     }
 
     /// Expand this meta-node back into its contained subgraph

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
     from groggy.builder.algorithm_builder import AlgorithmBuilder
+    from groggy.builder.graph_value import GraphValueHandle
 
 from groggy.builder.varhandle import VarHandle
 
@@ -57,7 +58,7 @@ class GraphOps:
             from groggy.builder.ir.nodes import GraphIRNode, IRDomain
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="degree",
                 inputs=[source_name] if source_name else [],
                 output=var.name,
@@ -76,7 +77,8 @@ class GraphOps:
         return self.degree(nodes)
 
     def neighbor_agg(
-        self, values: VarHandle, agg: str = "sum", weights: Optional[VarHandle] = None
+        self, values: VarHandle, agg: str = "sum", weights: Optional[VarHandle] = None,
+        *, direction: str = "in",
     ) -> VarHandle:
         """
         Aggregate neighbor values for each node.
@@ -87,7 +89,8 @@ class GraphOps:
         Args:
             values: Node values to aggregate
             agg: Aggregation type: 'sum', 'mean', 'min', 'max', 'mode'
-            weights: Optional weights to apply to neighbor values
+            weights: Optional per-node multipliers for sum aggregation
+            direction: Standalone traversal direction: in, out, or undirected
 
         Returns:
             VarHandle for aggregated neighbor values
@@ -102,7 +105,7 @@ class GraphOps:
             >>> neighbor_sum = G @ contrib
             >>>
             >>> # With weights
-            >>> weighted = builder.graph.neighbor_agg(ranks, "sum", weights=edge_weights)
+            >>> weighted = builder.graph.neighbor_agg(ranks, "sum", weights=node_weights)
         """
         var = self.builder._new_var("neighbor_agg")
 
@@ -114,11 +117,13 @@ class GraphOps:
                 inputs.append(weights.name)
 
             node = GraphIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="neighbor_agg",
                 inputs=inputs,
                 output=var.name,
                 agg=agg,
+                direction=direction,
+                **({"weights": weights.name} if weights is not None else {}),
             )
             self.builder._add_ir_node(node)
         else:
@@ -126,6 +131,7 @@ class GraphOps:
                 "type": "core.neighbor_agg",
                 "source": values.name,
                 "agg": agg,
+                "direction": direction,
                 "output": var.name,
             }
             if weights is not None:
@@ -162,7 +168,7 @@ class GraphOps:
             from groggy.builder.ir.nodes import CoreIRNode
 
             node = CoreIRNode(
-                node_id=f"node_{len(self.builder.ir_graph.nodes)}",
+                node_id=self.builder.ir_graph.new_node_id(),
                 op_type="collect_neighbor_values",
                 inputs=[values.name],
                 output=var.name,
@@ -225,71 +231,112 @@ class GraphOps:
         )
         return target
 
-    def neighbors(self, nodes: VarHandle) -> VarHandle:
+    def neighbors(
+        self, nodes: VarHandle, *, direction: str = "out", unique: bool = False
+    ) -> VarHandle:
+        """Sorted neighbor-ID lists keyed by the input node map/column's IDs.
+
+        Input values are ignored; this is not a mask. Only selected edges are
+        traversed. Directed graphs default to outgoing neighbors; undirected
+        graphs traverse both endpoints. Parallel edge occurrences are retained,
+        with self loops once per edge, unless ``unique=True`` is requested.
         """
-        Get neighbor lists for each node (future feature).
+        if not isinstance(nodes, VarHandle) or nodes.builder is not self.builder:
+            raise ValueError("Neighbor source must be a handle owned by this builder")
+        if direction not in ("in", "incoming", "out", "outgoing", "undirected", "both"):
+            raise ValueError("direction must be in, out or undirected")
+        if not isinstance(unique, bool):
+            raise TypeError("unique must be boolean")
+        self.builder._require_standalone_operation("neighbors()")
+        var = self.builder._new_var("neighbors")
+        self.builder.steps.append(
+            {
+                "type": "graph.neighbor_ids",
+                "source": nodes.name,
+                "output": var.name,
+                "direction": direction,
+                "unique": unique,
+            }
+        )
+        return var
 
-        Returns:
-            VarHandle containing lists of neighbor IDs
+    def capture(self, *, staged: bool = False) -> "GraphValueHandle":
+        """Pin the invocation selection as an immutable native graph value.
 
-        Example:
-            >>> # Get neighbors for all nodes
-            >>> nodes = builder.init_nodes(0.0)
-            >>> neighbor_lists = builder.graph.neighbors(nodes)
+        Default captures exclude unpublished changes. ``staged=True`` explicitly
+        includes pending changes and requires persistent atomic execution.
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("neighbors() not yet implemented")
+        from groggy.builder.graph_value import GraphValueHandle
 
-    def subgraph(self, node_mask: VarHandle) -> VarHandle:
+        if not isinstance(staged, bool):
+            raise TypeError("staged must be boolean")
+        self.builder._require_standalone_operation("capture()")
+        var = self.builder._new_var("graph_capture")
+        self.builder.steps.append({"type": "graph.capture_staged" if staged else "graph.capture", "output": var.name})
+        return GraphValueHandle(var.name, self.builder)
+
+    def subgraph(self, node_mask: VarHandle, *, source: Optional["GraphValueHandle"] = None) -> "GraphValueHandle":
+        """Induce an immutable graph from a numeric 0/1 node mask.
+
+        Only selected source edges with both endpoints included survive. Missing
+        mask keys exclude nodes; all supplied keys must belong to the source,
+        even when their value is zero. The default source is an ordinary capture;
+        pass ``capture(staged=True)`` explicitly for pending values/topology.
         """
-        Create induced subgraph from node mask (future feature).
+        from groggy.builder.graph_value import GraphValueHandle
 
-        Args:
-            node_mask: Binary mask (1.0 = include, 0.0 = exclude)
+        if not isinstance(node_mask, VarHandle) or node_mask.builder is not self.builder:
+            raise ValueError("node_mask must be a handle owned by this builder")
+        if source is not None and (not isinstance(source, GraphValueHandle) or source.builder is not self.builder):
+            raise ValueError("source must be a graph value owned by this builder")
+        self.builder._require_standalone_operation("subgraph()")
+        if source is None:
+            source = self.capture()
+        var = self.builder._new_var("subgraph")
+        self.builder.steps.append({"type": "graph.select_mask", "source": source.name, "mask": node_mask.name, "output": var.name})
+        return GraphValueHandle(var.name, self.builder)
 
-        Returns:
-            Handle to induced subgraph
+    def connected_components(self, *, mode: str = "undirected") -> VarHandle:
+        """Canonical component labels for every node in the selected graph.
 
-        Example:
-            >>> # Create subgraph of high-degree nodes
-            >>> degrees = builder.graph.degree()
-            >>> high_deg = degrees > 10.0
-            >>> sub = builder.graph.subgraph(high_deg)
+        Default/weak modes ignore orientation; strong mode respects directed
+        reachability. Integer labels start at zero in smallest-member-ID order.
+        The operation computes values only; save them explicitly if desired.
         """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("subgraph() not yet implemented")
-
-    def connected_components(self) -> VarHandle:
-        """
-        Find connected components (future feature).
-
-        Returns:
-            Component label for each node
-
-        Example:
-            >>> # Find components
-            >>> components = builder.graph.connected_components()
-        """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("connected_components() not yet implemented")
+        if mode not in ("undirected", "weak", "strong"):
+            raise ValueError("mode must be undirected, weak or strong")
+        self.builder._require_standalone_operation("connected_components()")
+        var = self.builder._new_var("components")
+        self.builder.steps.append(
+            {"type": "graph.component_labels", "output": var.name, "mode": mode}
+        )
+        return var
 
     def shortest_paths(
         self, sources: VarHandle, weights: Optional[VarHandle] = None
     ) -> VarHandle:
+        """Nearest-source distances from a numeric 0/1 node mask.
+
+        Returns reachable nodes only, including sources at zero. Without weights
+        distances are integer hops; an edge-weight map selects nonnegative f64
+        Dijkstra distances (missing weights default to one). Traversal follows
+        graph direction and selected edge instances. Save results explicitly.
         """
-        Compute shortest paths from sources (future feature).
-
-        Args:
-            sources: Binary mask of source nodes
-            weights: Optional edge weights
-
-        Returns:
-            Distance from nearest source for each node
-
-        Example:
-            >>> # Single-source shortest paths
-            >>> source_mask = (node_ids == 0)
-            >>> distances = builder.graph.shortest_paths(source_mask)
-        """
-        # This is a placeholder for future implementation
-        raise NotImplementedError("shortest_paths() not yet implemented")
+        for value in (sources, weights):
+            if value is not None and (
+                not isinstance(value, VarHandle) or value.builder is not self.builder
+            ):
+                raise ValueError("Path inputs must be handles owned by this builder")
+        if sources is None:
+            raise ValueError("Source mask must be a handle owned by this builder")
+        self.builder._require_standalone_operation("shortest_paths()")
+        var = self.builder._new_var("distances")
+        step = {
+            "type": "graph.mask_shortest_paths",
+            "source": sources.name,
+            "output": var.name,
+        }
+        if weights is not None:
+            step["weights"] = weights.name
+        self.builder.steps.append(step)
+        return var

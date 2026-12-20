@@ -6,6 +6,7 @@ to Rust in a single FFI call, eliminating per-operation FFI overhead.
 """
 
 import json
+import math
 import os
 import struct
 from dataclasses import dataclass, field
@@ -14,7 +15,28 @@ from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 from .graph import IRGraph
 from .nodes import ControlIRNode, CoreIRNode, GraphIRNode, IRNode
 
+
+def _f64_literal(value: Any) -> float:
+    """Float-only register fields must not change literal/default value domains.
+
+    Integer/bool/null/text literals stay on ordinary native execution until the
+    register format can represent them faithfully. Even exactly representable
+    small integers must retain their integer type.
+    """
+    if not isinstance(value, float) or not math.isfinite(value):
+        raise ValueError("Register literal/default requires a finite f64 value")
+    return float(value)
+
+
 SUPPORTED_BATCH_OPS: Set[str] = {
+    # Legacy builder arithmetic spellings share the same lowering.
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "min",
+    "max",
+    "pow",
     # Core arithmetic
     "core.add",
     "core.sub",
@@ -56,7 +78,6 @@ SUPPORTED_BATCH_OPS: Set[str] = {
     "graph.neighbor_agg",
     # Loads/stores
     "init_nodes_with_index",
-    "attach_attr",
     "alias",
 }
 
@@ -188,6 +209,7 @@ class BatchPlanGenerator:
         visited = set()
         temp_mark = set()
         order = []
+        dependencies = self.ir_graph._binding_maps()[0]
 
         def visit(node_id: str):
             if node_id in visited:
@@ -199,7 +221,7 @@ class BatchPlanGenerator:
             node = self.ir_graph.node_map[node_id]
 
             # Visit dependencies first (inputs must be computed before this node)
-            deps = self.ir_graph.get_dependencies(node)
+            deps = dependencies[node.id]
             for dep_node in deps:
                 visit(dep_node.id)
 
@@ -538,6 +560,11 @@ class IRToBatchCompiler:
         Returns:
             BatchPlan dict ready for JSON serialization
         """
+        # A compiler instance may be reused for independent bodies. No previous
+        # register, instruction or carry may leak into the next plan.
+        self.allocator = SlotAllocator()
+        self.instructions = []
+        self.carried_vars = []
         body_steps = self._rewrite_neighbor_mode_update(body_steps)
 
         # Build mapping from loop body variable names to their storage names
@@ -557,7 +584,7 @@ class IRToBatchCompiler:
         self.next_temp_slot = slot_count
 
         # Step 2.5: Identify external inputs (variables used before they're defined)
-        # These need LoadNodeProp instructions at the start
+        # These need immutable value bindings at the start
         defined_vars = set()
         external_vars = set()
 
@@ -599,7 +626,7 @@ class IRToBatchCompiler:
             if step.get("target") and step.get("type") != "attach_attr":
                 defined_vars.add(step.get("target"))
 
-        # Emit LoadNodeProp for external variables
+        # Import external variables without assuming a node domain
         for var in sorted(external_vars):  # Sort for deterministic order
             slot = self.allocator.get_slot(var)
             if slot >= 0:
@@ -607,42 +634,23 @@ class IRToBatchCompiler:
                 storage_name = var_to_storage.get(var, var)
                 self.instructions.append(
                     {
-                        "type": "load_node_prop",
+                        "type": "load_value",
                         "dst": slot,
                         "var_name": storage_name,
                     }
                 )
 
-        # Step 3: Lower operations to BatchInstructions
-        # Also track alias steps for loop-carried variables
-        alias_mappings = {}  # target -> source
+        # Lower in program order. An alias must capture its source before any
+        # later redefinition or register reuse, and bind its target immediately.
         for step in body_steps:
-            if step.get("type") == "alias":
-                source = step.get("source")
-                target = step.get("target")
-                if source and target:
-                    alias_mappings[target] = source
+            instr = self._lower_step(step)
+            if instr:
+                if isinstance(instr, list):
+                    self.instructions.extend(instr)
+                else:
+                    self.instructions.append(instr)
             else:
-                instr = self._lower_step(step)
-                if instr:
-                    if isinstance(instr, list):
-                        self.instructions.extend(instr)
-                    else:
-                        self.instructions.append(instr)
-
-        # Step 3.5: Emit StoreNodeProp for loop-carried variables (alias targets)
-        for target, source in alias_mappings.items():
-            src_slot = self.allocator.get_slot(source)
-            if src_slot >= 0:
-                # Use the storage name if this is a loop-carried variable
-                storage_name = var_to_storage.get(target, target)
-                self.instructions.append(
-                    {
-                        "type": "store_node_prop",
-                        "src": src_slot,
-                        "var_name": storage_name,
-                    }
-                )
+                raise ValueError("Operation has no faithful batch lowering")
 
         # Step 4: Handle loop-carried variables
         if loop_vars:
@@ -673,9 +681,8 @@ class IRToBatchCompiler:
         i = 0
         while i < len(body_steps):
             step = body_steps[i]
-            if (
-                step.get("type") == "core.collect_neighbor_values"
-                and i + 2 < len(body_steps)
+            if step.get("type") == "core.collect_neighbor_values" and i + 2 < len(
+                body_steps
             ):
                 mode_step = body_steps[i + 1]
                 update_step = body_steps[i + 2]
@@ -718,6 +725,8 @@ class IRToBatchCompiler:
         Returns None if the step cannot be lowered (unsupported operation).
         """
         step_type = step.get("type", "")
+        if step_type in {"add", "sub", "mul", "div", "min", "max", "pow"}:
+            step_type = "core." + step_type
 
         # Handle core arithmetic operations
         if step_type == "core.add":
@@ -782,8 +791,6 @@ class IRToBatchCompiler:
         # Handle loads/stores
         elif step_type == "init_nodes_with_index":
             return self._lower_load(step)
-        elif step_type == "attach_attr":
-            return self._lower_store(step)
         elif step_type == "init_nodes":
             return self._lower_init_nodes(step)
         elif step_type == "load_attr":
@@ -820,10 +827,16 @@ class IRToBatchCompiler:
         lhs = (
             step.get("lhs")
             or step.get("a")
+            or step.get("left")
             or step.get("source")
             or step.get("inputs", [None])[0]
         )
-        rhs = step.get("rhs") or step.get("b") or step.get("inputs", [None, None])[1]
+        rhs = (
+            step.get("rhs")
+            or step.get("b")
+            or step.get("right")
+            or step.get("inputs", [None, None])[1]
+        )
         dst = step.get("output") or step.get("target")
 
         return {
@@ -841,7 +854,7 @@ class IRToBatchCompiler:
         return {
             "type": "load_scalar",
             "dst": self.allocator.get_slot(dst),
-            "value": float(value),
+            "value": _f64_literal(value),
         }
 
     def _lower_unary_op(self, step: Dict[str, Any], op_name: str) -> Dict[str, Any]:
@@ -962,7 +975,7 @@ class IRToBatchCompiler:
         return {
             "type": "init_nodes",
             "dst": self.allocator.get_slot(dst),
-            "value": float(value),
+            "value": _f64_literal(value),
         }
 
     def _lower_load_attr(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -973,7 +986,7 @@ class IRToBatchCompiler:
             "type": "load_node_attr",
             "dst": self.allocator.get_slot(dst),
             "attr_name": attr_name,
-            "default": float(default),
+            "default": _f64_literal(default),
         }
 
     def _lower_load_edge_attr(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -984,7 +997,7 @@ class IRToBatchCompiler:
             "type": "load_edge_attr",
             "dst": self.allocator.get_slot(dst),
             "attr_name": attr_name,
-            "default": float(default),
+            "default": _f64_literal(default),
         }
 
     def _lower_node_degree(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -1080,13 +1093,19 @@ class IRToBatchCompiler:
             if node_type == "const":
                 slot = self._alloc_temp()
                 instructions.append(
-                    {"type": "load_scalar", "dst": slot, "value": float(node["value"])}
+                    {
+                        "type": "init_nodes",
+                        "dst": slot,
+                        "value": _f64_literal(node["value"]),
+                    }
                 )
                 return slot
             if node_type == "var":
                 return self.allocator.get_slot(node["name"])
             if node_type == "binary_op":
                 op = node.get("op")
+                if op not in {"add", "sub", "mul", "div", "min", "max"}:
+                    return None
                 left = lower_expr(node.get("left"))
                 right = lower_expr(node.get("right"))
                 if left is None or right is None:
@@ -1096,47 +1115,9 @@ class IRToBatchCompiler:
                     {"type": op, "dst": slot, "lhs": left, "rhs": right}
                 )
                 return slot
-            if node_type == "call":
-                func = node.get("func")
-                args = node.get("args", [])
-                if func in {"sum", "mean", "mode", "count"} and args:
-                    inner = args[0]
-                    if inner.get("type") == "call" and inner.get("func") in {
-                        "neighbor_values",
-                        "neighbors",
-                    }:
-                        if func == "count":
-                            slot = self._alloc_temp()
-                            instructions.append({"type": "node_degree", "dst": slot})
-                            return slot
-                        if inner.get("func") == "neighbor_values":
-                            var_node = inner.get("args", [None])[0]
-                            if not var_node or var_node.get("type") != "var":
-                                return None
-                            src = self.allocator.get_slot(var_node["name"])
-                            slot = self._alloc_temp()
-                            if func == "mode":
-                                instructions.append(
-                                    {
-                                        "type": "neighbor_mode",
-                                        "dst": slot,
-                                        "src": src,
-                                        "tie_break": "lowest",
-                                        "direction": "in",
-                                    }
-                                )
-                            else:
-                                instructions.append(
-                                    {
-                                        "type": "neighbor_aggregate",
-                                        "dst": slot,
-                                        "src": src,
-                                        "operation": func,
-                                        "direction": "in",
-                                    }
-                                )
-                            return slot
-                    return None
+            # Neighbor expressions use graph-default direction. The register
+            # instruction currently requires an explicit stored-edge direction;
+            # preserve the native expression path rather than inventing "in".
             return None
 
         result_slot = lower_expr(expr)
@@ -1151,6 +1132,15 @@ class IRToBatchCompiler:
             {
                 "type": "store_node_prop",
                 "src": result_slot,
+                "var_name": target,
+            }
+        )
+        # Expression temporaries are not the allocator's named output slot.
+        # Bind that slot too, so the following operation cannot read stale data.
+        instructions.append(
+            {
+                "type": "load_node_prop",
+                "dst": self.allocator.get_slot(target),
                 "var_name": target,
             }
         )
@@ -1176,63 +1166,30 @@ class IRToBatchCompiler:
             "tie_break": step.get("tie_break", "lowest"),
         }
 
-    def _lower_store(self, step: Dict[str, Any]) -> Dict[str, Any]:
-        """Lower node property store."""
-        src = step.get("source") or step.get("inputs", [None])[0]
-        var_name = step.get("name", src)
-
-        return {
-            "type": "store_node_prop",
-            "src": self.allocator.get_slot(src),
-            "var_name": var_name,
-        }
-
-    def _lower_alias(self, step: Dict[str, Any]) -> Dict[str, Any]:
-        """Lower alias (copy) operation. This is a no-op at the instruction level,
-        as the register allocator already handles variable renaming."""
-        # Alias means target = source. In the register model, this is already
-        # handled by slot allocation, but we need to track the copy for loop-carried vars.
-        # For now, emit as a comment/metadata or skip it.
-        # The slot allocator already knows target and source share a slot or are connected.
-        return None  # Skip alias in instruction stream
+    def _lower_alias(self, step: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Capture and export an immutable binding at this point in the body."""
+        source = step.get("source")
+        target = step.get("target")
+        if not source or not target:
+            raise ValueError("Alias requires a source and target")
+        return [
+            {
+                "type": "store_value",
+                "src": self.allocator.get_slot(source),
+                "var_name": target,
+            },
+            {
+                "type": "load_value",
+                "dst": self.allocator.get_slot(target),
+                "var_name": target,
+            },
+        ]
 
 
 def _collect_batch_diagnostics(
     body_steps: Iterable[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
     diagnostics: List[Dict[str, Any]] = []
-    edge_attr_outputs = set()
-    for step in body_steps:
-        if step.get("type") == "load_edge_attr":
-            output = step.get("output") or step.get("target")
-            if output:
-                edge_attr_outputs.add(output)
-
-    def uses_edge_attr(step: Dict[str, Any]) -> bool:
-        for key in [
-            "a",
-            "b",
-            "lhs",
-            "rhs",
-            "left",
-            "right",
-            "source",
-            "input",
-            "condition",
-            "if_true",
-            "if_false",
-            "scalar",
-            "base",
-            "exp",
-        ]:
-            if step.get(key) in edge_attr_outputs:
-                return True
-        inputs = step.get("inputs")
-        if isinstance(inputs, dict) and any(v in edge_attr_outputs for v in inputs.values()):
-            return True
-        if isinstance(inputs, list) and any(v in edge_attr_outputs for v in inputs):
-            return True
-        return False
     for idx, step in enumerate(body_steps):
         step_type = step.get("type", "")
         if step_type.startswith("iter.") or step_type.startswith("control."):
@@ -1262,12 +1219,15 @@ def _collect_batch_diagnostics(
                 }
             )
             continue
-        if edge_attr_outputs and uses_edge_attr(step):
+        if step_type == "attach_attr":
+            # Register StoreNodeProp exports an intermediate binding, not a
+            # graph attribute. Keep publication and explicit clocks on the
+            # canonical ordinary attachment path.
             diagnostics.append(
                 {
                     "step_index": idx,
                     "step_type": step_type,
-                    "reason": "edge_attr_usage_not_batchable",
+                    "reason": "property_attachment_not_batchable",
                 }
             )
             continue
@@ -1321,16 +1281,26 @@ def _instruction_input_slots(instr: Dict[str, Any]) -> List[int]:
         inputs.extend([instr.get("a", -1), instr.get("b", -1), instr.get("c", -1)])
     elif instr_type == "fused_axpy":
         inputs.extend([instr.get("alpha", -1), instr.get("x", -1), instr.get("y", -1)])
-    elif instr_type == "store_node_prop":
+    elif instr_type in {"store_node_prop", "store_value"}:
         inputs.append(instr.get("src", -1))
+    elif instr_type == "update_in_place":
+        inputs.extend([instr.get("source", -1), instr.get("target", -1)])
+    elif instr_type == "neighbor_mode_update":
+        inputs.append(instr.get("target", -1))
     return [slot for slot in inputs if isinstance(slot, int)]
 
 
 def _instruction_output_slots(instr: Dict[str, Any]) -> List[int]:
     instr_type = instr.get("type")
-    if instr_type in {"load_node_prop", "load_scalar"}:
+    if instr_type in {"load_node_prop", "load_scalar", "load_value"}:
         return [instr.get("dst", -1)]
-    if instr_type in {"init_nodes", "load_node_attr", "node_degree", "graph_node_count", "graph_edge_count"}:
+    if instr_type in {
+        "init_nodes",
+        "load_node_attr",
+        "node_degree",
+        "graph_node_count",
+        "graph_edge_count",
+    }:
         return [instr.get("dst", -1)]
     if instr_type in {"load_edge_attr"}:
         return [instr.get("dst", -1)]
@@ -1375,14 +1345,31 @@ def _validate_instruction_slots(
     return invalid or None
 
 
-def _collect_scalar_slots(instructions: Iterable[Dict[str, Any]]) -> Set[int]:
-    scalars: Set[int] = set()
-    for instr in instructions:
-        if instr.get("type") == "load_scalar":
-            slot = instr.get("dst")
-            if isinstance(slot, int):
-                scalars.add(slot)
-    return scalars
+def _record_float_domain(instr: Dict[str, Any], domains: Dict[int, str]) -> None:
+    """Track proven f64 values at this instruction, including slot overwrites.
+
+    Imported properties retain runtime numeric types. They cannot justify a
+    float-only fused kernel: an i64 may exceed f64's exact integer range.
+    """
+    kind = instr.get("type")
+    domain = None
+    if kind == "load_scalar":
+        domain = "scalar"
+    elif kind == "init_nodes":
+        domain = "nodes"
+    elif kind in {"add", "sub", "mul", "div", "min", "max", "pow"}:
+        inputs = [domains.get(slot) for slot in _instruction_input_slots(instr)]
+        if len(inputs) == 2 and all(inputs):
+            domain = "nodes" if "nodes" in inputs else "scalar"
+    elif kind in {"abs", "clip", "recip", "sqrt", "exp", "log"}:
+        domain = domains.get(instr.get("src"))
+    outputs = _instruction_output_slots(instr)
+    if kind in {"update_in_place", "neighbor_mode_update"}:
+        outputs = [instr.get("target")]
+    for output in outputs:
+        domains.pop(output, None)
+        if domain is not None:
+            domains[output] = domain
 
 
 def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1391,7 +1378,7 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
         for slot in _instruction_input_slots(instr):
             use_counts[slot] = use_counts.get(slot, 0) + 1
 
-    scalar_slots = _collect_scalar_slots(instructions)
+    float_domains: Dict[int, str] = {}
     optimized: List[Dict[str, Any]] = []
     idx = 0
     while idx < len(instructions):
@@ -1406,8 +1393,21 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
                     other = add_rhs if add_lhs == mul_dst else add_lhs
                     mul_lhs = instr.get("lhs")
                     mul_rhs = instr.get("rhs")
-                    if mul_lhs in scalar_slots or mul_rhs in scalar_slots:
-                        alpha = mul_lhs if mul_lhs in scalar_slots else mul_rhs
+                    lhs_domain = float_domains.get(mul_lhs)
+                    rhs_domain = float_domains.get(mul_rhs)
+                    other_domain = float_domains.get(other)
+                    is_axpy = {lhs_domain, rhs_domain} == {
+                        "scalar",
+                        "nodes",
+                    } and other_domain == "nodes"
+                    is_madd = lhs_domain == rhs_domain == other_domain == "nodes"
+                    if not (is_axpy or is_madd):
+                        optimized.append(instr)
+                        _record_float_domain(instr, float_domains)
+                        idx += 1
+                        continue
+                    if is_axpy:
+                        alpha = mul_lhs if lhs_domain == "scalar" else mul_rhs
                         x = mul_rhs if alpha == mul_lhs else mul_lhs
                         optimized.append(
                             {
@@ -1428,8 +1428,11 @@ def _optimize_instructions(instructions: List[Dict[str, Any]]) -> List[Dict[str,
                                 "c": other,
                             }
                         )
+                    float_domains.pop(mul_dst, None)
+                    float_domains[next_instr.get("dst")] = "nodes"
                     idx += 2
                     continue
+        _record_float_domain(instr, float_domains)
         optimized.append(instr)
         idx += 1
     return optimized
@@ -1478,7 +1481,12 @@ def compile_loop_to_batch_plan(
 
     # All operations supported - proceed with compilation
     compiler = IRToBatchCompiler()
-    plan = compiler.compile_loop_body(body_steps, loop_vars)
+    try:
+        plan = compiler.compile_loop_body(body_steps, loop_vars)
+    except ValueError:
+        # A supported family may contain an expression the register vocabulary
+        # cannot represent. Do not silently omit it from a partial program.
+        return None
     instructions = plan.get("instructions", [])
     plan["instructions"] = _optimize_instructions(instructions)
 

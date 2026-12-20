@@ -3,11 +3,12 @@
 //! PyGraphAnalysis helper class that handles all graph analysis operations.
 
 use crate::ffi::storage::array::PyBaseArray;
+use crate::ffi::storage::num_array::PyNumArray;
 use crate::ffi::storage::table::PyBaseTable;
 use crate::ffi::subgraphs::neighborhood::PyNeighborhoodArray;
 use crate::ffi::utils::graph_error_to_py_err;
-use groggy::subgraphs::{NeighborhoodResult, NeighborhoodSubgraph};
-use groggy::traits::{NeighborhoodOperations, SubgraphOperations};
+use groggy::subgraphs::NeighborhoodResult;
+use groggy::traits::SubgraphOperations;
 use groggy::{AttrName, GraphError, NodeId};
 use pyo3::prelude::*;
 use pyo3::types::PyList;
@@ -24,119 +25,83 @@ impl PyGraphAnalysis {
     pub fn new(graph: Py<PyGraph>) -> PyResult<PyGraphAnalysis> {
         Ok(PyGraphAnalysis { graph })
     }
-    /// Get neighbors of nodes - Enhanced to accept int, list, BaseArray, NumArray
-    ///
-    /// Returns BaseTable with columns (node_id, neighbor_id) for bulk operations
-    /// or List[NodeId] for single node queries (backward compatibility)
+    fn checked_node_id(row: usize, id: i64) -> PyResult<NodeId> {
+        NodeId::try_from(id).map_err(|_| {
+            pyo3::exceptions::PyValueError::new_err(format!(
+                "nodes[{row}] must be a nonnegative integer ID"
+            ))
+        })
+    }
+
+    /// Translate a complete integer-ID column before invoking any graph read.
+    fn node_ids_from_array(array: &PyBaseArray) -> PyResult<Vec<NodeId>> {
+        array
+            .inner
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(row, value)| {
+                let id = value.as_int().ok_or_else(|| {
+                    pyo3::exceptions::PyTypeError::new_err(format!(
+                        "nodes[{row}] must be an integer ID"
+                    ))
+                })?;
+                Self::checked_node_id(row, id)
+            })
+            .collect()
+    }
+
+    /// Get one neighbor list or a bulk (node_id, neighbor_id) table.
     pub fn neighbors(&mut self, py: Python, nodes: Option<&PyAny>) -> PyResult<PyObject> {
-        if let Some(nodes_input) = nodes {
-            // Try to extract as single int first (most common case)
-            if let Ok(single_node) = nodes_input.extract::<NodeId>() {
-                // Single node: return list for backward compatibility
-                let neighbors = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors(single_node)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                return Ok(PyList::new(py, neighbors).to_object(py));
-            }
-
-            // Try to extract as list of ints
-            if let Ok(node_list) = nodes_input.extract::<Vec<NodeId>>() {
-                // Multiple nodes: use bulk operation, return BaseTable
-                let table = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors_bulk(&node_list)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                return Ok(py_table.to_object(py));
-            }
-
-            // Try to extract from BaseArray
-            if let Ok(base_array) = nodes_input.extract::<PyRef<PyBaseArray>>() {
-                // Extract node IDs from BaseArray
-                let node_ids: Vec<NodeId> = base_array
-                    .inner
-                    .as_slice()
-                    .iter()
-                    .filter_map(|v| {
-                        if let groggy::types::AttrValue::Int(id) = v {
-                            Some(*id as NodeId)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
-
-                // Use bulk operation
-                let table = {
-                    let graph_ref = self.graph.borrow(py);
-                    let result = graph_ref
-                        .inner
-                        .borrow()
-                        .neighbors_bulk(&node_ids)
-                        .map_err(graph_error_to_py_err);
-                    drop(graph_ref);
-                    result
-                }?;
-
-                let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                return Ok(py_table.to_object(py));
-            }
-
-            // Try to extract from NumArray (via its base property)
-            if let Ok(num_array) = nodes_input.getattr("base") {
-                if let Ok(base_array) = num_array.extract::<PyRef<PyBaseArray>>() {
-                    let node_ids: Vec<NodeId> = base_array
-                        .inner
-                        .as_slice()
-                        .iter()
-                        .filter_map(|v| {
-                            if let groggy::types::AttrValue::Int(id) = v {
-                                Some(*id as NodeId)
-                            } else {
-                                None
-                            }
-                        })
-                        .collect();
-
-                    let table = {
-                        let graph_ref = self.graph.borrow(py);
-                        let result = graph_ref
-                            .inner
-                            .borrow()
-                            .neighbors_bulk(&node_ids)
-                            .map_err(graph_error_to_py_err);
-                        drop(graph_ref);
-                        result
-                    }?;
-
-                    let py_table = Py::new(py, PyBaseTable::from_table(table))?;
-                    return Ok(py_table.to_object(py));
-                }
-            }
-
-            Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "nodes must be a NodeId, list of NodeIds, BaseArray, or NumArray",
-            ))
-        } else {
-            Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                "nodes parameter is required",
-            ))
+        let nodes = nodes.ok_or_else(|| {
+            pyo3::exceptions::PyValueError::new_err("nodes parameter is required")
+        })?;
+        if let Ok(node) = nodes.extract::<NodeId>() {
+            let graph = self.graph.borrow(py);
+            let neighbors = graph
+                .inner
+                .borrow()
+                .neighbors(node)
+                .map_err(graph_error_to_py_err)?;
+            return Ok(PyList::new(py, neighbors).to_object(py));
         }
+        let node_ids = if let Ok(array) = nodes.extract::<PyRef<PyBaseArray>>() {
+            Self::node_ids_from_array(&array)?
+        } else if let Ok(array) = nodes.extract::<PyRef<PyNumArray>>() {
+            if !matches!(array.get_dtype(), "int32" | "int64") {
+                return Err(pyo3::exceptions::PyTypeError::new_err(
+                    "nodes NumArray must have an integer dtype",
+                ));
+            }
+            array
+                .to_int64_vec()?
+                .into_iter()
+                .enumerate()
+                .map(|(row, id)| Self::checked_node_id(row, id))
+                .collect::<PyResult<Vec<_>>>()?
+        } else if let Ok(ids) = nodes.extract::<Vec<NodeId>>() {
+            ids
+        } else if let Ok(base) = nodes
+            .getattr("base")
+            .and_then(|base| base.extract::<PyRef<PyBaseArray>>())
+        {
+            // Retain the historical BaseArray adapter protocol, with strict rows.
+            Self::node_ids_from_array(&base)?
+        } else {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "nodes must be a NodeId, list of NodeIds, BaseArray, or NumArray",
+            ));
+        };
+        let table = {
+            let graph = self.graph.borrow(py);
+            let result = graph
+                .inner
+                .borrow()
+                .neighbors_bulk(&node_ids)
+                .map_err(graph_error_to_py_err);
+            result
+        }?;
+        Ok(Py::new(py, PyBaseTable::from_table(table))?.to_object(py))
     }
 
     /// Get neighborhood sampling - PURE DELEGATION to core
@@ -148,7 +113,11 @@ impl PyGraphAnalysis {
         max_nodes: Option<usize>,
     ) -> PyResult<PyNeighborhoodArray> {
         let radius = radius.unwrap_or(1);
-        let _max_nodes = max_nodes.unwrap_or(100);
+        if max_nodes.is_some() {
+            return Err(pyo3::exceptions::PyNotImplementedError::new_err(
+                "neighborhood max_nodes is not implemented; use bfs(max_depth=..., max_nodes=...) for a bounded discovery tree",
+            ));
+        }
 
         let graph_handle = {
             let graph = self.graph.borrow(py);
@@ -156,7 +125,7 @@ impl PyGraphAnalysis {
         };
 
         // DELEGATION: Choose appropriate core method based on input parameters
-        let mut result = match center_nodes.len() {
+        let result = match center_nodes.len() {
             0 => Err(GraphError::EmptyGraph {
                 operation: "neighborhood: No center nodes provided".to_string(),
             }),
@@ -214,22 +183,6 @@ impl PyGraphAnalysis {
         }
         .map_err(graph_error_to_py_err)?;
 
-        // Rehydrate neighborhoods so their graph references point at the live graph handle
-        let neighborhoods = result
-            .neighborhoods
-            .into_iter()
-            .map(|neighborhood| {
-                NeighborhoodSubgraph::from_stored(
-                    graph_handle.clone(),
-                    neighborhood.node_set().clone(),
-                    neighborhood.edge_set().clone(),
-                    neighborhood.central_nodes().to_vec(),
-                    neighborhood.hops(),
-                )
-            })
-            .collect();
-        result.neighborhoods = neighborhoods;
-
         PyNeighborhoodArray::from_result(result)
     }
 
@@ -240,23 +193,57 @@ impl PyGraphAnalysis {
         source: NodeId,
         target: NodeId,
         weight_attribute: Option<AttrName>,
-        _inplace: Option<bool>,
-        _attr_name: Option<String>,
+        inplace: Option<bool>,
+        attr_name: Option<String>,
+        max_path_length: Option<usize>,
+        inplace_output: &str,
     ) -> PyResult<PyObject> {
+        use groggy::query::PathNodeOutput;
+        let output = match inplace_output {
+            "order" => PathNodeOutput::Order,
+            "cumulative_weight" => PathNodeOutput::CumulativeWeight,
+            _ => {
+                return Err(pyo3::exceptions::PyValueError::new_err(
+                    "inplace_output must be 'order' or 'cumulative_weight'",
+                ))
+            }
+        };
+        let inplace = inplace.unwrap_or(false);
         // DELEGATION: Use core shortest_path implementation with proper options
         let path = {
             let options = groggy::query::PathFindingOptions {
                 weight_attribute,
-                max_path_length: None,
+                max_path_length,
                 heuristic: None,
             };
 
             let graph_ref = self.graph.borrow_mut(py);
-            let result = graph_ref
-                .inner
-                .borrow_mut()
-                .shortest_path(source, target, options)
-                .map_err(graph_error_to_py_err);
+            let mut graph = graph_ref.inner.borrow_mut();
+            let result = if inplace {
+                graph
+                    .shortest_path_with_node_values(source, target, options, output)
+                    .and_then(|result| {
+                        result
+                            .map(|result| {
+                                let name = attr_name.unwrap_or_else(|| match output {
+                                    PathNodeOutput::Order => "path_order".into(),
+                                    PathNodeOutput::CumulativeWeight => {
+                                        "path_cumulative_weight".into()
+                                    }
+                                });
+                                graph.set_node_attrs(std::collections::HashMap::from([(
+                                    name,
+                                    result.values,
+                                )]))?;
+                                Ok(result.path)
+                            })
+                            .transpose()
+                    })
+            } else {
+                graph.shortest_path(source, target, options)
+            }
+            .map_err(graph_error_to_py_err);
+            drop(graph);
             drop(graph_ref);
             result
         }?;
@@ -285,7 +272,7 @@ impl PyGraphAnalysis {
                 let subgraph =
                     Subgraph::new(core_graph, node_set, edge_set, "shortest_path".to_string());
 
-                let py_subgraph = PySubgraph { inner: subgraph };
+                let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
                 Ok(Py::new(py, py_subgraph)?.to_object(py))
             }
             None => Ok(py.None()),
@@ -300,6 +287,8 @@ impl PyGraphAnalysis {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         use crate::ffi::subgraphs::subgraph::PySubgraph;
         use groggy::query::TraversalOptions;
@@ -313,8 +302,8 @@ impl PyGraphAnalysis {
             node_filter: None,
             edge_filter: None,
             max_depth,
-            max_nodes: None,
-            target_node: None,
+            max_nodes,
+            target_node: target,
         };
 
         // Perform BFS traversal using core API
@@ -330,12 +319,8 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result
-                .nodes
-                .iter()
-                .enumerate()
-                .map(|(order, &node_id)| (node_id, groggy::AttrValue::Int(order as i64)))
-                .collect();
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> =
+                result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref
@@ -360,7 +345,7 @@ impl PyGraphAnalysis {
         }
 
         let subgraph = Subgraph::new(core_graph, node_set, edge_set, "bfs_traversal".to_string());
-        let py_subgraph = PySubgraph { inner: subgraph };
+        let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
         Ok(Py::new(py, py_subgraph)?.to_object(py))
     }
 
@@ -372,6 +357,8 @@ impl PyGraphAnalysis {
         max_depth: Option<usize>,
         inplace: Option<bool>,
         attr_name: Option<String>,
+        max_nodes: Option<usize>,
+        target: Option<NodeId>,
     ) -> PyResult<PyObject> {
         use crate::ffi::subgraphs::subgraph::PySubgraph;
         use groggy::query::TraversalOptions;
@@ -385,8 +372,8 @@ impl PyGraphAnalysis {
             node_filter: None,
             edge_filter: None,
             max_depth,
-            max_nodes: None,
-            target_node: None,
+            max_nodes,
+            target_node: target,
         };
 
         // Perform DFS traversal using core API
@@ -402,12 +389,8 @@ impl PyGraphAnalysis {
 
             // Use bulk attribute setting for performance
             let mut attrs_values = std::collections::HashMap::new();
-            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> = result
-                .nodes
-                .iter()
-                .enumerate()
-                .map(|(order, &node_id)| (node_id, groggy::AttrValue::Int(order as i64)))
-                .collect();
+            let node_value_pairs: Vec<(NodeId, groggy::AttrValue)> =
+                result.attribute_values().map_err(graph_error_to_py_err)?;
             attrs_values.insert(attr_name, node_value_pairs);
 
             graph_ref
@@ -432,7 +415,7 @@ impl PyGraphAnalysis {
         }
 
         let subgraph = Subgraph::new(core_graph, node_set, edge_set, "dfs_traversal".to_string());
-        let py_subgraph = PySubgraph { inner: subgraph };
+        let py_subgraph = PySubgraph::from_core_subgraph(subgraph)?;
         Ok(Py::new(py, py_subgraph)?.to_object(py))
     }
 }

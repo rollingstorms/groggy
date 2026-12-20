@@ -85,7 +85,12 @@ class CoreIRNode(IRNode):
     """
 
     def __init__(
-        self, node_id: str, op_type: str, inputs: List[str], output: str, **metadata
+        self,
+        node_id: str,
+        op_type: str,
+        inputs: List[str],
+        output: Optional[str],
+        **metadata,
     ):
         super().__init__(
             id=node_id,
@@ -124,8 +129,10 @@ class CoreIRNode(IRNode):
                 step["a"] = self.inputs[0]
             if len(self.inputs) >= 2:
                 step["b"] = self.inputs[1]
-        elif self.op_type in ["neg", "recip", "sqrt", "abs"]:
+        elif self.op_type in ["neg", "recip", "sqrt", "abs", "exp", "log"]:
             step["input"] = self.inputs[0]
+        elif self.op_type in {"min", "max"} and len(self.inputs) == 2:
+            step["a"], step["b"] = self.inputs
         elif self.op_type in ["sum", "mean", "min", "max"]:
             step["input"] = self.inputs[0]
         elif self.op_type == "where":
@@ -162,6 +169,22 @@ class CoreIRNode(IRNode):
             if self.inputs:
                 step["source"] = self.inputs[0]
             step["tie_break"] = self.metadata.get("tie_break", "lowest")
+        elif self.op_type in {
+            "std",
+            "median",
+            "quantile",
+            "mode_values",
+            "mode",
+            "entropy",
+            "reduce_nodes",
+        }:
+            if self.inputs:
+                step["source"] = self.inputs[0]
+            if self.op_type == "mode_values":
+                step["type"] = "core.mode"
+            for name in ("q", "reducer"):
+                if name in self.metadata:
+                    step[name] = self.metadata[name]
         elif self.op_type == "histogram":
             if self.inputs:
                 step["source"] = self.inputs[0]
@@ -265,7 +288,9 @@ class GraphIRNode(IRNode):
             if len(self.inputs) >= 1:
                 step["source"] = self.inputs[0]
             step["agg"] = self.metadata.get("agg", "sum")
-            if "weights" in self.metadata:
+            if len(self.inputs) >= 2:
+                step["weights"] = self.inputs[1]
+            elif "weights" in self.metadata:
                 step["weights"] = self.metadata["weights"]
             if "direction" in self.metadata:
                 step["direction"] = self.metadata["direction"]
@@ -277,6 +302,10 @@ class GraphIRNode(IRNode):
                 step["scalars"] = self.inputs[1]
             step["target"] = self.output
             step["direction"] = self.metadata.get("direction", "in")
+        elif self.op_type in ("neighbor_ids", "mask_shortest_paths"):
+            step["source"] = self.inputs[0]
+            if self.op_type == "mask_shortest_paths" and len(self.inputs) > 1:
+                step["weights"] = self.inputs[1]
         elif self.op_type == "subgraph":
             step["mask"] = self.inputs[0]
 
@@ -433,14 +462,20 @@ class LoopIRNode(IRNode):
         body: List[Dict[str, Any]],
         loop_vars: Optional[List[str]] = None,
         batch_plan: Optional[Dict[str, Any]] = None,
+        watched: Optional[str] = None,
+        tolerance: Optional[float] = None,
     ):
         metadata = {
             "iterations": iterations,
-            "body": body,
-            "loop_vars": loop_vars or [],
+            "body": deepcopy(body),
+            "loop_vars": deepcopy(loop_vars) if loop_vars is not None else [],
         }
         if batch_plan is not None:
-            metadata["batch_plan"] = batch_plan
+            metadata["batch_plan"] = deepcopy(batch_plan)
+
+        if watched is not None:
+            metadata["watched"] = watched
+            metadata["tolerance"] = tolerance
 
         super().__init__(
             id=node_id,
@@ -453,7 +488,7 @@ class LoopIRNode(IRNode):
 
     @property
     def iterations(self) -> int:
-        return int(self.metadata.get("iterations", 1))
+        return self.metadata.get("iterations", 1)
 
     @property
     def body(self) -> List[Dict[str, Any]]:
@@ -468,14 +503,20 @@ class LoopIRNode(IRNode):
         return self.metadata.get("batch_plan")
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        result = {
             "id": self.id,
             "domain": self.domain.value,
             "op_type": self.op_type,
             "iterations": self.iterations,
             "body": deepcopy(self.body),
-            "loop_vars": list(self.loop_vars),
+            "loop_vars": deepcopy(self.loop_vars),
         }
+        if self.batch_plan is not None:
+            result["batch_plan"] = deepcopy(self.batch_plan)
+        if "watched" in self.metadata:
+            result["watched"] = self.metadata["watched"]
+            result["tolerance"] = self.metadata["tolerance"]
+        return result
 
     def to_step(self) -> Dict[str, Any]:
         step = {
@@ -484,9 +525,12 @@ class LoopIRNode(IRNode):
             "body": deepcopy(self.body),
         }
         if self.loop_vars:
-            step["loop_vars"] = list(self.loop_vars)
+            step["loop_vars"] = deepcopy(self.loop_vars)
         if self.batch_plan is not None:
             step["batch_plan"] = deepcopy(self.batch_plan)
+        if "watched" in self.metadata:
+            step["watched"] = self.metadata["watched"]
+            step["tolerance"] = self.metadata["tolerance"]
         return step
 
     def is_batch_compatible(self) -> bool:
@@ -502,51 +546,11 @@ class LoopIRNode(IRNode):
         - Conditionals (if/where - TODO)
         - Complex graph operations (custom neighbor functions)
         """
-        supported_ops = {
-            # Core arithmetic
-            "core.add",
-            "core.sub",
-            "core.mul",
-            "core.div",
-            "core.constant",
-            "core.min",
-            "core.max",
-            "core.abs",
-            "core.clip",
-            "core.recip",
-            "core.sqrt",
-            "core.exp",
-            "core.log",
-            "core.pow",
-            "core.compare",
-            "core.where",
-            "core.reduce_scalar",
-            "core.broadcast_scalar",
-            "init_scalar",
-            "init_nodes",
-            "load_attr",
-            "load_edge_attr",
-            "node_degree",
-            "graph_node_count",
-            "graph_edge_count",
-            "normalize",
-            "normalize_sum",
-            "core.update_in_place",
-            "core.neighbor_mode_update",
-            "map_nodes",
-            "core.collect_neighbor_values",
-            "core.mode_list",
-            # Graph operations
-            "graph.neighbor_sum",
-            "graph.neighbor_mean",
-            "graph.neighbor_min",
-            "graph.neighbor_max",
-            "graph.neighbor_agg",
-            # Loads/stores
-            "init_nodes_with_index",
-            "attach_attr",
-            "alias",  # No-op in batch execution
-        }
+        # Keep the frontend inventory aligned with the compiler. Runtime operand
+        # contracts and expression representability are still checked separately.
+        from .batch import SUPPORTED_BATCH_OPS
+
+        supported_ops = SUPPORTED_BATCH_OPS
 
         for step in self.body:
             step_type = step.get("type", "")
@@ -691,6 +695,10 @@ class ExecutionBlockNode(IRNode):
                 if "op" in metadata:
                     step["op"] = metadata["op"]
 
+            elif op_type == "apply":
+                if inputs:
+                    step["input"] = inputs[0]
+
             elif op_type == "where":
                 # Conditional: condition, if_true, if_false
                 if len(inputs) >= 1:
@@ -732,6 +740,10 @@ class ExecutionBlockNode(IRNode):
                     step[f"input_{i}"] = inp
                 step.update(metadata)
 
+            if "id" in node_dict:
+                step["stage_id"] = node_dict["id"]
+            if "stage_label" in metadata:
+                step["stage_label"] = metadata["stage_label"]
             steps.append(step)
 
         return steps

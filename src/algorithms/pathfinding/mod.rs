@@ -1,6 +1,6 @@
-mod astar;
-mod bfs_dfs;
-mod dijkstra;
+pub(crate) mod astar;
+pub(crate) mod bfs_dfs;
+pub(crate) mod dijkstra;
 pub mod utils;
 
 pub use astar::AStarPathfinding;

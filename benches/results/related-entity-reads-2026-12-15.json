@@ -1,0 +1,204 @@
+{
+  "cases": [
+    {
+      "nodes": 128,
+      "samples": [
+        {
+          "construction_seconds": 5.958e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.575e-05
+        },
+        {
+          "construction_seconds": 1.525e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 5.0834e-05
+        },
+        {
+          "construction_seconds": 1.9542e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.325e-05
+        },
+        {
+          "construction_seconds": 3.458e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.4542e-05
+        },
+        {
+          "construction_seconds": 3.333e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.375e-05
+        },
+        {
+          "construction_seconds": 1.5167e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.3167e-05
+        },
+        {
+          "construction_seconds": 1.4792e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.3416e-05
+        },
+        {
+          "construction_seconds": 3.458e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.4166e-05
+        },
+        {
+          "construction_seconds": 3.333e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.3542e-05
+        },
+        {
+          "construction_seconds": 1.5083e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.2958e-05
+        },
+        {
+          "construction_seconds": 1.6834e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.3333e-05
+        },
+        {
+          "construction_seconds": 3.333e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.4583e-05
+        },
+        {
+          "construction_seconds": 3.292e-06,
+          "path": "canonical_handles",
+          "scan_seconds": 1.4083e-05
+        },
+        {
+          "construction_seconds": 1.7042e-05,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 2.8334e-05
+        }
+      ],
+      "medians": {
+        "canonical_handles": {
+          "construction_seconds": 3.333e-06,
+          "scan_seconds": 1.4166e-05
+        },
+        "graph_entity_bridge": {
+          "construction_seconds": 1.525e-05,
+          "scan_seconds": 2.3333e-05
+        }
+      }
+    },
+    {
+      "nodes": 4096,
+      "samples": [
+        {
+          "construction_seconds": 9.1917e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000500208
+        },
+        {
+          "construction_seconds": 0.000356208,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000590625
+        },
+        {
+          "construction_seconds": 0.000322042,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000570167
+        },
+        {
+          "construction_seconds": 7.6167e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000420166
+        },
+        {
+          "construction_seconds": 7.5708e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000417916
+        },
+        {
+          "construction_seconds": 0.000322791,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000603958
+        },
+        {
+          "construction_seconds": 0.000322083,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000597166
+        },
+        {
+          "construction_seconds": 7.7125e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000459
+        },
+        {
+          "construction_seconds": 7.6417e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000417709
+        },
+        {
+          "construction_seconds": 0.000322708,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000566666
+        },
+        {
+          "construction_seconds": 0.000321333,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.000568083
+        },
+        {
+          "construction_seconds": 6.8917e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000370667
+        },
+        {
+          "construction_seconds": 6.7e-05,
+          "path": "canonical_handles",
+          "scan_seconds": 0.000370333
+        },
+        {
+          "construction_seconds": 0.000286958,
+          "path": "graph_entity_bridge",
+          "scan_seconds": 0.0005085
+        }
+      ],
+      "medians": {
+        "canonical_handles": {
+          "construction_seconds": 7.6167e-05,
+          "scan_seconds": 0.000417916
+        },
+        "graph_entity_bridge": {
+          "construction_seconds": 0.000322083,
+          "scan_seconds": 0.000570167
+        }
+      }
+    }
+  ],
+  "scope": "Current correct frozen handles versus GraphEntity compatibility boxes. Two directed chain sizes, seven observations/path alternating. Construction includes owned handle vectors; scan includes owned value vectors. Capture,fixture,warmup,verification and final destruction excluded. Different interfaces include real boxing/validation/dynamic dispatch; no old broken-empty baseline,allocation/RSS/peak or production budget claim.",
+  "provenance": {
+    "runtime": "6bcf7de26f287af33eb1ba222dfd1c8b89f7777b",
+    "start": {
+      "utc": "2026-12-15T18:27:58.102755+00:00",
+      "load_average": [
+        60.30126953125,
+        60.33984375,
+        63.93115234375
+      ]
+    },
+    "end": {
+      "utc": "2026-12-15T18:27:59.870203+00:00",
+      "load_average": [
+        60.30126953125,
+        60.33984375,
+        63.93115234375
+      ]
+    },
+    "platform": "macOS-26.3.1-arm64-arm-64bit-Mach-O",
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "harness_sha256": "d3fb18949bdf36d90bf70b612b6067d4fd13ee24bb3d6589a693faf7b218ddc3",
+    "harness_boundary": "Additional complete per-ID/value/source assertions strengthen verification outside timing; production source and measured phases match qualified runtime. Harness bytes are identified independently.",
+    "binary_sha256": "de6c7fb31d1239bf8a1218d4a490241d2be3e6abbc37db18afc4226186c3ea59",
+    "cargo_inputs_sha256": {
+      "Cargo.toml": "3db6e7f42068f2c84c13f7b31d9303c1a124082b4d8c96836394615da3023a37",
+      "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70"
+    },
+    "boundary": "No Groggy build/test gate active during samples; unrelated host load retained. Both paths own captured handles and values. Interface/boxing/validation/dynamic dispatch differences are real, not an isolated single-phase allocation measurement. No old-runtime or empty-placeholder speed comparison and no RSS/peak/budget claim."
+  }
+}

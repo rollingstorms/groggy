@@ -11,16 +11,63 @@
 //! - HistoryForest = Version Control (immutable snapshots, branching)
 //! - QueryEngine = Read-only Analysis (filtering, aggregation, views)
 
+pub(crate) mod archive;
+pub use archive::PreparedArchive;
+pub(crate) mod bulk_validation;
+mod checkpoints;
+mod compaction;
+pub use compaction::{PoolCompactionOutcome, PoolCompactionPlan, PoolCompactionReport};
+pub(crate) mod composition;
+mod effective_read;
+mod endpoints;
+mod identity;
+mod provenance;
+pub use provenance::{FactIdentity, SourceId};
+mod integrity;
+pub use integrity::{IntegrityCheckPlan, IntegrityReport};
+pub(crate) mod kinds;
+mod matrices;
+mod ordinary;
+mod persistence;
+mod property_unset;
+mod purge;
+pub use purge::{PurgeOutcome, PurgePlan, PurgeReport};
+mod merge;
+mod publication;
+mod read_attributes;
+pub use merge::{GraphMergeOutcome, GraphMergePlan, GraphMergeReadPlan};
+pub use snapshot_publication::{GraphMergeOptions, GraphPublicationOptions};
+mod restore;
+pub(crate) mod retention;
+mod schema;
+mod snapshot_publication;
+pub use restore::{StateRestoreMode, StateRestoreOutcome, StateRestorePlan};
+mod current_view;
+pub(crate) mod snapshot;
+#[cfg(test)]
+mod storage_boundary_tests;
+mod tables;
+mod view_materialization;
+mod view_updates;
+pub use current_view::ViewRevision;
+mod write_coordinate;
+use identity::ExternalIdentityIndex;
+pub use identity::{EdgeUpsert, ExternalEntityRef, NodeUpsert, EXTERNAL_ID};
+pub use kinds::{LABELS, RELATIONSHIP_TYPE};
+pub use schema::{GraphSchema, PropertyConstraint, PropertyKind, SchemaViolation};
+pub use view_updates::ViewBatchResult;
+pub use write_coordinate::WriteCoordinate;
+
+use crate::api::batch::{BatchResult, GraphBatch};
 use crate::errors::{GraphError, GraphResult};
+use crate::ownership::OwnerCell;
 use crate::query::query::{EdgeFilter, NodeFilter, QueryEngine};
 use crate::query::traversal::TraversalEngine;
 use crate::state::change_tracker::ChangeTracker;
 use crate::state::history::{CommitDiff, HistoricalView, HistoryForest};
 use crate::state::ref_manager::BranchInfo;
 use crate::state::space::GraphSpace;
-use crate::storage::adjacency::{
-    AdjacencyMatrix, AdjacencyMatrixBuilder, MatrixFormat, MatrixType,
-};
+use crate::storage::matrix::adjacency::AdjacencyMatrix;
 use crate::storage::pool::GraphPool;
 use crate::subgraphs::neighborhood::NeighborhoodSampler;
 use crate::temporal::TemporalSnapshot;
@@ -31,11 +78,11 @@ use crate::types::{
 };
 use crate::utils::config::GraphConfig;
 use crate::viz::VizModule;
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::Path;
-use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::sync::Weak;
 
 /*
 === THE GRAPH: MASTER COORDINATOR ===
@@ -74,8 +121,11 @@ pub struct Graph {
     */
     /// Attribute storage - holds columnar data for node and edge attributes
     /// This is where the actual attribute data lives
-    /// Wrapped in Rc<RefCell<>> for interior mutability access from GraphSpace
-    pool: Rc<RefCell<GraphPool>>,
+    /// Wrapped in Arc<OwnerCell<>> for interior mutability access from GraphSpace
+    pool: Arc<OwnerCell<GraphPool>>,
+
+    /// Allocation-lifetime external identities, independent of active graph state.
+    identities: ExternalIdentityIndex,
 
     /*
     === VERSION CONTROL SYSTEM ===
@@ -107,7 +157,7 @@ pub struct Graph {
     neighborhood_sampler: NeighborhoodSampler,
 
     /// Weak self-reference so components can access the live graph instance
-    self_reference: Option<Weak<RefCell<Graph>>>,
+    self_reference: Option<Weak<OwnerCell<Graph>>>,
 
     /*
     === TRANSACTION MANAGEMENT ===
@@ -128,6 +178,7 @@ pub struct Graph {
     /// Configuration settings
     #[allow(dead_code)]
     config: GraphConfig,
+    automatic_publication: bool,
 }
 
 impl Graph {
@@ -155,20 +206,29 @@ impl Graph {
     pub fn new_with_type(graph_type: crate::types::GraphType) -> Self {
         let mut config = GraphConfig::new();
         config.graph_type = graph_type;
-        let pool = Rc::new(RefCell::new(GraphPool::new_with_type(graph_type)));
-        Self {
-            space: GraphSpace::new(pool.clone(), 0), // base state = 0
-            pool,
-            history: HistoryForest::new(),
-            current_branch: "main".to_string(),
-            current_commit: 0,
-            query_engine: QueryEngine::new(),
-            traversal_engine: TraversalEngine::new(),
-            neighborhood_sampler: NeighborhoodSampler::new(),
-            self_reference: None,
-            change_tracker: ChangeTracker::new(),
-            config,
-        }
+        Self::from_config(config, true)
+    }
+
+    /// Explicit deferred/manual construction for private assembly or legacy edits.
+    pub fn new_manual() -> Self {
+        Self::from_config(GraphConfig::new(), false)
+    }
+
+    /// Explicit manual construction with a chosen direction.
+    pub fn new_with_type_manual(graph_type: crate::types::GraphType) -> Self {
+        let mut config = GraphConfig::new();
+        config.graph_type = graph_type;
+        Self::from_config(config, false)
+    }
+
+    /// Explicit directed manual graph.
+    pub fn new_directed_manual() -> Self {
+        Self::new_with_type_manual(crate::types::GraphType::Directed)
+    }
+
+    /// Explicit undirected manual graph.
+    pub fn new_undirected_manual() -> Self {
+        Self::new_with_type_manual(crate::types::GraphType::Undirected)
     }
 
     /// Create a new directed graph (like NetworkX DiGraph)
@@ -186,28 +246,48 @@ impl Graph {
     }
 
     /// Create a graph with custom configuration
-    pub fn with_config(config: GraphConfig) -> Self {
-        let pool = Rc::new(RefCell::new(GraphPool::new_with_type(config.graph_type)));
+    pub fn with_config(config: GraphConfig) -> GraphResult<Self> {
+        config
+            .validate()
+            .map_err(|error| GraphError::InvalidInput(error.to_string()))?;
+        Ok(Self::from_config(config, true))
+    }
+
+    /// Explicit deferred/manual construction with validated custom configuration.
+    pub fn with_config_manual(config: GraphConfig) -> GraphResult<Self> {
+        config
+            .validate()
+            .map_err(|error| GraphError::InvalidInput(error.to_string()))?;
+        Ok(Self::from_config(config, false))
+    }
+
+    fn from_config(config: GraphConfig, automatic_publication: bool) -> Self {
+        let pool = Arc::new(OwnerCell::new(GraphPool::new_with_type(config.graph_type)));
         Self {
             space: GraphSpace::new(pool.clone(), 0), // base state = 0
             pool,
-            history: HistoryForest::new(),
+            history: HistoryForest::new_with_type(config.graph_type),
             current_branch: "main".to_string(),
             current_commit: 0,
             query_engine: QueryEngine::new(),
             traversal_engine: TraversalEngine::new(),
             neighborhood_sampler: NeighborhoodSampler::new(),
             self_reference: None,
+            identities: ExternalIdentityIndex {
+                source_id: Some(SourceId::new()),
+                ..Default::default()
+            },
             change_tracker: ChangeTracker::new(),
+            automatic_publication,
             config,
         }
     }
 
-    /// Convert this graph into an `Rc<RefCell<Graph>>`, wiring internal back-references.
+    /// Convert this graph into an `Arc<OwnerCell<Graph>>`, wiring internal back-references.
     ///
     /// This is the safest way to obtain a shared handle required by entities and subgraphs.
-    pub fn into_shared(self) -> Rc<RefCell<Self>> {
-        let graph_rc = Rc::new(RefCell::new(self));
+    pub fn into_shared(self) -> Arc<OwnerCell<Self>> {
+        let graph_rc = Arc::new(OwnerCell::new(self));
         {
             let mut graph_mut = graph_rc.borrow_mut();
             graph_mut.attach_self_reference(&graph_rc);
@@ -216,129 +296,25 @@ impl Graph {
     }
 
     /// Attach a self reference so helpers like `NeighborhoodSampler` can access the live graph.
-    pub fn attach_self_reference(&mut self, graph_ref: &Rc<RefCell<Graph>>) {
-        self.self_reference = Some(Rc::downgrade(graph_ref));
+    pub fn attach_self_reference(&mut self, graph_ref: &Arc<OwnerCell<Graph>>) {
+        self.self_reference = Some(Arc::downgrade(graph_ref));
         self.neighborhood_sampler.set_graph_ref(graph_ref);
     }
 
     /// Retrieve a shared reference to this graph if one has been registered.
-    pub fn shared_reference(&self) -> Option<Rc<RefCell<Graph>>> {
+    pub fn shared_reference(&self) -> Option<Arc<OwnerCell<Graph>>> {
         self.self_reference.as_ref().and_then(|weak| weak.upgrade())
     }
 
-    /// Load an existing graph from storage
+    /// Load active typed v2 or legacy JSON as one clean published import.
+    /// This assigns new acceptance clocks; retained recovery uses load_archive.
     pub fn load_from_path(path: &Path) -> Result<Self, GraphError> {
-        use std::fs::File;
-        use std::io::BufReader;
+        persistence::load(path)?.into_publishing()
+    }
 
-        // Read the JSON file
-        let file = File::open(path).map_err(|e| GraphError::IoError {
-            operation: "open_graph_file".to_string(),
-            path: path.to_string_lossy().to_string(),
-            underlying_error: e.to_string(),
-        })?;
-        let reader = BufReader::new(file);
-
-        // Parse the JSON
-        let graph_data: serde_json::Value =
-            serde_json::from_reader(reader).map_err(|e| GraphError::IoError {
-                operation: "parse_graph_json".to_string(),
-                path: path.to_string_lossy().to_string(),
-                underlying_error: e.to_string(),
-            })?;
-
-        // Create new graph with stored configuration
-        let config = if let Some(config_obj) = graph_data.get("config") {
-            // Parse graph type from config
-            let graph_type = match config_obj.get("graph_type").and_then(|v| v.as_str()) {
-                Some("directed") => crate::types::GraphType::Directed,
-                Some("undirected") => crate::types::GraphType::Undirected,
-                _ => crate::types::GraphType::Directed, // Default
-            };
-            {
-                let mut config = crate::utils::config::GraphConfig::new();
-                config.graph_type = graph_type;
-                config
-            }
-        } else {
-            crate::utils::config::GraphConfig::new()
-        };
-
-        let mut graph = Self::with_config(config);
-
-        // Load nodes
-        if let Some(nodes) = graph_data.get("nodes").and_then(|v| v.as_array()) {
-            for node in nodes {
-                if let Some(node_id) = node.get("id").and_then(|v| v.as_u64()) {
-                    let _node_id = node_id as crate::types::NodeId;
-                    let added_node_id = graph.add_node();
-                    // Note: We assume the loaded node_id matches the added one for now
-
-                    // Load node attributes
-                    if let Some(attrs) = node.get("attributes").and_then(|v| v.as_object()) {
-                        for (key, value) in attrs {
-                            let attr_value = match value {
-                                serde_json::Value::String(s) => {
-                                    crate::types::AttrValue::Text(s.clone())
-                                }
-                                serde_json::Value::Number(n) => {
-                                    if let Some(i) = n.as_i64() {
-                                        crate::types::AttrValue::Int(i)
-                                    } else if let Some(f) = n.as_f64() {
-                                        crate::types::AttrValue::Float(f as f32)
-                                    } else {
-                                        continue;
-                                    }
-                                }
-                                serde_json::Value::Bool(b) => crate::types::AttrValue::Bool(*b),
-                                _ => continue,
-                            };
-                            graph.set_node_attr(added_node_id, key.clone(), attr_value)?;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Load edges
-        if let Some(edges) = graph_data.get("edges").and_then(|v| v.as_array()) {
-            for edge in edges {
-                if let (Some(source), Some(target)) = (
-                    edge.get("source").and_then(|v| v.as_u64()),
-                    edge.get("target").and_then(|v| v.as_u64()),
-                ) {
-                    let source = source as crate::types::NodeId;
-                    let target = target as crate::types::NodeId;
-
-                    let edge_id = graph.add_edge(source, target)?;
-
-                    // Load edge attributes
-                    if let Some(attrs) = edge.get("attributes").and_then(|v| v.as_object()) {
-                        for (key, value) in attrs {
-                            let attr_value = match value {
-                                serde_json::Value::String(s) => {
-                                    crate::types::AttrValue::Text(s.clone())
-                                }
-                                serde_json::Value::Number(n) => {
-                                    if let Some(i) = n.as_i64() {
-                                        crate::types::AttrValue::Int(i)
-                                    } else if let Some(f) = n.as_f64() {
-                                        crate::types::AttrValue::Float(f as f32)
-                                    } else {
-                                        continue;
-                                    }
-                                }
-                                serde_json::Value::Bool(b) => crate::types::AttrValue::Bool(*b),
-                                _ => continue,
-                            };
-                            graph.set_edge_attr(edge_id, key.clone(), attr_value)?;
-                        }
-                    }
-                }
-            }
-        }
-
-        Ok(graph)
+    /// Load an active export for explicit deferred/manual acceptance.
+    pub fn load_manual_from_path(path: &Path) -> GraphResult<Self> {
+        persistence::load(path)
     }
 
     /// Get the graph type (directed or undirected)
@@ -377,24 +353,45 @@ impl Graph {
     for trait implementations and advanced operations.
     */
 
-    /// Get read-only access to the GraphPool storage component
+    /// Get read-only access to the GraphPool storage component.
+    /// Raw owner mutation is crate-private; use Graph/GraphWriter operations.
+    ///
+    /// ```compile_fail
+    /// fn bypass(graph: &mut groggy::Graph) {
+    ///     graph.pool_mut().add_node();
+    /// }
+    /// ```
     ///
     /// This provides access to the columnar attribute storage and
     /// is used by traits and advanced operations that need direct
     /// access to the storage layer.
-    pub fn pool(&self) -> std::cell::Ref<'_, GraphPool> {
+    pub fn pool(&self) -> crate::ownership::OwnerReadGuard<'_, GraphPool> {
         self.pool.borrow()
     }
 
-    /// Get mutable access to the GraphPool storage component
+    /// Trusted internal pool access for prepared retention/recovery only.
     ///
     /// This provides mutable access to the columnar attribute storage
     /// for operations that need to modify the storage directly.
-    pub fn pool_mut(&self) -> std::cell::RefMut<'_, GraphPool> {
+    /// Requires an exclusive graph borrow so read handles cannot bypass publication.
+    ///
+    /// ```compile_fail
+    /// fn bypass(graph: &groggy::Graph) {
+    ///     graph.pool_mut();
+    /// }
+    /// ```
+    pub(crate) fn pool_mut(&mut self) -> crate::ownership::OwnerWriteGuard<'_, GraphPool> {
+        self.space.invalidate_current_read();
         self.pool.borrow_mut()
     }
 
-    /// Get read-only access to the GraphSpace active state component
+    /// Get read-only access to the GraphSpace active state component.
+    ///
+    /// ```compile_fail
+    /// fn bypass(graph: &mut groggy::Graph) {
+    ///     graph.space_mut().activate_node(42);
+    /// }
+    /// ```
     ///
     /// This provides access to the active node/edge sets and change tracking
     /// for operations that need to query the current graph state.
@@ -402,8 +399,9 @@ impl Graph {
         &self.space
     }
 
-    /// Get mutable access to the GraphSpace for operations that need to modify space state
-    pub fn space_mut(&mut self) -> &mut GraphSpace {
+    /// Internal corruption fixtures only; production mutation uses the coordinator.
+    #[cfg(test)]
+    pub(crate) fn space_mut(&mut self) -> &mut GraphSpace {
         &mut self.space
     }
 
@@ -421,30 +419,24 @@ impl Graph {
     /// 3. Return the node ID to caller
     ///
     /// PERFORMANCE: O(1) amortized
-    pub fn add_node(&mut self) -> NodeId {
-        let node_id = self.pool.borrow_mut().add_node(); // Pool creates and stores
-        self.space.activate_node(node_id); // Space tracks as active
-        self.change_tracker.record_node_addition(node_id); // Track change for commit
-
-        // WORF SAFETY: Set entity_type efficiently using direct pool access
-        // This bypasses the expensive validation in set_node_attr_internal
-        let entity_type_attr: AttrName = "entity_type".into();
-        let index = self.pool.borrow_mut().set_attr(
-            entity_type_attr.clone(),
-            AttrValue::Text("base".to_string()),
-            true,
-        );
-
-        // Register the index in GraphSpace so the attribute is queryable
-        self.space
-            .set_node_attr_index(node_id, entity_type_attr, index);
-
-        node_id
+    pub fn add_node(&mut self) -> GraphResult<NodeId> {
+        self.add_nodes(1)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| GraphError::InvalidInput("node insertion returned no ID".into()))
     }
 
     /// Add multiple nodes efficiently
     /// OPTIMIZED: True bulk operation using vectorized pool operations
-    pub fn add_nodes(&mut self, count: usize) -> Vec<NodeId> {
+    pub fn add_nodes(&mut self, count: usize) -> GraphResult<Vec<NodeId>> {
+        self.insert_nodes(count)
+    }
+
+    // Storage executor only; caller must prepare/validate before allocation.
+    fn add_nodes_internal(&mut self, count: usize) -> Vec<NodeId> {
+        if count == 0 {
+            return Vec::new();
+        }
         // Use optimized bulk pool operation
         let (_start_id, _end_id, node_ids) = self.pool.borrow_mut().add_nodes_bulk(count);
 
@@ -474,9 +466,74 @@ impl Graph {
                 self.space
                     .set_node_attr_index(node_id, entity_type_attr.clone(), new_index);
             }
+            let changes: Vec<_> = entity_indices
+                .iter()
+                .map(|&(node_id, new_index)| (node_id, entity_type_attr.clone(), None, new_index))
+                .collect();
+            self.change_tracker.record_attr_changes(&changes, true);
         }
 
         node_ids
+    }
+
+    /// Validate properties for new node rows without allocating IDs or writing values.
+    pub fn validate_new_node_attrs(
+        &self,
+        rows: &[HashMap<AttrName, AttrValue>],
+    ) -> GraphResult<()> {
+        let mut errors = Vec::new();
+        for (position, attrs) in rows.iter().enumerate() {
+            for (name, value) in attrs {
+                if let Err(error) = kinds::validate_property(name, value, true) {
+                    errors.push(format!("{position}.{name}: {error}"));
+                }
+            }
+            for name in ["entity_type", EXTERNAL_ID] {
+                if attrs.contains_key(name) {
+                    errors.push(format!(
+                        "{position}.{name}: system-managed node attribute cannot be changed"
+                    ));
+                }
+            }
+        }
+        if !errors.is_empty() {
+            return Err(GraphError::InvalidInput(format!(
+                "Invalid node attributes at batch positions {}",
+                errors.join("; ")
+            )));
+        }
+
+        Ok(())
+    }
+
+    /// Validate new edge properties before allocating any edge ID.
+    pub fn validate_new_edge_attrs(
+        &self,
+        rows: &[HashMap<AttrName, AttrValue>],
+    ) -> GraphResult<()> {
+        self.validate_new_edge_attr_rows(rows.iter())
+    }
+
+    fn validate_new_edge_attr_rows<'a>(
+        &self,
+        rows: impl IntoIterator<Item = &'a HashMap<AttrName, AttrValue>>,
+    ) -> GraphResult<()> {
+        let mut errors = Vec::new();
+        for (position, attrs) in rows.into_iter().enumerate() {
+            for (name, value) in attrs {
+                if name == EXTERNAL_ID {
+                    errors.push(format!("{position}.external_id: use the external-ID API"));
+                }
+                if let Err(error) = kinds::validate_property(name, value, false) {
+                    errors.push(format!("{position}.{name}: {error}"));
+                }
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(GraphError::InvalidInput(errors.join("; ")))
+        }
     }
 
     /// Add an edge between two existing nodes
@@ -487,6 +544,12 @@ impl Graph {
     /// 3. Space tracks it as active
     /// 4. Return edge ID
     pub fn add_edge(&mut self, source: NodeId, target: NodeId) -> Result<EdgeId, GraphError> {
+        if self.automatic_publication {
+            return self
+                .writer("groggy")
+                .add_edge(source, target, HashMap::new());
+        }
+
         if !self.space.contains_node(source) || !self.space.contains_node(target) {
             if !self.space.contains_node(source) {
                 return Err(GraphError::node_not_found(source, "add edge"));
@@ -503,110 +566,39 @@ impl Graph {
 
     /// Add multiple edges efficiently
     /// OPTIMIZED: True bulk operation with batch validation and vectorized operations
-    pub fn add_edges(&mut self, edges: &[(NodeId, NodeId)]) -> Vec<EdgeId> {
-        // Pre-filter valid edges in single pass
-        let valid_edges: Vec<_> = edges
-            .iter()
-            .filter(|&&(source, target)| {
-                self.space.contains_node(source) && self.space.contains_node(target)
-            })
-            .cloned()
-            .collect();
-
-        if valid_edges.is_empty() {
-            return Vec::new();
+    pub fn add_edges(&mut self, edges: &[(NodeId, NodeId)]) -> GraphResult<Vec<EdgeId>> {
+        if self.automatic_publication {
+            if edges.is_empty() {
+                return Ok(Vec::new());
+            }
+            return self.writer("groggy").add_edges_with_attrs(
+                edges.iter().map(|&(s, t)| (s, t, HashMap::new())).collect(),
+            );
         }
 
-        // Use optimized bulk pool operation
-        let edge_ids = self.pool.borrow_mut().add_edges(&valid_edges);
-
-        // Use optimized bulk space activation
-        self.space.activate_edges(edge_ids.clone());
-
-        // Prepare data for change tracking
-        let change_data: Vec<_> = edge_ids
+        // Validate the entire batch before allocating any edge ID or changing state.
+        let invalid: Vec<_> = edges
             .iter()
-            .zip(valid_edges.iter())
-            .map(|(&edge_id, &(source, target))| (edge_id, source, target))
+            .enumerate()
+            .filter(|(_, (source, target))| {
+                !self.space.contains_node(*source) || !self.space.contains_node(*target)
+            })
+            .map(|(index, &(source, target))| format!("{index}: ({source}, {target})"))
             .collect();
-
-        // Single bulk change tracking update
-        self.change_tracker.record_edges_addition(&change_data);
-
-        edge_ids
+        if !invalid.is_empty() {
+            return Err(GraphError::InvalidInput(format!(
+                "Invalid edge endpoints at batch positions {}",
+                invalid.join(", ")
+            )));
+        }
+        Ok(self.store_validated_edges(edges))
     }
 
-    /// Add all nodes and edges from another graph to this graph
+    /// Copy another graph's active base entities through one prepared operation.
+    /// Typed entity references are remapped; unsupported pooled contents and
+    /// managed identities reject before allocating destination IDs.
     pub fn add_graph(&mut self, other: &Graph) -> Result<(), GraphError> {
-        // Step 1: Create ID mapping by adding nodes
-        let other_nodes = other.node_ids();
-        let node_count = other_nodes.len();
-
-        if node_count == 0 {
-            return Ok(()); // Nothing to add
-        }
-
-        // Create new nodes and build ID mapping
-        let new_nodes = self.add_nodes(node_count);
-        let mut id_map: HashMap<NodeId, NodeId> = HashMap::new();
-
-        for (old_id, new_id) in other_nodes.iter().zip(new_nodes.iter()) {
-            id_map.insert(*old_id, *new_id);
-        }
-
-        // Step 2: Copy node attributes using the new IDs
-        for (&old_id, &new_id) in &id_map {
-            if let Ok(attrs) = other.get_node_attrs(old_id) {
-                for (attr_name, attr_value) in attrs {
-                    // Skip entity_type as it's already set by add_nodes
-                    if attr_name == "entity_type" {
-                        continue;
-                    }
-                    // Use the new ID, not the old one
-                    let _ = self.set_node_attr(new_id, attr_name, attr_value);
-                }
-            }
-        }
-
-        // Step 3: Add edges using remapped node IDs
-        let other_edges = other.edge_ids();
-        let mut edges_to_add = Vec::new();
-        let mut edge_id_pairs = Vec::new(); // Track (old_edge_id, position_in_edges_to_add)
-
-        for (idx, edge_id) in other_edges.iter().enumerate() {
-            if let Ok((old_source, old_target)) = other.edge_endpoints(*edge_id) {
-                // Map old node IDs to new node IDs
-                if let (Some(&new_source), Some(&new_target)) =
-                    (id_map.get(&old_source), id_map.get(&old_target))
-                {
-                    edges_to_add.push((new_source, new_target));
-                    edge_id_pairs.push((*edge_id, idx));
-                } else {
-                    // Skip edges with unmapped nodes (shouldn't happen but be safe)
-                    eprintln!("Warning: Skipping edge with unmapped nodes");
-                    continue;
-                }
-            }
-        }
-
-        // Add all edges and build edge ID mapping
-        let new_edge_ids = if !edges_to_add.is_empty() {
-            self.add_edges(&edges_to_add)
-        } else {
-            Vec::new()
-        };
-
-        // Step 4: Copy edge attributes using the new edge IDs
-        for ((old_edge_id, _), &new_edge_id) in edge_id_pairs.iter().zip(new_edge_ids.iter()) {
-            if let Ok(attrs) = other.get_edge_attrs(*old_edge_id) {
-                for (attr_name, attr_value) in attrs {
-                    // Use the new edge ID, not the old one
-                    let _ = self.set_edge_attr(new_edge_id, attr_name, attr_value);
-                }
-            }
-        }
-
-        Ok(())
+        self.copy_graph_active(other)
     }
 
     /// Remove a node and all its incident edges
@@ -614,6 +606,10 @@ impl Graph {
     /// ALGORITHM:
     /// 1. Ask space to remove the node (it handles incident edges)
     pub fn remove_node(&mut self, node: NodeId) -> Result<(), GraphError> {
+        if self.automatic_publication {
+            return self.writer("groggy").remove_nodes(vec![node]).map(|_| ());
+        }
+
         if !self.space.contains_node(node) {
             return Err(GraphError::NodeNotFound {
                 node_id: node,
@@ -622,26 +618,15 @@ impl Graph {
             });
         }
 
-        // First remove all incident edges
-        let incident_edges = self.incident_edges(node)?;
-        for edge_id in incident_edges {
-            // Use try_remove_edge to handle edges that may have been removed during meta-node operations
-            self.try_remove_edge(edge_id)?;
-        }
-
-        self.change_tracker.record_node_removal(node);
-        self.space.deactivate_node(node);
-
-        // CONSISTENCY FIX: Update stored subgraphs to remove the deleted node
-        self.pool
-            .borrow_mut()
-            .update_stored_subgraphs_remove_node(node);
-
-        Ok(())
+        self.remove_nodes(&[node])
     }
 
     /// Remove an edge
     pub fn remove_edge(&mut self, edge: EdgeId) -> Result<(), GraphError> {
+        if self.automatic_publication {
+            return self.writer("groggy").remove_edges(vec![edge]).map(|_| ());
+        }
+
         if !self.space.contains_edge(edge) {
             return Err(GraphError::EdgeNotFound {
                 edge_id: edge,
@@ -653,42 +638,130 @@ impl Graph {
         self.change_tracker.record_edge_removal(edge);
         self.space.deactivate_edge(edge);
 
-        // CONSISTENCY FIX: Update stored subgraphs to remove the deleted edge
-        self.pool
-            .borrow_mut()
-            .update_stored_subgraphs_remove_edge(edge);
-
         Ok(())
     }
 
     /// Remove an edge if it exists, otherwise silently succeed
     pub fn try_remove_edge(&mut self, edge: EdgeId) -> Result<(), GraphError> {
+        if self.automatic_publication {
+            return if self.has_edge(edge) {
+                self.remove_edge(edge)
+            } else {
+                Ok(())
+            };
+        }
+
         if self.space.contains_edge(edge) {
             self.change_tracker.record_edge_removal(edge);
             self.space.deactivate_edge(edge);
-
-            // CONSISTENCY FIX: Update stored subgraphs to remove the deleted edge
-            self.pool
-                .borrow_mut()
-                .update_stored_subgraphs_remove_edge(edge);
         }
         Ok(())
     }
 
-    /// Remove multiple edges efficiently
+    /// Remove multiple edges after validating the entire input, including duplicates.
     pub fn remove_edges(&mut self, edges: &[EdgeId]) -> Result<(), GraphError> {
-        for &edge_id in edges {
-            self.remove_edge(edge_id)?;
+        if self.automatic_publication {
+            if edges.is_empty() {
+                return Ok(());
+            }
+            self.validate_removal_targets(edges, false)?;
+            return self
+                .writer("groggy")
+                .remove_edges(edges.to_vec())
+                .map(|_| ());
+        }
+
+        self.validate_removal_targets(edges, false)?;
+        if !edges.is_empty() {
+            for &edge_id in edges {
+                self.change_tracker.record_edge_removal(edge_id);
+            }
+            self.space.deactivate_edges(edges);
         }
         Ok(())
     }
 
-    /// Remove multiple nodes efficiently
+    /// Remove multiple nodes and their incident edges after validating the entire input.
     pub fn remove_nodes(&mut self, nodes: &[NodeId]) -> Result<(), GraphError> {
-        for &node_id in nodes {
-            self.remove_node(node_id)?;
+        if self.automatic_publication {
+            if nodes.is_empty() {
+                return Ok(());
+            }
+            self.validate_removal_targets(nodes, true)?;
+            return self
+                .writer("groggy")
+                .remove_nodes(nodes.to_vec())
+                .map(|_| ());
         }
+
+        self.validate_removal_targets(nodes, true)?;
+        if nodes.is_empty() {
+            return Ok(());
+        }
+        // Prepare the complete cascade before writing. Scan active edges once,
+        // independent of the number of selected nodes or retained tombstones.
+        let selected = nodes.iter().copied().collect();
+        let incident = self.incident_edges_for_nodes(&selected)?;
+        let edges: Vec<_> = incident.into_iter().map(|(edge, _, _)| edge).collect();
+        self.remove_edges(&edges)?;
+        for &node in nodes {
+            self.change_tracker.record_node_removal(node);
+        }
+        self.space.deactivate_nodes(nodes);
         Ok(())
+    }
+
+    // Shared by mutation execution and publication-clock preparation. Only active
+    // edges matter; each loop, parallel instance and shared edge is returned once.
+    fn incident_edges_for_nodes(
+        &self,
+        nodes: &HashSet<NodeId>,
+    ) -> GraphResult<Vec<(EdgeId, NodeId, NodeId)>> {
+        if nodes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let pool = self.pool.borrow();
+        let mut incident = Vec::new();
+        for edge in self.space.edge_ids() {
+            let (source, target) = pool
+                .get_edge_endpoints(edge)
+                .ok_or_else(|| GraphError::edge_not_found(edge, "prepare node removal cascade"))?;
+            if nodes.contains(&source) || nodes.contains(&target) {
+                incident.push((edge, source, target));
+            }
+        }
+        Ok(incident)
+    }
+
+    fn validate_removal_targets(&self, ids: &[usize], is_nodes: bool) -> GraphResult<()> {
+        let kind = if is_nodes { "node" } else { "edge" };
+        let mut seen = HashMap::new();
+        let mut errors = Vec::new();
+        for (position, &id) in ids.iter().enumerate() {
+            let active = if is_nodes {
+                self.space.contains_node(id)
+            } else {
+                self.space.contains_edge(id)
+            };
+            if !active {
+                errors.push(format!("{position}: {kind} {id} is not active"));
+            }
+            if let Some(first) = seen.get(&id) {
+                errors.push(format!(
+                    "{position}: duplicate {kind} {id} (first at {first})"
+                ));
+            } else {
+                seen.insert(id, position);
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(GraphError::InvalidInput(format!(
+                "Invalid {kind} removals at batch positions {}",
+                errors.join("; ")
+            )))
+        }
     }
 
     /*
@@ -708,6 +781,18 @@ impl Graph {
         attr: AttrName,
         value: AttrValue,
     ) -> Result<(), GraphError> {
+        if self.automatic_publication {
+            return self
+                .writer("groggy")
+                .set_node_attr(node, attr, value)
+                .map(|_| ());
+        }
+
+        if attr == EXTERNAL_ID {
+            return Err(GraphError::InvalidInput(
+                "external_id is system-managed; use set_node_external_id".into(),
+            ));
+        }
         // WORF SAFETY: Prevent direct entity_type modification
         if attr == "entity_type" {
             return Err(GraphError::InvalidInput(
@@ -730,6 +815,8 @@ impl Graph {
         if !self.space.contains_node(node) {
             return Err(GraphError::node_not_found(node, "set attribute"));
         }
+
+        let value = kinds::normalize_kind_property(&attr, value, true)?;
 
         // 2. Get old index for change tracking
         let old_index = self.space.get_node_attr_index(node, &attr);
@@ -762,6 +849,18 @@ impl Graph {
         attr: AttrName,
         value: AttrValue,
     ) -> Result<(), GraphError> {
+        if self.automatic_publication {
+            return self
+                .writer("groggy")
+                .set_edge_attr(edge, attr, value)
+                .map(|_| ());
+        }
+
+        if attr == EXTERNAL_ID {
+            return Err(GraphError::InvalidInput(
+                "external_id is system-managed; use set_edge_external_id".into(),
+            ));
+        }
         // 1. Validate edge is active
         if !self.space.contains_edge(edge) {
             return Err(GraphError::EdgeNotFound {
@@ -770,6 +869,8 @@ impl Graph {
                 suggestion: "Check if edge exists with contains_edge()".to_string(),
             });
         }
+
+        let value = kinds::normalize_kind_property(&attr, value, false)?;
 
         // 2. Get old index for change tracking
         let old_index = self.space.get_edge_attr_index(edge, &attr);
@@ -791,220 +892,6 @@ impl Graph {
     // NOTE: Bulk attribute operations have been moved to trait system
     // Use EdgeOperations::set_bulk_edge_attrs() instead
 
-    /// Get an attribute value from a node
-    ///
-    /// ALGORITHM:
-    /// 1. Ask pool to get the current value
-    /// 2. Return the value
-    pub fn get_node_attr(
-        &self,
-        node: NodeId,
-        attr: &AttrName,
-    ) -> Result<Option<AttrValue>, GraphError> {
-        if !self.space.contains_node(node) {
-            return Err(GraphError::NodeNotFound {
-                node_id: node,
-                operation: "get attribute".to_string(),
-                suggestion: "Check if node exists with contains_node()".to_string(),
-            });
-        }
-
-        // Get the current index for this attribute from space
-        if let Some(index) = self.space.get_attr_index(node, attr, true) {
-            // Get the value from pool using the index
-            Ok(self
-                .pool
-                .borrow()
-                .get_attr_by_index(attr, index, true)
-                .cloned())
-        } else {
-            Ok(None) // Attribute not set for this node
-        }
-    }
-
-    /// Get an attribute value from an edge
-    ///
-    /// ALGORITHM:
-    /// 1. Ask pool to get the current value
-    /// 2. Return the value
-    pub fn get_edge_attr(
-        &self,
-        edge: EdgeId,
-        attr: &AttrName,
-    ) -> Result<Option<AttrValue>, GraphError> {
-        if !self.space.contains_edge(edge) {
-            return Err(GraphError::EdgeNotFound {
-                edge_id: edge,
-                operation: "get attribute".to_string(),
-                suggestion: "Check if edge exists with contains_edge()".to_string(),
-            });
-        }
-
-        // Get the current index for this attribute from space
-        if let Some(index) = self.space.get_attr_index(edge, attr, false) {
-            // Get the value from pool using the index
-            Ok(self
-                .pool
-                .borrow()
-                .get_attr_by_index(attr, index, false)
-                .cloned())
-        } else {
-            Ok(None) // Attribute not set for this edge
-        }
-    }
-
-    /// Get all attributes for a node efficiently
-    ///
-    /// ALGORITHM:
-    /// 1. Get all attribute indices from space for this node
-    /// 2. Use indices to retrieve actual values from pool
-    /// 3. Return the attributes
-    pub fn get_node_attrs(&self, node: NodeId) -> Result<HashMap<AttrName, AttrValue>, GraphError> {
-        if !self.space.contains_node(node) {
-            return Err(GraphError::NodeNotFound {
-                node_id: node,
-                operation: "get attributes".to_string(),
-                suggestion: "Check if node exists with contains_node()".to_string(),
-            });
-        }
-
-        let mut attributes = HashMap::new();
-        let attr_indices = self.space.get_node_attr_indices(node);
-
-        for (attr_name, index) in attr_indices {
-            if let Some(value) = self
-                .pool
-                .borrow()
-                .get_attr_by_index(&attr_name, index, true)
-            {
-                attributes.insert(attr_name, value.clone());
-            }
-        }
-
-        Ok(attributes)
-    }
-
-    /// Get attributes for multiple nodes at once - bulk operation for performance
-    pub fn get_node_attrs_bulk(
-        &self,
-        nodes: Vec<NodeId>,
-        attrs: Vec<AttrName>,
-    ) -> Result<HashMap<NodeId, HashMap<AttrName, AttrValue>>, GraphError> {
-        let mut result = HashMap::new();
-
-        // OPTIMIZATION: Pre-validate all nodes exist to fail fast
-        for &node in &nodes {
-            if !self.space.contains_node(node) {
-                return Err(GraphError::NodeNotFound {
-                    node_id: node,
-                    operation: "bulk get attributes".to_string(),
-                    suggestion: "Check if all nodes exist with contains_node()".to_string(),
-                });
-            }
-        }
-
-        // OPTIMIZATION: Bulk retrieve requested attributes for each node
-        for node in nodes {
-            let mut node_attrs = HashMap::new();
-
-            // Get all attribute indices for this node
-            let attr_indices = self.space.get_node_attr_indices(node);
-
-            // Only retrieve requested attributes (intersection)
-            for attr_name in &attrs {
-                if let Some(&index) = attr_indices.get(attr_name) {
-                    if let Some(value) =
-                        self.pool.borrow().get_attr_by_index(attr_name, index, true)
-                    {
-                        node_attrs.insert(attr_name.clone(), value.clone());
-                    }
-                }
-                // Note: Missing attributes are simply omitted from result
-            }
-
-            result.insert(node, node_attrs);
-        }
-
-        Ok(result)
-    }
-
-    /// Get all attributes for an edge efficiently
-    ///
-    /// ALGORITHM:
-    /// 1. Get all attribute indices from space for this edge
-    /// 2. Use indices to retrieve actual values from pool
-    /// 3. Return the attributes
-    pub fn get_edge_attrs(&self, edge: EdgeId) -> Result<HashMap<AttrName, AttrValue>, GraphError> {
-        if !self.space.contains_edge(edge) {
-            return Err(GraphError::EdgeNotFound {
-                edge_id: edge,
-                operation: "get attributes".to_string(),
-                suggestion: "Check if edge exists with contains_edge()".to_string(),
-            });
-        }
-
-        let mut attributes = HashMap::new();
-        let attr_indices = self.space.get_edge_attr_indices(edge);
-
-        for (attr_name, index) in attr_indices {
-            if let Some(value) = self
-                .pool
-                .borrow()
-                .get_attr_by_index(&attr_name, index, false)
-            {
-                attributes.insert(attr_name, value.clone());
-            }
-        }
-
-        Ok(attributes)
-    }
-
-    /// Get attributes for multiple edges at once - bulk operation for performance
-    pub fn get_edge_attrs_bulk(
-        &self,
-        edges: Vec<EdgeId>,
-        attrs: Vec<AttrName>,
-    ) -> Result<HashMap<EdgeId, HashMap<AttrName, AttrValue>>, GraphError> {
-        let mut result = HashMap::new();
-
-        // OPTIMIZATION: Pre-validate all edges exist to fail fast
-        for &edge in &edges {
-            if !self.space.contains_edge(edge) {
-                return Err(GraphError::EdgeNotFound {
-                    edge_id: edge,
-                    operation: "bulk get attributes".to_string(),
-                    suggestion: "Check if all edges exist with contains_edge()".to_string(),
-                });
-            }
-        }
-
-        // OPTIMIZATION: Bulk retrieve requested attributes for each edge
-        for edge in edges {
-            let mut edge_attrs = HashMap::new();
-
-            // Get all attribute indices for this edge
-            let attr_indices = self.space.get_edge_attr_indices(edge);
-
-            // Only retrieve requested attributes (intersection)
-            for attr_name in &attrs {
-                if let Some(&index) = attr_indices.get(attr_name) {
-                    if let Some(value) = self
-                        .pool
-                        .borrow()
-                        .get_attr_by_index(attr_name, index, false)
-                    {
-                        edge_attrs.insert(attr_name.clone(), value.clone());
-                    }
-                }
-                // Note: Missing attributes are simply omitted from result
-            }
-
-            result.insert(edge, edge_attrs);
-        }
-
-        Ok(result)
-    }
-
     /*
     === WORF'S AIRTIGHT ENTITY TYPE SYSTEM ===
     Safe, efficient querying of entity types using columnar storage
@@ -1014,7 +901,7 @@ impl Graph {
     /// PERFORMANCE: O(1) using efficient columnar attribute lookup
     pub fn is_meta_node(&self, node_id: NodeId) -> bool {
         match self.get_node_attr(node_id, &"entity_type".into()) {
-            Ok(Some(AttrValue::Text(entity_type))) => entity_type == "meta",
+            Ok(Some(value)) => value.get_text().as_deref() == Some("meta"),
             _ => false,
         }
     }
@@ -1023,7 +910,7 @@ impl Graph {
     /// PERFORMANCE: O(1) using efficient columnar attribute lookup
     pub fn is_base_node(&self, node_id: NodeId) -> bool {
         match self.get_node_attr(node_id, &"entity_type".into()) {
-            Ok(Some(AttrValue::Text(entity_type))) => entity_type == "base",
+            Ok(Some(value)) => value.get_text().as_deref() == Some("base"),
             Ok(None) => true, // Default to base for nodes without entity_type (migration compatibility)
             _ => false,
         }
@@ -1058,7 +945,7 @@ impl Graph {
     fn validate_meta_node(&self, node_id: NodeId) -> Result<(), GraphError> {
         // REQUIREMENT 1: Must have entity_type = "meta"
         match self.get_node_attr(node_id, &"entity_type".into())? {
-            Some(AttrValue::Text(entity_type)) if entity_type == "meta" => {}
+            Some(value) if value.get_text().as_deref() == Some("meta") => {}
             _ => {
                 return Err(GraphError::InvalidInput(format!(
                     "Node {} does not have entity_type='meta'",
@@ -1069,9 +956,8 @@ impl Graph {
 
         // REQUIREMENT 2: Must have contains_subgraph reference
         match self.get_node_attr(node_id, &"contains_subgraph".into())? {
-            Some(AttrValue::SubgraphRef(_subgraph_id)) => {
-                // TODO: Validate subgraph exists in pool
-                Ok(())
+            Some(AttrValue::SubgraphRef(subgraph_id)) => {
+                self.pool.borrow().validate_stored_subgraph(subgraph_id)
             }
             _ => Err(GraphError::InvalidInput(format!(
                 "Meta-node {} missing required contains_subgraph attribute",
@@ -1085,7 +971,7 @@ impl Graph {
     fn validate_base_node(&self, node_id: NodeId) -> Result<(), GraphError> {
         // REQUIREMENT: Must have entity_type = "base" or None (default)
         match self.get_node_attr(node_id, &"entity_type".into())? {
-            Some(AttrValue::Text(entity_type)) if entity_type == "base" => Ok(()),
+            Some(value) if value.get_text().as_deref() == Some("base") => Ok(()),
             None => Ok(()), // Default to base for migration compatibility
             _ => Err(GraphError::InvalidInput(format!(
                 "Node {} has invalid entity_type for base node",
@@ -1094,234 +980,11 @@ impl Graph {
         }
     }
 
-    /// SAFE: Create a meta-node atomically with required attributes
-    /// SAFETY: All-or-nothing creation with validation
+    /// Create a meta-node with its required system properties through prepared
+    /// execution. Publishing accepts one state; manual mode leaves pending changes.
+    /// Invalid retained references reject before allocating an ID.
     pub fn create_meta_node(&mut self, subgraph_id: SubgraphId) -> Result<NodeId, GraphError> {
-        // Step 1: Create and activate the node ID
-        let node_id = self.pool.borrow_mut().add_node();
-        self.space.activate_node(node_id);
-        self.change_tracker.record_node_addition(node_id);
-
-        // Step 2: Set all required attributes atomically
-        match self.set_meta_node_attributes_atomic(node_id, subgraph_id) {
-            Ok(()) => {
-                // Success - node is fully created and validated
-                Ok(node_id)
-            }
-            Err(e) => {
-                // Step 3: On failure, deactivate and clean up
-                // The node ID in pool is already allocated, but we can deactivate it
-                self.space.deactivate_node(node_id);
-                Err(e)
-            }
-        }
-    }
-
-    /// Atomically set all required meta-node attributes
-    /// SAFETY: Either all succeed or all fail
-    fn set_meta_node_attributes_atomic(
-        &mut self,
-        node_id: NodeId,
-        subgraph_id: SubgraphId,
-    ) -> Result<(), GraphError> {
-        // Set entity_type = "meta"
-        self.set_node_attr_internal(
-            node_id,
-            "entity_type".into(),
-            AttrValue::Text("meta".to_string()),
-        )?;
-
-        // Set contains_subgraph reference
-        self.set_node_attr_internal(
-            node_id,
-            "contains_subgraph".into(),
-            AttrValue::SubgraphRef(subgraph_id),
-        )?;
-
-        // Validate the meta-node structure
-        self.validate_meta_node_structure_for_id(node_id)?;
-
-        Ok(())
-    }
-
-    /// Validate meta-node structure during creation (doesn't require active node)
-    fn validate_meta_node_structure_for_id(&self, _node_id: NodeId) -> Result<(), GraphError> {
-        // This is a simplified validation for creation time
-        // The full validation in validate_meta_node() requires active nodes
-
-        // For now, just ensure the basic structure is correct
-        // TODO: Add subgraph existence validation when pool supports it
-        Ok(())
-    }
-
-    /*
-    === EFFICIENT BULK OPERATIONS ===
-    Graph provides secure external API while using efficient internal operations.
-
-    ARCHITECTURE:
-    - Pool: Provides full column access internally for efficiency
-    - Graph: Filters by active entities and provides secure external API
-    - Users: Only see data for entities they specify and that are active
-
-    SECURITY: External API requires explicit indices and only returns active entity data
-    PERFORMANCE: Internal implementation uses efficient full column access
-
-    USAGE EXAMPLES:
-    ```rust
-    // Get attributes for specific active nodes
-    let user_ids = vec![alice, bob, charlie];
-    let ages = graph.get_nodes_attrs("age", &user_ids)?;
-
-    ```
-    */
-
-    /// Get attribute values for specific nodes (secure and efficient)
-    ///
-    /// ALGORITHM:
-    /// 1. Get full attribute column from pool (O(1) HashMap lookup)
-    /// 2. For each requested node: get its attribute index and extract value
-    /// 3. Return results aligned with requested nodes
-    ///
-    /// SECURITY: Only returns data for active nodes that were explicitly requested
-    /// PERFORMANCE: Uses bulk columnar access - much faster than individual get_node_attr calls
-    pub fn get_nodes_attrs(
-        &self,
-        attr: &AttrName,
-        requested_nodes: &[NodeId],
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        let mut results = Vec::with_capacity(requested_nodes.len());
-
-        // Get the attribute column once (O(1) HashMap lookup)
-        if let Some(attr_column) = self.pool.borrow().get_node_attribute_column(attr) {
-            // Bulk process all nodes using direct column access
-            for &node_id in requested_nodes {
-                if !self.space.contains_node(node_id) {
-                    results.push(None); // Node doesn't exist
-                } else if let Some(index) = self.space.get_node_attr_index(node_id, attr) {
-                    // Direct O(1) access to column value
-                    results.push(attr_column.get(index).cloned());
-                } else {
-                    results.push(None); // Attribute not set for this node
-                }
-            }
-        } else {
-            // Attribute doesn't exist in the graph
-            results.resize(requested_nodes.len(), None);
-        }
-
-        Ok(results)
-    }
-
-    /// Get attribute values for specific edges (secure and efficient)
-    pub fn get_edges_attrs(
-        &self,
-        attr: &AttrName,
-        requested_edges: &[EdgeId],
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        let mut results = Vec::with_capacity(requested_edges.len());
-
-        // Get the attribute column once (O(1) HashMap lookup)
-        if let Some(attr_column) = self.pool.borrow().get_edge_attribute_column(attr) {
-            // Bulk process all edges using direct column access
-            for &edge_id in requested_edges {
-                if !self.space.contains_edge(edge_id) {
-                    results.push(None); // Edge doesn't exist
-                } else if let Some(index) = self.space.get_edge_attr_index(edge_id, attr) {
-                    // Direct O(1) access to column value
-                    results.push(attr_column.get(index).cloned());
-                } else {
-                    results.push(None); // Attribute not set for this edge
-                }
-            }
-        } else {
-            // Attribute doesn't exist in the graph
-            results.resize(requested_edges.len(), None);
-        }
-
-        Ok(results)
-    }
-
-    /// INTERNAL: Get attribute column for ALL active nodes (optimized for GraphTable)
-    ///
-    /// This is the key optimization for GraphTable - instead of O(n*m) individual calls,
-    /// we make O(m) bulk calls to get complete attribute columns.
-    ///
-    /// PERFORMANCE: Single column access + filtering by active nodes only
-    /// USAGE: Internal use by table(), DataFrame creation, bulk data export
-    pub fn _get_node_attribute_column(
-        &self,
-        attr: &AttrName,
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        let node_ids = self.space.node_ids(); // Get all active node IDs
-        let mut results = Vec::with_capacity(node_ids.len());
-
-        // Get the attribute column once (O(1) HashMap lookup)
-        if let Some(attr_column) = self.pool.borrow().get_node_attribute_column(attr) {
-            // Process all active nodes using direct column access
-            for node_id in node_ids {
-                if let Some(index) = self.space.get_node_attr_index(node_id, attr) {
-                    results.push(attr_column.get(index).cloned());
-                } else {
-                    results.push(None); // Attribute not set for this node
-                }
-            }
-        } else {
-            // Attribute doesn't exist in the graph
-            results.resize(node_ids.len(), None);
-        }
-
-        Ok(results)
-    }
-
-    /// INTERNAL: Get attribute column for ALL active edges (optimized for GraphTable)
-    pub fn _get_edge_attribute_column(
-        &self,
-        attr: &AttrName,
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        let edge_ids = self.space.edge_ids(); // Get all active edge IDs
-        let mut results = Vec::with_capacity(edge_ids.len());
-
-        // Get the attribute column once (O(1) HashMap lookup)
-        if let Some(attr_column) = self.pool.borrow().get_edge_attribute_column(attr) {
-            // Process all active edges using direct column access
-            for edge_id in edge_ids {
-                if let Some(index) = self.space.get_edge_attr_index(edge_id, attr) {
-                    results.push(attr_column.get(index).cloned());
-                } else {
-                    results.push(None); // Attribute not set for this edge
-                }
-            }
-        } else {
-            // Attribute doesn't exist in the graph
-            results.resize(edge_ids.len(), None);
-        }
-
-        Ok(results)
-    }
-
-    /// Get attribute column for specific nodes (optimized for subgraph tables)
-    ///
-    /// INTERNAL: This enables subgraph.table() to be as efficient as graph.table()
-    /// by using bulk column access instead of individual attribute calls.
-    pub fn _get_node_attributes_for_nodes(
-        &self,
-        node_ids: &[NodeId],
-        attr: &AttrName,
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        // This is the same as get_nodes_attrs but with a more descriptive name
-        // for use in subgraph table creation
-        self.get_nodes_attrs(attr, node_ids)
-    }
-
-    /// INTERNAL: Get attribute column for specific edges (optimized for subgraph edge tables)
-    pub fn _get_edge_attributes_for_edges(
-        &self,
-        edge_ids: &[EdgeId],
-        attr: &AttrName,
-    ) -> GraphResult<Vec<Option<AttrValue>>> {
-        // This is the same as get_edges_attrs but with a more descriptive name
-        // for use in subgraph edge table creation
-        self.get_edges_attrs(attr, edge_ids)
+        self.create_meta_node_prepared(subgraph_id)
     }
 
     // NOTE: Removed set_node_attr_bulk - use set_node_attrs for all bulk operations
@@ -1536,6 +1199,9 @@ impl Graph {
 
     /// Get the endpoints of an edge
     pub fn edge_endpoints(&self, edge: EdgeId) -> Result<(NodeId, NodeId), GraphError> {
+        if !self.space.contains_edge(edge) {
+            return Err(GraphError::edge_not_found(edge, "get endpoints"));
+        }
         self.pool
             .borrow()
             .get_edge_endpoints(edge)
@@ -1548,12 +1214,28 @@ impl Graph {
 
     /// Check if there's an edge between two nodes
     pub fn has_edge_between(&self, source: NodeId, target: NodeId) -> GraphResult<bool> {
+        if !self.space.contains_node(source) || !self.space.contains_node(target) {
+            return Ok(false);
+        }
         let pool = self.pool.borrow();
-        Ok(pool.has_edge_between(source, target))
+        for edge_id in self.space.get_active_edges() {
+            if let Some((edge_source, edge_target)) = pool.get_edge_endpoints(edge_id) {
+                if edge_source == source && edge_target == target
+                    || (self.is_undirected() && edge_source == target && edge_target == source)
+                {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// Get all edges connected to a node (only active edges)
     pub fn incident_edges(&self, node: NodeId) -> GraphResult<Vec<EdgeId>> {
+        if !self.space.contains_node(node) {
+            return Err(GraphError::node_not_found(node, "get incident edges"));
+        }
+
         let pool = self.pool.borrow();
         let all_incident_edges = pool.get_incident_edges(node)?;
 
@@ -1611,7 +1293,7 @@ impl Graph {
             if filter_edges.contains(&edge_id) {
                 if let Ok((edge_source, edge_target)) = self.edge_endpoints(edge_id) {
                     if (edge_source == source && edge_target == target)
-                        || (edge_source == target && edge_target == source)
+                        || (self.is_undirected() && edge_source == target && edge_target == source)
                     {
                         return Ok(true);
                     }
@@ -1790,17 +1472,308 @@ impl Graph {
     These coordinate between history system and current state.
     */
 
-    /// Commit current changes to history
+    /// The published state selected as this graph's working head.
+    pub fn current_state_id(&self) -> StateId {
+        self.current_commit
+    }
+
+    /// Apply a validated mixed write and publish one new state.
     ///
-    /// ALGORITHM:
-    /// 1. Create a snapshot of current changes (ask space)
-    /// 2. pool the snapshot in history system with metadata
-    /// 3. Update current commit pointer
-    /// 4. Clear change tracker
-    /// 5. Return new commit ID
+    /// The existing bulk storage paths remain responsible for node, edge, and
+    /// property writes. The expected state rejects writes prepared against an
+    /// older head. This first batch API requires a clean working state while
+    /// legacy mutations still use explicit `commit`.
+    pub fn apply_batch(
+        &mut self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        message: String,
+        author: String,
+    ) -> GraphResult<BatchResult> {
+        self.apply_batch_internal(batch, expected_state, message, author, None)
+    }
+
+    /// Publish one batch only if its complete resulting graph satisfies schema.
+    /// This policy applies to this call; it is not installed on future writes.
+    pub fn apply_batch_with_schema(
+        &mut self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        message: String,
+        author: String,
+        schema: &GraphSchema,
+    ) -> GraphResult<BatchResult> {
+        self.apply_batch_internal(batch, expected_state, message, author, Some(schema))
+    }
+
+    pub(crate) fn validate_write_head(&self, expected_state: StateId) -> GraphResult<()> {
+        if expected_state != self.current_commit {
+            return Err(GraphError::InvalidInput(format!(
+                "Stale graph batch: expected state {expected_state}, current state {}",
+                self.current_commit
+            )));
+        }
+        if self.has_uncommitted_changes() {
+            return Err(GraphError::InvalidInput(
+                "Cannot publish a batch while legacy writes are uncommitted".into(),
+            ));
+        }
+        self.history.get_branch_head(&self.current_branch)?;
+
+        Ok(())
+    }
+
+    fn apply_batch_internal(
+        &mut self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        message: String,
+        author: String,
+        schema: Option<&GraphSchema>,
+    ) -> GraphResult<BatchResult> {
+        let prepared = self.prepare_publication(batch, expected_state, schema)?;
+        self.execute_publication(prepared, message, author)
+    }
+
+    pub(crate) fn prepare_publication(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        schema: Option<&GraphSchema>,
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        self.prepare_publication_with_additional_schema(batch, expected_state, schema, None)
+    }
+
+    pub(crate) fn prepare_publication_with_additional_schema(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        schema: Option<&GraphSchema>,
+        additional_schema: Option<&GraphSchema>,
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        self.prepare_publication_with_additional_schema_at(
+            batch,
+            expected_state,
+            schema,
+            additional_schema,
+            None,
+        )
+    }
+
+    pub(crate) fn prepare_publication_with_additional_schema_at(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        schema: Option<&GraphSchema>,
+        additional_schema: Option<&GraphSchema>,
+        recorded_at: Option<i64>,
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        self.prepare_publication_inner(
+            batch,
+            expected_state,
+            (schema, additional_schema),
+            recorded_at,
+            None,
+        )
+    }
+
+    pub(crate) fn prepare_publication_with_sources(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        schema: Option<&GraphSchema>,
+        sources: &[crate::storage::pool::PreparedStoredSubgraph],
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        let allowed = sources.iter().map(|source| source.id).collect();
+        self.prepare_publication_inner(batch, expected_state, (schema, None), None, Some(&allowed))
+    }
+
+    fn prepare_publication_inner(
+        &self,
+        batch: GraphBatch,
+        expected_state: StateId,
+        policies: (Option<&GraphSchema>, Option<&GraphSchema>),
+        recorded_at: Option<i64>,
+        staged: Option<&HashSet<SubgraphId>>,
+    ) -> GraphResult<crate::api::batch::PreparedPublication> {
+        let (schema, additional_schema) = policies;
+        self.validate_write_head(expected_state)?;
+
+        let allocated = self.pool.borrow().statistics();
+        let prepared = batch.prepare(
+            |id| self.space.contains_node(id),
+            |id| self.space.contains_edge(id),
+            |id| self.pool.borrow().get_edge_endpoints(id),
+            allocated.node_count,
+            allocated.edge_count,
+        )?;
+
+        self.validate_endpoint_revisions(&prepared)?;
+        self.validate_unsets(&prepared)?;
+
+        // Ordinary checked references must exist. Source creation can additionally
+        // name independently validated staged revisions; public batches cannot
+        // supply this allowance. Sources are installed only after preparation.
+        let references: HashSet<_> = prepared
+            .node_attrs
+            .values()
+            .flatten()
+            .map(|(_, value)| value)
+            .chain(
+                prepared
+                    .edge_attrs
+                    .values()
+                    .flatten()
+                    .map(|(_, value)| value),
+            )
+            .filter_map(|value| {
+                if let AttrValue::SubgraphRef(id) = value {
+                    Some(*id)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for id in references {
+            if !staged.is_some_and(|sources| sources.contains(&id)) {
+                self.pool.borrow().validate_stored_subgraph(id)?;
+            }
+        }
+
+        let mut identity_errors = Vec::new();
+        for (position, (name, entity)) in prepared.identity_bindings.iter().enumerate() {
+            if let Err(error) = self.identities.validate_binding(name, *entity) {
+                identity_errors.push(format!("identity_bindings[{position}]: {error}"));
+            }
+        }
+        if !identity_errors.is_empty() {
+            return Err(GraphError::InvalidInput(identity_errors.join("; ")));
+        }
+
+        for schema in [schema, additional_schema].into_iter().flatten() {
+            let violations = schema.validate_proposed(
+                self,
+                &prepared,
+                allocated.node_count,
+                allocated.edge_count,
+            )?;
+            schema::reject_violations(violations)?;
+        }
+
+        let publication = match recorded_at {
+            Some(at) => self.batch_publication_at(
+                &prepared,
+                allocated.node_count,
+                allocated.edge_count,
+                at,
+            )?,
+            None => {
+                self.batch_publication(&prepared, allocated.node_count, allocated.edge_count)?
+            }
+        };
+        self.validate_publication_topology(&prepared, &publication, allocated.edge_count)?;
+        Ok(crate::api::batch::PreparedPublication {
+            batch: prepared,
+            metadata: publication,
+        })
+    }
+
+    pub(crate) fn execute_publication(
+        &mut self,
+        publication: crate::api::batch::PreparedPublication,
+        message: String,
+        author: String,
+    ) -> GraphResult<BatchResult> {
+        let policy = self.automatic_publication;
+        self.automatic_publication = false;
+        let result = self.execute_prepared_publication(publication, message, author);
+        self.automatic_publication = policy;
+        result
+    }
+
+    fn execute_prepared_publication(
+        &mut self,
+        publication: crate::api::batch::PreparedPublication,
+        message: String,
+        author: String,
+    ) -> GraphResult<BatchResult> {
+        let (added_nodes, added_edges) = self.execute_prepared_mutation(publication.batch)?;
+        let state_id = self.commit_internal(message, author, Some(publication.metadata))?;
+        Ok(BatchResult {
+            state_id,
+            added_nodes,
+            added_edges,
+        })
+    }
+
+    // Storage-only executor, shared by checked publication and manual compatibility.
+    // Callers must prepare all inputs first and disable ordinary dispatch.
+    fn execute_prepared_mutation(
+        &mut self,
+        prepared: crate::api::batch::PreparedBatch,
+    ) -> GraphResult<(Vec<NodeId>, Vec<EdgeId>)> {
+        let added_nodes = if prepared.add_nodes > 0 {
+            self.add_nodes_internal(prepared.add_nodes)
+        } else {
+            Vec::new()
+        };
+        let added_edges = self.store_validated_edges(&prepared.add_edges);
+        for change in prepared.edge_endpoint_changes {
+            self.pool.borrow_mut().restore_edge_revision(
+                change.edge_id,
+                change.new_endpoints.0,
+                change.new_endpoints.1,
+            )?;
+            self.space.activate_edge(
+                change.edge_id,
+                change.new_endpoints.0,
+                change.new_endpoints.1,
+            );
+            self.change_tracker.record_edge_endpoint_change(change)?;
+        }
+        self.write_node_attrs(prepared.node_attrs)?;
+        self.write_edge_attrs(prepared.edge_attrs)?;
+        self.execute_unsets(prepared.unset_node_attrs, true);
+        self.execute_unsets(prepared.unset_edge_attrs, false);
+        self.remove_edges(&prepared.remove_edges)?;
+        self.remove_nodes(&prepared.remove_nodes)?;
+        self.identities.reserve_bindings(prepared.identity_bindings);
+        Ok((added_nodes, added_edges))
+    }
+
+    /// Explicitly checkpoint the current published state, preserving its version ID.
+    /// For compatibility, pending legacy/manual writes are first published once;
+    /// checked writer changes are already published and do not create a new delta.
     pub fn commit(&mut self, message: String, author: String) -> Result<StateId, GraphError> {
+        if !self.has_uncommitted_changes() {
+            return self.checkpoint(message, author);
+        }
+        // Compatibility: publish pending manual writes once, then mark that state.
+        // New checked writes are already published and take the clean path above.
+        self.history.get_branch_head(&self.current_branch)?;
+        let recorded_at = crate::state::publication::now_micros()?;
+        self.history.reserve_checkpoint()?;
+        let state_id = self.commit_internal(message.clone(), author.clone(), None)?;
+        self.history.record_checkpoint(crate::Checkpoint {
+            state_id,
+            branch: self.current_branch.clone(),
+            message,
+            author,
+            recorded_at,
+        });
+        Ok(state_id)
+    }
+
+    fn commit_internal(
+        &mut self,
+        message: String,
+        author: String,
+        publication: Option<crate::PublicationMetadata>,
+    ) -> GraphResult<StateId> {
         // Create changeset from current changes
-        let changeset = self.change_tracker.create_changeset();
+        let changeset = self
+            .change_tracker
+            .create_changeset_resolved(&self.pool.borrow())?;
 
         // Check if there are any changes to commit
         if changeset.is_empty() {
@@ -1815,9 +1788,13 @@ impl Graph {
         };
 
         // Create commit in history
-        let new_commit_id = self
-            .history
-            .create_commit(changeset, message, author, parent)?;
+        let new_commit_id = self.history.create_commit_with_publication(
+            changeset,
+            message,
+            author,
+            parent,
+            publication,
+        )?;
 
         // Update current commit and branch head
         self.current_commit = new_commit_id;
@@ -1832,18 +1809,14 @@ impl Graph {
 
     /// Check if there are uncommitted changes
     pub fn has_uncommitted_changes(&self) -> bool {
-        !self.change_tracker.create_changeset().is_empty()
+        self.change_tracker.has_changes()
     }
 
     /// Reset all uncommitted changes
     pub fn reset_hard(&mut self) -> Result<(), GraphError> {
-        // Clear the change tracker (this loses all uncommitted changes)
+        let snapshot = self.history.reconstruct_state_at(self.current_commit)?;
+        self.install_recorded_snapshot(snapshot)?;
         self.change_tracker.clear();
-
-        // TODO: When HistoryForest is implemented:
-        // - Reset space to match current_commit state
-        // - Reload pool from historical state
-
         Ok(())
     }
 
@@ -1872,7 +1845,7 @@ impl Graph {
             let target_snapshot = self.history.reconstruct_state_at(target_head)?;
 
             // 4. Reset the current graph state to match the target snapshot
-            self.reset_to_snapshot(target_snapshot)?;
+            self.install_recorded_snapshot(target_snapshot)?;
         }
 
         // 5. Update current branch and commit pointers
@@ -1896,6 +1869,25 @@ impl Graph {
             }
         }
         branches
+    }
+
+    /// The selected configuration (persisted by the durable journal).
+    pub fn configuration(&self) -> &GraphConfig {
+        &self.config
+    }
+
+    /// Read engine-recorded and effective times for an automatically published batch.
+    /// Legacy manual commits have no publication record and return None.
+    pub fn publication_metadata(
+        &self,
+        state: StateId,
+    ) -> GraphResult<Option<crate::PublicationMetadata>> {
+        Ok(self.history.get_commit(state)?.publication.clone())
+    }
+
+    /// Read immutable native commit records without synthesizing metadata.
+    pub fn history_records(&self) -> Vec<Arc<crate::state::history::Commit>> {
+        self.history.get_commit_history()
     }
 
     /// Get the commit history
@@ -1974,6 +1966,47 @@ impl Graph {
             .map_err(|e| e.into())
     }
 
+    /// Select a shortest path and prepare scalar node values from the same state.
+    ///
+    /// This is read-only. Callers may publish `values` with one bulk setter.
+    /// Cumulative weights use the exact selected edge instances and the same
+    /// missing-weight rule as the search; owned rows survive later mutations.
+    pub fn shortest_path_with_node_values(
+        &mut self,
+        start: NodeId,
+        end: NodeId,
+        options: crate::query::PathFindingOptions,
+        output: crate::query::PathNodeOutput,
+    ) -> Result<Option<crate::query::PathNodeValues>, GraphError> {
+        let weight_attribute = options.weight_attribute.clone();
+        let pool = self.pool.borrow();
+        let path = self
+            .traversal_engine
+            .shortest_path(&pool, &self.space, start, end, options)?;
+        path.map(|path| {
+            let values = path.node_values(output, |edge| {
+                let value = weight_attribute
+                    .as_ref()
+                    .and_then(|name| {
+                        self.space
+                            .get_edge_attr_index(edge, name)
+                            .map(|index| (name, index))
+                    })
+                    .map(|(name, index)| {
+                        pool.get_attr_by_index(name, index, false).ok_or_else(|| {
+                            GraphError::InvalidInput(format!(
+                                "Missing stored weight for edge {edge}"
+                            ))
+                        })
+                    })
+                    .transpose()?;
+                crate::query::weights::dijkstra_weight(value, edge)
+            })?;
+            Ok(crate::query::PathNodeValues { path, values })
+        })
+        .transpose()
+    }
+
     /// Find all simple paths between two nodes
     pub fn all_paths(
         &mut self,
@@ -2009,8 +2042,9 @@ impl Graph {
         &mut self,
         node_id: NodeId,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .single_neighborhood(&self.pool.borrow(), &self.space, node_id)
+            .single_from_view(&view, node_id)
             .map_err(|e| e.into())
     }
 
@@ -2020,8 +2054,9 @@ impl Graph {
         &mut self,
         node_ids: &[NodeId],
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodResult, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .multi_neighborhood(&self.pool.borrow(), &self.space, node_ids)
+            .multi_from_view(&view, node_ids)
             .map_err(|e| e.into())
     }
 
@@ -2032,8 +2067,9 @@ impl Graph {
         node_id: NodeId,
         k: usize,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .k_hop_neighborhood(&self.pool.borrow(), &self.space, node_id, k)
+            .k_hop_from_view(&view, node_id, k)
             .map_err(|e| e.into())
     }
 
@@ -2044,8 +2080,9 @@ impl Graph {
         node_ids: &[NodeId],
         k: usize,
     ) -> Result<crate::subgraphs::neighborhood::NeighborhoodSubgraph, GraphError> {
+        let view = self.view()?;
         self.neighborhood_sampler
-            .unified_neighborhood(&self.pool.borrow(), &self.space, node_ids, k)
+            .unified_from_view(&view, node_ids, k)
             .map_err(|e| e.into())
     }
 
@@ -2054,14 +2091,10 @@ impl Graph {
         self.neighborhood_sampler.stats()
     }
 
-    // TODO: Implement complex query composition when needed
-
-    /// Create a new complex query builder
-    pub fn query(&self) -> Result<(), GraphError> {
-        Err(GraphError::NotImplemented {
-            feature: "complex query builder".to_string(),
-            tracking_issue: None,
-        })
+    /// Capture immutable values/topology for composable filtering, traversal,
+    /// ordered pages and explicit indexes. Subsequent owner writes cannot alter it.
+    pub fn query(&self) -> Result<crate::GraphView, GraphError> {
+        self.read_view()
     }
 
     /// Create a read-only view of the graph for analysis
@@ -2079,14 +2112,30 @@ impl Graph {
         HistoricalView::new(&self.history, commit_id)
     }
 
-    /// Build an immutable snapshot of the graph at a given commit.
-    pub fn snapshot_at_commit(&self, commit_id: StateId) -> Result<TemporalSnapshot, GraphError> {
-        TemporalSnapshot::at_commit(&self.history, commit_id)
+    pub(crate) fn owns_temporal_snapshot(&self, snapshot: &TemporalSnapshot) -> bool {
+        snapshot.belongs_to_history(&self.history)
     }
 
-    /// Build an immutable snapshot at or before the provided timestamp (seconds since epoch).
+    /// Build an immutable snapshot of the graph at a given commit.
+    pub fn snapshot_at_commit(&self, commit_id: StateId) -> Result<TemporalSnapshot, GraphError> {
+        TemporalSnapshot::at_commit(&self.history, commit_id).map(|snapshot| {
+            snapshot
+                .with_groups(self.pool.borrow().retained_groups())
+                .with_source_id(self.source_id())
+                .with_materialization(self.snapshot_materialization(false))
+        })
+    }
+
+    /// Select a recorded snapshot on the current branch's first-parent lineage
+    /// at or before the timestamp (Unix seconds). Explicit state-ID reads remain global.
     pub fn snapshot_at_timestamp(&self, timestamp: u64) -> Result<TemporalSnapshot, GraphError> {
-        TemporalSnapshot::at_timestamp(&self.history, timestamp)
+        TemporalSnapshot::at_timestamp_on_lineage(&self.history, self.current_commit, timestamp)
+            .map(|snapshot| {
+                snapshot
+                    .with_groups(self.pool.borrow().retained_groups())
+                    .with_source_id(self.source_id())
+                    .with_materialization(self.snapshot_materialization(false))
+            })
     }
 
     /// Build a temporal index from the history for efficient temporal queries.
@@ -2097,13 +2146,37 @@ impl Graph {
     /// - Attribute value timelines
     /// - Neighbors at specific commits or within time windows
     ///
-    /// This is a one-time build operation that processes all commits.
+    /// This explicit build processes the current head's retained first-parent lineage.
     /// The resulting index can then be used for many temporal queries.
     pub fn build_temporal_index(&self) -> Result<crate::temporal::TemporalIndex, GraphError> {
-        crate::temporal::TemporalIndex::from_history(&self.history)
+        self.build_temporal_index_at(self.current_state_id())
     }
 
-    /// Get neighbors of nodes as they existed at a specific commit.
+    /// Build a temporal index on the retained first-parent lineage of one state.
+    pub fn build_temporal_index_at(
+        &self,
+        state: StateId,
+    ) -> Result<crate::temporal::TemporalIndex, GraphError> {
+        crate::temporal::TemporalIndex::from_history_at(&self.history, state)
+    }
+
+    pub(crate) fn temporal_index_for_run(
+        &self,
+        state: StateId,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<crate::temporal::TemporalIndex, GraphError> {
+        crate::temporal::TemporalIndex::from_history_at_cancellable(&self.history, state, cancelled)
+    }
+
+    pub(crate) fn owns_temporal_index(
+        &self,
+        index: &crate::temporal::TemporalIndex,
+        state: StateId,
+    ) -> bool {
+        index.matches(&self.history, state)
+    }
+
+    /// Get neighbors at an explicit retained state, including sibling branches.
     ///
     /// This uses a temporal index for efficient lookups. If you need to make many
     /// temporal queries, build the index once with `build_temporal_index()` and
@@ -2113,18 +2186,20 @@ impl Graph {
         node_ids: &[NodeId],
         commit_id: StateId,
     ) -> Result<HashMap<NodeId, Vec<NodeId>>, GraphError> {
-        let index = self.build_temporal_index()?;
+        let index = self.build_temporal_index_at(commit_id)?;
         Ok(index.neighbors_bulk_at_commit(node_ids, commit_id))
     }
 
-    /// Get neighbors that existed at any point within a commit range.
+    /// Get neighbors on the end state's lineage over an inclusive retained range.
+    /// Reversed, missing or cross-branch range endpoints reject.
     pub fn neighbors_in_window(
         &self,
         node_id: NodeId,
         start_commit: StateId,
         end_commit: StateId,
     ) -> Result<Vec<NodeId>, GraphError> {
-        let index = self.build_temporal_index()?;
+        let index = self.build_temporal_index_at(end_commit)?;
+        index.validate_range(start_commit, end_commit)?;
         Ok(index.neighbors_in_window(node_id, start_commit, end_commit))
     }
 
@@ -2137,18 +2212,25 @@ impl Graph {
         attr: &AttrName,
         from_commit: StateId,
         to_commit: StateId,
-    ) -> Result<Vec<(StateId, AttrValue)>, GraphError> {
-        let index = self.build_temporal_index()?;
+    ) -> Result<Vec<(StateId, Option<AttrValue>)>, GraphError> {
+        let index = self.build_temporal_index_at(to_commit)?;
+        index.validate_range(from_commit, to_commit)?;
         Ok(index.node_attr_history(node_id, attr, from_commit, to_commit))
     }
 
     /// Compare two commits and show differences
     pub fn diff_commits(&self, from: StateId, to: StateId) -> Result<CommitDiff, GraphError> {
-        let _ = (from, to); // Silence unused parameter warning
-        Err(GraphError::NotImplemented {
-            feature: "commit diffs".to_string(),
-            tracking_issue: None,
-        })
+        self.history.diff_commits(from, to)
+    }
+
+    /// Capture immutable logical lineages for detached diff computation. This
+    /// does not retain graph mutation authority or owner group registrations.
+    pub fn prepare_commit_diff(
+        &self,
+        from: StateId,
+        to: StateId,
+    ) -> GraphResult<crate::CommitDiffPlan> {
+        self.history.prepare_commit_diff(from, to)
     }
 
     /*
@@ -2162,61 +2244,78 @@ impl Graph {
         &mut self,
         snapshot: crate::state::state::GraphSnapshot,
     ) -> Result<(), GraphError> {
-        // 1. Clear current state
-        self.pool = Rc::new(RefCell::new(crate::storage::pool::GraphPool::new()));
-        self.space = crate::state::space::GraphSpace::new(self.pool.clone(), snapshot.state_id);
-
-        // 2. Restore nodes
-        for &node_id in &snapshot.active_nodes {
-            // Ensure node ID exists in pool
-            self.pool.borrow_mut().ensure_node_id_exists(node_id);
-            // Activate in space
-            self.space.activate_node(node_id);
-
-            // Restore node attributes
-            if let Some(attrs) = snapshot.node_attributes.get(&node_id) {
-                for (attr_name, attr_value) in attrs {
-                    let index = self.pool.borrow_mut().set_attr(
-                        attr_name.clone(),
-                        attr_value.clone(),
-                        true,
-                    );
-                    self.space
-                        .set_node_attr_index(node_id, attr_name.clone(), index);
+        self.install_snapshot(snapshot, false)
+    }
+    fn install_recorded_snapshot(
+        &mut self,
+        snapshot: crate::state::state::GraphSnapshot,
+    ) -> GraphResult<()> {
+        self.install_snapshot(snapshot, true)
+    }
+    fn install_snapshot(
+        &mut self,
+        snapshot: crate::state::state::GraphSnapshot,
+        recorded: bool,
+    ) -> GraphResult<()> {
+        let identity_bindings = self.snapshot_identity_bindings(&snapshot)?;
+        // A standalone snapshot must not manufacture a dangling pooled reference.
+        // State switches on this graph can resolve references in its retained pool.
+        for attrs in snapshot
+            .node_attributes
+            .values()
+            .chain(snapshot.edge_attributes.values())
+        {
+            for value in attrs.values() {
+                if let AttrValue::SubgraphRef(id) = value {
+                    self.pool.borrow().validate_stored_subgraph(*id)?;
                 }
             }
         }
-
-        // 3. Restore edges
-        for (&edge_id, &(source, target)) in &snapshot.edges {
-            // Store topology in pool with specific ID
-            self.pool
-                .borrow_mut()
-                .add_edge_with_id(edge_id, source, target);
-            // Activate in space
-            self.space.activate_edge(edge_id, source, target);
-
-            // Restore edge attributes
-            if let Some(attrs) = snapshot.edge_attributes.get(&edge_id) {
-                for (attr_name, attr_value) in attrs {
-                    let index = self.pool.borrow_mut().set_attr(
-                        attr_name.clone(),
-                        attr_value.clone(),
-                        false,
-                    );
-                    self.space
-                        .set_edge_attr_index(edge_id, attr_name.clone(), index);
-                }
+        // Validate endpoint identity before replacing any working membership. Raw
+        // reconstruction cannot silently overwrite history's sole endpoint record.
+        for (&id, &pair) in &snapshot.edges {
+            if !recorded
+                && self
+                    .pool
+                    .borrow()
+                    .get_edge_endpoints(id)
+                    .is_some_and(|existing| existing != pair)
+            {
+                return Err(GraphError::InvalidInput(format!(
+                    "Snapshot endpoints differ from retained edge {id}; coordinated endpoint history is required"
+                )));
             }
         }
+        self.install_snapshot_payload(snapshot, identity_bindings)
+    }
 
-        Ok(())
+    /// Capture a full immutable read selection of the current working graph.
+    pub fn read_view(&self) -> GraphResult<crate::subgraphs::GraphView> {
+        Ok(crate::subgraphs::GraphView::all(self.pin_current_state()?))
+    }
+
+    /// Capture immutable current read state, including uncheckpointed property edits.
+    /// No commit/delta is created; clones of the result share its frozen values.
+    pub fn pin_current_state(&self) -> GraphResult<crate::state::PinnedReadState> {
+        let state = self
+            .space
+            .capture_read_state(&self.pool.borrow(), self.current_commit)?;
+        Ok(state
+            .with_groups(self.pool.borrow().retained_groups())
+            .with_source_id(self.source_id())
+            .with_origin(
+                Arc::clone(self.history.identity()),
+                self.current_branch.clone(),
+                self.current_commit,
+                !self.has_uncommitted_changes() && (self.current_commit != 0 || self.is_empty()),
+            ))
     }
 
     /// Construct a fresh graph from a historical snapshot.
     pub fn from_snapshot(snapshot: crate::state::state::GraphSnapshot) -> Result<Self, GraphError> {
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_with_type_manual(snapshot.graph_type);
         graph.reset_to_snapshot(snapshot)?;
+        graph.seed_selected_import()?;
         Ok(graph)
     }
 
@@ -2248,129 +2347,22 @@ impl Graph {
     Housekeeping, optimization, and system management.
     */
 
-    /// Optimize internal data structures for better performance
+    /// Explicitly deduplicate retained property columns without deleting history,
+    /// distinct values, groups, entities or external identity reservations.
+    /// Raw column offsets may change. Use compact_pool for a structured report.
     pub fn optimize(&mut self) -> Result<(), GraphError> {
-        // Basic implementation is a no-op
-        // Full implementation would optimize pool, history, and query structures
-        Ok(())
+        self.compact_pool().map(|_| ())
     }
 
     /// Garbage collect unreferenced historical states
     pub fn gc_history(&mut self) -> Result<usize, GraphError> {
-        // Basic implementation performs no garbage collection
-        // Full implementation would garbage collect unreachable commits
-        Ok(0)
+        let prepared = self.prepare_history_collection(None)?;
+        self.execute_history_collection(prepared)
     }
 
-    /// Save graph to persistent storage
+    /// Export the active graph with typed property values (not a history backup).
     pub fn save_to_path(&self, path: &Path) -> Result<(), GraphError> {
-        use serde_json::json;
-        use std::fs::File;
-        use std::io::BufWriter;
-
-        // Create the JSON structure
-        let mut graph_data = json!({
-            "config": {
-                "graph_type": match self.config.graph_type {
-                    crate::types::GraphType::Directed => "directed",
-                    crate::types::GraphType::Undirected => "undirected",
-                }
-            },
-            "nodes": [],
-            "edges": []
-        });
-
-        // Serialize nodes
-        let mut nodes = Vec::new();
-        for node_id in self.node_ids() {
-            let mut node_obj = json!({
-                "id": node_id,
-                "attributes": {}
-            });
-
-            // Get node attributes
-            if let Ok(attrs) = self.get_node_attrs(node_id) {
-                let mut attr_obj = serde_json::Map::new();
-                for (key, value) in attrs {
-                    let json_value = match value {
-                        crate::types::AttrValue::Text(s) => serde_json::Value::String(s),
-                        crate::types::AttrValue::Int(i) => {
-                            serde_json::Value::Number(serde_json::Number::from(i))
-                        }
-                        crate::types::AttrValue::Float(f) => {
-                            if let Some(n) = serde_json::Number::from_f64(f as f64) {
-                                serde_json::Value::Number(n)
-                            } else {
-                                continue;
-                            }
-                        }
-                        crate::types::AttrValue::Bool(b) => serde_json::Value::Bool(b),
-                        _ => continue, // Skip complex types for now
-                    };
-                    attr_obj.insert(key.clone(), json_value);
-                }
-                node_obj["attributes"] = serde_json::Value::Object(attr_obj);
-            }
-
-            nodes.push(node_obj);
-        }
-        graph_data["nodes"] = serde_json::Value::Array(nodes);
-
-        // Serialize edges
-        let mut edges = Vec::new();
-        for edge_id in self.edge_ids() {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                let mut edge_obj = json!({
-                    "id": edge_id,
-                    "source": source,
-                    "target": target,
-                    "attributes": {}
-                });
-
-                // Get edge attributes
-                if let Ok(attrs) = self.get_edge_attrs(edge_id) {
-                    let mut attr_obj = serde_json::Map::new();
-                    for (key, value) in attrs {
-                        let json_value = match value {
-                            crate::types::AttrValue::Text(s) => serde_json::Value::String(s),
-                            crate::types::AttrValue::Int(i) => {
-                                serde_json::Value::Number(serde_json::Number::from(i))
-                            }
-                            crate::types::AttrValue::Float(f) => {
-                                if let Some(n) = serde_json::Number::from_f64(f as f64) {
-                                    serde_json::Value::Number(n)
-                                } else {
-                                    continue;
-                                }
-                            }
-                            crate::types::AttrValue::Bool(b) => serde_json::Value::Bool(b),
-                            _ => continue, // Skip complex types for now
-                        };
-                        attr_obj.insert(key.clone(), json_value);
-                    }
-                    edge_obj["attributes"] = serde_json::Value::Object(attr_obj);
-                }
-
-                edges.push(edge_obj);
-            }
-        }
-        graph_data["edges"] = serde_json::Value::Array(edges);
-
-        // Write to file
-        let file = File::create(path).map_err(|e| GraphError::IoError {
-            operation: "create_graph_file".to_string(),
-            path: path.to_string_lossy().to_string(),
-            underlying_error: e.to_string(),
-        })?;
-        let writer = BufWriter::new(file);
-
-        serde_json::to_writer_pretty(writer, &graph_data).map_err(|e| GraphError::IoError {
-            operation: "write_graph_json".to_string(),
-            path: path.to_string_lossy().to_string(),
-            underlying_error: e.to_string(),
-        })?;
-
-        Ok(())
+        persistence::save(self, path)
     }
 
     /*
@@ -2618,18 +2610,7 @@ impl Graph {
 
     /// Generate adjacency matrix for the entire graph
     pub fn adjacency_matrix(&mut self) -> GraphResult<AdjacencyMatrix> {
-        let nodes: Vec<NodeId> = self.space.get_active_nodes().iter().copied().collect();
-        let edge_ids: Vec<EdgeId> = self.space.get_active_edges().iter().copied().collect();
-
-        // Convert edges to (source, target) tuples
-        let mut edges = Vec::new();
-        for edge_id in edge_ids {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                edges.push((source, target));
-            }
-        }
-
-        AdjacencyMatrixBuilder::from_edges(&nodes, &edges)
+        self.to_adjacency_matrix()
     }
 
     /// Simple adjacency matrix (alias for adjacency_matrix)
@@ -2638,118 +2619,6 @@ impl Graph {
     }
 
     // ===== GRAPHMATRIX CONVERSION OPERATIONS =====
-
-    /// Convert graph data to GraphMatrix with generic numeric type support
-    pub fn to_matrix<T>(&self) -> GraphResult<crate::storage::matrix::GraphMatrix<T>>
-    where
-        T: crate::storage::advanced_matrix::NumericType + crate::storage::matrix::FromAttrValue<T>,
-    {
-        use crate::storage::matrix::GraphMatrix;
-
-        let mut nodes: Vec<NodeId> = self.space.get_active_nodes().iter().copied().collect();
-        nodes.sort(); // Sort to ensure consistent ordering (creation order)
-        if nodes.is_empty() {
-            return Ok(GraphMatrix::zeros(0, 0));
-        }
-
-        // Get all node attribute names
-        let (node_attr_names, _edge_attr_names) = self.pool.borrow().attribute_names();
-        let attribute_names: Vec<String> =
-            node_attr_names.into_iter().map(|s| s.to_string()).collect();
-        let col_count = attribute_names.len();
-
-        if col_count == 0 {
-            return Ok(GraphMatrix::zeros(nodes.len(), 0));
-        }
-
-        // Phase 1: Detect all numerical attributes and determine LCD type
-        use crate::types::AttrValue;
-
-        let mut valid_attribute_names = Vec::new();
-        let mut has_float = false;
-        let mut has_int = false;
-        let mut has_bool = false;
-
-        for attr_name in &attribute_names {
-            let pool_ref = self.pool.borrow();
-            let mut is_numeric = false;
-
-            // Check ALL values in this attribute to detect type
-            for &node_id in &nodes {
-                let value_result = pool_ref.get_node_attribute(node_id, attr_name);
-                if let Ok(Some(attr_val)) = value_result {
-                    match attr_val {
-                        AttrValue::Int(_) => {
-                            has_int = true;
-                            is_numeric = true;
-                        }
-                        AttrValue::SmallInt(_) => {
-                            has_int = true;
-                            is_numeric = true;
-                        }
-                        AttrValue::Float(_) => {
-                            has_float = true;
-                            is_numeric = true;
-                        }
-                        AttrValue::Bool(_) => {
-                            has_bool = true;
-                            is_numeric = true;
-                        }
-                        _ => {} // Non-numeric types ignored
-                    }
-                }
-            }
-
-            if is_numeric {
-                valid_attribute_names.push(attr_name.clone());
-            }
-        }
-
-        // LCD Logic: float > int > bool (float can represent all, int can represent bool)
-        // If we have mixed types, use the most general type that can represent all
-        let _use_float_type = has_float || (has_int && has_bool); // Need float if mixed int/float or int/bool
-
-        let valid_col_count = valid_attribute_names.len();
-        if valid_col_count == 0 {
-            return Ok(GraphMatrix::zeros(nodes.len(), 0));
-        }
-
-        // Build matrix data with correct capacity after filtering numeric columns
-        let mut matrix_data = Vec::with_capacity(nodes.len() * valid_col_count);
-
-        // Phase 2: Build matrix data with LCD conversion in ROW-MAJOR order
-        for &node_id in &nodes {
-            // For each ROW (node)
-            let pool_ref = self.pool.borrow();
-            for attr_name in &valid_attribute_names {
-                // For each COLUMN (attribute)
-                let value_result = pool_ref.get_node_attribute(node_id, attr_name);
-                let value = match value_result {
-                    Ok(Some(ref attr_val)) => attr_val,
-                    _ => &AttrValue::Null,
-                };
-
-                // Convert using LCD logic - all numerical types should convert to T
-                let numeric_value = match value {
-                    AttrValue::Int(_i) => T::from_attr_value(value)?,
-                    AttrValue::SmallInt(_i) => T::from_attr_value(value)?,
-                    AttrValue::Float(_f) => T::from_attr_value(value)?,
-                    AttrValue::Bool(_b) => T::from_attr_value(value)?,
-                    AttrValue::Null => T::from_attr_value(value)?, // Should convert to 0
-                    _ => {
-                        // Skip non-numeric (shouldn't happen due to filtering)
-                        T::from_attr_value(&AttrValue::Null)?
-                    }
-                };
-                matrix_data.push(numeric_value);
-            }
-        }
-
-        let mut matrix =
-            GraphMatrix::from_row_major_data(matrix_data, nodes.len(), valid_col_count, None)?;
-        matrix.set_column_names(valid_attribute_names);
-        Ok(matrix)
-    }
 
     /// Convert to f64 matrix (most common use case)
     pub fn to_matrix_f64(&self) -> GraphResult<crate::storage::matrix::GraphMatrix<f64>> {
@@ -2766,195 +2635,138 @@ impl Graph {
         self.to_matrix::<i64>()
     }
 
-    /// Create GraphMatrix adjacency representation (replaces AdjacencyMatrix)
-    pub fn to_adjacency_matrix<T>(&self) -> GraphResult<crate::storage::matrix::GraphMatrix<T>>
-    where
-        T: crate::storage::advanced_matrix::NumericType,
-    {
-        use crate::storage::matrix::GraphMatrix;
-
-        let nodes: Vec<NodeId> = self.space.get_active_nodes().iter().copied().collect();
-        let edge_ids: Vec<EdgeId> = self.space.get_active_edges().iter().copied().collect();
-
-        // Convert edges to (source, target) tuples
-        let mut edges = Vec::new();
-        for edge_id in edge_ids {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                edges.push((source, target));
-            }
-        }
-
-        GraphMatrix::adjacency_from_edges(&nodes, &edges)
-    }
-
-    /// Create weighted GraphMatrix adjacency representation
-    pub fn to_weighted_adjacency_matrix<T>(
-        &self,
-        weight_attr: &str,
-    ) -> GraphResult<crate::storage::matrix::GraphMatrix<T>>
-    where
-        T: crate::storage::advanced_matrix::NumericType + crate::storage::matrix::FromAttrValue<T>,
-    {
-        use crate::storage::matrix::GraphMatrix;
-
-        let nodes: Vec<NodeId> = self.space.get_active_nodes().iter().copied().collect();
-        let edge_ids: Vec<EdgeId> = self.space.get_active_edges().iter().copied().collect();
-
-        // Convert edges to (source, target, weight) tuples using bulk operations
-        let mut weighted_edges = Vec::new();
-
-        // Prepare bulk input for weight attributes
-        let edge_indices: Vec<(NodeId, Option<usize>)> =
-            edge_ids.iter().map(|&id| (id, None)).collect();
-
-        // Single bulk operation to get all weight values
-        let pool_ref = self.pool.borrow();
-        let weight_values =
-            pool_ref.get_attribute_values(&weight_attr.to_string(), &edge_indices, false);
-
-        // Create weight lookup map for O(1) access
-        let weight_map: std::collections::HashMap<NodeId, &AttrValue> = weight_values
-            .iter()
-            .filter_map(|(id, val_opt)| val_opt.map(|val| (*id, val)))
-            .collect();
-
-        // Build weighted edges using bulk results
-        for edge_id in edge_ids {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                let weight_value = weight_map.get(&edge_id).unwrap_or(&&AttrValue::Float(1.0));
-                let weight = T::from_attr_value(weight_value)?;
-                weighted_edges.push((source, target, weight));
-            }
-        }
-
-        GraphMatrix::weighted_adjacency_from_edges(&nodes, &weighted_edges)
-    }
-
-    /// Generate weighted adjacency matrix using specified edge attribute
-    pub fn weighted_adjacency_matrix(&mut self, weight_attr: &str) -> GraphResult<AdjacencyMatrix> {
-        let nodes: Vec<NodeId> = self.space.get_active_nodes().iter().copied().collect();
-        let edge_ids: Vec<EdgeId> = self.space.get_active_edges().iter().copied().collect();
-
-        // Convert edges to (source, target, weight) tuples
-        let mut weighted_edges = Vec::new();
-        for edge_id in edge_ids {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                let weight = match self.get_edge_attr(edge_id, &weight_attr.to_string()) {
-                    Ok(Some(attr_val)) => match attr_val {
-                        AttrValue::Float(w) => w as f64,
-                        AttrValue::Int(i) => i as f64,
-                        _ => 1.0,
-                    },
-                    Ok(None) => 1.0, // Attribute doesn't exist
-                    Err(_) => 1.0,   // Error getting attribute
-                };
-                weighted_edges.push((source, target, weight));
-            }
-        }
-
-        AdjacencyMatrixBuilder::from_weighted_edges(&nodes, &weighted_edges)
-    }
-
-    /// Generate dense adjacency matrix
-    pub fn dense_adjacency_matrix(&mut self) -> GraphResult<AdjacencyMatrix> {
-        // In the unified system, all matrices are dense NumArrays
-        self.adjacency_matrix()
-    }
-
-    /// Generate sparse adjacency matrix  
-    pub fn sparse_adjacency_matrix(&mut self) -> GraphResult<AdjacencyMatrix> {
-        // In the unified system, all matrices are dense NumArrays
-        // TODO: Implement true sparse matrix support if needed
-        self.adjacency_matrix()
-    }
-
-    /// Generate Laplacian matrix
-    pub fn laplacian_matrix(&mut self, normalized: bool) -> GraphResult<AdjacencyMatrix> {
-        let adj = self.adjacency_matrix()?;
-        if normalized {
-            adj.to_normalized_laplacian(0.5, 1)
-        } else {
-            adj.to_laplacian()
-        }
-    }
-
-    /// Generate adjacency matrix for a subgraph with specific nodes
-    pub fn subgraph_adjacency_matrix(
-        &mut self,
-        node_ids: &[NodeId],
-    ) -> GraphResult<AdjacencyMatrix> {
-        let edge_ids: Vec<EdgeId> = self.space.get_active_edges().iter().copied().collect();
-
-        // Filter edges to only include those between the specified nodes
-        let node_set: std::collections::HashSet<NodeId> = node_ids.iter().copied().collect();
-        let mut subgraph_edges = Vec::new();
-
-        for edge_id in edge_ids {
-            if let Ok((source, target)) = self.edge_endpoints(edge_id) {
-                if node_set.contains(&source) && node_set.contains(&target) {
-                    subgraph_edges.push((source, target));
-                }
-            }
-        }
-
-        AdjacencyMatrixBuilder::from_edges(node_ids, &subgraph_edges)
-    }
-
-    /// Generate custom adjacency matrix with full control
-    pub fn custom_adjacency_matrix(
-        &mut self,
-        _format: MatrixFormat, // Ignored in unified system
-        matrix_type: MatrixType,
-        _compact_indexing: bool, // Ignored in unified system
-        node_ids: Option<&[NodeId]>,
-    ) -> GraphResult<AdjacencyMatrix> {
-        // Get the base adjacency matrix for the specified nodes or full graph
-        let base_matrix = if let Some(nodes) = node_ids {
-            self.subgraph_adjacency_matrix(nodes)?
-        } else {
-            self.adjacency_matrix()?
-        };
-
-        // Apply the specified matrix transformation
-        match matrix_type {
-            MatrixType::Adjacency => Ok(base_matrix),
-            MatrixType::Laplacian { normalized } => {
-                if normalized {
-                    base_matrix.to_normalized_laplacian(0.5, 1)
-                } else {
-                    base_matrix.to_laplacian()
-                }
-            }
-            MatrixType::Transition => {
-                // TODO: Implement transition matrix transformation
-                // For now, return adjacency matrix
-                Ok(base_matrix)
-            }
-        }
-    }
-
     // === BULK ATTRIBUTE OPERATIONS (FFI WRAPPERS) ===
     // These are thin wrappers around the trait system for FFI compatibility
+
+    fn collect_invalid_attr_targets(
+        &self,
+        attr_name: &str,
+        values: &[(usize, AttrValue)],
+        is_node: bool,
+        positions: Option<&[usize]>,
+        pending_view: Option<&crate::GraphView>,
+        errors: &mut Vec<String>,
+    ) {
+        bulk_validation::collect(
+            attr_name,
+            values,
+            is_node,
+            positions,
+            &mut |id| {
+                if let Some(view) = pending_view {
+                    if is_node {
+                        view.contains_node(id)
+                    } else {
+                        view.contains_edge(id)
+                    }
+                } else if is_node {
+                    self.space.contains_node(id)
+                } else {
+                    self.space.contains_edge(id)
+                }
+            },
+            errors,
+        );
+    }
+
+    fn validate_bulk_attr_targets(
+        &self,
+        attrs_values: &HashMap<AttrName, Vec<(usize, AttrValue)>>,
+        is_node: bool,
+        positions: Option<&HashMap<AttrName, Vec<usize>>>,
+    ) -> GraphResult<()> {
+        self.validate_bulk_attr_targets_in_view(attrs_values, is_node, positions, None)
+    }
+
+    /// Validate pending property targets with the ordinary bulk kind, duplicate
+    /// and reserved-key rules. Only the liveness source differs.
+    pub(crate) fn validate_scoped_bulk_attrs(
+        &self,
+        attrs_values: &HashMap<AttrName, Vec<(usize, AttrValue)>>,
+        is_node: bool,
+        pending_view: Option<&crate::GraphView>,
+    ) -> GraphResult<()> {
+        self.validate_bulk_attr_targets_in_view(attrs_values, is_node, None, pending_view)
+    }
+
+    fn validate_bulk_attr_targets_in_view(
+        &self,
+        attrs_values: &HashMap<AttrName, Vec<(usize, AttrValue)>>,
+        is_node: bool,
+        positions: Option<&HashMap<AttrName, Vec<usize>>>,
+        pending_view: Option<&crate::GraphView>,
+    ) -> GraphResult<()> {
+        bulk_validation::validate(attrs_values, is_node, positions, |id| {
+            if let Some(view) = pending_view {
+                if is_node {
+                    view.contains_node(id)
+                } else {
+                    view.contains_edge(id)
+                }
+            } else if is_node {
+                self.space.contains_node(id)
+            } else {
+                self.space.contains_edge(id)
+            }
+        })
+    }
+
+    /// Validate node property assignments without changing values or change tracking.
+    /// Optional positions retain original input offsets when an adapter cannot decode some IDs.
+    pub fn validate_node_attrs(
+        &self,
+        attrs_values: &HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
+        positions: Option<&HashMap<AttrName, Vec<usize>>>,
+    ) -> GraphResult<()> {
+        self.validate_bulk_attr_targets(attrs_values, true, positions)
+    }
+
+    /// Validate edge property assignments without changing values or change tracking.
+    /// Optional positions retain original input offsets when an adapter cannot decode some IDs.
+    pub fn validate_edge_attrs(
+        &self,
+        attrs_values: &HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
+        positions: Option<&HashMap<AttrName, Vec<usize>>>,
+    ) -> GraphResult<()> {
+        self.validate_bulk_attr_targets(attrs_values, false, positions)
+    }
 
     /// Set node attributes in bulk (delegates to existing bulk operations)
     pub fn set_node_attrs(
         &mut self,
         attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
     ) -> GraphResult<()> {
-        // Optimized single-pass: validate AND collect old indices simultaneously
+        self.validate_node_attrs(&attrs_values, None)?;
+        if self.automatic_publication {
+            if attrs_values.values().all(Vec::is_empty) {
+                return Ok(());
+            }
+            return self
+                .writer("groggy")
+                .set_node_attrs(attrs_values)
+                .map(|_| ());
+        }
+        self.write_node_attrs(attrs_values)
+    }
+
+    // Internal column writer: the coordinator must validate the complete operation first.
+    fn write_node_attrs(
+        &mut self,
+        mut attrs_values: HashMap<AttrName, Vec<(NodeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        for (name, values) in &mut attrs_values {
+            if name == LABELS || name == RELATIONSHIP_TYPE {
+                for (_, value) in values {
+                    kinds::normalize_kind_property_in_place(name, value, true)?;
+                }
+            }
+        }
+        // All targets were validated before collecting their old indices.
         let mut old_indices: HashMap<AttrName, HashMap<NodeId, Option<usize>>> = HashMap::new();
         for (attr_name, node_values) in &attrs_values {
             let mut attr_old_indices = HashMap::new();
             for &(node_id, _) in node_values {
-                // Validate node exists
-                if !self.space.contains_node(node_id) {
-                    return Err(crate::errors::GraphError::node_not_found(
-                        node_id,
-                        "set bulk node attributes",
-                    )
-                    .into());
-                }
-                // Collect old index for change tracking (single pass with validation)
+                // Collect old index for change tracking.
                 let old_index = self.space.get_node_attr_index(node_id, attr_name);
                 attr_old_indices.insert(node_id, old_index);
             }
@@ -2996,21 +2808,37 @@ impl Graph {
         attr_name: AttrName,
         mut node_values: Vec<(NodeId, AttrValue)>,
     ) -> GraphResult<()> {
+        if self.automatic_publication {
+            return self.set_node_attrs(HashMap::from([(attr_name, node_values)]));
+        }
+
         if node_values.is_empty() {
             return Ok(());
         }
 
-        // Validate nodes and collect previous indices for change tracking
+        let mut errors = Vec::new();
+        if attr_name == "entity_type" {
+            errors.push("entity_type: system-managed node attribute cannot be changed".into());
+        }
+        if attr_name == EXTERNAL_ID {
+            errors.push("external_id: system-managed attribute; use set_node_external_id".into());
+        }
+        self.collect_invalid_attr_targets(&attr_name, &node_values, true, None, None, &mut errors);
+        if !errors.is_empty() {
+            return Err(GraphError::InvalidInput(format!(
+                "Invalid bulk attribute assignments: {}",
+                errors.join("; ")
+            )));
+        }
+
+        for (_, value) in &mut node_values {
+            kinds::normalize_kind_property_in_place(&attr_name, value, true)?;
+        }
+
+        // Collect previous indices for change tracking after validation.
         let mut old_indices: HashMap<NodeId, Option<usize>> =
             HashMap::with_capacity(node_values.len());
         for (node_id, _) in &node_values {
-            if !self.space.contains_node(*node_id) {
-                return Err(crate::errors::GraphError::node_not_found(
-                    *node_id,
-                    "set bulk node attribute column",
-                )
-                .into());
-            }
             let previous = self.space.get_node_attr_index(*node_id, &attr_name);
             old_indices.insert(*node_id, previous);
         }
@@ -3043,20 +2871,37 @@ impl Graph {
         &mut self,
         attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
     ) -> GraphResult<()> {
-        // Optimized single-pass: validate AND collect old indices simultaneously
+        self.validate_edge_attrs(&attrs_values, None)?;
+        if self.automatic_publication {
+            if attrs_values.values().all(Vec::is_empty) {
+                return Ok(());
+            }
+            return self
+                .writer("groggy")
+                .set_edge_attrs(attrs_values)
+                .map(|_| ());
+        }
+        self.write_edge_attrs(attrs_values)
+    }
+
+    // Internal column writer: the coordinator must validate the complete operation first.
+    fn write_edge_attrs(
+        &mut self,
+        mut attrs_values: HashMap<AttrName, Vec<(EdgeId, AttrValue)>>,
+    ) -> GraphResult<()> {
+        for (name, values) in &mut attrs_values {
+            if name == LABELS || name == RELATIONSHIP_TYPE {
+                for (_, value) in values {
+                    kinds::normalize_kind_property_in_place(name, value, false)?;
+                }
+            }
+        }
+        // All targets were validated before collecting their old indices.
         let mut old_indices: HashMap<AttrName, HashMap<EdgeId, Option<usize>>> = HashMap::new();
         for (attr_name, edge_values) in &attrs_values {
             let mut attr_old_indices = HashMap::new();
             for &(edge_id, _) in edge_values {
-                // Validate edge exists
-                if !self.space.contains_edge(edge_id) {
-                    return Err(crate::errors::GraphError::edge_not_found(
-                        edge_id,
-                        "set bulk edge attributes",
-                    )
-                    .into());
-                }
-                // Collect old index for change tracking (single pass with validation)
+                // Collect old index for change tracking.
                 let old_index = self.space.get_edge_attr_index(edge_id, attr_name);
                 attr_old_indices.insert(edge_id, old_index);
             }
@@ -3095,163 +2940,6 @@ impl Graph {
     // =============================================================================
     // PHASE 5: Graph Integration & Equivalence - Table Access Methods
     // =============================================================================
-
-    /// Get a GraphTable representation of this graph
-    /// Implements: g.table()
-    pub fn table(&self) -> crate::errors::GraphResult<crate::storage::table::GraphTable> {
-        // Convert current graph state to GraphTable
-        let nodes_table = self.nodes_table()?;
-        let edges_table = self.edges_table()?;
-
-        // Create GraphTable with nodes and edges
-        Ok(crate::storage::table::GraphTable::new(
-            nodes_table,
-            edges_table,
-        ))
-    }
-
-    /// Get a NodesTable representation of graph nodes
-    /// Implements: g.nodes.table() (this is called from the accessor)
-    pub fn nodes_table(&self) -> crate::errors::GraphResult<crate::storage::table::NodesTable> {
-        use crate::storage::array::BaseArray;
-        use crate::storage::table::{BaseTable, NodesTable};
-        use std::collections::HashMap;
-
-        // Collect all nodes with their attributes
-        let mut node_ids = Vec::new();
-        let mut attribute_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-
-        // Initialize with node_id column
-        attribute_columns.insert("node_id".to_string(), Vec::new());
-
-        // Collect all nodes
-        for (node_index, node_id) in self.node_ids().into_iter().enumerate() {
-            node_ids.push(node_id);
-            attribute_columns
-                .get_mut("node_id")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(node_id as i64));
-
-            // Get all attributes for this node
-            if let Ok(attrs) = self.get_node_attrs(node_id) {
-                for (attr_name, attr_value) in attrs {
-                    let column = attribute_columns.entry(attr_name).or_insert_with(|| {
-                        // Initialize new column with nulls for all previous rows
-                        let mut col = Vec::with_capacity(self.space.node_count());
-                        col.resize(node_index, crate::types::AttrValue::Null);
-                        col
-                    });
-                    column.push(attr_value);
-                }
-            }
-
-            // For any existing columns that didn't get a value for this node, add null
-            for (attr_name, column) in attribute_columns.iter_mut() {
-                if attr_name == "node_id" {
-                    continue; // Skip node_id column as we already handled it
-                }
-                while column.len() <= node_index {
-                    column.push(crate::types::AttrValue::Null);
-                }
-            }
-        }
-
-        // Ensure all columns have same length (fill with nulls)
-        let num_rows = node_ids.len();
-        for column in attribute_columns.values_mut() {
-            while column.len() < num_rows {
-                column.push(crate::types::AttrValue::Null);
-            }
-        }
-
-        // Convert to BaseArrays and create BaseTable
-        let mut columns_map = std::collections::HashMap::new();
-
-        for (name, data) in attribute_columns {
-            columns_map.insert(name, BaseArray::from_attr_values(data));
-        }
-
-        let base_table = BaseTable::from_columns(columns_map)?;
-        NodesTable::from_base_table(base_table)
-    }
-
-    /// Get an EdgesTable representation of graph edges  
-    /// Implements: g.edges.table() (this is called from the accessor)
-    pub fn edges_table(&self) -> crate::errors::GraphResult<crate::storage::table::EdgesTable> {
-        use crate::storage::array::BaseArray;
-        use crate::storage::table::{BaseTable, EdgesTable};
-        use std::collections::HashMap;
-
-        // Collect all edges with their attributes
-        let mut edge_data = Vec::new();
-        let mut attribute_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-
-        // Initialize required columns
-        attribute_columns.insert("edge_id".to_string(), Vec::new());
-        attribute_columns.insert("source".to_string(), Vec::new());
-        attribute_columns.insert("target".to_string(), Vec::new());
-
-        // Collect all edges
-        for (edge_index, edge_id) in self.edge_ids().into_iter().enumerate() {
-            let (source, target) = self.edge_endpoints(edge_id)?;
-            edge_data.push((edge_id, source, target));
-
-            // Add required column values
-            attribute_columns
-                .get_mut("edge_id")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(edge_id as i64));
-            attribute_columns
-                .get_mut("source")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(source as i64));
-            attribute_columns
-                .get_mut("target")
-                .unwrap()
-                .push(crate::types::AttrValue::Int(target as i64));
-
-            // Get all attributes for this edge
-            if let Ok(attrs) = self.get_edge_attrs(edge_id) {
-                for (attr_name, attr_value) in attrs {
-                    let column = attribute_columns.entry(attr_name).or_insert_with(|| {
-                        // Initialize new column with nulls for all previous rows
-                        let mut col = Vec::with_capacity(self.space.edge_count());
-                        col.resize(edge_index, crate::types::AttrValue::Null);
-                        col
-                    });
-                    column.push(attr_value);
-                }
-            }
-
-            // For any existing columns that didn't get a value for this edge, add null
-            for (attr_name, column) in attribute_columns.iter_mut() {
-                if matches!(attr_name.as_str(), "edge_id" | "source" | "target") {
-                    continue; // Skip required columns as we already handled them
-                }
-                while column.len() <= edge_index {
-                    column.push(crate::types::AttrValue::Null);
-                }
-            }
-        }
-
-        // Ensure all columns have same length (fill with nulls)
-        let num_rows = edge_data.len();
-        for column in attribute_columns.values_mut() {
-            while column.len() < num_rows {
-                column.push(crate::types::AttrValue::Null);
-            }
-        }
-
-        // Convert to BaseArrays and create BaseTable
-        let mut columns_map = std::collections::HashMap::new();
-
-        for (name, data) in attribute_columns {
-            columns_map.insert(name, BaseArray::from_attr_values(data));
-        }
-
-        let base_table = BaseTable::from_columns(columns_map)?;
-        EdgesTable::from_base_table(base_table)
-    }
 
     /// 🎨 Get visualization module for unified rendering
     ///
@@ -3331,6 +3019,7 @@ fn extract_numeric(attr_value: &AttrValue) -> f64 {
     match attr_value {
         AttrValue::Int(i) => *i as f64,
         AttrValue::Float(f) => *f as f64,
+        AttrValue::Float64(f) => *f,
         AttrValue::SmallInt(i) => *i as f64,
         _ => 0.0, // Non-numeric values default to 0
     }
@@ -3378,8 +3067,8 @@ mod tests {
     #[test]
     fn test_add_node_entity_type_indexed() {
         // Test that entity_type is properly indexed after add_node
-        let mut graph = Graph::new();
-        let node_id = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node_id = graph.add_node().unwrap();
 
         // Should be able to retrieve entity_type attribute
         let entity_type = graph
@@ -3393,8 +3082,8 @@ mod tests {
     #[test]
     fn test_add_nodes_entity_type_indexed() {
         // Test that entity_type is properly indexed after add_nodes bulk operation
-        let mut graph = Graph::new();
-        let node_ids = graph.add_nodes(5);
+        let mut graph = Graph::new_manual();
+        let node_ids = graph.add_nodes(5).unwrap();
 
         assert_eq!(node_ids.len(), 5);
 
@@ -3412,8 +3101,8 @@ mod tests {
     #[test]
     fn test_bulk_node_attrs_tracked() {
         // Test that bulk attribute updates are recorded in change tracker
-        let mut graph = Graph::new();
-        let node_ids = graph.add_nodes(3);
+        let mut graph = Graph::new_manual();
+        let node_ids = graph.add_nodes(3).unwrap();
 
         // Commit initial state
         graph
@@ -3456,8 +3145,8 @@ mod tests {
     #[test]
     fn test_bulk_edge_attrs_tracked() {
         // Test that bulk edge attribute updates are recorded in change tracker
-        let mut graph = Graph::new();
-        let node_ids = graph.add_nodes(4);
+        let mut graph = Graph::new_manual();
+        let node_ids = graph.add_nodes(4).unwrap();
 
         // Add some edges
         let edge1 = graph
@@ -3511,10 +3200,10 @@ mod tests {
     #[test]
     fn test_add_graph_topology_preserved() {
         // Test that add_graph properly clones topology with remapped IDs
-        let mut source_graph = Graph::new();
+        let mut source_graph = Graph::new_manual();
 
         // Build source graph with 3 nodes and 2 edges
-        let src_nodes = source_graph.add_nodes(3);
+        let src_nodes = source_graph.add_nodes(3).unwrap();
         let src_edge1 = source_graph
             .add_edge(src_nodes[0], src_nodes[1])
             .expect("Add edge should succeed");
@@ -3563,7 +3252,7 @@ mod tests {
             .unwrap();
 
         // Create target graph and merge
-        let mut target_graph = Graph::new();
+        let mut target_graph = Graph::new_manual();
         target_graph
             .add_graph(&source_graph)
             .expect("add_graph should succeed");
@@ -3617,10 +3306,10 @@ mod tests {
         use crate::storage::table::traits::Table;
 
         // Test bulk neighbors operation returns proper BaseTable
-        let mut graph = Graph::new();
+        let mut graph = Graph::new_manual();
 
         // Create a small graph: 0->1, 0->2, 1->2, 2->3
-        let nodes = graph.add_nodes(4);
+        let nodes = graph.add_nodes(4).unwrap();
         graph.add_edge(nodes[0], nodes[1]).unwrap();
         graph.add_edge(nodes[0], nodes[2]).unwrap();
         graph.add_edge(nodes[1], nodes[2]).unwrap();

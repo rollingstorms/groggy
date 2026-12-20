@@ -1,30 +1,28 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use anyhow::{anyhow, Result};
 
-use crate::algorithms::community::modularity::{modularity_delta, ModularityData};
-use crate::algorithms::community::utils::find_connected_components;
+use crate::algorithms::community::leiden_levels::{fast_moves, inherited_partition, refine};
+use crate::algorithms::community::modularity_levels::Level;
+use crate::algorithms::read::AlgorithmFrame;
 use crate::algorithms::registry::Registry;
 use crate::algorithms::{
     Algorithm, AlgorithmMetadata, AlgorithmParamValue, Context, CostHint, ParameterMetadata,
     ParameterType,
 };
 use crate::subgraphs::Subgraph;
-use crate::traits::SubgraphOperations;
-use crate::types::{AttrName, AttrValue, NodeId};
+use crate::types::{AttrName, AttrValue};
 
 /// Leiden community detection algorithm.
 ///
-/// Leiden improves on Louvain by:
-/// 1. Guaranteeing connected communities after each move phase
-/// 2. Adding a refinement phase that splits poorly connected communities
-/// 3. Typically converging faster with better quality
+/// Bounded modularity optimization with constrained refinement and aggregation.
 #[derive(Clone, Debug)]
 pub struct Leiden {
     max_iter: usize,
     max_phases: usize,
     resolution: f64,
     seed: Option<u64>,
+    theta: f64,
     output_attr: AttrName,
 }
 
@@ -42,16 +40,99 @@ impl Leiden {
         if max_phases == 0 {
             return Err(anyhow!("max_phases must be greater than zero"));
         }
-        if resolution <= 0.0 {
-            return Err(anyhow!("resolution must be positive"));
+        if !resolution.is_finite() || resolution <= 0.0 {
+            return Err(anyhow!("resolution must be finite and positive"));
         }
         Ok(Self {
             max_iter,
             max_phases,
             resolution,
             seed,
+            theta: 0.01,
             output_attr,
         })
+    }
+
+    /// Set the positive finite refinement temperature in normalized modularity units.
+    pub fn with_theta(mut self, theta: f64) -> Result<Self> {
+        if !theta.is_finite() || theta <= 0.0 {
+            return Err(anyhow!("theta must be finite and positive"));
+        }
+        self.theta = theta;
+        Ok(self)
+    }
+
+    pub(crate) fn compute_partition(
+        &self,
+        ctx: &mut Context,
+        node_count: usize,
+        edges: Vec<(usize, usize, u64)>,
+    ) -> Result<Vec<usize>> {
+        if ctx.is_cancelled() {
+            return Err(anyhow!("Leiden cancelled"));
+        }
+        let mut level = Level::new(node_count, edges)?;
+        let mut membership: Vec<_> = (0..node_count).collect();
+        let mut inherited = level.singleton_labels();
+        let mut final_labels = inherited.clone();
+        let mut rng = fastrand::Rng::with_seed(self.seed.unwrap_or(0));
+        let mut levels = 0;
+        for phase in 0..self.max_phases {
+            if ctx.is_cancelled() {
+                return Err(anyhow!("Leiden cancelled"));
+            }
+            ctx.record_stat(format!("leiden.phase_{phase}.nodes"), level.n as f64);
+            let before = level.modularity(&inherited, self.resolution)?;
+            let parent = fast_moves(
+                &level,
+                &inherited,
+                self.resolution,
+                self.max_iter,
+                &mut rng,
+                ctx,
+            )?;
+            let after = level.modularity(&parent.labels, self.resolution)?;
+            let tolerance = 64. * f64::EPSILON * (1. + before.abs().max(after.abs()));
+            if after < before - tolerance {
+                return Err(anyhow!("Leiden phase decreased modularity"));
+            }
+            final_labels = membership.iter().map(|&u| parent.labels[u]).collect();
+            levels += 1;
+            ctx.record_stat(format!("leiden.phase_{phase}.modularity"), after);
+            ctx.record_stat(
+                format!("leiden.phase_{phase}.communities"),
+                parent.communities as f64,
+            );
+            ctx.record_stat(
+                format!("leiden.phase_{phase}.visits"),
+                parent.iterations as f64,
+            );
+            if parent.communities == level.n {
+                break;
+            }
+            let refined = refine(&level, &parent, self.resolution, self.theta, &mut rng, ctx)?;
+            let next_inherited = inherited_partition(&parent, &refined)?;
+            let coarse = level.aggregate(&refined)?;
+            let projected = coarse.modularity(&next_inherited, self.resolution)?;
+            if (projected - after).abs() > tolerance {
+                return Err(anyhow!("Leiden aggregation changed modularity"));
+            }
+            ctx.record_stat(
+                format!("leiden.phase_{phase}.refined_groups"),
+                refined.communities as f64,
+            );
+            for u in &mut membership {
+                *u = refined.labels[*u];
+            }
+            inherited = next_inherited;
+            level = coarse;
+        }
+        ctx.record_stat("leiden.total_phases", levels as f64);
+        if ctx.is_cancelled() {
+            return Err(anyhow!("Leiden cancelled"));
+        }
+
+        Ok(final_labels)
     }
 
     fn metadata_template() -> AlgorithmMetadata {
@@ -66,14 +147,16 @@ impl Leiden {
             parameters: vec![
                 ParameterMetadata {
                     name: "max_iter".to_string(),
-                    description: "Maximum number of node-move iterations per phase.".to_string(),
+                    description:
+                        "Maximum node visits per level as a multiple of that level's node count."
+                            .to_string(),
                     value_type: ParameterType::Int,
                     required: false,
                     default_value: Some(AlgorithmParamValue::Int(20)),
                 },
                 ParameterMetadata {
                     name: "max_phases".to_string(),
-                    description: "Maximum number of refinement phases.".to_string(),
+                    description: "Maximum fast-move/refinement/aggregation levels.".to_string(),
                     value_type: ParameterType::Int,
                     required: false,
                     default_value: Some(AlgorithmParamValue::Int(10)),
@@ -93,6 +176,15 @@ impl Leiden {
                     default_value: None,
                 },
                 ParameterMetadata {
+                    name: "theta".to_string(),
+                    description:
+                        "Positive finite refinement temperature in normalized modularity units."
+                            .to_string(),
+                    value_type: ParameterType::Float,
+                    required: false,
+                    default_value: Some(AlgorithmParamValue::Float(0.01)),
+                },
+                ParameterMetadata {
                     name: "output_attr".to_string(),
                     description: "Attribute name to store the resulting communities.".to_string(),
                     value_type: ParameterType::Text,
@@ -102,160 +194,20 @@ impl Leiden {
             ],
         }
     }
-
-    /// Move nodes to neighboring communities if it improves modularity.
-    fn move_phase(
-        &self,
-        partition: &mut HashMap<NodeId, usize>,
-        _edges: &[(NodeId, NodeId)],
-        data: &ModularityData,
-        adjacency: &HashMap<NodeId, Vec<NodeId>>,
-        ctx: &Context,
-    ) -> Result<bool> {
-        let mut changed = false;
-        let nodes: Vec<NodeId> = partition.keys().copied().collect();
-
-        // ⚡ OPTIMIZATION: Track community degrees incrementally
-        let mut community_degrees: HashMap<usize, f64> = HashMap::new();
-        for (&node, &comm) in partition.iter() {
-            let deg = data.degree(&node);
-            *community_degrees.entry(comm).or_insert(0.0) += deg;
-        }
-
-        // Track community internal edges (unused but needed for modularity_delta signature)
-        let community_internal: HashMap<usize, f64> = HashMap::new();
-
-        for _ in 0..self.max_iter {
-            if ctx.is_cancelled() {
-                return Err(anyhow!("Leiden cancelled"));
-            }
-
-            let mut local_changed = false;
-
-            for &node in &nodes {
-                let current_comm = partition[&node];
-
-                // Find candidate communities (neighbors' communities)
-                let mut candidate_comms: HashSet<usize> = HashSet::new();
-                candidate_comms.insert(current_comm);
-                if let Some(neighbors) = adjacency.get(&node) {
-                    for &neighbor in neighbors {
-                        if let Some(&comm) = partition.get(&neighbor) {
-                            candidate_comms.insert(comm);
-                        }
-                    }
-                }
-
-                let mut best_comm = current_comm;
-                let mut best_delta = 0.0;
-
-                // ⚡ OPTIMIZATION: Use incremental modularity (same as Louvain!)
-                for &candidate in &candidate_comms {
-                    if candidate == current_comm {
-                        continue;
-                    }
-
-                    // Calculate delta without expensive iteration
-                    let delta = modularity_delta(
-                        node,
-                        current_comm,
-                        candidate,
-                        partition,
-                        adjacency,
-                        data,
-                        &community_degrees,
-                        &community_internal,
-                    );
-
-                    // Apply resolution parameter
-                    let gain = delta * self.resolution;
-
-                    if gain > best_delta {
-                        best_delta = gain;
-                        best_comm = candidate;
-                    }
-                }
-
-                // Apply best move and update community stats incrementally
-                if best_comm != current_comm {
-                    let node_degree = data.degree(&node);
-
-                    // Update old community
-                    if let Some(deg) = community_degrees.get_mut(&current_comm) {
-                        *deg -= node_degree;
-                    }
-
-                    // Update new community
-                    *community_degrees.entry(best_comm).or_insert(0.0) += node_degree;
-
-                    // Move node
-                    partition.insert(node, best_comm);
-                    local_changed = true;
-                    changed = true;
-                }
-            }
-
-            if !local_changed {
-                break;
-            }
-        }
-
-        Ok(changed)
-    }
-
-    /// Refine communities by ensuring connectivity within each community.
-    /// Split communities that are not well-connected.
-    fn refinement_phase(
-        &self,
-        partition: &mut HashMap<NodeId, usize>,
-        adjacency: &HashMap<NodeId, Vec<NodeId>>,
-        ctx: &Context,
-    ) -> Result<bool> {
-        if ctx.is_cancelled() {
-            return Err(anyhow!("Leiden cancelled"));
-        }
-
-        // Group nodes by community
-        let mut communities: HashMap<usize, Vec<NodeId>> = HashMap::new();
-        for (&node, &comm) in partition.iter() {
-            communities.entry(comm).or_default().push(node);
-        }
-
-        let mut changed = false;
-        let mut next_comm_id = partition.values().max().copied().unwrap_or(0) + 1;
-
-        for (comm_id, nodes) in communities {
-            if nodes.len() <= 1 {
-                continue;
-            }
-
-            // Check if community is connected via BFS
-            let components = find_connected_components(&nodes, adjacency);
-
-            if components.len() > 1 {
-                // Community is disconnected - split it
-                changed = true;
-                for (idx, component) in components.into_iter().enumerate() {
-                    let new_comm = if idx == 0 {
-                        comm_id // Keep original ID for first component
-                    } else {
-                        let id = next_comm_id;
-                        next_comm_id += 1;
-                        id
-                    };
-
-                    for node in component {
-                        partition.insert(node, new_comm);
-                    }
-                }
-            }
-        }
-
-        Ok(changed)
-    }
 }
 
 impl Algorithm for Leiden {
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
+    fn atomic_mutation_effects(&self) -> Option<crate::algorithms::AtomicMutationEffects> {
+        Some(crate::algorithms::AtomicMutationEffects {
+            accepts_staged_topology: true,
+            ..Default::default()
+        })
+    }
+
     fn id(&self) -> &'static str {
         "community.leiden"
     }
@@ -265,88 +217,49 @@ impl Algorithm for Leiden {
     }
 
     fn execute(&self, ctx: &mut Context, subgraph: Subgraph) -> Result<Subgraph> {
-        if let Some(seed) = self.seed {
-            fastrand::seed(seed);
+        let frame = AlgorithmFrame::new(ctx, subgraph)?;
+        let subgraph = frame.scope();
+        if ctx.is_cancelled() {
+            return Err(anyhow!("community detection cancelled"));
         }
-
-        let nodes: Vec<NodeId> = subgraph.nodes().iter().copied().collect();
-        if nodes.is_empty() {
-            return Ok(subgraph);
+        if subgraph.read_is_directed() {
+            return Err(anyhow!("leiden currently requires an undirected graph"));
         }
+        crate::algorithms::pathfinding::utils::checked_dijkstra_weights(ctx, subgraph, None)?;
 
-        // Build edge list and adjacency
-        let mut edge_set: HashSet<(NodeId, NodeId)> = HashSet::new();
-        let graph_ref = subgraph.graph();
-        let graph = graph_ref.borrow();
-        for &edge_id in subgraph.edge_set() {
-            let (u, v) = graph.edge_endpoints(edge_id)?;
-            if u == v {
-                continue;
-            }
-            let pair = if u <= v { (u, v) } else { (v, u) };
-            edge_set.insert(pair);
-        }
-        drop(graph);
-
-        let edges: Vec<(NodeId, NodeId)> = edge_set.into_iter().collect();
-
-        let mut adjacency: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
-        for &(u, v) in &edges {
-            adjacency.entry(u).or_default().push(v);
-            adjacency.entry(v).or_default().push(u);
-        }
-
-        let data = ModularityData::new(&edges);
-
-        // Initialize each node in its own community
-        let mut partition: HashMap<NodeId, usize> = nodes
+        let nodes = subgraph.ordered_nodes();
+        let index: HashMap<_, _> = nodes
             .iter()
             .enumerate()
             .map(|(i, &node)| (node, i))
             .collect();
-
-        // Leiden phases
-        for _phase in 0..self.max_phases {
-            if ctx.is_cancelled() {
-                return Err(anyhow!("Leiden cancelled"));
-            }
-
-            // 1. Move phase: optimize modularity
-            let move_changed = self.move_phase(&mut partition, &edges, &data, &adjacency, ctx)?;
-
-            // 2. Refinement phase: ensure connectivity
-            let refine_changed = self.refinement_phase(&mut partition, &adjacency, ctx)?;
-
-            if !move_changed && !refine_changed {
-                break;
+        let mut edges = Vec::new();
+        {
+            let endpoints = subgraph.endpoint_read();
+            for &edge in subgraph.ordered_edges().iter() {
+                let (u, v) = endpoints.get(edge)?;
+                edges.push((index[&u], index[&v], 1));
             }
         }
-
-        // Relabel communities to be contiguous
-        let mut comm_map: HashMap<usize, usize> = HashMap::new();
-        let mut next_id = 0;
-        for comm in partition.values() {
-            if !comm_map.contains_key(comm) {
-                comm_map.insert(*comm, next_id);
-                next_id += 1;
-            }
-        }
+        let final_labels = self.compute_partition(ctx, nodes.len(), edges)?;
 
         if ctx.persist_results() {
-            let attr_values: Vec<(NodeId, AttrValue)> = partition
+            let attr_values: Vec<_> = nodes
                 .iter()
-                .map(|(&node, &comm)| {
-                    let relabeled = comm_map[&comm];
-                    (node, AttrValue::Int(relabeled as i64))
-                })
+                .zip(final_labels)
+                .map(|(&node, c)| (node, AttrValue::Int(c as i64)))
                 .collect();
 
-            ctx.with_scoped_timer("community.leiden.write_attrs", || {
-                subgraph.set_node_attr_column(self.output_attr.clone(), attr_values)
-            })?;
+            {
+                let started = std::time::Instant::now();
+                let result =
+                    ctx.attach_node_column(subgraph, self.output_attr.clone(), attr_values);
+                ctx.record_call("community.leiden.write_attrs", started.elapsed());
+                result
+            }?;
         }
 
-        Ok(subgraph)
+        Ok(frame.finish())
     }
 }
 
@@ -354,16 +267,24 @@ pub fn register(registry: &Registry) -> Result<()> {
     let metadata = Leiden::metadata_template();
     let id = metadata.id.clone();
     registry.register_with_metadata(id.as_str(), metadata, |spec| {
-        let max_iter = spec.params.get_int("max_iter").unwrap_or(20).max(1) as usize;
-        let max_phases = spec.params.get_int("max_phases").unwrap_or(10).max(1) as usize;
+        let max_iter = usize::try_from(spec.params.get_int("max_iter").unwrap_or(20))
+            .map_err(|_| anyhow!("max_iter must be positive and fit usize"))?;
+        let max_phases = usize::try_from(spec.params.get_int("max_phases").unwrap_or(10))
+            .map_err(|_| anyhow!("max_phases must be positive and fit usize"))?;
         let resolution = spec.params.get_float("resolution").unwrap_or(1.0);
-        let seed = spec.params.get_int("seed").map(|s| s as u64);
+        let seed = spec
+            .params
+            .get_int("seed")
+            .map(|s| u64::try_from(s).map_err(|_| anyhow!("seed must be nonnegative")))
+            .transpose()?;
         let output_attr = spec
             .params
             .get_text("output_attr")
             .unwrap_or("community")
             .to_string();
+        let theta = spec.params.get_float("theta").unwrap_or(0.01);
         Leiden::new(max_iter, max_phases, resolution, seed, output_attr)
+            .and_then(|algo| algo.with_theta(theta))
             .map(|algo| Box::new(algo) as Box<dyn Algorithm>)
     })
 }
@@ -371,13 +292,17 @@ pub fn register(registry: &Registry) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::algorithms::community::utils::find_connected_components;
     use crate::api::graph::Graph;
-    use std::cell::RefCell;
-    use std::rc::Rc;
+    use crate::ownership::OwnerCell;
+    use crate::traits::SubgraphOperations;
+    use crate::types::NodeId;
+    use std::collections::HashSet;
+    use std::sync::Arc;
 
     fn make_two_cliques() -> (Graph, Vec<NodeId>) {
-        let mut graph = Graph::new();
-        let nodes: Vec<NodeId> = (0..8).map(|_| graph.add_node()).collect();
+        let mut graph = Graph::new_manual();
+        let nodes: Vec<NodeId> = (0..8).map(|_| graph.add_node().unwrap()).collect();
 
         // First clique: 0-1-2-3
         for i in 0..4 {
@@ -407,7 +332,7 @@ mod tests {
         let (graph, nodes) = make_two_cliques();
         let node_set: HashSet<NodeId> = nodes.iter().copied().collect();
         let subgraph =
-            Subgraph::from_nodes(Rc::new(RefCell::new(graph)), node_set, "test".into()).unwrap();
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), node_set, "test".into()).unwrap();
 
         let leiden = Leiden::new(20, 10, 1.0, Some(42), "community".into()).unwrap();
         let mut ctx = Context::new();
@@ -439,10 +364,13 @@ mod tests {
 
     #[test]
     fn test_leiden_empty_graph() {
-        let graph = Graph::new();
-        let subgraph =
-            Subgraph::from_nodes(Rc::new(RefCell::new(graph)), HashSet::new(), "empty".into())
-                .unwrap();
+        let graph = Graph::new_manual();
+        let subgraph = Subgraph::from_nodes(
+            Arc::new(OwnerCell::new(graph)),
+            HashSet::new(),
+            "empty".into(),
+        )
+        .unwrap();
 
         let leiden = Leiden::new(20, 10, 1.0, None, "community".into()).unwrap();
         let mut ctx = Context::new();

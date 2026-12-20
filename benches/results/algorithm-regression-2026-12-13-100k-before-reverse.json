@@ -1,0 +1,2560 @@
+{
+  "schema_version": 1,
+  "created_utc": "2026-12-13T21:35:25Z",
+  "python": "3.9.6",
+  "platform": "macOS-26.3.1-arm64-arm-64bit",
+  "library_versions": {
+    "groggy": "0.6.0",
+    "networkx": "3.2.1"
+  },
+  "git_revision": "2b4e8947c1305dd590f335bcb2b71ec478d77077",
+  "script_sha256": "d3399ea4db19c00ed7292cdb09a85269f2167c20016865717c031d798c3faaa2",
+  "graph_sha256": {
+    "100000:200000": "29767bee879731e35ca998a625077212daddfde7d31d50bf990496bf0cb02453"
+  },
+  "seed": 42,
+  "warmups": 1,
+  "repeats": 5,
+  "graph": "two-component undirected simple unweighted",
+  "timing": "public algorithm call plus result materialization; graph construction excluded",
+  "results": [
+    {
+      "library": "groggy",
+      "algorithm": "pagerank",
+      "nodes": 100000,
+      "edges": 200000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 5.200164444017774e-09
+      },
+      "samples_seconds": [
+        0.40978137499999967,
+        0.41453120799999965,
+        0.40430525000000017,
+        0.41633458400000034,
+        0.38881612499999996
+      ],
+      "median_seconds": 0.40978137499999967
+    },
+    {
+      "library": "networkx",
+      "algorithm": "pagerank",
+      "nodes": 100000,
+      "edges": 200000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true,
+        "max_abs_error": 0.0
+      },
+      "samples_seconds": [
+        0.6879910419999984,
+        0.818466041999999,
+        0.6789089999999991,
+        0.6890341670000009,
+        0.6789869999999993
+      ],
+      "median_seconds": 0.6879910419999984
+    },
+    {
+      "library": "groggy",
+      "algorithm": "connected_components",
+      "nodes": 100000,
+      "edges": 200000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.3444944999999997,
+        0.3920256249999987,
+        0.3330344590000003,
+        0.3610030000000002,
+        0.32987812500000047
+      ],
+      "median_seconds": 0.3444944999999997
+    },
+    {
+      "library": "networkx",
+      "algorithm": "connected_components",
+      "nodes": 100000,
+      "edges": 200000,
+      "validation": {
+        "status": "matches_reference",
+        "comparable": true
+      },
+      "samples_seconds": [
+        0.12835162500000052,
+        0.1333738329999985,
+        0.15817779099999996,
+        0.13436249999999994,
+        0.15938408299999907
+      ],
+      "median_seconds": 0.13436249999999994
+    }
+  ],
+  "runtime_source_revision": "4bb0ae435472da6027c943e5f0e1d4296a8900bd",
+  "runtime_package": "/private/tmp/groggy-regression-artifacts-2026-12-13/before/groggy/__init__.py",
+  "runtime_extension_sha256": "43c5c7920efcf0ac74eb837a66f50bb90d19655141bc322260a0bb97fbf6b645",
+  "package_attribute_version": "0.6.0",
+  "extension_attribute_version": "0.6.0",
+  "runner_sha256": "8fd04c1b8142c8b1fcb4eee5dd2a22bbf47597e6824ed93d3ecc482d4ae35666",
+  "started_utc": "2026-12-13T21:35:10Z",
+  "load_before": [
+    48.5146484375,
+    49.67236328125,
+    52.56103515625
+  ],
+  "load_after": [
+    50.11083984375,
+    49.96630859375,
+    52.61474609375
+  ],
+  "cpu_model": "Apple M1 Pro",
+  "logical_cpus": 8,
+  "thread_environment": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "RAYON_NUM_THREADS": "1"
+  },
+  "comparison_boundary": "Same-session rebuilt isolated artifacts. git_revision is the harness checkout; runtime_source_revision names the library. Sustained external CPU load; no local builds/tests should run during measurement. No RSS/allocation claim.",
+  "phase_controls": [
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "pagerank",
+      "repeat": 0,
+      "public_apply_seconds": 0.3674655830000013,
+      "profile": {
+        "build_time": 4.125e-06,
+        "run_time": 0.089953583,
+        "timers": {
+          "algorithm.centrality.pagerank": 0.089945042,
+          "pipeline.step.0.centrality.pagerank": 0.089947958,
+          "pipeline.run": 0.089949583
+        },
+        "call_counters": {
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.005832541,
+            "avg": 0.005832541
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.00495875,
+            "avg": 0.00495875
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.038174833,
+            "avg": 0.001231446
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 2.625e-06,
+            "avg": 2.625e-06
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.038204833,
+            "avg": 0.038204833
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000873625,
+            "avg": 0.000873625
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 8.0917e-05,
+            "avg": 8.0917e-05
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.089942625,
+            "avg": 0.089942625
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001229292,
+            "avg": 0.001229292
+          }
+        },
+        "stats": {
+          "pr.converged": 1.0,
+          "pr.count.input_nodes": 100000.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.iteration": 31.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0
+        },
+        "subgraph_clone_time": 7.08e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.128262084,
+          "ffi.clone_subgraph": 7.08e-07,
+          "ffi.context_setup": 4.58e-07,
+          "ffi.pipeline_run": 0.089953583,
+          "ffi.outputs_marshalling": 0.038307125,
+          "ffi.overhead_misc": 2.1000000000048757e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.9666999999733434e-05,
+          "pipeline.build_spec": 3.8750000008747065e-06,
+          "pipeline.build_handle": 1.0875000000964974e-05,
+          "pipeline.build_total": 1.5000000001208491e-05,
+          "pipeline.run_call": 0.12896579099999883,
+          "pipeline.run_python_overhead": 0.0007037069999988321
+        },
+        "python_apply": {
+          "collect_spec": 3.8750000008747065e-06,
+          "build_pipeline_py": 1.5000000001208491e-05,
+          "run_pipeline_py": 0.12896579099999883,
+          "run_pipeline_overhead": 0.0007037069999988321,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "pagerank",
+      "repeat": 1,
+      "public_apply_seconds": 0.35561070900000047,
+      "profile": {
+        "build_time": 3.875e-06,
+        "run_time": 0.090994208,
+        "timers": {
+          "algorithm.centrality.pagerank": 0.090986167,
+          "pipeline.step.0.centrality.pagerank": 0.090988833,
+          "pipeline.run": 0.090990875
+        },
+        "call_counters": {
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 1.667e-06,
+            "avg": 1.667e-06
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 8.6458e-05,
+            "avg": 8.6458e-05
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039536627,
+            "avg": 0.001275375
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000992667,
+            "avg": 0.000992667
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010001375,
+            "avg": 0.010001375
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039585875,
+            "avg": 0.039585875
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001297042,
+            "avg": 0.001297042
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.010994084,
+            "avg": 0.010994084
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.090983959,
+            "avg": 0.090983959
+          }
+        },
+        "stats": {
+          "pr.count.csr_nodes": 100000.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.converged": 1.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.iteration": 31.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0
+        },
+        "subgraph_clone_time": 7.09e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.129649125,
+          "ffi.clone_subgraph": 7.09e-07,
+          "ffi.context_setup": 4.58e-07,
+          "ffi.pipeline_run": 0.090994208,
+          "ffi.outputs_marshalling": 0.038653667,
+          "ffi.overhead_misc": 8.300000001182362e-08
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.6207999997751585e-05,
+          "pipeline.build_spec": 2.6670000004003214e-06,
+          "pipeline.build_handle": 1.2041999998047004e-05,
+          "pipeline.build_total": 1.4957999997733396e-05,
+          "pipeline.run_call": 0.13029949999999957,
+          "pipeline.run_python_overhead": 0.0006503749999995645
+        },
+        "python_apply": {
+          "collect_spec": 2.6670000004003214e-06,
+          "build_pipeline_py": 1.4957999997733396e-05,
+          "run_pipeline_py": 0.13029949999999957,
+          "run_pipeline_overhead": 0.0006503749999995645,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "pagerank",
+      "repeat": 2,
+      "public_apply_seconds": 0.3855071670000001,
+      "profile": {
+        "build_time": 4.875e-06,
+        "run_time": 0.119652292,
+        "timers": {
+          "pipeline.run": 0.119644,
+          "algorithm.centrality.pagerank": 0.119639084,
+          "pipeline.step.0.centrality.pagerank": 0.119641875
+        },
+        "call_counters": {
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039463167,
+            "avg": 0.039463167
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 1.25e-07,
+            "avg": 1.25e-07
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 3.042e-06,
+            "avg": 3.042e-06
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 8.6042e-05,
+            "avg": 8.6042e-05
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.0103545,
+            "avg": 0.0103545
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001384542,
+            "avg": 0.001384542
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.011372875,
+            "avg": 0.011372875
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.001018291,
+            "avg": 0.001018291
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.119635792,
+            "avg": 0.119635792
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039419835,
+            "avg": 0.001271607
+          }
+        },
+        "stats": {
+          "pr.count.input_nodes": 100000.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.iteration": 31.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.converged": 1.0,
+          "pr.count.csr_edges": 400000.0
+        },
+        "subgraph_clone_time": 1.333e-06,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.158342917,
+          "ffi.clone_subgraph": 1.333e-06,
+          "ffi.context_setup": 3.34e-07,
+          "ffi.pipeline_run": 0.119652292,
+          "ffi.outputs_marshalling": 0.038688583,
+          "ffi.overhead_misc": 3.7500000002466116e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 3.508300000021336e-05,
+          "pipeline.build_spec": 3.457999998346395e-06,
+          "pipeline.build_handle": 1.2167000001284123e-05,
+          "pipeline.build_total": 1.5958999998844092e-05,
+          "pipeline.run_call": 0.15893933399999938,
+          "pipeline.run_python_overhead": 0.0005964169999993774
+        },
+        "python_apply": {
+          "collect_spec": 3.457999998346395e-06,
+          "build_pipeline_py": 1.5958999998844092e-05,
+          "run_pipeline_py": 0.15893933399999938,
+          "run_pipeline_overhead": 0.0005964169999993774,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "pagerank",
+      "repeat": 3,
+      "public_apply_seconds": 0.39949679099999713,
+      "profile": {
+        "build_time": 4.917e-06,
+        "run_time": 0.122792791,
+        "timers": {
+          "algorithm.centrality.pagerank": 0.122782417,
+          "pipeline.run": 0.122788042,
+          "pipeline.step.0.centrality.pagerank": 0.122786084
+        },
+        "call_counters": {
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001395458,
+            "avg": 0.001395458
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000932584,
+            "avg": 0.000932584
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 3.375e-06,
+            "avg": 3.375e-06
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 8.3e-08,
+            "avg": 8.3e-08
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.011632541,
+            "avg": 0.011632541
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.01069975,
+            "avg": 0.01069975
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039479998,
+            "avg": 0.001273548
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 9.2e-05,
+            "avg": 9.2e-05
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039527708,
+            "avg": 0.039527708
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.122779084,
+            "avg": 0.122779084
+          }
+        },
+        "stats": {
+          "pr.count.input_edges": 200000.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.converged": 1.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.input_nodes": 100000.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.count.iteration": 31.0,
+          "pr.iterations_to_converge": 31.0
+        },
+        "subgraph_clone_time": 1.709e-06,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.160938333,
+          "ffi.clone_subgraph": 1.709e-06,
+          "ffi.context_setup": 4.17e-07,
+          "ffi.pipeline_run": 0.122792791,
+          "ffi.outputs_marshalling": 0.038143209,
+          "ffi.overhead_misc": 2.0700000000206664e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 3.0416999997839866e-05,
+          "pipeline.build_spec": 3.4160000019767267e-06,
+          "pipeline.build_handle": 1.1874999998440217e-05,
+          "pipeline.build_total": 1.562500000318323e-05,
+          "pipeline.run_call": 0.16145345800000044,
+          "pipeline.run_python_overhead": 0.0005151250000004493
+        },
+        "python_apply": {
+          "collect_spec": 3.4160000019767267e-06,
+          "build_pipeline_py": 1.562500000318323e-05,
+          "run_pipeline_py": 0.16145345800000044,
+          "run_pipeline_overhead": 0.0005151250000004493,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "pagerank",
+      "repeat": 4,
+      "public_apply_seconds": 0.3801956249999989,
+      "profile": {
+        "build_time": 3.709e-06,
+        "run_time": 0.122410459,
+        "timers": {
+          "pipeline.run": 0.122406708,
+          "algorithm.centrality.pagerank": 0.122401375,
+          "pipeline.step.0.centrality.pagerank": 0.122404417
+        },
+        "call_counters": {
+          "pr.store_output": {
+            "count": 1,
+            "total": 2.291e-06,
+            "avg": 2.291e-06
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 9.2625e-05,
+            "avg": 9.2625e-05
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.122398791,
+            "avg": 0.122398791
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.011370208,
+            "avg": 0.011370208
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039524667,
+            "avg": 0.039524667
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039480915,
+            "avg": 0.001273577
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.001038166,
+            "avg": 0.001038166
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 8.3e-08,
+            "avg": 8.3e-08
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001352041,
+            "avg": 0.001352041
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010331959,
+            "avg": 0.010331959
+          }
+        },
+        "stats": {
+          "pr.converged": 1.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.iterations_to_converge": 31.0,
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.count.iteration": 31.0
+        },
+        "subgraph_clone_time": 1e-06,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.160572334,
+          "ffi.clone_subgraph": 1e-06,
+          "ffi.context_setup": 3.34e-07,
+          "ffi.pipeline_run": 0.122410459,
+          "ffi.outputs_marshalling": 0.038160209,
+          "ffi.overhead_misc": 3.320000000195389e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.7791999997361927e-05,
+          "pipeline.build_spec": 3.2909999987396077e-06,
+          "pipeline.build_handle": 1.1042000000571761e-05,
+          "pipeline.build_total": 1.458299999868018e-05,
+          "pipeline.run_call": 0.16111758299999934,
+          "pipeline.run_python_overhead": 0.0005452489999993315
+        },
+        "python_apply": {
+          "collect_spec": 3.2909999987396077e-06,
+          "build_pipeline_py": 1.458299999868018e-05,
+          "run_pipeline_py": 0.16111758299999934,
+          "run_pipeline_overhead": 0.0005452489999993315,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "connected_components",
+      "repeat": 0,
+      "public_apply_seconds": 0.31945208299999805,
+      "profile": {
+        "build_time": 3.542e-06,
+        "run_time": 0.06891325,
+        "timers": {
+          "algorithm.community.connected_components": 0.0689065,
+          "pipeline.step.0.community.connected_components": 0.068909,
+          "pipeline.run": 0.068910542
+        },
+        "call_counters": {
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010440333,
+            "avg": 0.010440333
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 6e-06,
+            "avg": 6e-06
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.00028175,
+            "avg": 0.00028175
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.9542e-05,
+            "avg": 1.9542e-05
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 2.92e-07,
+            "avg": 2.92e-07
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000211209,
+            "avg": 0.000211209
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.068901541,
+            "avg": 0.068901541
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003048167,
+            "avg": 0.001524083
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000978792,
+            "avg": 0.000978792
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.3125e-05,
+            "avg": 8.3125e-05
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 7.92e-07,
+            "avg": 7.92e-07
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 1.25e-07,
+            "avg": 1.25e-07
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.00137525,
+            "avg": 0.00137525
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.2083e-05,
+            "avg": 2.2083e-05
+          }
+        },
+        "stats": {
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.components": 2.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.edges_scanned": 400000.0
+        },
+        "subgraph_clone_time": 5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.102371708,
+          "ffi.clone_subgraph": 5e-07,
+          "ffi.context_setup": 4.59e-07,
+          "ffi.pipeline_run": 0.06891325,
+          "ffi.outputs_marshalling": 0.033457375,
+          "ffi.overhead_misc": 1.240000000179986e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.070900000106235e-05,
+          "pipeline.build_spec": 2.4999999972408204e-06,
+          "pipeline.build_handle": 8.583999999700609e-06,
+          "pipeline.build_total": 1.1374999999702595e-05,
+          "pipeline.run_call": 0.10238362500000164,
+          "pipeline.run_python_overhead": 1.1917000001637756e-05
+        },
+        "python_apply": {
+          "collect_spec": 2.4999999972408204e-06,
+          "build_pipeline_py": 1.1374999999702595e-05,
+          "run_pipeline_py": 0.10238362500000164,
+          "run_pipeline_overhead": 1.1917000001637756e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "connected_components",
+      "repeat": 1,
+      "public_apply_seconds": 0.3576547079999983,
+      "profile": {
+        "build_time": 4.25e-06,
+        "run_time": 0.085377375,
+        "timers": {
+          "pipeline.step.0.community.connected_components": 0.085373625,
+          "algorithm.community.connected_components": 0.085371042,
+          "pipeline.run": 0.085374667
+        },
+        "call_counters": {
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010359417,
+            "avg": 0.010359417
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 4.16e-07,
+            "avg": 4.16e-07
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001377042,
+            "avg": 0.001377042
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 6.084e-06,
+            "avg": 6.084e-06
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000983792,
+            "avg": 0.000983792
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.7667e-05,
+            "avg": 1.7667e-05
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.9917e-05,
+            "avg": 8.9917e-05
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000212916,
+            "avg": 0.000212916
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003167,
+            "avg": 0.0015835
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.0002865,
+            "avg": 0.0002865
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 1.25e-07,
+            "avg": 1.25e-07
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.085366208,
+            "avg": 0.085366208
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 7.92e-07,
+            "avg": 7.92e-07
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.6709e-05,
+            "avg": 2.6709e-05
+          }
+        },
+        "stats": {
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.components": 2.0,
+          "cc.count.csr_nodes": 100000.0
+        },
+        "subgraph_clone_time": 3.75e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.119138584,
+          "ffi.clone_subgraph": 3.75e-07,
+          "ffi.context_setup": 2.92e-07,
+          "ffi.pipeline_run": 0.085377375,
+          "ffi.outputs_marshalling": 0.033760041,
+          "ffi.overhead_misc": 5.010000000069126e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.1000000000270802e-05,
+          "pipeline.build_spec": 3.0419999994535374e-06,
+          "pipeline.build_handle": 9.667000000490589e-06,
+          "pipeline.build_total": 1.2999999999152578e-05,
+          "pipeline.run_call": 0.11917587499999982,
+          "pipeline.run_python_overhead": 3.7290999999814445e-05
+        },
+        "python_apply": {
+          "collect_spec": 3.0419999994535374e-06,
+          "build_pipeline_py": 1.2999999999152578e-05,
+          "run_pipeline_py": 0.11917587499999982,
+          "run_pipeline_overhead": 3.7290999999814445e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "connected_components",
+      "repeat": 2,
+      "public_apply_seconds": 0.3375108339999997,
+      "profile": {
+        "build_time": 4.625e-06,
+        "run_time": 0.08553925,
+        "timers": {
+          "pipeline.step.0.community.connected_components": 0.085532208,
+          "algorithm.community.connected_components": 0.085528958,
+          "pipeline.run": 0.085534333
+        },
+        "call_counters": {
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000972083,
+            "avg": 0.000972083
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.975e-05,
+            "avg": 8.975e-05
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 1.25e-07,
+            "avg": 1.25e-07
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 5e-07,
+            "avg": 5e-07
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003038209,
+            "avg": 0.001519104
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 3.35e-05,
+            "avg": 3.35e-05
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.00135875,
+            "avg": 0.00135875
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 6.208e-06,
+            "avg": 6.208e-06
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.9792e-05,
+            "avg": 1.9792e-05
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.00026575,
+            "avg": 0.00026575
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 5e-07,
+            "avg": 5e-07
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000212167,
+            "avg": 0.000212167
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.08552375,
+            "avg": 0.08552375
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010901875,
+            "avg": 0.010901875
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          }
+        },
+        "stats": {
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.components": 2.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.edges_scanned": 400000.0
+        },
+        "subgraph_clone_time": 1e-06,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.118708334,
+          "ffi.clone_subgraph": 1e-06,
+          "ffi.context_setup": 2.92e-07,
+          "ffi.pipeline_run": 0.08553925,
+          "ffi.outputs_marshalling": 0.033167459,
+          "ffi.overhead_misc": 3.3299999999819585e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.7250000002254637e-05,
+          "pipeline.build_spec": 2.750000000162345e-06,
+          "pipeline.build_handle": 1.1209000000178548e-05,
+          "pipeline.build_total": 1.4249999999549345e-05,
+          "pipeline.run_call": 0.11872408300000004,
+          "pipeline.run_python_overhead": 1.5749000000037094e-05
+        },
+        "python_apply": {
+          "collect_spec": 2.750000000162345e-06,
+          "build_pipeline_py": 1.4249999999549345e-05,
+          "run_pipeline_py": 0.11872408300000004,
+          "run_pipeline_overhead": 1.5749000000037094e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "connected_components",
+      "repeat": 3,
+      "public_apply_seconds": 0.3115023749999999,
+      "profile": {
+        "build_time": 5.25e-06,
+        "run_time": 0.0850925,
+        "timers": {
+          "algorithm.community.connected_components": 0.085083417,
+          "pipeline.step.0.community.connected_components": 0.085086583,
+          "pipeline.run": 0.085088416
+        },
+        "call_counters": {
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.5083e-05,
+            "avg": 8.5083e-05
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.009893,
+            "avg": 0.009893
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 5.42e-07,
+            "avg": 5.42e-07
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.0002675,
+            "avg": 0.0002675
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.0011915,
+            "avg": 0.0011915
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 6.67e-07,
+            "avg": 6.67e-07
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003226667,
+            "avg": 0.001613333
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.085078458,
+            "avg": 0.085078458
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.8958e-05,
+            "avg": 1.8958e-05
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001327917,
+            "avg": 0.001327917
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 8.3e-08,
+            "avg": 8.3e-08
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 4.292e-06,
+            "avg": 4.292e-06
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000556333,
+            "avg": 0.000556333
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 3.1875e-05,
+            "avg": 3.1875e-05
+          }
+        },
+        "stats": {
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.components": 2.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.edges_scanned": 400000.0
+        },
+        "subgraph_clone_time": 8.33e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.118304208,
+          "ffi.clone_subgraph": 8.33e-07,
+          "ffi.context_setup": 5.41e-07,
+          "ffi.pipeline_run": 0.0850925,
+          "ffi.outputs_marshalling": 0.033210041,
+          "ffi.overhead_misc": 2.929999999776167e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 3.358399999697781e-05,
+          "pipeline.build_spec": 4.000000000559112e-06,
+          "pipeline.build_handle": 1.3124999998836984e-05,
+          "pipeline.build_total": 1.7458000002079643e-05,
+          "pipeline.run_call": 0.11831870900000041,
+          "pipeline.run_python_overhead": 1.450100000041643e-05
+        },
+        "python_apply": {
+          "collect_spec": 4.000000000559112e-06,
+          "build_pipeline_py": 1.7458000002079643e-05,
+          "run_pipeline_py": 0.11831870900000041,
+          "run_pipeline_overhead": 1.450100000041643e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": false,
+      "algorithm": "connected_components",
+      "repeat": 4,
+      "public_apply_seconds": 0.3035075830000018,
+      "profile": {
+        "build_time": 4.084e-06,
+        "run_time": 0.07798825,
+        "timers": {
+          "pipeline.run": 0.077985208,
+          "pipeline.step.0.community.connected_components": 0.0779835,
+          "algorithm.community.connected_components": 0.077981125
+        },
+        "call_counters": {
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 4.2e-08,
+            "avg": 4.2e-08
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.005259292,
+            "avg": 0.005259292
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.000238542,
+            "avg": 0.000238542
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 4.958e-06,
+            "avg": 4.958e-06
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 1.8084e-05,
+            "avg": 1.8084e-05
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000268208,
+            "avg": 0.000268208
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 5.41e-07,
+            "avg": 5.41e-07
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 7.925e-05,
+            "avg": 7.925e-05
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000811666,
+            "avg": 0.000811666
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.002194042,
+            "avg": 0.001097021
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001229166,
+            "avg": 0.001229166
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 6.25e-07,
+            "avg": 6.25e-07
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.077974541,
+            "avg": 0.077974541
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.6375e-05,
+            "avg": 1.6375e-05
+          }
+        },
+        "stats": {
+          "cc.count.components": 2.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.csr_edges": 400000.0
+        },
+        "subgraph_clone_time": 7.91e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.094198666,
+          "ffi.clone_subgraph": 7.91e-07,
+          "ffi.context_setup": 6.25e-07,
+          "ffi.pipeline_run": 0.07798825,
+          "ffi.outputs_marshalling": 0.01620875,
+          "ffi.overhead_misc": 2.5000000000025e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.4665999998063626e-05,
+          "pipeline.build_spec": 3.249999998899966e-06,
+          "pipeline.build_handle": 1.0917000000887356e-05,
+          "pipeline.build_total": 1.4499999998918156e-05,
+          "pipeline.run_call": 0.09421008300000011,
+          "pipeline.run_python_overhead": 1.14170000001107e-05
+        },
+        "python_apply": {
+          "collect_spec": 3.249999998899966e-06,
+          "build_pipeline_py": 1.4499999998918156e-05,
+          "run_pipeline_py": 0.09421008300000011,
+          "run_pipeline_overhead": 1.14170000001107e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "pagerank",
+      "repeat": 0,
+      "public_apply_seconds": 0.16598079099999907,
+      "profile": {
+        "build_time": 4.708e-06,
+        "run_time": 0.093474584,
+        "timers": {
+          "algorithm.centrality.pagerank": 0.093466584,
+          "pipeline.step.0.centrality.pagerank": 0.0934685,
+          "pipeline.run": 0.093470333
+        },
+        "call_counters": {
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001228417,
+            "avg": 0.001228417
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 4.2e-08,
+            "avg": 4.2e-08
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 1.75e-06,
+            "avg": 1.75e-06
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 8.05e-05,
+            "avg": 8.05e-05
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.005819625,
+            "avg": 0.005819625
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.038296666,
+            "avg": 0.038296666
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.004945416,
+            "avg": 0.004945416
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.093463625,
+            "avg": 0.093463625
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.038267164,
+            "avg": 0.001234424
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000874126,
+            "avg": 0.000874126
+          }
+        },
+        "stats": {
+          "pr.mass": 0.9999999999999999,
+          "pr.converged": 1.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.count.iteration": 31.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.iterations_to_converge": 31.0
+        },
+        "subgraph_clone_time": 5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.132743916,
+          "ffi.clone_subgraph": 5e-07,
+          "ffi.context_setup": 4.16e-07,
+          "ffi.pipeline_run": 0.093474584,
+          "ffi.outputs_marshalling": 0.039267709,
+          "ffi.overhead_misc": 7.070000000025667e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.5666999999174323e-05,
+          "pipeline.build_spec": 3.291999998822348e-06,
+          "pipeline.build_handle": 1.054200000183414e-05,
+          "pipeline.build_total": 1.412499999986494e-05,
+          "pipeline.run_call": 0.13334704200000047,
+          "pipeline.run_python_overhead": 0.0006031260000004812
+        },
+        "python_apply": {
+          "collect_spec": 3.291999998822348e-06,
+          "build_pipeline_py": 1.412499999986494e-05,
+          "run_pipeline_py": 0.13334704200000047,
+          "run_pipeline_overhead": 0.0006031260000004812,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "pagerank",
+      "repeat": 1,
+      "public_apply_seconds": 0.17478841699999847,
+      "profile": {
+        "build_time": 4.166e-06,
+        "run_time": 0.121637041,
+        "timers": {
+          "pipeline.step.0.centrality.pagerank": 0.121631916,
+          "pipeline.run": 0.121633916,
+          "algorithm.centrality.pagerank": 0.121630208
+        },
+        "call_counters": {
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.01091825,
+            "avg": 0.01091825
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 1.458e-06,
+            "avg": 1.458e-06
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039529709,
+            "avg": 0.039529709
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.001006,
+            "avg": 0.001006
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039490543,
+            "avg": 0.001273888
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 9.1583e-05,
+            "avg": 9.1583e-05
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.121627666,
+            "avg": 0.121627666
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001382334,
+            "avg": 0.001382334
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 2.5e-07,
+            "avg": 2.5e-07
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.011924291,
+            "avg": 0.011924291
+          }
+        },
+        "stats": {
+          "pr.converged": 1.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.count.iteration": 31.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.csr_edges": 400000.0
+        },
+        "subgraph_clone_time": 2.91e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.141736792,
+          "ffi.clone_subgraph": 2.91e-07,
+          "ffi.context_setup": 2.5e-07,
+          "ffi.pipeline_run": 0.121637041,
+          "ffi.outputs_marshalling": 0.020098958,
+          "ffi.overhead_misc": 2.5199999997838063e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.0625000001217586e-05,
+          "pipeline.build_spec": 3.0830000028458926e-06,
+          "pipeline.build_handle": 9.165999998117513e-06,
+          "pipeline.build_total": 1.2459000000575315e-05,
+          "pipeline.run_call": 0.1421317079999973,
+          "pipeline.run_python_overhead": 0.00039491599999730287
+        },
+        "python_apply": {
+          "collect_spec": 3.0830000028458926e-06,
+          "build_pipeline_py": 1.2459000000575315e-05,
+          "run_pipeline_py": 0.1421317079999973,
+          "run_pipeline_overhead": 0.00039491599999730287,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "pagerank",
+      "repeat": 2,
+      "public_apply_seconds": 0.1811933339999996,
+      "profile": {
+        "build_time": 4.125e-06,
+        "run_time": 0.110821708,
+        "timers": {
+          "pipeline.run": 0.110818667,
+          "pipeline.step.0.centrality.pagerank": 0.110816833,
+          "algorithm.centrality.pagerank": 0.110815625
+        },
+        "call_counters": {
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.005919,
+            "avg": 0.005919
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 1.25e-07,
+            "avg": 1.25e-07
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000877167,
+            "avg": 0.000877167
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 1.25e-06,
+            "avg": 1.25e-06
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001238208,
+            "avg": 0.001238208
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 8.0375e-05,
+            "avg": 8.0375e-05
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.036071754,
+            "avg": 0.001163604
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.036080583,
+            "avg": 0.036080583
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.1108135,
+            "avg": 0.1108135
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.00504175,
+            "avg": 0.00504175
+          }
+        },
+        "stats": {
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.count.iteration": 31.0,
+          "pr.converged": 1.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.mass": 0.9999999999999999
+        },
+        "subgraph_clone_time": 4.16e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.148129083,
+          "ffi.clone_subgraph": 4.16e-07,
+          "ffi.context_setup": 2.92e-07,
+          "ffi.pipeline_run": 0.110821708,
+          "ffi.outputs_marshalling": 0.0373065,
+          "ffi.overhead_misc": 1.6699999997454862e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.033299999837368e-05,
+          "pipeline.build_spec": 3.249999998899966e-06,
+          "pipeline.build_handle": 8.999999998593466e-06,
+          "pipeline.build_total": 1.2542000000337339e-05,
+          "pipeline.run_call": 0.14875662500000075,
+          "pipeline.run_python_overhead": 0.0006275420000007581
+        },
+        "python_apply": {
+          "collect_spec": 3.249999998899966e-06,
+          "build_pipeline_py": 1.2542000000337339e-05,
+          "run_pipeline_py": 0.14875662500000075,
+          "run_pipeline_overhead": 0.0006275420000007581,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "pagerank",
+      "repeat": 3,
+      "public_apply_seconds": 0.186262708000001,
+      "profile": {
+        "build_time": 4.667e-06,
+        "run_time": 0.120704875,
+        "timers": {
+          "algorithm.centrality.pagerank": 0.120697417,
+          "pipeline.step.0.centrality.pagerank": 0.120699542,
+          "pipeline.run": 0.120701833
+        },
+        "call_counters": {
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 8.4e-08,
+            "avg": 8.4e-08
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.011317833,
+            "avg": 0.011317833
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.001019957,
+            "avg": 0.001019957
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039495958,
+            "avg": 0.001274063
+          },
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039542,
+            "avg": 0.039542
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 2.417e-06,
+            "avg": 2.417e-06
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.010297834,
+            "avg": 0.010297834
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.12069425,
+            "avg": 0.12069425
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 9.7791e-05,
+            "avg": 9.7791e-05
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001332125,
+            "avg": 0.001332125
+          }
+        },
+        "stats": {
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.max_update": 7.064664525705959e-09,
+          "pr.mass": 0.9999999999999999,
+          "pr.iterations_to_converge": 31.0,
+          "pr.count.iteration": 31.0,
+          "pr.converged": 1.0
+        },
+        "subgraph_clone_time": 5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.153514666,
+          "ffi.clone_subgraph": 5e-07,
+          "ffi.context_setup": 2.5e-07,
+          "ffi.pipeline_run": 0.120704875,
+          "ffi.outputs_marshalling": 0.032808625,
+          "ffi.overhead_misc": 4.159999999961417e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 2.191599999790128e-05,
+          "pipeline.build_spec": 3.5000000018214905e-06,
+          "pipeline.build_handle": 1.0124999999305828e-05,
+          "pipeline.build_total": 1.387500000049613e-05,
+          "pipeline.run_call": 0.15391558299999986,
+          "pipeline.run_python_overhead": 0.00040091699999986186
+        },
+        "python_apply": {
+          "collect_spec": 3.5000000018214905e-06,
+          "build_pipeline_py": 1.387500000049613e-05,
+          "run_pipeline_py": 0.15391558299999986,
+          "run_pipeline_overhead": 0.00040091699999986186,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "pagerank",
+      "repeat": 4,
+      "public_apply_seconds": 0.17486195799999749,
+      "profile": {
+        "build_time": 3.333e-06,
+        "run_time": 0.122224667,
+        "timers": {
+          "pipeline.run": 0.122221458,
+          "pipeline.step.0.centrality.pagerank": 0.122219125,
+          "algorithm.centrality.pagerank": 0.1222175
+        },
+        "call_counters": {
+          "pr.compute": {
+            "count": 1,
+            "total": 0.039863542,
+            "avg": 0.039863542
+          },
+          "pr.store_output": {
+            "count": 1,
+            "total": 2.292e-06,
+            "avg": 2.292e-06
+          },
+          "pr.build_csr": {
+            "count": 1,
+            "total": 0.000994417,
+            "avg": 0.000994417
+          },
+          "pr.total_execution": {
+            "count": 1,
+            "total": 0.122214458,
+            "avg": 0.122214458
+          },
+          "pr.collect_edges": {
+            "count": 1,
+            "total": 8.3e-08,
+            "avg": 8.3e-08
+          },
+          "pr.build_indexer": {
+            "count": 1,
+            "total": 9.6625e-05,
+            "avg": 9.6625e-05
+          },
+          "pr.compute.iter": {
+            "count": 31,
+            "total": 0.039817913,
+            "avg": 0.001284448
+          },
+          "pr.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.011036375,
+            "avg": 0.011036375
+          },
+          "pr.csr_cache_miss": {
+            "count": 1,
+            "total": 0.012030792,
+            "avg": 0.012030792
+          },
+          "pr.collect_nodes": {
+            "count": 1,
+            "total": 0.001369333,
+            "avg": 0.001369333
+          }
+        },
+        "stats": {
+          "pr.count.iteration": 31.0,
+          "pr.iterations_to_converge": 31.0,
+          "pr.count.csr_nodes": 100000.0,
+          "pr.count.input_nodes": 100000.0,
+          "pr.count.csr_edges": 400000.0,
+          "pr.converged": 1.0,
+          "pr.count.input_edges": 200000.0,
+          "pr.mass": 0.9999999999999999,
+          "pr.max_update": 7.064664525705959e-09
+        },
+        "subgraph_clone_time": 3.34e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.159318792,
+          "ffi.clone_subgraph": 3.34e-07,
+          "ffi.context_setup": 2.91e-07,
+          "ffi.pipeline_run": 0.122224667,
+          "ffi.outputs_marshalling": 0.037093375,
+          "ffi.overhead_misc": 1.2499999998971667e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.5957999998761352e-05,
+          "pipeline.build_spec": 2.750000000162345e-06,
+          "pipeline.build_handle": 7.500000002380602e-06,
+          "pipeline.build_total": 1.0459000002072116e-05,
+          "pipeline.run_call": 0.15991320899999906,
+          "pipeline.run_python_overhead": 0.00059441699999907
+        },
+        "python_apply": {
+          "collect_spec": 2.750000000162345e-06,
+          "build_pipeline_py": 1.0459000002072116e-05,
+          "run_pipeline_py": 0.15991320899999906,
+          "run_pipeline_overhead": 0.00059441699999907,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "connected_components",
+      "repeat": 0,
+      "public_apply_seconds": 0.15325520799999737,
+      "profile": {
+        "build_time": 5.125e-06,
+        "run_time": 0.085066834,
+        "timers": {
+          "pipeline.step.0.community.connected_components": 0.08506225,
+          "algorithm.community.connected_components": 0.085060084,
+          "pipeline.run": 0.085063459
+        },
+        "call_counters": {
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.6834e-05,
+            "avg": 1.6834e-05
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 4.083e-06,
+            "avg": 4.083e-06
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 4.1e-08,
+            "avg": 4.1e-08
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001337375,
+            "avg": 0.001337375
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 8.3e-08,
+            "avg": 8.3e-08
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000207083,
+            "avg": 0.000207083
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 0.000100208,
+            "avg": 0.000100208
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.2292e-05,
+            "avg": 2.2292e-05
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.01070875,
+            "avg": 0.01070875
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003129875,
+            "avg": 0.001564937
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 6.67e-07,
+            "avg": 6.67e-07
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000969792,
+            "avg": 0.000969792
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.0850555,
+            "avg": 0.0850555
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.000256042,
+            "avg": 0.000256042
+          }
+        },
+        "stats": {
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.components": 2.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.nodes_processed": 100000.0
+        },
+        "subgraph_clone_time": 3.75e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.120888166,
+          "ffi.clone_subgraph": 3.75e-07,
+          "ffi.context_setup": 2.92e-07,
+          "ffi.pipeline_run": 0.085066834,
+          "ffi.outputs_marshalling": 0.035820459,
+          "ffi.overhead_misc": 2.0600000001647079e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.962500000018963e-05,
+          "pipeline.build_spec": 3.1669999991379427e-06,
+          "pipeline.build_handle": 9.417000001121778e-06,
+          "pipeline.build_total": 1.3082999998914602e-05,
+          "pipeline.run_call": 0.12090087500000024,
+          "pipeline.run_python_overhead": 1.270900000023556e-05
+        },
+        "python_apply": {
+          "collect_spec": 3.1669999991379427e-06,
+          "build_pipeline_py": 1.3082999998914602e-05,
+          "run_pipeline_py": 0.12090087500000024,
+          "run_pipeline_overhead": 1.270900000023556e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "connected_components",
+      "repeat": 1,
+      "public_apply_seconds": 0.11081870800000004,
+      "profile": {
+        "build_time": 3.75e-06,
+        "run_time": 0.053370833,
+        "timers": {
+          "pipeline.step.0.community.connected_components": 0.053365875,
+          "pipeline.run": 0.053367292,
+          "algorithm.community.connected_components": 0.053364083
+        },
+        "call_counters": {
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 4.2e-08,
+            "avg": 4.2e-08
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.008213125,
+            "avg": 0.008213125
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.053359792,
+            "avg": 0.053359792
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.00028825,
+            "avg": 0.00028825
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 7.8125e-05,
+            "avg": 7.8125e-05
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 5e-06,
+            "avg": 5e-06
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 4.2e-08,
+            "avg": 4.2e-08
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.9584e-05,
+            "avg": 2.9584e-05
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 6.25e-07,
+            "avg": 6.25e-07
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001226292,
+            "avg": 0.001226292
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.85e-05,
+            "avg": 1.85e-05
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.00020775,
+            "avg": 0.00020775
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000919209,
+            "avg": 0.000919209
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003214417,
+            "avg": 0.001607208
+          }
+        },
+        "stats": {
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.components": 2.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.csr_nodes": 100000.0
+        },
+        "subgraph_clone_time": 2.5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.086631334,
+          "ffi.clone_subgraph": 2.5e-07,
+          "ffi.context_setup": 2.5e-07,
+          "ffi.pipeline_run": 0.053370833,
+          "ffi.outputs_marshalling": 0.033259667,
+          "ffi.overhead_misc": 3.340000000184862e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.662499999710576e-05,
+          "pipeline.build_spec": 2.750000000162345e-06,
+          "pipeline.build_handle": 8.125000000802629e-06,
+          "pipeline.build_total": 1.1125000000333785e-05,
+          "pipeline.run_call": 0.0866425839999998,
+          "pipeline.run_python_overhead": 1.1249999999796145e-05
+        },
+        "python_apply": {
+          "collect_spec": 2.750000000162345e-06,
+          "build_pipeline_py": 1.1125000000333785e-05,
+          "run_pipeline_py": 0.0866425839999998,
+          "run_pipeline_overhead": 1.1249999999796145e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "connected_components",
+      "repeat": 2,
+      "public_apply_seconds": 0.15233220900000077,
+      "profile": {
+        "build_time": 4.375e-06,
+        "run_time": 0.086295,
+        "timers": {
+          "pipeline.run": 0.08629175,
+          "algorithm.community.connected_components": 0.086288833,
+          "pipeline.step.0.community.connected_components": 0.086290833
+        },
+        "call_counters": {
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.086284708,
+            "avg": 0.086284708
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.011075458,
+            "avg": 0.011075458
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000210292,
+            "avg": 0.000210292
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001357292,
+            "avg": 0.001357292
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 4.084e-06,
+            "avg": 4.084e-06
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.000276875,
+            "avg": 0.000276875
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.9792e-05,
+            "avg": 1.9792e-05
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.3916e-05,
+            "avg": 2.3916e-05
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 5.42e-07,
+            "avg": 5.42e-07
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003265625,
+            "avg": 0.001632812
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 1.66e-07,
+            "avg": 1.66e-07
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000996167,
+            "avg": 0.000996167
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 4.1e-08,
+            "avg": 4.1e-08
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.8584e-05,
+            "avg": 8.8584e-05
+          }
+        },
+        "stats": {
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.components": 2.0
+        },
+        "subgraph_clone_time": 2.5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.120168875,
+          "ffi.clone_subgraph": 2.5e-07,
+          "ffi.context_setup": 3.34e-07,
+          "ffi.pipeline_run": 0.086295,
+          "ffi.outputs_marshalling": 0.033873167,
+          "ffi.overhead_misc": 1.2399999999718192e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.858299999923929e-05,
+          "pipeline.build_spec": 2.7910000000019863e-06,
+          "pipeline.build_handle": 8.749999999224656e-06,
+          "pipeline.build_total": 1.1874999998440217e-05,
+          "pipeline.run_call": 0.12017941699999923,
+          "pipeline.run_python_overhead": 1.0541999999238993e-05
+        },
+        "python_apply": {
+          "collect_spec": 2.7910000000019863e-06,
+          "build_pipeline_py": 1.1874999998440217e-05,
+          "run_pipeline_py": 0.12017941699999923,
+          "run_pipeline_overhead": 1.0541999999238993e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "connected_components",
+      "repeat": 3,
+      "public_apply_seconds": 0.11920179199999836,
+      "profile": {
+        "build_time": 3.417e-06,
+        "run_time": 0.051674,
+        "timers": {
+          "pipeline.run": 0.051670541,
+          "algorithm.community.connected_components": 0.051668042,
+          "pipeline.step.0.community.connected_components": 0.051669583
+        },
+        "call_counters": {
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.051663917,
+            "avg": 0.051663917
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001225458,
+            "avg": 0.001225458
+          },
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 4.1e-08,
+            "avg": 4.1e-08
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.3541e-05,
+            "avg": 2.3541e-05
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003130333,
+            "avg": 0.001565166
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000941958,
+            "avg": 0.000941958
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 4.2e-08,
+            "avg": 4.2e-08
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 4.167e-06,
+            "avg": 4.167e-06
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.006401792,
+            "avg": 0.006401792
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 2.1334e-05,
+            "avg": 2.1334e-05
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.000279625,
+            "avg": 0.000279625
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000213917,
+            "avg": 0.000213917
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 7.5e-07,
+            "avg": 7.5e-07
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 7.9709e-05,
+            "avg": 7.9709e-05
+          }
+        },
+        "stats": {
+          "cc.count.components": 2.0,
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.nodes_processed": 100000.0,
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.input_nodes": 100000.0
+        },
+        "subgraph_clone_time": 3.75e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.089526375,
+          "ffi.clone_subgraph": 3.75e-07,
+          "ffi.context_setup": 3.75e-07,
+          "ffi.pipeline_run": 0.051674,
+          "ffi.outputs_marshalling": 0.0378515,
+          "ffi.overhead_misc": 1.2500000001053335e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.6166000001760494e-05,
+          "pipeline.build_spec": 2.8340000000071086e-06,
+          "pipeline.build_handle": 7.541999998750271e-06,
+          "pipeline.build_total": 1.0582999998121068e-05,
+          "pipeline.run_call": 0.08954091600000069,
+          "pipeline.run_python_overhead": 1.454100000068681e-05
+        },
+        "python_apply": {
+          "collect_spec": 2.8340000000071086e-06,
+          "build_pipeline_py": 1.0582999998121068e-05,
+          "run_pipeline_py": 0.08954091600000069,
+          "run_pipeline_overhead": 1.454100000068681e-05,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    },
+    {
+      "nodes": 100000,
+      "edges": 200000,
+      "held_capture": true,
+      "algorithm": "connected_components",
+      "repeat": 4,
+      "public_apply_seconds": 0.14609395900000166,
+      "profile": {
+        "build_time": 4.75e-06,
+        "run_time": 0.086311292,
+        "timers": {
+          "pipeline.step.0.community.connected_components": 0.086307167,
+          "algorithm.community.connected_components": 0.086305209,
+          "pipeline.run": 0.086308125
+        },
+        "call_counters": {
+          "cc.cache_miss": {
+            "count": 1,
+            "total": 2.5e-07,
+            "avg": 2.5e-07
+          },
+          "cc.collect_edge_endpoints": {
+            "count": 1,
+            "total": 0.011150292,
+            "avg": 0.011150292
+          },
+          "cc.total_execution": {
+            "count": 1,
+            "total": 0.086301333,
+            "avg": 0.086301333
+          },
+          "cc.collect_nodes": {
+            "count": 1,
+            "total": 0.001360875,
+            "avg": 0.001360875
+          },
+          "cc.skip_edge_assignment": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.bfs.alloc_visited": {
+            "count": 1,
+            "total": 3.792e-06,
+            "avg": 3.792e-06
+          },
+          "cc.store_output": {
+            "count": 1,
+            "total": 2.6458e-05,
+            "avg": 2.6458e-05
+          },
+          "cc.build_indexer": {
+            "count": 1,
+            "total": 8.3666e-05,
+            "avg": 8.3666e-05
+          },
+          "cc.build_node_lists": {
+            "count": 1,
+            "total": 0.000275375,
+            "avg": 0.000275375
+          },
+          "cc.bfs.component_traversal": {
+            "count": 2,
+            "total": 0.003252583,
+            "avg": 0.001626291
+          },
+          "cc.build_csr": {
+            "count": 1,
+            "total": 0.000952499,
+            "avg": 0.000952499
+          },
+          "cc.collect_edges": {
+            "count": 1,
+            "total": 2.92e-07,
+            "avg": 2.92e-07
+          },
+          "cc.build_assignments": {
+            "count": 1,
+            "total": 0.000212459,
+            "avg": 0.000212459
+          },
+          "cc.alloc_labels": {
+            "count": 1,
+            "total": 1.6875e-05,
+            "avg": 1.6875e-05
+          },
+          "cc.csr_cache_miss": {
+            "count": 1,
+            "total": 0.0,
+            "avg": 0.0
+          },
+          "cc.bfs.alloc_queue": {
+            "count": 1,
+            "total": 5e-07,
+            "avg": 5e-07
+          }
+        },
+        "stats": {
+          "cc.count.edges_scanned": 400000.0,
+          "cc.count.csr_edges": 400000.0,
+          "cc.count.input_nodes": 100000.0,
+          "cc.count.csr_nodes": 100000.0,
+          "cc.count.components": 2.0,
+          "cc.count.nodes_processed": 100000.0
+        },
+        "subgraph_clone_time": 5e-07,
+        "persist_results": false,
+        "atomic": false,
+        "ffi_timers": {
+          "ffi.total": 0.113333625,
+          "ffi.clone_subgraph": 5e-07,
+          "ffi.context_setup": 3.33e-07,
+          "ffi.pipeline_run": 0.086311292,
+          "ffi.outputs_marshalling": 0.027021292,
+          "ffi.overhead_misc": 2.0799999999113195e-07
+        },
+        "python_pipeline_timings": {
+          "pipeline.validate": 1.7583999998294075e-05,
+          "pipeline.build_spec": 3.2079999989775843e-06,
+          "pipeline.build_handle": 9.167000001752967e-06,
+          "pipeline.build_total": 1.2625000000099362e-05,
+          "pipeline.run_call": 0.1133431250000001,
+          "pipeline.run_python_overhead": 9.500000000106645e-06
+        },
+        "python_apply": {
+          "collect_spec": 3.2079999989775843e-06,
+          "build_pipeline_py": 1.2625000000099362e-05,
+          "run_pipeline_py": 0.1133431250000001,
+          "run_pipeline_overhead": 9.500000000106645e-06,
+          "drop_pipeline_py": 0.0,
+          "create_subgraph_obj_py": 0.0,
+          "apply_remaining_py": 0.0
+        }
+      }
+    }
+  ],
+  "phase_boundary": "Separate controls after canonical timing; one warmup. public_apply_seconds includes scope preparation and profile/output conversion but excludes Python result normalization, validation and destruction. Kernel/FFI/Python counters overlap; do not sum them. held_capture pins an unchanged full input outside measurement; it changes cache lifetime.",
+  "phase_load_after": [
+    52.92822265625,
+    50.54931640625,
+    52.7890625
+  ]
+}

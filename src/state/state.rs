@@ -11,12 +11,15 @@
 //! - Reconstruction: Algorithms to build snapshots from deltas
 //! - State comparison: Diffing and analysis utilities
 
+// Compatibility imports; the logical change record has one authoritative owner.
+pub use crate::state::change::{AttributeChange, EdgeEndpointChange, EntityType};
+
 use crate::errors::{GraphError, GraphResult};
 use crate::state::delta::DeltaObject;
 use crate::state::history::Delta;
-use crate::types::{AttrName, AttrValue, EdgeId, NodeId, StateId};
+use crate::types::{AttrName, AttrValue, EdgeId, GraphType, NodeId, StateId};
 use crate::utils::util::timestamp_now;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// Immutable state object - a point in the graph's history
@@ -229,6 +232,8 @@ Complete state representation and reconstruction algorithms
 /// PERFORMANCE: Memory-intensive but provides O(1) access to all data
 #[derive(Debug, Clone)]
 pub struct GraphSnapshot {
+    /// Directionality is part of the graph state, including historical reads.
+    pub graph_type: GraphType,
     /// All nodes that were active at this state
     /// DESIGN: Vec for iteration, but could be HashSet for contains() queries
     pub active_nodes: Vec<NodeId>,
@@ -252,7 +257,13 @@ pub struct GraphSnapshot {
 impl GraphSnapshot {
     /// Create an empty snapshot for the given state
     pub fn empty(state_id: StateId) -> Self {
+        Self::empty_with_type(state_id, GraphType::default())
+    }
+
+    /// Create an empty snapshot with explicit graph directionality.
+    pub fn empty_with_type(state_id: StateId, graph_type: GraphType) -> Self {
         Self {
+            graph_type,
             active_nodes: Vec::new(),
             edges: HashMap::new(),
             node_attributes: HashMap::new(),
@@ -274,51 +285,73 @@ impl GraphSnapshot {
     /// PERFORMANCE: O(changes in delta + size of current snapshot for cloning)
     pub fn apply_delta(&self, delta: &Delta, target_state: StateId) -> Self {
         let mut new_snapshot = self.clone();
-        new_snapshot.state_id = target_state;
+        new_snapshot.apply_delta_in_place(delta, target_state);
+        new_snapshot
+    }
 
-        // Apply node additions
-        for &node_id in &delta.nodes_added {
-            if !new_snapshot.active_nodes.contains(&node_id) {
-                new_snapshot.active_nodes.push(node_id);
+    /// Advance an already owned snapshot. Public immutable application clones once;
+    /// retained-history verification can reuse its owned working buffer.
+    pub(crate) fn apply_delta_in_place(&mut self, delta: &Delta, target_state: StateId) {
+        if !delta.nodes_added.is_empty() {
+            let mut active: HashSet<_> = self.active_nodes.iter().copied().collect();
+            for &id in &delta.nodes_added {
+                if active.insert(id) {
+                    self.active_nodes.push(id);
+                }
             }
         }
-
-        // Apply node removals
-        for &node_id in &delta.nodes_removed {
-            new_snapshot.active_nodes.retain(|&id| id != node_id);
-            new_snapshot.node_attributes.remove(&node_id);
+        if !delta.nodes_removed.is_empty() {
+            let removed: HashSet<_> = delta.nodes_removed.iter().copied().collect();
+            self.active_nodes.retain(|id| !removed.contains(id));
+            for id in removed {
+                self.node_attributes.remove(&id);
+            }
         }
+        self.apply_delta_payload(delta, target_state);
+    }
 
+    fn apply_delta_payload(&mut self, delta: &Delta, target_state: StateId) {
+        self.state_id = target_state;
         // Apply edge additions
         for &(edge_id, source, target) in &delta.edges_added {
-            new_snapshot.edges.insert(edge_id, (source, target));
+            self.edges.insert(edge_id, (source, target));
         }
 
         // Apply edge removals
         for &edge_id in &delta.edges_removed {
-            new_snapshot.edges.remove(&edge_id);
-            new_snapshot.edge_attributes.remove(&edge_id);
+            self.edges.remove(&edge_id);
+            self.edge_attributes.remove(&edge_id);
+        }
+
+        for change in &delta.edge_endpoint_changes {
+            self.edges.insert(change.edge_id, change.new_endpoints);
         }
 
         // Apply node attribute changes
         for (node_id, attr_name, _old_value, new_value) in &delta.node_attr_changes {
-            let attrs = new_snapshot
+            let attrs = self
                 .node_attributes
                 .entry(*node_id)
                 .or_insert_with(HashMap::new);
-            attrs.insert(attr_name.clone(), new_value.clone());
+            if let Some(value) = new_value {
+                attrs.insert(attr_name.clone(), value.clone());
+            } else {
+                attrs.remove(attr_name);
+            }
         }
 
         // Apply edge attribute changes
         for (edge_id, attr_name, _old_value, new_value) in &delta.edge_attr_changes {
-            let attrs = new_snapshot
+            let attrs = self
                 .edge_attributes
                 .entry(*edge_id)
                 .or_insert_with(HashMap::new);
-            attrs.insert(attr_name.clone(), new_value.clone());
+            if let Some(value) = new_value {
+                attrs.insert(attr_name.clone(), value.clone());
+            } else {
+                attrs.remove(attr_name);
+            }
         }
-
-        new_snapshot
     }
 
     /// Create a snapshot by applying a sequence of deltas
@@ -333,12 +366,48 @@ impl GraphSnapshot {
         base: Option<&GraphSnapshot>,
         deltas: &[(Delta, StateId)],
     ) -> GraphResult<Self> {
+        Self::reconstruct_from_delta_refs(base, deltas.iter().map(|(delta, id)| (delta, *id)))
+    }
+
+    /// Borrow retained deltas and clone only values that reach the working state.
+    /// Node generations defer vector compaction until the end, preserving insertion
+    /// order (including remove/re-add) without rebuilding membership at each version.
+    pub(crate) fn reconstruct_from_delta_refs<'a>(
+        base: Option<&GraphSnapshot>,
+        deltas: impl IntoIterator<Item = (&'a Delta, StateId)>,
+    ) -> GraphResult<Self> {
         let mut current = base.cloned().unwrap_or_else(|| GraphSnapshot::empty(0));
-
-        for (delta, target_state) in deltas {
-            current = current.apply_delta(delta, *target_state);
+        let mut order: Vec<_> = std::mem::take(&mut current.active_nodes)
+            .into_iter()
+            .map(|id| (id, 0usize))
+            .collect();
+        let mut active: HashMap<_, _> = order
+            .iter()
+            .map(|&(id, generation)| (id, generation))
+            .collect();
+        for (delta, id) in deltas {
+            for &node in &delta.nodes_added {
+                if let std::collections::hash_map::Entry::Vacant(entry) = active.entry(node) {
+                    let generation = order.len().checked_add(1).ok_or_else(|| {
+                        crate::GraphError::InvalidInput(
+                            "Reconstruction node order exhausted".into(),
+                        )
+                    })?;
+                    entry.insert(generation);
+                    order.push((node, generation));
+                }
+            }
+            for node in &delta.nodes_removed {
+                active.remove(node);
+                current.node_attributes.remove(node);
+            }
+            current.apply_delta_payload(delta, id);
         }
-
+        current.active_nodes = order
+            .into_iter()
+            .filter(|(node, generation)| active.get(node) == Some(generation))
+            .map(|(node, _)| node)
+            .collect();
         Ok(current)
     }
 
@@ -349,133 +418,29 @@ impl GraphSnapshot {
     /// 2. Compare edges (added/removed)  
     /// 3. Compare all attributes (changed values)
     /// 4. Return structured diff
+    ///
+    /// This compatibility API cannot return encoding errors. Unencodable compared
+    /// values are conservatively reported as changed; use `try_diff_with` when
+    /// accepting arbitrary externally constructed snapshots.
     pub fn diff_with(&self, other: &GraphSnapshot) -> StateDiff {
-        use std::collections::HashSet;
-
-        let self_nodes: HashSet<_> = self.active_nodes.iter().collect();
-        let other_nodes: HashSet<_> = other.active_nodes.iter().collect();
-
-        let nodes_added = other
-            .active_nodes
-            .iter()
-            .filter(|&&node| !self_nodes.contains(&node))
-            .cloned()
-            .collect();
-
-        let nodes_removed = self
-            .active_nodes
-            .iter()
-            .filter(|&&node| !other_nodes.contains(&node))
-            .cloned()
-            .collect();
-
-        // Compare edges
-        let edges_added = other
-            .edges
-            .iter()
-            .filter(|(edge_id, _)| !self.edges.contains_key(edge_id))
-            .map(|(edge_id, &(source, target))| (*edge_id, source, target))
-            .collect();
-
-        let edges_removed = self
-            .edges
-            .iter()
-            .filter(|(edge_id, _)| !other.edges.contains_key(edge_id))
-            .map(|(edge_id, _)| *edge_id)
-            .collect();
-
-        // Compare attributes
-        let mut attribute_changes = Vec::new();
-
-        // Node attribute changes
-        for &node_id in &other.active_nodes {
-            let self_attrs = self
-                .node_attributes
-                .get(&node_id)
-                .cloned()
-                .unwrap_or_default();
-            let other_attrs = other
-                .node_attributes
-                .get(&node_id)
-                .cloned()
-                .unwrap_or_default();
-
-            for (attr_name, new_value) in &other_attrs {
-                let old_value = self_attrs.get(attr_name).cloned();
-                if old_value.as_ref() != Some(new_value) {
-                    attribute_changes.push(AttributeChange {
-                        entity_type: EntityType::Node,
-                        entity_id: node_id as u64,
-                        attr_name: attr_name.clone(),
-                        old_value,
-                        new_value: Some(new_value.clone()),
-                    });
-                }
-            }
-
-            // Check for removed attributes
-            for (attr_name, old_value) in &self_attrs {
-                if !other_attrs.contains_key(attr_name) {
-                    attribute_changes.push(AttributeChange {
-                        entity_type: EntityType::Node,
-                        entity_id: node_id as u64,
-                        attr_name: attr_name.clone(),
-                        old_value: Some(old_value.clone()),
-                        new_value: None,
-                    });
-                }
-            }
+        let changes =
+            super::change::snapshot_changes_by::<std::convert::Infallible>(self, other, |a, b| {
+                Ok(super::change::same_value(a, b).unwrap_or(false))
+            });
+        match changes {
+            Ok(changes) => StateDiff::from_changes(self.state_id, other.state_id, changes),
+            Err(never) => match never {},
         }
+    }
 
-        // Edge attribute changes
-        for &edge_id in other.edges.keys() {
-            let self_attrs = self
-                .edge_attributes
-                .get(&edge_id)
-                .cloned()
-                .unwrap_or_default();
-            let other_attrs = other
-                .edge_attributes
-                .get(&edge_id)
-                .cloned()
-                .unwrap_or_default();
-
-            for (attr_name, new_value) in &other_attrs {
-                let old_value = self_attrs.get(attr_name).cloned();
-                if old_value.as_ref() != Some(new_value) {
-                    attribute_changes.push(AttributeChange {
-                        entity_type: EntityType::Edge,
-                        entity_id: edge_id as u64,
-                        attr_name: attr_name.clone(),
-                        old_value,
-                        new_value: Some(new_value.clone()),
-                    });
-                }
-            }
-
-            // Check for removed attributes
-            for (attr_name, old_value) in &self_attrs {
-                if !other_attrs.contains_key(attr_name) {
-                    attribute_changes.push(AttributeChange {
-                        entity_type: EntityType::Edge,
-                        entity_id: edge_id as u64,
-                        attr_name: attr_name.clone(),
-                        old_value: Some(old_value.clone()),
-                        new_value: None,
-                    });
-                }
-            }
-        }
-
-        StateDiff {
-            from_state: self.state_id,
-            to_state: other.state_id,
-            nodes_added,
-            nodes_removed,
-            edges_added,
-            edges_removed,
-            attribute_changes,
-        }
+    /// Checked exact comparison. Invalid/unencodable compared property payloads
+    /// return errors; historical callers use this path instead of compatibility diff.
+    pub fn try_diff_with(&self, other: &GraphSnapshot) -> crate::GraphResult<StateDiff> {
+        Ok(StateDiff::from_changes(
+            self.state_id,
+            other.state_id,
+            super::change::snapshot_changes(self, other)?,
+        ))
     }
 
     /// Get basic statistics about this snapshot
@@ -509,6 +474,11 @@ impl GraphSnapshot {
                     AttrValue::Text(s) => s.len(),
                     AttrValue::Int(_) => std::mem::size_of::<i64>(),
                     AttrValue::Float(_) => std::mem::size_of::<f64>(),
+                    AttrValue::Float64(_) => std::mem::size_of::<f64>(),
+                    AttrValue::UtcInstant(_) => std::mem::size_of::<crate::types::UtcInstant>(),
+                    AttrValue::Date(_) => std::mem::size_of::<crate::types::CalendarDate>(),
+                    AttrValue::Duration(_) => std::mem::size_of::<crate::types::FixedDuration>(),
+                    AttrValue::Float64Vec(v) => v.len() * std::mem::size_of::<f64>(),
                     AttrValue::Bool(_) => std::mem::size_of::<bool>(),
                     AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
                     AttrValue::CompactText(cs) => cs.memory_size(),
@@ -541,6 +511,11 @@ impl GraphSnapshot {
                     AttrValue::Text(s) => s.len(),
                     AttrValue::Int(_) => std::mem::size_of::<i64>(),
                     AttrValue::Float(_) => std::mem::size_of::<f64>(),
+                    AttrValue::Float64(_) => std::mem::size_of::<f64>(),
+                    AttrValue::UtcInstant(_) => std::mem::size_of::<crate::types::UtcInstant>(),
+                    AttrValue::Date(_) => std::mem::size_of::<crate::types::CalendarDate>(),
+                    AttrValue::Duration(_) => std::mem::size_of::<crate::types::FixedDuration>(),
+                    AttrValue::Float64Vec(v) => v.len() * std::mem::size_of::<f64>(),
                     AttrValue::Bool(_) => std::mem::size_of::<bool>(),
                     AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
                     AttrValue::CompactText(cs) => cs.memory_size(),
@@ -619,10 +594,58 @@ pub struct StateDiff {
     pub nodes_removed: Vec<NodeId>,
     pub edges_added: Vec<(EdgeId, NodeId, NodeId)>,
     pub edges_removed: Vec<EdgeId>,
+    /// Ordered endpoint differences for IDs present in both states.
+    pub edge_endpoint_changes: Vec<EdgeEndpointChange>,
     pub attribute_changes: Vec<AttributeChange>,
 }
 
 impl StateDiff {
+    fn from_changes(
+        from_state: StateId,
+        to_state: StateId,
+        changes: super::change::ChangeSet,
+    ) -> Self {
+        let super::change::ChangeSet {
+            nodes_added,
+            nodes_removed,
+            edges_added,
+            edges_removed,
+            edge_endpoint_changes,
+            node_attr_changes,
+            edge_attr_changes,
+        } = changes;
+        let attribute_changes =
+            node_attr_changes
+                .into_iter()
+                .map(|(id, attr_name, old_value, new_value)| AttributeChange {
+                    entity_type: EntityType::Node,
+                    entity_id: id as u64,
+                    attr_name,
+                    old_value,
+                    new_value,
+                })
+                .chain(edge_attr_changes.into_iter().map(
+                    |(id, attr_name, old_value, new_value)| AttributeChange {
+                        entity_type: EntityType::Edge,
+                        entity_id: id as u64,
+                        attr_name,
+                        old_value,
+                        new_value,
+                    },
+                ))
+                .collect();
+        Self {
+            from_state,
+            to_state,
+            nodes_added,
+            nodes_removed,
+            edges_added,
+            edges_removed,
+            edge_endpoint_changes,
+            attribute_changes,
+        }
+    }
+
     /// Create an empty diff between two states
     pub fn empty(from_state: StateId, to_state: StateId) -> Self {
         Self {
@@ -632,6 +655,7 @@ impl StateDiff {
             nodes_removed: Vec::new(),
             edges_added: Vec::new(),
             edges_removed: Vec::new(),
+            edge_endpoint_changes: Vec::new(),
             attribute_changes: Vec::new(),
         }
     }
@@ -642,6 +666,7 @@ impl StateDiff {
             && self.nodes_removed.is_empty()
             && self.edges_added.is_empty()
             && self.edges_removed.is_empty()
+            && self.edge_endpoint_changes.is_empty()
             && self.attribute_changes.is_empty()
     }
 
@@ -651,26 +676,12 @@ impl StateDiff {
             from_state: self.from_state,
             to_state: self.to_state,
             nodes_changed: self.nodes_added.len() + self.nodes_removed.len(),
-            edges_changed: self.edges_added.len() + self.edges_removed.len(),
+            edges_changed: self.edges_added.len()
+                + self.edges_removed.len()
+                + self.edge_endpoint_changes.len(),
             attributes_changed: self.attribute_changes.len(),
         }
     }
-}
-
-/// A single attribute change between states
-#[derive(Debug, Clone)]
-pub struct AttributeChange {
-    pub entity_type: EntityType,
-    pub entity_id: u64,
-    pub attr_name: AttrName,
-    pub old_value: Option<AttrValue>,
-    pub new_value: Option<AttrValue>,
-}
-
-#[derive(Debug, Clone)]
-pub enum EntityType {
-    Node,
-    Edge,
 }
 
 /// Statistics about a snapshot
@@ -698,49 +709,69 @@ pub struct DiffSummary {
 Helper functions for working with states
 */
 
-/// Merge two snapshots (for branch merging)
-///
-/// ALGORITHM:
-/// 1. Union of active nodes and edges
-/// 2. Merge attributes (conflict resolution needed)
-/// 3. Create new snapshot with merged state
+/// Merge conflict-free three-way inputs. Conflicts return an error instead of
+/// choosing a policy; inspect `plan_snapshot_merge` for their typed inventory.
 pub fn merge_snapshots(
-    _base: &GraphSnapshot,
-    _branch1: &GraphSnapshot,
-    _branch2: &GraphSnapshot,
-    _target_state: StateId,
+    base: &GraphSnapshot,
+    left: &GraphSnapshot,
+    right: &GraphSnapshot,
+    target_state: StateId,
 ) -> GraphResult<GraphSnapshot> {
-    // TODO: Complex merge algorithm
-    // This is needed for git-like branch merging
-    todo!("Implement merge_snapshots")
+    super::merge::plan_snapshot_merge(base, left, right, target_state)?.into_snapshot()
 }
 
-/// Validate that a snapshot is internally consistent
-///
-/// CHECKS:
-/// 1. All edges reference active nodes
-/// 2. All attribute maps reference active entities
-/// 3. No duplicate IDs
-pub fn validate_snapshot(_snapshot: &GraphSnapshot) -> GraphResult<()> {
-    // TODO:
-    // // Check edge endpoints are active nodes
-    // for &(source, target) in snapshot.edges.values() {
-    //     if !snapshot.contains_node(source) || !snapshot.contains_node(target) {
-    //         return Err(GraphError::InvalidSnapshot);
-    //     }
-    // }
-    //
-    // // Check attribute maps only reference active entities
-    // // ... more validation logic
-    //
-    // Ok(())
-    todo!("Implement validate_snapshot")
+/// Validate structural snapshot invariants without pool/schema ownership. Empty
+/// property rows on inactive IDs are harmless legacy mappings; visible rows reject.
+pub fn validate_snapshot(snapshot: &GraphSnapshot) -> GraphResult<()> {
+    let nodes: HashSet<_> = snapshot.active_nodes.iter().copied().collect();
+    let invalid = |message: String| {
+        GraphError::InvalidInput(format!("Invalid snapshot {}: {message}", snapshot.state_id))
+    };
+    if nodes.len() != snapshot.active_nodes.len() {
+        return Err(invalid("duplicate active node".into()));
+    }
+    for (&id, &(u, v)) in &snapshot.edges {
+        if !nodes.contains(&u) || !nodes.contains(&v) {
+            return Err(invalid(format!("edge {id} has an inactive endpoint")));
+        }
+    }
+    for (&id, row) in &snapshot.node_attributes {
+        if !row.is_empty() && !nodes.contains(&id) {
+            return Err(invalid(format!(
+                "inactive node {id} has visible properties"
+            )));
+        }
+    }
+    for (&id, row) in &snapshot.edge_attributes {
+        if !row.is_empty() && !snapshot.edges.contains_key(&id) {
+            return Err(invalid(format!(
+                "inactive edge {id} has visible properties"
+            )));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::state::delta::DeltaObject;
+
+    #[test]
+    fn recorded_node_membership_preserves_order_with_duplicate_additions_and_removals() {
+        use crate::state::{change_tracker::ChangeSet, history::Delta};
+        let mut base = GraphSnapshot::empty(1);
+        base.active_nodes = vec![3, 1];
+        base.node_attributes
+            .insert(3, HashMap::from([("v".into(), AttrValue::Int(7))]));
+        let mut changes = ChangeSet::new();
+        changes.nodes_added = vec![1, 2, 2, 0];
+        changes.nodes_removed = vec![3, 2, 2];
+        let next = base.apply_delta(&Delta::from_changes(changes), 2);
+        assert_eq!(next.active_nodes, vec![1, 0]);
+        assert!(!next.node_attributes.contains_key(&3));
+        assert_eq!(base.active_nodes, vec![3, 1]);
+    }
 
     #[test]
     fn test_state_object_creation() {

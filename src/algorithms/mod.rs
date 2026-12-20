@@ -22,11 +22,16 @@ pub mod community;
 pub mod execution;
 pub mod pathfinding;
 pub mod pipeline;
+mod property_batch;
+pub mod read;
 pub mod registry;
 pub mod steps;
+pub(crate) mod structural;
+pub use structural::UndirectedStructure;
 pub mod temporal;
 
 pub use pipeline::{AlgorithmSpec, Pipeline, PipelineBuilder, PipelineSpec};
+pub use read::AlgorithmRead;
 pub use registry::{global_registry, AlgorithmFactory, Registry};
 pub use steps::{
     ensure_core_steps_registered, global_step_registry, register_core_steps, Step, StepMetadata,
@@ -324,13 +329,11 @@ impl AlgorithmParamValue {
         use crate::types::AttrValue;
         match self {
             AlgorithmParamValue::Int(v) => Some(AttrValue::Int(*v)),
-            AlgorithmParamValue::Float(v) => Some(AttrValue::Float(*v as f32)),
+            AlgorithmParamValue::Float(v) => Some(AttrValue::Float64(*v)),
             AlgorithmParamValue::Bool(v) => Some(AttrValue::Bool(*v)),
             AlgorithmParamValue::Text(v) => Some(AttrValue::Text(v.clone())),
             AlgorithmParamValue::IntList(v) => Some(AttrValue::IntVec(v.clone())),
-            AlgorithmParamValue::FloatList(v) => {
-                Some(AttrValue::FloatVec(v.iter().map(|f| *f as f32).collect()))
-            }
+            AlgorithmParamValue::FloatList(v) => Some(AttrValue::Float64Vec(v.clone())),
             AlgorithmParamValue::BoolList(v) => Some(AttrValue::BoolVec(v.clone())),
             AlgorithmParamValue::TextList(v) => Some(AttrValue::TextVec(v.clone())),
             AlgorithmParamValue::Json(v) => Some(AttrValue::Json(v.to_string())),
@@ -342,6 +345,8 @@ impl AlgorithmParamValue {
     pub fn from_attr_value(value: AttrValue) -> Option<Self> {
         match value {
             AttrValue::Float(v) => Some(AlgorithmParamValue::Float(f64::from(v))),
+            AttrValue::Float64(v) => Some(AlgorithmParamValue::Float(v)),
+            AttrValue::Float64Vec(v) => Some(AlgorithmParamValue::FloatList(v)),
             AttrValue::Int(v) => Some(AlgorithmParamValue::Int(v)),
             AttrValue::Bool(v) => Some(AlgorithmParamValue::Bool(v)),
             AttrValue::Text(v) => Some(AlgorithmParamValue::Text(v)),
@@ -363,7 +368,10 @@ impl AlgorithmParamValue {
                 AlgorithmParamValue::FloatList(vals.into_iter().map(f64::from).collect())
             }),
             AttrValue::Null => Some(AlgorithmParamValue::None),
-            AttrValue::Bytes(_)
+            AttrValue::UtcInstant(_)
+            | AttrValue::Date(_)
+            | AttrValue::Duration(_)
+            | AttrValue::Bytes(_)
             | AttrValue::SubgraphRef(_)
             | AttrValue::NodeArray(_)
             | AttrValue::EdgeArray(_) => None,
@@ -472,6 +480,7 @@ pub struct Context {
     cancel_token: Option<Arc<AtomicBool>>,
     temporal_scope: Option<temporal::TemporalScope>,
     persist_results: bool,
+    pub(crate) property_batch: Option<property_batch::PropertyBatch>,
     outputs: HashMap<String, AlgorithmOutput>,
 }
 
@@ -615,7 +624,7 @@ impl Context {
 
         // Sort by total duration (descending)
         let mut counters: Vec<_> = self.call_counters.iter().collect();
-        counters.sort_by(|a, b| b.1.total_duration().cmp(&a.1.total_duration()));
+        counters.sort_by_key(|counter| std::cmp::Reverse(counter.1.total_duration()));
 
         println!(
             "\n{:<50} {:>10} {:>12} {:>12}",
@@ -673,6 +682,20 @@ impl Context {
         std::mem::take(&mut self.outputs)
     }
 
+    /// Complete a native output scope without cloning retained result buffers.
+    /// Successful scopes merge produced values; failures restore prior outputs.
+    pub(crate) fn finish_output_scope(
+        &mut self,
+        previous: HashMap<String, AlgorithmOutput>,
+        accepted: bool,
+    ) {
+        let produced = self.take_outputs();
+        self.outputs = previous;
+        if accepted {
+            self.outputs.extend(produced);
+        }
+    }
+
     /// Whether cancellation has been requested.
     pub fn is_cancelled(&self) -> bool {
         self.cancel_token
@@ -712,7 +735,7 @@ impl Context {
         prev: &crate::temporal::TemporalSnapshot,
         cur: &crate::temporal::TemporalSnapshot,
     ) -> Result<temporal::TemporalDelta> {
-        temporal::TemporalDelta::compute(prev, cur)
+        temporal::TemporalDelta::compute_cancellable(prev, cur, || self.is_cancelled())
             .map_err(|e| anyhow!("delta computation failed: {}", e))
     }
 
@@ -737,45 +760,37 @@ impl Context {
             .window
             .ok_or_else(|| anyhow!("temporal scope has no window defined"))?;
 
+        index.validate_captured_head(scope.current_commit)?;
+        index.validate_range(start, end)?;
         let mut entities = temporal::ChangedEntities::empty();
-
-        // Get all commits in the window
-        for commit_id in start..=end {
-            let changed_nodes = index.nodes_changed_in_commit(commit_id);
-            let changed_edges = index.edges_changed_in_commit(commit_id);
-
-            // For each changed node/edge, determine the change type
-            for node_id in changed_nodes {
-                // Check if created or deleted at this commit
-                if index.node_exists_at(node_id, commit_id)
-                    && !index.node_exists_at(node_id, commit_id.saturating_sub(1))
-                {
-                    entities.add_node(node_id, temporal::ChangeType::Created);
-                } else if !index.node_exists_at(node_id, commit_id)
-                    && (commit_id == 0
-                        || index.node_exists_at(node_id, commit_id.saturating_sub(1)))
-                {
-                    entities.add_node(node_id, temporal::ChangeType::Deleted);
-                } else {
-                    entities.add_node(node_id, temporal::ChangeType::AttributeModified);
-                }
+        for delta in index.changes_in_range(start, end) {
+            if self.is_cancelled() {
+                return Err(anyhow!("temporal changes cancelled"));
             }
-
-            for edge_id in changed_edges {
-                // Similar logic for edges
-                if index.edge_exists_at(edge_id, commit_id)
-                    && !index.edge_exists_at(edge_id, commit_id.saturating_sub(1))
-                {
-                    entities.add_edge(edge_id, temporal::ChangeType::Created);
-                } else if !index.edge_exists_at(edge_id, commit_id)
-                    && (commit_id == 0
-                        || index.edge_exists_at(edge_id, commit_id.saturating_sub(1)))
-                {
-                    entities.add_edge(edge_id, temporal::ChangeType::Deleted);
-                } else {
-                    entities.add_edge(edge_id, temporal::ChangeType::AttributeModified);
-                }
+            for &id in &delta.nodes_added {
+                entities.add_node(id, temporal::ChangeType::Created);
             }
+            for &id in &delta.nodes_removed {
+                entities.add_node(id, temporal::ChangeType::Deleted);
+            }
+            for (id, _, _, _) in &delta.node_attr_changes {
+                entities.add_node(*id, temporal::ChangeType::AttributeModified);
+            }
+            for &(id, _, _) in &delta.edges_added {
+                entities.add_edge(id, temporal::ChangeType::Created);
+            }
+            for &id in &delta.edges_removed {
+                entities.add_edge(id, temporal::ChangeType::Deleted);
+            }
+            for c in &delta.edge_endpoint_changes {
+                entities.add_edge(c.edge_id, temporal::ChangeType::EndpointModified);
+            }
+            for (id, _, _, _) in &delta.edge_attr_changes {
+                entities.add_edge(*id, temporal::ChangeType::AttributeModified);
+            }
+        }
+        if self.is_cancelled() {
+            return Err(anyhow!("temporal changes cancelled"));
         }
 
         Ok(entities)
@@ -793,6 +808,7 @@ impl Default for Context {
             cancel_token: None,
             temporal_scope: None,
             persist_results: true,
+            property_batch: None,
             outputs: HashMap::new(),
         }
     }
@@ -812,14 +828,48 @@ pub struct IterationEvent {
     pub updates: usize,
 }
 
-/// Structured payload returned by algorithm execution when persistence is disabled.
+/// Structured owned payload returned by algorithm execution.
 #[derive(Clone, Debug)]
 pub enum AlgorithmOutput {
+    /// Immutable graph output retaining source state, topology and original IDs.
+    GraphView(crate::GraphView),
+    /// Owned table output, shared immutably until explicitly copied for editing.
+    Table(Arc<crate::storage::table::BaseTable>),
+    /// Owned bin counts, never graph entity IDs.
+    Histogram(Vec<i64>),
+    /// Owned typed node property column produced without a graph mutation.
+    NodeAttributes(Vec<(NodeId, crate::types::AttrValue)>),
+    /// Owned typed edge property column produced without a graph mutation.
+    EdgeAttributes(Vec<(crate::types::EdgeId, crate::types::AttrValue)>),
     Components(Vec<Vec<NodeId>>),
+    /// Owned full-precision node scores for nonpersistent algorithm execution.
+    NodeScores(Vec<(NodeId, f64)>),
+    /// Exact owned integer distances or traversal indices without property writes.
+    NodeIntegers(Vec<(NodeId, i64)>),
+}
+
+/// Certified use of the shared outer mutation batch. Custom declarations are
+/// trusted contracts, not a sandbox for arbitrary callback effects.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AtomicMutationEffects {
+    /// Changes topology through the pending batch without publishing it.
+    pub changes_topology: bool,
+    /// Every read/effect can operate after earlier pending topology changes.
+    pub accepts_staged_topology: bool,
+    /// Requires a persistent pending batch, including staged graph captures.
+    pub requires_persistence: bool,
 }
 
 /// Trait implemented by all core algorithms.
 pub trait Algorithm: Send + Sync {
+    /// Read-oriented native step program, when this algorithm is a step builder.
+    /// Each step must additionally supply its sealed detached kernel. Legacy
+    /// algorithm callbacks are never invoked through this adapter.
+    #[doc(hidden)]
+    fn read_steps(&self) -> Option<&[Box<dyn Step>]> {
+        None
+    }
+
     /// Stable identifier used for registry lookup.
     fn id(&self) -> &'static str;
 
@@ -830,6 +880,20 @@ pub trait Algorithm: Send + Sync {
             name: self.id().to_string(),
             ..AlgorithmMetadata::default()
         }
+    }
+
+    /// Whether all effects use Context's property overlay and keep graph ownership.
+    /// Uncertified implementations reject explicit outer atomic property runs.
+    fn supports_atomic_properties(&self) -> bool {
+        false
+    }
+
+    /// Certify shared outer mutation execution and topology-order requirements.
+    /// Existing property certification remains valid before topology changes.
+    /// Uncertified implementations reject before the outer pipeline executes.
+    fn atomic_mutation_effects(&self) -> Option<AtomicMutationEffects> {
+        self.supports_atomic_properties()
+            .then_some(AtomicMutationEffects::default())
     }
 
     /// Execute the algorithm, producing a new subgraph or mutating in place.

@@ -1,0 +1,218 @@
+{
+  "runtime": "c95e3a97dd078c6c362009625b180c82289be33c",
+  "runtime_source_equivalent_to": "d69591703bf73a1a6c7646327b6d99b2fe439fd4",
+  "date": "2026-12-18",
+  "production_source_file_count": 510,
+  "production_source_tree_sha256": "753bad61f6be1f15f242356b2e9513e6f7f865fb9ec6c54d01f96e29960a66c3",
+  "production_source_hash_recipe": "Sort pathlib paths componentwise under src,python-groggy/src,python-groggy/python/groggy; .rs/.py/.pyi only; each relative path+NUL+SHA256(file)+newline.",
+  "packaged_python_source_files_match": 63,
+  "artifact": {
+    "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+    "sha256": "265923fcfab621b9ee13fd5777da7637e12da4e1c6272ee77ffea5c1e5a3c759",
+    "smoke": {
+      "version": "0.6.0",
+      "exports": 105,
+      "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-z9ch53h9/groggy/__init__.py",
+      "workflows": [
+        {
+          "storage": "archive",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        },
+        {
+          "storage": "journal",
+          "initial": 1,
+          "edited": 2,
+          "topology": 3,
+          "restored": 4
+        }
+      ]
+    },
+    "tests": "maintained"
+  },
+  "alternate_artifact": {
+    "entry_point": "python-groggy/pyproject.toml",
+    "artifact": {
+      "wheel": "groggy-0.6.0-cp39-cp39-macosx_11_0_arm64.whl",
+      "sha256": "8cd13a91a35db53879ff26b82d56f5dea8c6faf3ec6e617c16326275ea5e3d77",
+      "smoke": {
+        "version": "0.6.0",
+        "exports": 105,
+        "package": "/private/var/folders/jy/34vkbxz97tbgm78bc07fmx380000gn/T/groggy-wheel-check-f65bwbo_/groggy/__init__.py",
+        "workflows": [
+          {
+            "storage": "archive",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          },
+          {
+            "storage": "journal",
+            "initial": 1,
+            "edited": 2,
+            "topology": 3,
+            "restored": 4
+          }
+        ]
+      },
+      "tests": "ownership"
+    },
+    "packaged_python_source_files_match": 63
+  },
+  "native": {
+    "passed": 1972,
+    "failed": 0,
+    "ignored": 53,
+    "suite_results": 287,
+    "doctests_passed": 11,
+    "full_suite_origin": "Fresh exact-source Linux CI. Runtime source is byte-identical to d6959170; packaging manifests changed.",
+    "full_suite_job_url": "https://github.com/rollingstorms/groggy/actions/runs/50428321067/job/155595282551",
+    "full_suite_job_head_sha": "c95e3a97dd078c6c362009625b180c82289be33c",
+    "strict_all_target_clippy": "passed in fresh exact-source Linux CI",
+    "serial_process_recovery_parent_cases_passed": 3,
+    "local_recovery_origin": "Fresh serial checkpoint/merge/tracked-restore process-kill parents on the in-tree runtime; not added to canonical full-suite count.",
+    "prior_core_and_focused_evidence": "notes/benchmarks/shared-source-walk-local-qualification-2026-12-18.json",
+    "local_full_sweep_boundary": "Prior795-core/26-focused cases remain source-equivalent evidence, not a new local full sweep. Current review adds3 serial process-kill parents. Fresh full1972 native and strict Clippy are Linux CI."
+  },
+  "python": {
+    "maintained_passed": 5463,
+    "maintained_skipped": 1,
+    "expected_validation_warnings": 52,
+    "documentation_examples": 347,
+    "alternate_workflow_ownership_passed": 36,
+    "python_38_syntax": "unchanged package source; fresh platform matrix is separate",
+    "ffi_python_source": "unchanged"
+  },
+  "toolchain": {
+    "rustc": "rustc 1.96.1 (31fca3adb 2026-06-26)\nbinary: rustc\ncommit-hash: 31fca3adb283cc9dfd56b49cdee9a96eb9c96ffd\ncommit-date: 2026-06-26\nhost: aarch64-apple-darwin\nrelease: 1.96.1\nLLVM version: 22.1.2\n",
+    "maturin": "maturin 1.9.0"
+  },
+  "cargo_inputs_sha256": {
+    "Cargo.toml": "ef9b4137c1a90725e3a47f82e68f24df3a65e75a316fea3147d185cb68cdd389",
+    "Cargo.lock": "dd0a5678262f57e0d1ffbe17c678d68bdeb6b743e18a6e8e8f8b3b6744977e70",
+    "python-groggy/Cargo.toml": "7afb5c436830d4ca98529c0e3a70adf1de94b710e2db01fad890dcbcaf63631d",
+    "python-groggy/Cargo.lock": "5e634972b987a53a734e2e295fdb526ccd061c50a8574f866cde449db6b3b27c",
+    "pyproject.toml": "e5a7cadf4ddd588c55bc1831a692c25b00a587feca6dbe9a3afd5abd5fb6d15f",
+    "python-groggy/pyproject.toml": "67bc95ca93d6b844e62f2f1f2b84dd4dc4bf0727b8ec42ebe253c6c2dc17da27"
+  },
+  "review": {
+    "draft_resolution_commit": "585e06cab635f15f5337a0b528d38b41c15dbbff",
+    "documentation_corrections_commit": "df064c75d55f1adf518cd96e33bad707d712f9d1",
+    "historical_notebook": "Validated;27 code cells, outputs and metadata unchanged; Markdown-only generator pointer corrected. Dated note included.",
+    "readme_application_quickstart": "passed in temporary directory",
+    "current_language_atlas": "40 code cells executed successfully in temporary copy; committed notebook not rewritten",
+    "release_evidence_tooling_cases_passed": 17,
+    "new_guide_blocks_passed": {
+      "installation": 1,
+      "neural_matrix_helpers": 2,
+      "held_selection_upgrade": 1
+    },
+    "local_v2_upgrade": {
+      "status": "passed",
+      "source": "checked-in frozen v2 fixture; not a locally installed 0.5.2 writer",
+      "node_mapping": {
+        "8": 0,
+        "3": 1
+      },
+      "direction": "explicit directed=True; reverse BFS absent after fresh-process reopen",
+      "values": "two names, f64 scalars, one directed edge",
+      "limits": [
+        "does not independently rerun reported published-0.5.2-wheel smoke",
+        "no legacy JSON/meta/history guarantee"
+      ]
+    },
+    "independent_052_upgrade": {
+      "status": "independent receipt supplied and reviewed",
+      "platform": "Linux CPython3.12",
+      "old_distribution": "published0.5.2 wheel in a separate environment",
+      "new_distribution_run": 50392203472,
+      "hashes_checked_by_reporter": true,
+      "raw_script_and_hash_receipt_supplied_to_this_review": true,
+      "scope": "Small v2 GraphTable bundle: node values/endpoints/scalar types, undirected default, explicit directed=True archive roundtrip and fresh-process reopen. Held selection follows edits in0.5.2 and pins earlier values in0.6. Graph.save_bundle absent in old wheel; GraphTable.save_bundle used.",
+      "limits": [
+        "not independently rerun by this local review",
+        "no general legacy JSON/meta/history or cross-platform certification"
+      ],
+      "receipt_path": "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/groggy-upgrade-smoke-receipt.md",
+      "script_path": "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/groggy-upgrade-smoke.py",
+      "provenance_path": "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/provenance.json",
+      "wheel_052_reported_sha256": "ca9cd0811e4d9bdade952a71dec9e09b514dfb138828aa160e30723df62e54f8",
+      "wheel_060_sha256": "06062a79fea28d71bc39ce54630d3a2a66aafee642d9db42b918e1ec4adcb845",
+      "wheel_060_hash_matches_committed_ci_receipt": true,
+      "wheel_052_hash_matches_official_pypi_metadata": true
+    },
+    "review_boundary": "Risk-based inspection of finite release contracts, source/ownership/publication/storage critical paths, package metadata and public docs; not a line-by-line audit of the2550-file main-to-branch diff. No new feature work or guarantee.",
+    "disposition": "Steps1-3 complete; no known release-blocking defect remains in reviewed supported paths. Ready for human review. No merge/tag/site deployment/package publication.",
+    "metadata_comparison_to_prior_qualified_wheels": {
+      "root": {
+        "base_dependencies": [
+          "typing-extensions>=4.0.0"
+        ],
+        "requires_python": ">=3.8, <3.13",
+        "docs_extra": [
+          "mkdocs-material>=9.0.0 ; extra == 'docs'",
+          "mkdocs>=1.5.0 ; extra == 'docs'",
+          "mkdocstrings[python]>=0.24.0 ; extra == 'docs'",
+          "pymdown-extensions>=10.0 ; extra == 'docs'"
+        ],
+        "documentation_url": [
+          "Documentation, https://rollingstorms.github.io/groggy/"
+        ],
+        "pypy_classifier_present": false
+      },
+      "alternate": {
+        "base_dependencies": [
+          "typing-extensions>=4.0.0"
+        ],
+        "requires_python": ">=3.8, <3.13",
+        "docs_extra": [
+          "mkdocs-material>=9.0.0 ; extra == 'docs'",
+          "mkdocs>=1.5.0 ; extra == 'docs'",
+          "mkdocstrings[python]>=0.24.0 ; extra == 'docs'",
+          "pymdown-extensions>=10.0 ; extra == 'docs'"
+        ],
+        "documentation_url": [
+          "Documentation, https://rollingstorms.github.io/groggy/"
+        ],
+        "pypy_classifier_present": false
+      }
+    },
+    "documentation_corrections_and_upgrade_receipt_commit": "aa3492c6d79202778d6f944c90a04d84a3d62cd6",
+    "attachment_hashes": {
+      "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/provenance.json": "12fecf1a26896f1cd8f4b9bc92ae8549d5442c0014d3053f9382d94f3f5bac5e",
+      "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/groggy-upgrade-smoke-receipt.md": "b31ae012f95572721987ffa38860ee468795623a72d36d98e9455a18aae769cb",
+      "notes/benchmarks/upgrade-0.5.2-0.6.0-2026-12-18/groggy-upgrade-smoke.py": "a23b9baf046995bacc7f92adebc50f45fcf46f5135cfebf2c847a01d6a49d172"
+    }
+  },
+  "gate_log_sha256": {
+    "/tmp/groggy-release-review-ci-native.log": "1e69db50a373a12605cc55e0af6005d1904b44dea782596368730df1708e8984",
+    "/tmp/groggy-release-review-wheel-build.log": "babe799ff17590413c69dad1f289cba0982ae285fe585315eea4c162f2b1f94c",
+    "/tmp/groggy-release-review-wheel-check.log": "e6ecd0d12dcb2e1d33803eb327d69f5c662a6e5c1ae867f81d25a927c823ba0a",
+    "/tmp/groggy-release-review-alternate-wheel-build.log": "018b4e77737ae95cb823e4932fbc23248a54dabc3f729d4f7f758e6759a63dad",
+    "/tmp/groggy-release-review-alternate-wheel-check.log": "ffa405f53ebcdf8a1285dfa0bc036eaf9e19f47635062d3a82dcefbfc19198dc",
+    "/tmp/groggy-release-review-process-recovery.log": "5bf40f198547e460b80adab64f680414bcfc2fd03dbf5e9393d69a6e99cc2630",
+    "/tmp/groggy-release-review-readme.log": "6cd0da18b631126863a6be90ce751aa686f6abe63162629b275c53ad85b74519",
+    "/tmp/groggy-release-review-atlas.log": "534479af89145463c6f7129536b20499758e88ce5505fca0dc1a3ed100ec8acb",
+    "/tmp/groggy-release-review-tooling.log": "b6893fc55bccd80cc864432a0830b3f840df40956a836185daf9227298f6dd83",
+    "/tmp/groggy-release-review-mkdocs-final.log": "203bcc05b717db9b8d260f1928e36d1c1b354833109bbae7ac7e2bf380e41aac",
+    "/tmp/groggy-release-review-old-metadata.log": "941ada23c3f5c0ce818bbc00ea61ad8e54ed264b3a4781fbf63ec5ccae35b5c6"
+  },
+  "scope": "Steps1-3 before human review. PackageDocs URL/extras/classifier corrected; explicit interpreter/direction/history/immutable-selection and neural/checkpoint/performance boundaries reconciled. Base runtime dependencies and510 production files unchanged. Fresh artifact qualification required because manifests changed. Prior benchmarks remain historical source-equivalent evidence, not rerun. Master228 checked/40 open/268 IDs and22/6/1/11 allocation retained. Candidate unpublished.",
+  "platform_boundary": "Fresh run50428321067 at c95e3a97 passes21 required jobs/19 wheels, native and extracted-root-source rebuild. All510 production files match. Active source build inputs match with the documented Maturin-inferred Cargo readme field; alternate repository packaging is wheel-qualified separately. Later public-document/reporting commits preserve runtime and build inputs and have separate local documentation checks. Full Python/docs run only on Linux3.12; other wheels run bounded ownership/application checks. Cargo locks resolve independently. No publication.",
+  "platform_receipt": "notes/benchmarks/release-human-review-ci-qualification-2026-12-18.json",
+  "source_distribution_additional_checks": {
+    "byte_matched_build_inputs": [
+      "python-groggy/Cargo.toml",
+      "pyproject.toml",
+      "README.md",
+      "docs/requirements.txt",
+      "mkdocs.yml"
+    ],
+    "root_cargo_manifest": "Parsed TOML matches after removing only Maturin-inferred package.readme=README.md; byte identity not claimed.",
+    "alternate_pyproject": "Not included in root sdist; alternate repository entry point is separately wheel-qualified.",
+    "legacy_fixture_files_matched": 4
+  }
+}

@@ -4,10 +4,11 @@
 
 #![allow(unused_variables)]
 
-use groggy::storage::array::BaseArray;
+#[path = "matrix_compute.rs"]
+pub(crate) mod computation;
+
 use groggy::storage::array::NumArray;
 use groggy::storage::GraphMatrix;
-use groggy::types::AttrValue as RustAttrValue;
 use pyo3::exceptions::{
     PyImportError, PyIndexError, PyKeyError, PyNotImplementedError, PyRuntimeError, PyTypeError,
     PyValueError,
@@ -22,14 +23,57 @@ use crate::ffi::storage::num_array::PyNumArray;
 
 /// Python wrapper for GraphMatrix - general-purpose matrix for collections of GraphArrays
 #[derive(Clone)]
-#[pyclass(name = "GraphMatrix", unsendable)]
+#[pyclass(name = "GraphMatrix")]
 pub struct PyGraphMatrix {
     /// Core GraphMatrix
     pub inner: GraphMatrix,
 }
 
+/// Owned complex eigendecomposition components without complex matrix storage.
+#[pyclass(name = "ComplexEigenResult")]
+pub struct PyComplexEigenResult {
+    #[pyo3(get)]
+    pub eigenvalues_real: Vec<f64>,
+    #[pyo3(get)]
+    pub eigenvalues_imag: Vec<f64>,
+    #[pyo3(get)]
+    pub eigenvectors_real: Py<PyGraphMatrix>,
+    #[pyo3(get)]
+    pub eigenvectors_imag: Py<PyGraphMatrix>,
+}
+
 #[pymethods]
 impl PyGraphMatrix {
+    /// Create owned canonical CSR storage; columns in each row must be sorted/unique.
+    #[classmethod]
+    fn from_csr(
+        _cls: &PyType,
+        rows: usize,
+        cols: usize,
+        values: Vec<f64>,
+        col_indices: Vec<usize>,
+        row_pointers: Vec<usize>,
+    ) -> PyResult<Self> {
+        GraphMatrix::from_csr(rows, cols, values, col_indices, row_pointers)
+            .map(|inner| Self { inner })
+            .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
+    /// Explicit owned canonical CSR conversion.
+    fn to_csr(&self) -> PyResult<Self> {
+        self.inner
+            .to_csr()
+            .map(|inner| Self { inner })
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+    /// Explicit owned dense materialization.
+    fn to_dense(&self) -> PyResult<Self> {
+        self.inner
+            .to_dense()
+            .map(|inner| Self { inner })
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+
     /// Create a new GraphMatrix from BaseArrays (mixed types) or NumArrays (numerical)
     #[new]
     pub fn new(py: Python, arrays: Vec<PyObject>) -> PyResult<Self> {
@@ -42,62 +86,19 @@ impl PyGraphMatrix {
         let mut core_arrays: Vec<NumArray<f64>> = Vec::new();
 
         for (i, array_obj) in arrays.iter().enumerate() {
-            // Try NumArray first (preferred for matrices)
             if let Ok(num_array) = array_obj.extract::<PyRef<PyNumArray>>(py) {
-                // Convert to f64 array for matrix use
-                if let Some(f64_array) = num_array.as_float64_array() {
-                    core_arrays.push(f64_array.clone());
-                } else {
-                    // Convert other types to f64
-                    let f64_values = num_array.to_float64_vec();
-                    let f64_array = NumArray::new(f64_values);
-                    core_arrays.push(f64_array);
-                }
-            }
-            // Convert BaseArray to NumArray<f64>
-            else if let Ok(base_array) = array_obj.extract::<PyRef<PyBaseArray>>(py) {
-                let f64_values: Vec<f64> = base_array
-                    .inner
-                    .iter()
-                    .map(|attr_value| match attr_value {
-                        RustAttrValue::Float(f) => *f as f64,
-                        RustAttrValue::Int(i) => *i as f64,
-                        RustAttrValue::Bool(b) => {
-                            if *b {
-                                1.0
-                            } else {
-                                0.0
-                            }
-                        }
-                        _ => 0.0, // Default for non-numeric types
-                    })
-                    .collect();
-                core_arrays.push(NumArray::new(f64_values));
-            }
-            // Convert legacy PyGraphArray to NumArray<f64>
-            else if let Ok(base_array) = array_obj.extract::<PyRef<PyBaseArray>>(py) {
-                let f64_values: Vec<f64> = base_array
-                    .inner
-                    .data()
-                    .iter()
-                    .map(|attr_value| match attr_value {
-                        RustAttrValue::Float(f) => *f as f64,
-                        RustAttrValue::Int(i) => *i as f64,
-                        RustAttrValue::Bool(b) => {
-                            if *b {
-                                1.0
-                            } else {
-                                0.0
-                            }
-                        }
-                        _ => 0.0, // Default for non-numeric types
-                    })
-                    .collect();
-                core_arrays.push(NumArray::new(f64_values));
+                core_arrays.push(num_array.to_float64_exact()?);
+            } else if let Ok(base_array) = array_obj.extract::<PyRef<PyBaseArray>>(py) {
+                core_arrays.push(
+                    NumArray::<f64>::from_attributes(
+                        base_array.inner.data(),
+                        groggy::storage::array::numeric_arithmetic::ConversionPolicy::Exact,
+                    )
+                    .map_err(|e| PyTypeError::new_err(e.to_string()))?,
+                );
             } else {
                 return Err(PyTypeError::new_err(format!(
-                    "Array {} must be BaseArray, NumArray, or GraphArray",
-                    i
+                    "Array {i} must be BaseArray or NumArray"
                 )));
             }
         }
@@ -107,6 +108,21 @@ impl PyGraphMatrix {
             .map_err(|e| PyRuntimeError::new_err(format!("Failed to create matrix: {:?}", e)))?;
 
         Ok(Self { inner: matrix })
+    }
+
+    /// A copy of optional row identity labels, in matrix row order.
+    #[getter]
+    fn row_labels(&self) -> Option<Vec<String>> {
+        self.inner.row_labels().map(<[String]>::to_vec)
+    }
+
+    /// Return owned two-component PCA scores, retaining input row labels.
+    #[pyo3(signature = (center=true, standardize=false))]
+    fn pca_projection(&self, center: bool, standardize: bool) -> PyResult<Self> {
+        let inner = groggy::viz::projection::algorithms::PCAProjection::new(center, standardize)
+            .project_matrix(&self.inner)
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        Ok(Self { inner })
     }
 
     /// Check whether the matrix contains any rows or columns
@@ -123,21 +139,12 @@ impl PyGraphMatrix {
         cols: usize,
         dtype: Option<&str>,
     ) -> PyResult<Py<Self>> {
-        // Parse dtype string to AttrValueType
-        let attr_type = match dtype.unwrap_or("float") {
-            "int" | "int64" => groggy::AttrValueType::Int,
-            "float" | "float64" | "f64" => groggy::AttrValueType::Float,
-            "bool" => groggy::AttrValueType::Bool,
-            "str" | "string" | "text" => groggy::AttrValueType::Text,
-            _ => {
-                return Err(PyValueError::new_err(format!(
-                    "Unsupported dtype: {}",
-                    dtype.unwrap_or("unknown")
-                )))
-            }
-        };
-
-        let matrix = GraphMatrix::zeros(rows, cols);
+        match dtype.unwrap_or("float64") {
+            "float"|"float64"|"f64"=>{},
+            value=>return Err(PyValueError::new_err(format!("Python GraphMatrix stores float64; unsupported dtype {value}. Use a typed native matrix or NumArray for other dtypes"))),
+        }
+        let matrix =
+            GraphMatrix::try_zeros(rows, cols).map_err(|e| PyValueError::new_err(e.to_string()))?;
         Py::new(py, Self { inner: matrix })
     }
 
@@ -150,21 +157,12 @@ impl PyGraphMatrix {
         cols: usize,
         dtype: Option<&str>,
     ) -> PyResult<Py<Self>> {
-        // Parse dtype string to AttrValueType (for consistency with zeros)
-        let _attr_type = match dtype.unwrap_or("float") {
-            "int" | "int64" => groggy::AttrValueType::Int,
-            "float" | "float64" | "f64" => groggy::AttrValueType::Float,
-            "bool" => groggy::AttrValueType::Bool,
-            "str" | "string" | "text" => groggy::AttrValueType::Text,
-            _ => {
-                return Err(PyValueError::new_err(format!(
-                    "Unsupported dtype: {}",
-                    dtype.unwrap_or("unknown")
-                )))
-            }
-        };
-
-        let matrix = GraphMatrix::ones(rows, cols);
+        match dtype.unwrap_or("float64") {
+            "float"|"float64"|"f64"=>{},
+            value=>return Err(PyValueError::new_err(format!("Python GraphMatrix stores float64; unsupported dtype {value}. Use a typed native matrix or NumArray for other dtypes"))),
+        }
+        let matrix =
+            GraphMatrix::try_ones(rows, cols).map_err(|e| PyValueError::new_err(e.to_string()))?;
         Py::new(py, Self { inner: matrix })
     }
 
@@ -177,14 +175,14 @@ impl PyGraphMatrix {
         Py::new(py, Self { inner: matrix })
     }
 
-    /// Create matrix from nested Python lists (API consistency)
+    /// Create a matrix from column vectors supplied as nested Python lists.
     ///
-    /// This is a classmethod wrapper around the `groggy.matrix()` function
-    /// for API consistency with other matrix libraries.
+    /// Delegates to the existing column-oriented groggy.matrix() factory.
+    /// Use from_flattened for explicitly shaped row-major input.
     ///
     /// Examples:
     ///   groggy.GraphMatrix.from_data([[1, 2], [3, 4]])  # 2×2 matrix
-    ///   groggy.GraphMatrix.from_data([[1, 2, 3]])       # 1×3 matrix
+    ///   groggy.GraphMatrix.from_data([[1, 2, 3]])       # 3×1 matrix (one column)
     #[classmethod]
     fn from_data(_cls: &PyType, py: Python, data: PyObject) -> PyResult<Py<Self>> {
         // Delegate to the existing matrix() function which handles nested lists perfectly
@@ -273,6 +271,13 @@ impl PyGraphMatrix {
         self.inner
             .backward()
             .map_err(|e| PyRuntimeError::new_err(format!("Backward pass failed: {:?}", e)))
+    }
+
+    /// Pull back an explicit finite cotangent, replacing prior tape gradients.
+    fn backward_with_gradient(&mut self, gradient: &Self) -> PyResult<()> {
+        self.inner
+            .backward_with_gradient(&gradient.inner)
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
     /// Zero out all gradients in the computation graph
@@ -488,9 +493,11 @@ impl PyGraphMatrix {
         // Attempt matrix multiplication first (matrix operand)
         if let Ok(matrix_obj) = operand.extract::<Py<PyGraphMatrix>>() {
             let matrix_ref = matrix_obj.borrow(py);
-            let result_matrix = self.inner.multiply(&matrix_ref.inner).map_err(|e| {
-                PyRuntimeError::new_err(format!("Matrix multiplication failed: {:?}", e))
-            })?;
+            let result_matrix =
+                computation::run(py, [&self.inner, &matrix_ref.inner], |[a, b]| a.multiply(b))
+                    .map_err(|e| {
+                        PyRuntimeError::new_err(format!("Matrix multiplication failed: {:?}", e))
+                    })?;
 
             let py_result = PyGraphMatrix::from_graph_matrix(result_matrix);
             return Py::new(py, py_result);
@@ -511,9 +518,9 @@ impl PyGraphMatrix {
         ))
     }
 
-    /// Matrix inverse (Phase 5 - placeholder for now)
+    /// Checked native matrix inverse
     fn inverse(&self, py: Python) -> PyResult<Py<PyGraphMatrix>> {
-        let result = self.inner.inverse().map_err(|e| {
+        let result = computation::run(py, [&self.inner], |[a]| a.inverse()).map_err(|e| {
             PyRuntimeError::new_err(format!("Matrix inverse calculation failed: {:?}", e))
         })?;
         let matrix = PyGraphMatrix { inner: result };
@@ -523,9 +530,7 @@ impl PyGraphMatrix {
     /// Matrix power - raise matrix to integer power
     /// Returns: new GraphMatrix that is self^n
     fn power(&self, py: Python, n: u32) -> PyResult<Py<PyGraphMatrix>> {
-        let result_matrix = self
-            .inner
-            .power(n)
+        let result_matrix = computation::run(py, [&self.inner], move |[a]| a.power(n))
             .map_err(|e| PyRuntimeError::new_err(format!("Matrix power failed: {:?}", e)))?;
 
         let py_result = PyGraphMatrix::from_graph_matrix(result_matrix);
@@ -559,9 +564,15 @@ impl PyGraphMatrix {
         Py::new(py, py_result)
     }
 
+    /// Return determinant sign and log magnitude through the native LU kernel.
+    fn slogdet(&self, py: Python) -> PyResult<(f64, f64)> {
+        computation::run(py, [&self.inner], |[a]| a.slogdet())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+
     /// Determinant calculation (for square matrices)
-    fn determinant(&self) -> PyResult<f64> {
-        self.inner.determinant().map_err(|e| {
+    fn determinant(&self, py: Python) -> PyResult<f64> {
+        computation::run(py, [&self.inner], |[a]| a.determinant()).map_err(|e| {
             PyRuntimeError::new_err(format!("Determinant calculation failed: {:?}", e))
         })
     }
@@ -575,17 +586,23 @@ impl PyGraphMatrix {
 
     /// Calculate the Frobenius norm (Euclidean norm) of the matrix
     fn norm(&self) -> PyResult<f64> {
-        Ok(self.inner.norm())
+        self.inner
+            .norm()
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     /// Calculate the L1 norm (sum of absolute values) of the matrix
     fn norm_l1(&self) -> PyResult<f64> {
-        Ok(self.inner.norm_l1())
+        self.inner
+            .norm_l1()
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     /// Calculate the L∞ norm (maximum absolute value) of the matrix
     fn norm_inf(&self) -> PyResult<f64> {
-        Ok(self.inner.norm_inf())
+        self.inner
+            .norm_inf()
+            .map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
     // === STATISTICAL OPERATIONS ===
@@ -729,22 +746,30 @@ impl PyGraphMatrix {
 
     /// Global sum of all elements in the matrix
     fn sum(&self) -> PyResult<f64> {
-        Ok(self.inner.sum())
+        self.inner
+            .sum()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
     /// Global mean of all elements in the matrix  
     fn mean(&self) -> PyResult<f64> {
-        Ok(self.inner.mean())
+        self.inner
+            .mean()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
     /// Global minimum value in the matrix
     fn min(&self) -> PyResult<Option<f64>> {
-        Ok(self.inner.min())
+        self.inner
+            .min()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
     /// Global maximum value in the matrix
     fn max(&self) -> PyResult<Option<f64>> {
-        Ok(self.inner.max())
+        self.inner
+            .max()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
 
     // === SCIENTIFIC COMPUTING CONVERSIONS ===
@@ -1012,7 +1037,10 @@ impl PyGraphMatrix {
             // html.push_str(&format!(r#"<th class="row-header">{}</th>"#, row));
             // Data cells
             for col in 0..cols {
-                let value = self.inner.get(row, col).unwrap_or(0.0);
+                let value = self
+                    .inner
+                    .get_checked(row, col)
+                    .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
                 let formatted_value = if value.abs() < 1e-10 {
                     "0.0".to_string()
                 } else {
@@ -1135,9 +1163,10 @@ impl PyGraphMatrix {
     /// Matrix multiplication operator (@)
     /// Implements: matrix1 @ matrix2
     fn __matmul__(&self, py: Python, other: &PyGraphMatrix) -> PyResult<Py<PyGraphMatrix>> {
-        let result_matrix = self.inner.multiply(&other.inner).map_err(|e| {
-            PyRuntimeError::new_err(format!("Matrix multiplication failed: {:?}", e))
-        })?;
+        let result_matrix =
+            computation::run(py, [&self.inner, &other.inner], |[a, b]| a.multiply(b)).map_err(
+                |e| PyRuntimeError::new_err(format!("Matrix multiplication failed: {:?}", e)),
+            )?;
 
         let py_result = PyGraphMatrix::from_graph_matrix(result_matrix);
         Py::new(py, py_result)
@@ -1152,64 +1181,33 @@ impl PyGraphMatrix {
     /// Matrix addition operator (+)
     /// Implements: matrix1 + matrix2 and matrix + scalar (broadcasting)
     fn __add__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        // Try scalar addition first (broadcasting)
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-
-            // Create arrays with scalar values
-            let mut arrays = Vec::new();
-            for _ in 0..cols {
-                arrays.push(groggy::storage::array::NumArray::new(vec![scalar; rows]));
-            }
-
-            let scalar_matrix = groggy::storage::GraphMatrix::from_arrays(arrays)
-                .map_err(|e| PyRuntimeError::new_err(format!("Scalar addition failed: {:?}", e)))?;
-
-            let result = &self.inner + &scalar_matrix;
-            return Py::new(py, PyGraphMatrix { inner: result });
+        let result = if let Ok(scalar) = other.extract::<f64>() {
+            self.inner.scalar_add(scalar)
+        } else if let Ok(other_matrix) = other.extract::<PyRef<PyGraphMatrix>>() {
+            self.inner.add(&other_matrix.inner)
+        } else {
+            return Err(PyTypeError::new_err(
+                "Unsupported operand type for matrix addition",
+            ));
         }
-
-        // Try matrix addition
-        if let Ok(other_matrix) = other.extract::<PyRef<PyGraphMatrix>>() {
-            let result = &self.inner + &other_matrix.inner;
-            return Py::new(py, PyGraphMatrix { inner: result });
-        }
-
-        Err(PyTypeError::new_err(
-            "Unsupported operand type for matrix addition",
-        ))
+        .map_err(|e| PyRuntimeError::new_err(format!("Matrix addition failed: {e}")))?;
+        Py::new(py, PyGraphMatrix { inner: result })
     }
 
     /// Matrix subtraction operator (-)
     /// Implements: matrix1 - matrix2 and matrix - scalar (broadcasting)
     fn __sub__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        // Try scalar subtraction first (broadcasting)
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-
-            // Create arrays with scalar values
-            let mut arrays = Vec::new();
-            for _ in 0..cols {
-                arrays.push(groggy::storage::array::NumArray::new(vec![scalar; rows]));
-            }
-
-            let scalar_matrix = groggy::storage::GraphMatrix::from_arrays(arrays).map_err(|e| {
-                PyRuntimeError::new_err(format!("Scalar subtraction failed: {:?}", e))
-            })?;
-
-            let result = &self.inner - &scalar_matrix;
-            return Py::new(py, PyGraphMatrix { inner: result });
+        let result = if let Ok(scalar) = other.extract::<f64>() {
+            self.inner.scalar_subtract(scalar)
+        } else if let Ok(other_matrix) = other.extract::<PyRef<PyGraphMatrix>>() {
+            self.inner.subtract(&other_matrix.inner)
+        } else {
+            return Err(PyTypeError::new_err(
+                "Unsupported operand type for matrix subtraction",
+            ));
         }
-
-        // Try matrix subtraction
-        if let Ok(other_matrix) = other.extract::<PyRef<PyGraphMatrix>>() {
-            let result = &self.inner - &other_matrix.inner;
-            return Py::new(py, PyGraphMatrix { inner: result });
-        }
-
-        Err(PyTypeError::new_err(
-            "Unsupported operand type for matrix subtraction",
-        ))
+        .map_err(|e| PyRuntimeError::new_err(format!("Matrix subtraction failed: {e}")))?;
+        Py::new(py, PyGraphMatrix { inner: result })
     }
 
     /// Matrix power operator (**)
@@ -1232,248 +1230,59 @@ impl PyGraphMatrix {
     /// Matrix division operator (/)
     /// Implements: matrix / scalar (element-wise division)
     fn __truediv__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        if let Ok(scalar) = other.extract::<f64>() {
-            if scalar.abs() < 1e-10 {
-                return Err(PyRuntimeError::new_err("Division by zero"));
-            }
-
-            let (rows, cols) = self.inner.shape();
-
-            // Create arrays with scalar values for division
-            let mut arrays = Vec::new();
-            for _ in 0..cols {
-                arrays.push(groggy::storage::array::NumArray::new(vec![scalar; rows]));
-            }
-
-            let scalar_matrix = groggy::storage::GraphMatrix::from_arrays(arrays)
-                .map_err(|e| PyRuntimeError::new_err(format!("Scalar division failed: {:?}", e)))?;
-
-            // Element-wise division using multiplication with reciprocal
-            let reciprocal = 1.0 / scalar;
-            let mut reciprocal_arrays = Vec::new();
-            for _ in 0..cols {
-                reciprocal_arrays.push(groggy::storage::array::NumArray::new(vec![
-                    reciprocal;
-                    rows
-                ]));
-            }
-
-            let reciprocal_matrix = groggy::storage::GraphMatrix::from_arrays(reciprocal_arrays)
-                .map_err(|e| PyRuntimeError::new_err(format!("Scalar division failed: {:?}", e)))?;
-
-            let result = self
-                .inner
-                .elementwise_multiply(&reciprocal_matrix)
-                .map_err(|e| PyRuntimeError::new_err(format!("Division failed: {:?}", e)))?;
-
-            return Py::new(py, PyGraphMatrix { inner: result });
-        }
-
-        Err(PyTypeError::new_err(
-            "Matrix division only supports scalar divisor",
-        ))
-    }
-
-    /// Unary negation operator (-)
-    /// Implements: -matrix (element-wise negation)
-    fn __neg__(&self, py: Python) -> PyResult<Py<PyGraphMatrix>> {
-        // Multiply by -1 to negate all elements
-        let (rows, cols) = self.inner.shape();
-
-        let mut arrays = Vec::new();
-        for _ in 0..cols {
-            arrays.push(groggy::storage::array::NumArray::new(vec![-1.0; rows]));
-        }
-
-        let neg_one_matrix = groggy::storage::GraphMatrix::from_arrays(arrays)
-            .map_err(|e| PyRuntimeError::new_err(format!("Negation failed: {:?}", e)))?;
-
+        let scalar = other
+            .extract::<f64>()
+            .map_err(|_| PyTypeError::new_err("Matrix division only supports scalar divisor"))?;
         let result = self
             .inner
-            .elementwise_multiply(&neg_one_matrix)
-            .map_err(|e| PyRuntimeError::new_err(format!("Negation failed: {:?}", e)))?;
+            .scalar_divide(scalar)
+            .map_err(|e| PyRuntimeError::new_err(format!("Division failed: {e}")))?;
+        Py::new(py, PyGraphMatrix { inner: result })
+    }
 
+    /// Unary negation delegates to the native scalar kernel.
+    fn __neg__(&self, py: Python) -> PyResult<Py<PyGraphMatrix>> {
+        let result = self
+            .inner
+            .scalar_multiply(-1.0)
+            .map_err(|e| PyRuntimeError::new_err(format!("Negation failed: {e}")))?;
         Py::new(py, PyGraphMatrix { inner: result })
     }
 
     /// Absolute value operator (abs)
     /// Implements: abs(matrix) (element-wise absolute value)
     fn __abs__(&self, py: Python) -> PyResult<Py<PyGraphMatrix>> {
-        // Apply element-wise absolute value
-        let (rows, cols) = self.inner.shape();
-        let mut result_arrays = Vec::new();
+        self.abs(py)
+    }
 
-        for col in 0..cols {
-            if let Some(column) = self.inner.get_column(col) {
-                let mut abs_values = Vec::new();
-                for value in column.iter() {
-                    abs_values.push(value.abs());
-                }
-                result_arrays.push(groggy::storage::array::NumArray::new(abs_values));
-            } else {
-                return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-            }
-        }
-
-        let result_matrix =
-            groggy::storage::GraphMatrix::from_arrays(result_arrays).map_err(|e| {
-                PyRuntimeError::new_err(format!("Absolute value operation failed: {:?}", e))
-            })?;
-
-        Py::new(
+    /// Elementwise comparisons retain the existing floating 0/1 matrix output.
+    fn __gt__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
+        self.comparison_result(
             py,
-            PyGraphMatrix {
-                inner: result_matrix,
-            },
+            other,
+            groggy::storage::array::numeric_arithmetic::NumericComparison::Greater,
         )
     }
-
-    /// Comparison operator (>)
-    /// Implements: matrix > scalar (element-wise comparison)
-    fn __gt__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-            let mut result_arrays = Vec::new();
-
-            for col in 0..cols {
-                if let Some(column) = self.inner.get_column(col) {
-                    let mut bool_values = Vec::new();
-                    for value in column.iter() {
-                        bool_values.push(if *value > scalar { 1.0 } else { 0.0 });
-                    }
-                    result_arrays.push(groggy::storage::array::NumArray::new(bool_values));
-                } else {
-                    return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-                }
-            }
-
-            let result_matrix =
-                groggy::storage::GraphMatrix::from_arrays(result_arrays).map_err(|e| {
-                    PyRuntimeError::new_err(format!("Comparison operation failed: {:?}", e))
-                })?;
-
-            return Py::new(
-                py,
-                PyGraphMatrix {
-                    inner: result_matrix,
-                },
-            );
-        }
-
-        Err(PyTypeError::new_err(
-            "Comparison operations only support scalar values",
-        ))
-    }
-
-    /// Comparison operator (<)
-    /// Implements: matrix < scalar (element-wise comparison)
     fn __lt__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-            let mut result_arrays = Vec::new();
-
-            for col in 0..cols {
-                if let Some(column) = self.inner.get_column(col) {
-                    let mut bool_values = Vec::new();
-                    for value in column.iter() {
-                        bool_values.push(if *value < scalar { 1.0 } else { 0.0 });
-                    }
-                    result_arrays.push(groggy::storage::array::NumArray::new(bool_values));
-                } else {
-                    return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-                }
-            }
-
-            let result_matrix =
-                groggy::storage::GraphMatrix::from_arrays(result_arrays).map_err(|e| {
-                    PyRuntimeError::new_err(format!("Comparison operation failed: {:?}", e))
-                })?;
-
-            return Py::new(
-                py,
-                PyGraphMatrix {
-                    inner: result_matrix,
-                },
-            );
-        }
-
-        Err(PyTypeError::new_err(
-            "Comparison operations only support scalar values",
-        ))
+        self.comparison_result(
+            py,
+            other,
+            groggy::storage::array::numeric_arithmetic::NumericComparison::Less,
+        )
     }
-
-    /// Comparison operator (>=)
-    /// Implements: matrix >= scalar (element-wise comparison)
     fn __ge__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-            let mut result_arrays = Vec::new();
-
-            for col in 0..cols {
-                if let Some(column) = self.inner.get_column(col) {
-                    let mut bool_values = Vec::new();
-                    for value in column.iter() {
-                        bool_values.push(if *value >= scalar { 1.0 } else { 0.0 });
-                    }
-                    result_arrays.push(groggy::storage::array::NumArray::new(bool_values));
-                } else {
-                    return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-                }
-            }
-
-            let result_matrix =
-                groggy::storage::GraphMatrix::from_arrays(result_arrays).map_err(|e| {
-                    PyRuntimeError::new_err(format!("Comparison operation failed: {:?}", e))
-                })?;
-
-            return Py::new(
-                py,
-                PyGraphMatrix {
-                    inner: result_matrix,
-                },
-            );
-        }
-
-        Err(PyTypeError::new_err(
-            "Comparison operations only support scalar values",
-        ))
+        self.comparison_result(
+            py,
+            other,
+            groggy::storage::array::numeric_arithmetic::NumericComparison::GreaterEqual,
+        )
     }
-
-    /// Comparison operator (<=)
-    /// Implements: matrix <= scalar (element-wise comparison)
     fn __le__(&self, py: Python, other: &PyAny) -> PyResult<Py<PyGraphMatrix>> {
-        if let Ok(scalar) = other.extract::<f64>() {
-            let (rows, cols) = self.inner.shape();
-            let mut result_arrays = Vec::new();
-
-            for col in 0..cols {
-                if let Some(column) = self.inner.get_column(col) {
-                    let mut bool_values = Vec::new();
-                    for value in column.iter() {
-                        bool_values.push(if *value <= scalar { 1.0 } else { 0.0 });
-                    }
-                    result_arrays.push(groggy::storage::array::NumArray::new(bool_values));
-                } else {
-                    return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-                }
-            }
-
-            let result_matrix =
-                groggy::storage::GraphMatrix::from_arrays(result_arrays).map_err(|e| {
-                    PyRuntimeError::new_err(format!("Comparison operation failed: {:?}", e))
-                })?;
-
-            return Py::new(
-                py,
-                PyGraphMatrix {
-                    inner: result_matrix,
-                },
-            );
-        }
-
-        Err(PyTypeError::new_err(
-            "Comparison operations only support scalar values",
-        ))
+        self.comparison_result(
+            py,
+            other,
+            groggy::storage::array::numeric_arithmetic::NumericComparison::LessEqual,
+        )
     }
 
     // === NEURAL NETWORK OPERATIONS ===
@@ -1510,14 +1319,11 @@ impl PyGraphMatrix {
         crate::ffi::neural::activations::gelu(py, self)
     }
 
-    // === PLACEHOLDER OPERATIONS ===
-    // These will be implemented once core matrix operations are stable
-
-    /// Placeholder for scalar operations
+    /// Native checked scalar multiplication.
     fn scalar_multiply(&self, py: Python, scalar: f64) -> PyResult<Py<PyGraphMatrix>> {
-        Err(PyNotImplementedError::new_err(
-            "Scalar operations will be implemented in next iteration",
-        ))
+        let inner = computation::run(py, [&self.inner], move |[a]| a.scalar_multiply(scalar))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     // ========================================================================
@@ -1607,55 +1413,11 @@ impl PyGraphMatrix {
     /// - 'row': row index
     /// - 'column': column index  
     /// - 'value': the matrix value at that position
-    fn to_table_for_streaming(&self) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
-        use groggy::storage::table::BaseTable;
-        use groggy::types::AttrValue;
-        use std::collections::HashMap;
-
-        let (rows, cols) = self.shape();
-        let mut columns = HashMap::new();
-
-        // Prepare data vectors
-        let mut row_indices = Vec::new();
-        let mut col_indices = Vec::new();
-        let mut values = Vec::new();
-
-        // Flatten the matrix into table format (row, column, value)
-        for row in 0..rows {
-            for col in 0..cols {
-                row_indices.push(AttrValue::SmallInt(row as i32));
-                col_indices.push(AttrValue::SmallInt(col as i32));
-
-                // Get the value from the matrix
-                match self.inner.get(row, col) {
-                    Some(f64_value) => values.push(AttrValue::Float(f64_value as f32)),
-                    None => values.push(AttrValue::Null),
-                }
-            }
-        }
-
-        // Create columns for the table
-        columns.insert(
-            "row".to_string(),
-            groggy::storage::array::BaseArray::new(row_indices),
-        );
-        columns.insert(
-            "column".to_string(),
-            groggy::storage::array::BaseArray::new(col_indices),
-        );
-        columns.insert(
-            "value".to_string(),
-            groggy::storage::array::BaseArray::new(values),
-        );
-
-        // Create the BaseTable
-        let base_table = BaseTable::from_columns(columns).map_err(|e| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to create table: {}", e))
-        })?;
-
-        Ok(crate::ffi::storage::table::PyBaseTable::from_table(
-            base_table,
-        ))
+    fn to_table_for_streaming(
+        &self,
+        py: Python<'_>,
+    ) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
+        self.to_table(py)
     }
 
     // === MATRIX INTEGRATION METHODS (Week 7-8: Matrix Integration) ===
@@ -1664,26 +1426,10 @@ impl PyGraphMatrix {
     /// Returns a single NumArray containing all matrix values in row-major order
     /// OPTIMIZED: Pre-allocated vector with vectorized access
     pub fn flatten(&self, py: Python) -> PyResult<PyObject> {
-        let (rows, cols) = self.inner.shape();
-
-        if rows == 0 || cols == 0 {
-            // Return empty NumArray for empty matrix
-            let empty_array = PyNumArray::new(Vec::<f64>::new());
-            return Ok(empty_array.into_py(py));
-        }
-
-        // OPTIMIZATION: Pre-allocate exact capacity to avoid reallocations
-        let total_elements = rows * cols;
-        let mut flattened_values = Vec::with_capacity(total_elements);
-
-        // OPTIMIZATION: Flatten row-major order with direct indexing
-        for row_idx in 0..rows {
-            for col_idx in 0..cols {
-                // Direct access - use unwrap_or for missing values
-                let value = self.inner.get(row_idx, col_idx).unwrap_or(0.0);
-                flattened_values.push(value);
-            }
-        }
+        let flattened_values = self
+            .inner
+            .to_vec()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
 
         let num_array = PyNumArray::new(flattened_values);
         Ok(num_array.into_py(py))
@@ -1697,124 +1443,43 @@ impl PyGraphMatrix {
         rows: usize,
         cols: usize,
     ) -> PyResult<Self> {
-        let total_elements = rows * cols;
-        let array_len = num_array.len();
-
-        if total_elements == 0 {
-            return Err(PyValueError::new_err(
-                "Cannot create matrix with zero rows or columns",
-            ));
-        }
-
-        if array_len != total_elements {
-            return Err(PyValueError::new_err(format!(
-                "Array length {} does not match matrix dimensions {}×{} = {}",
-                array_len, rows, cols, total_elements
-            )));
-        }
-
-        // Reshape the flattened array into column vectors
-        let mut columns = Vec::new();
-
-        for col_idx in 0..cols {
-            let mut column_values = Vec::new();
-
-            // Extract values for this column (row-major to column-major conversion)
-            for row_idx in 0..rows {
-                let flat_index = row_idx * cols + col_idx;
-                let value = num_array.get_f64(flat_index).ok_or_else(|| {
-                    PyIndexError::new_err(format!("Index {} out of bounds", flat_index))
-                })?;
-                column_values.push(value);
-            }
-
-            columns.push(NumArray::new(column_values));
-        }
-
-        let matrix = GraphMatrix::from_arrays(columns)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to create matrix: {}", e)))?;
-
-        Ok(PyGraphMatrix { inner: matrix })
+        let values = num_array.to_float64_exact()?;
+        let inner = GraphMatrix::from_row_major_data(values.as_slice().to_vec(), rows, cols, None)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { inner })
     }
 
     /// Convert matrix to BaseArray containing all values as AttrValues
-    pub fn to_base_array(&self, py: Python) -> PyResult<PyObject> {
-        let (rows, cols) = self.inner.shape();
-        let mut attr_values = Vec::new();
-
-        // Collect all matrix values as AttrValue::Float
-        for row_idx in 0..rows {
-            for col_idx in 0..cols {
-                match self.inner.get(row_idx, col_idx) {
-                    Some(value) => attr_values.push(RustAttrValue::Float(value as f32)),
-                    None => attr_values.push(RustAttrValue::Null),
-                }
-            }
-        }
-
-        let base_array = BaseArray::new(attr_values);
-        let py_base = PyBaseArray { inner: base_array };
-        Ok(py_base.into_py(py))
+    #[pyo3(signature=(*,exact=false))]
+    pub fn to_base_array(&self, py: Python, exact: bool) -> PyResult<PyObject> {
+        use groggy::storage::array::numeric_arithmetic::ConversionPolicy;
+        let inner = self
+            .inner
+            .to_attribute_array(if exact {
+                ConversionPolicy::Exact
+            } else {
+                ConversionPolicy::Round
+            })
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(PyBaseArray { inner }.into_py(py))
     }
 
-    /// Create matrix from BaseArray containing numeric values
+    /// Create matrix from numeric attribute values, rejecting missing/nonnumeric cells.
     #[staticmethod]
     pub fn from_base_array(
-        py: Python,
+        _py: Python,
         base_array: &PyBaseArray,
         rows: usize,
         cols: usize,
     ) -> PyResult<Self> {
-        let total_elements = rows * cols;
-        let array_len = base_array.inner.len();
-
-        if total_elements == 0 {
-            return Err(PyValueError::new_err(
-                "Cannot create matrix with zero rows or columns",
-            ));
-        }
-
-        if array_len != total_elements {
-            return Err(PyValueError::new_err(format!(
-                "Array length {} does not match matrix dimensions {}×{} = {}",
-                array_len, rows, cols, total_elements
-            )));
-        }
-
-        // First, try to convert BaseArray to numeric values
-        let numeric_values: Result<Vec<f64>, String> = base_array
-            .inner
-            .iter()
-            .map(|attr_val| match attr_val {
-                RustAttrValue::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
-                RustAttrValue::SmallInt(i) => Ok(*i as f64),
-                RustAttrValue::Int(i) => Ok(*i as f64),
-                RustAttrValue::Float(f) => Ok(*f as f64),
-                RustAttrValue::Null => Ok(0.0), // Default null to 0.0
-                other => Err(format!("Cannot convert {:?} to numeric value", other)),
-            })
-            .collect();
-
-        let values = numeric_values.map_err(PyTypeError::new_err)?;
-
-        // Reshape into column vectors (row-major to column-major)
-        let mut columns = Vec::new();
-
-        for col_idx in 0..cols {
-            let mut column_values = Vec::new();
-
-            for row_idx in 0..rows {
-                let flat_index = row_idx * cols + col_idx;
-                column_values.push(values[flat_index]);
-            }
-
-            columns.push(NumArray::new(column_values));
-        }
-
-        let matrix = GraphMatrix::from_arrays(columns)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to create matrix: {}", e)))?;
-
-        Ok(PyGraphMatrix { inner: matrix })
+        let values = NumArray::<f64>::from_attributes(
+            base_array.inner.data(),
+            groggy::storage::array::numeric_arithmetic::ConversionPolicy::Exact,
+        )
+        .map_err(|e| PyTypeError::new_err(e.to_string()))?;
+        let inner = GraphMatrix::from_row_major_data(values.as_slice().to_vec(), rows, cols, None)
+            .map_err(|e| PyValueError::new_err(e.to_string()))?;
+        Ok(Self { inner })
     }
 
     /// Get degree matrix from adjacency matrix
@@ -1828,10 +1493,30 @@ impl PyGraphMatrix {
         Py::new(py, matrix)
     }
 
-    /// Get normalized Laplacian matrix with enhanced parameterization
+    /// Explicit normalized adjacency (D^eps A D^eps)^k.
+    #[pyo3(signature=(eps=-0.5,k=1))]
+    fn normalized_adjacency(&self, py: Python, eps: f64, k: u32) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner], move |[a]| a.normalized_adjacency(eps, k))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+    /// True normalized Laplacian, with zero isolate rows.
+    fn normalized_laplacian(&self, py: Python) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner], |[a]| a.normalized_laplacian())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+    /// Row-stochastic operator, with zero dangling rows.
+    fn transition_matrix(&self, py: Python) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner], |[a]| a.transition_matrix())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+
+    /// Legacy parameterized normalized adjacency transform
     ///
     /// Args:
-    ///     eps: Exponent for degree matrix (default 0.5 for standard normalization)
+    ///     eps: Exponent for degree scaling (legacy default 0.5)
     ///     k: Power to raise the result to (default 1)
     ///
     /// Formula: (D^eps @ A @ D^eps)^k
@@ -1841,7 +1526,7 @@ impl PyGraphMatrix {
         eps: Option<f64>,
         k: Option<u32>,
     ) -> PyResult<Py<Self>> {
-        let eps_val = eps.unwrap_or(0.5); // Standard normalization uses 0.5
+        let eps_val = eps.unwrap_or(0.5); // Preserve the legacy scaling default
         let k_val = k.unwrap_or(1); // Standard result uses power 1
 
         let normalized_laplacian =
@@ -1909,51 +1594,145 @@ impl PyGraphMatrix {
 
     /// Leaky ReLU activation function
     fn leaky_relu(&self, py: Python, alpha: Option<f64>) -> PyResult<Py<Self>> {
-        let result = self.inner.leaky_relu(alpha).map_err(|e| {
-            PyRuntimeError::new_err(format!("Leaky ReLU activation failed: {:?}", e))
-        })?;
+        let result = computation::run(py, [&self.inner], move |[input]| input.leaky_relu(alpha))
+            .map_err(|e| {
+                PyRuntimeError::new_err(format!("Leaky ReLU activation failed: {:?}", e))
+            })?;
         let matrix = Self { inner: result };
         Py::new(py, matrix)
     }
 
     /// ELU (Exponential Linear Unit) activation function
     fn elu(&self, py: Python, alpha: Option<f64>) -> PyResult<Py<Self>> {
-        let result = self
-            .inner
-            .elu(alpha)
+        let result = computation::run(py, [&self.inner], move |[input]| input.elu(alpha))
             .map_err(|e| PyRuntimeError::new_err(format!("ELU activation failed: {:?}", e)))?;
         let matrix = Self { inner: result };
         Py::new(py, matrix)
     }
 
     /// Dropout operation for regularization
-    fn dropout(&self, py: Python, p: f64, training: Option<bool>) -> PyResult<Py<Self>> {
+    #[pyo3(signature = (p, training=None, seed=None))]
+    fn dropout(
+        &self,
+        py: Python,
+        p: f64,
+        training: Option<bool>,
+        seed: Option<u64>,
+    ) -> PyResult<Py<Self>> {
         let training_val = training.unwrap_or(true);
-        let result = self
-            .inner
-            .dropout(p, training_val)
-            .map_err(|e| PyRuntimeError::new_err(format!("Dropout operation failed: {:?}", e)))?;
+        let result = computation::run(py, [&self.inner], move |[input]| match seed {
+            Some(seed) => input.dropout_seeded(p, training_val, seed),
+            None => input.dropout(p, training_val),
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Dropout operation failed: {:?}", e)))?;
         let matrix = Self { inner: result };
         Py::new(py, matrix)
     }
 
     /// Solve linear system Ax = b
     fn solve(&self, py: Python, b: &Self) -> PyResult<Py<Self>> {
-        let result = self
-            .inner
-            .solve(&b.inner)
+        let result = computation::run(py, [&self.inner, &b.inner], |[a, b]| a.solve(b))
             .map_err(|e| PyRuntimeError::new_err(format!("Linear system solve failed: {:?}", e)))?;
         let matrix = Self { inner: result };
         Py::new(py, matrix)
     }
 
-    /// SVD decomposition: A = U * Σ * V^T
-    /// Returns tuple of (U, singular_values, V_transpose)
+    /// Return (owned solution, normwise backward-error estimate, accepted corrections).
+    #[pyo3(signature = (b, max_refinements=2))]
+    fn solve_refined(
+        &self,
+        py: Python,
+        b: &Self,
+        max_refinements: usize,
+    ) -> PyResult<(Py<Self>, f64, usize)> {
+        let report = computation::run(py, [&self.inner, &b.inner], move |[a, b]| {
+            a.solve_refined(b, max_refinements)
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Refined solve failed: {:?}", e)))?;
+        Ok((
+            Py::new(
+                py,
+                Self {
+                    inner: report.solution,
+                },
+            )?,
+            report.backward_error,
+            report.accepted_refinements,
+        ))
+    }
+
+    /// Owned minimum-norm least squares; rcond defaults to input precision times dimension.
+    #[pyo3(signature = (b, rcond=None))]
+    fn least_squares(&self, py: Python, b: &Self, rcond: Option<f64>) -> PyResult<Py<Self>> {
+        let result = computation::run(py, [&self.inner, &b.inner], move |[a, b]| {
+            a.least_squares(b, rcond)
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Least squares failed: {:?}", e)))?;
+        Py::new(py, Self { inner: result })
+    }
+
+    /// General real-input eigenpairs in a dedicated complex result.
+    fn complex_eigenvalue_decomposition(&self, py: Python) -> PyResult<PyComplexEigenResult> {
+        let result = computation::run(py, [&self.inner], |[a]| {
+            a.complex_eigenvalue_decomposition()
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Complex eigen failed: {:?}", e)))?;
+        Ok(PyComplexEigenResult {
+            eigenvalues_real: result.eigenvalues_real,
+            eigenvalues_imag: result.eigenvalues_imag,
+            eigenvectors_real: Py::new(
+                py,
+                Self {
+                    inner: result.eigenvectors_real,
+                },
+            )?,
+            eigenvectors_imag: Py::new(
+                py,
+                Self {
+                    inner: result.eigenvectors_imag,
+                },
+            )?,
+        })
+    }
+
+    /// Economy SVD: m x k U, k singular values, and k x n Vt.
+    fn svd_thin(&self, py: Python) -> PyResult<(Py<Self>, PyObject, Py<Self>)> {
+        let (u, s, vt) = computation::run(py, [&self.inner], |[a]| a.svd_thin())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: u })?,
+            s.into_py(py),
+            Py::new(py, Self { inner: vt })?,
+        ))
+    }
+
+    /// Thin matrix-valued SVD outputs, including k x 1 singular values for gradients.
+    fn svd_tracked(&self, py: Python) -> PyResult<(Py<Self>, Py<Self>, Py<Self>)> {
+        let (u, s, vt) = computation::run(py, [&self.inner], |[a]| a.svd_tracked())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: u })?,
+            Py::new(py, Self { inner: s })?,
+            Py::new(py, Self { inner: vt })?,
+        ))
+    }
+    /// Matrix-valued symmetric eigenvalues (n x 1) and eigenvectors for gradients.
+    fn eigen_tracked(&self, py: Python) -> PyResult<(Py<Self>, Py<Self>)> {
+        let (values, vectors) = computation::run(py, [&self.inner], |[a]| a.eigen_tracked())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: values })?,
+            Py::new(py, Self { inner: vectors })?,
+        ))
+    }
+
+    /// Real SVD: A = U * Sigma * V^T, using bounded one-sided Jacobi sweeps.
+    /// Returns full U, min(rows, cols) descending values, and full V_transpose.
     fn svd(&self, py: Python) -> PyResult<(Py<Self>, PyObject, Py<Self>)> {
-        let (u_matrix, singular_values, vt_matrix) = self
-            .inner
-            .svd()
-            .map_err(|e| PyRuntimeError::new_err(format!("SVD decomposition failed: {:?}", e)))?;
+        let (u_matrix, singular_values, vt_matrix) = computation::run(py, [&self.inner], |[a]| {
+            a.svd()
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("SVD decomposition failed: {:?}", e)))?;
 
         let u_py = PyGraphMatrix { inner: u_matrix };
         let vt_py = PyGraphMatrix { inner: vt_matrix };
@@ -1971,9 +1750,7 @@ impl PyGraphMatrix {
     /// QR decomposition: A = Q * R
     /// Returns tuple of (Q, R) where Q is orthogonal and R is upper triangular
     fn qr_decomposition(&self, py: Python) -> PyResult<(Py<Self>, Py<Self>)> {
-        let (q_matrix, r_matrix) = self
-            .inner
-            .qr_decomposition()
+        let (q_matrix, r_matrix) = computation::run(py, [&self.inner], |[a]| a.qr_decomposition())
             .map_err(|e| PyRuntimeError::new_err(format!("QR decomposition failed: {:?}", e)))?;
 
         let q_py = PyGraphMatrix { inner: q_matrix };
@@ -1985,10 +1762,10 @@ impl PyGraphMatrix {
     /// LU decomposition: PA = LU
     /// Returns tuple of (P, L, U) where P is permutation, L is lower triangular, U is upper triangular
     fn lu_decomposition(&self, py: Python) -> PyResult<(Py<Self>, Py<Self>, Py<Self>)> {
-        let (p_matrix, l_matrix, u_matrix) = self
-            .inner
-            .lu_decomposition()
-            .map_err(|e| PyRuntimeError::new_err(format!("LU decomposition failed: {:?}", e)))?;
+        let (p_matrix, l_matrix, u_matrix) = computation::run(py, [&self.inner], |[a]| {
+            a.lu_decomposition()
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("LU decomposition failed: {:?}", e)))?;
 
         let p_py = PyGraphMatrix { inner: p_matrix };
         let l_py = PyGraphMatrix { inner: l_matrix };
@@ -2000,20 +1777,118 @@ impl PyGraphMatrix {
     /// Cholesky decomposition: A = L * L^T
     /// Returns L (lower triangular) for positive definite matrices
     fn cholesky_decomposition(&self, py: Python) -> PyResult<Py<Self>> {
-        let l_matrix = self.inner.cholesky_decomposition().map_err(|e| {
-            PyRuntimeError::new_err(format!("Cholesky decomposition failed: {:?}", e))
-        })?;
+        let l_matrix = computation::run(py, [&self.inner], |[a]| a.cholesky_decomposition())
+            .map_err(|e| {
+                PyRuntimeError::new_err(format!("Cholesky decomposition failed: {:?}", e))
+            })?;
 
         Py::new(py, PyGraphMatrix { inner: l_matrix })
+    }
+
+    /// Directional derivative of a nonnegative matrix power.
+    fn power_jvp(&self, py: Python, n: u32, tangent: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &tangent.inner], move |[a, b]| {
+            a.power_jvp(n, b)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+    /// Frobenius pullback of a nonnegative matrix power.
+    fn power_vjp(&self, py: Python, n: u32, cotangent: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &cotangent.inner], move |[a, b]| {
+            a.power_vjp(n, b)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+
+    /// Cholesky directional derivative for a symmetric input tangent.
+    fn cholesky_jvp(&self, py: Python, tangent: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &tangent.inner], |[a, b]| {
+            a.cholesky_jvp(b)
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Cholesky JVP failed: {:?}", e)))?;
+        Py::new(py, Self { inner })
+    }
+    /// Cholesky pullback; returns a symmetric Frobenius input gradient.
+    fn cholesky_vjp(&self, py: Python, cotangent: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &cotangent.inner], |[a, b]| {
+            a.cholesky_vjp(b)
+        })
+        .map_err(|e| PyRuntimeError::new_err(format!("Cholesky VJP failed: {:?}", e)))?;
+        Py::new(py, Self { inner })
+    }
+
+    fn qr_jvp(&self, py: Python, tangent: &Self) -> PyResult<(Py<Self>, Py<Self>)> {
+        let (q, r) = computation::run(py, [&self.inner, &tangent.inner], |[a, b]| a.qr_jvp(b))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: q })?,
+            Py::new(py, Self { inner: r })?,
+        ))
+    }
+    fn qr_vjp(&self, py: Python, q: &Self, r: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &q.inner, &r.inner], |[a, b, c]| {
+            a.qr_vjp(b, c)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+    fn lu_jvp(&self, py: Python, tangent: &Self) -> PyResult<(Py<Self>, Py<Self>)> {
+        let (l, u) = computation::run(py, [&self.inner, &tangent.inner], |[a, b]| a.lu_jvp(b))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: l })?,
+            Py::new(py, Self { inner: u })?,
+        ))
+    }
+    fn lu_vjp(&self, py: Python, l: &Self, u: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &l.inner, &u.inner], |[a, b, c]| {
+            a.lu_vjp(b, c)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+
+    /// Distinct real symmetric eigenpair directional derivative.
+    fn eigen_jvp(&self, py: Python, tangent: &Self) -> PyResult<(Vec<f64>, Py<Self>)> {
+        let (values, inner) =
+            computation::run(py, [&self.inner, &tangent.inner], |[a, b]| a.eigen_jvp(b))
+                .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((values, Py::new(py, Self { inner })?))
+    }
+    fn eigen_vjp(&self, py: Python, values: Vec<f64>, vectors: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &vectors.inner], move |[a, b]| {
+            a.eigen_vjp(&values, b)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+    /// Positive distinct-spectrum thin SVD directional derivative.
+    fn svd_jvp(&self, py: Python, tangent: &Self) -> PyResult<(Py<Self>, Vec<f64>, Py<Self>)> {
+        let (u, s, vt) = computation::run(py, [&self.inner, &tangent.inner], |[a, b]| a.svd_jvp(b))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok((
+            Py::new(py, Self { inner: u })?,
+            s,
+            Py::new(py, Self { inner: vt })?,
+        ))
+    }
+    fn svd_vjp(&self, py: Python, u: &Self, s: Vec<f64>, vt: &Self) -> PyResult<Py<Self>> {
+        let inner = computation::run(py, [&self.inner, &u.inner, &vt.inner], move |[a, b, c]| {
+            a.svd_vjp(b, &s, c)
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     /// Eigenvalue decomposition: A * V = V * Λ
     /// Returns tuple of (eigenvalues, eigenvectors)
     fn eigenvalue_decomposition(&self, py: Python) -> PyResult<(PyObject, Py<Self>)> {
         let (eigenvalues, eigenvector_matrix) =
-            self.inner.eigenvalue_decomposition().map_err(|e| {
-                PyRuntimeError::new_err(format!("Eigenvalue decomposition failed: {:?}", e))
-            })?;
+            computation::run(py, [&self.inner], |[a]| a.eigenvalue_decomposition()).map_err(
+                |e| PyRuntimeError::new_err(format!("Eigenvalue decomposition failed: {:?}", e)),
+            )?;
 
         // Convert eigenvalues to Python list
         let eigenval_list: Vec<f64> = eigenvalues;
@@ -2026,10 +1901,23 @@ impl PyGraphMatrix {
         Ok((py_eigenvals, Py::new(py, py_eigenvecs)?))
     }
 
+    /// Estimate the 2-norm condition number using native normalized singular values.
+    fn condition_number(&self, py: Python) -> PyResult<f64> {
+        computation::run(py, [&self.inner], |[a]| a.condition_number())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))
+    }
+    /// Numerical rank with an explicit relative singular-value tolerance.
+    fn rank_with_tolerance(&self, py: Python, relative: f64) -> PyResult<usize> {
+        computation::run(py, [&self.inner], move |[a]| {
+            a.rank_with_tolerance(relative)
+        })
+        .map_err(|e| PyValueError::new_err(e.to_string()))
+    }
+
     /// Matrix rank - number of linearly independent rows/columns
     /// Uses SVD with numerical tolerance for near-zero singular values
-    fn rank(&self) -> PyResult<usize> {
-        self.inner.rank().map_err(|e| {
+    fn rank(&self, py: Python) -> PyResult<usize> {
+        computation::run(py, [&self.inner], |[a]| a.rank()).map_err(|e| {
             PyRuntimeError::new_err(format!("Matrix rank computation failed: {:?}", e))
         })
     }
@@ -2102,15 +1990,16 @@ impl PyGraphMatrix {
     /// Returns: [[row1], [row2], ...] format
     fn to_list(&self, py: Python) -> PyResult<PyObject> {
         let (rows, cols) = self.inner.shape();
+        let values = self
+            .inner
+            .to_vec()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         let mut result_rows = Vec::new();
-
+        result_rows
+            .try_reserve_exact(rows)
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
         for row in 0..rows {
-            let mut row_values = Vec::new();
-            for col in 0..cols {
-                let value = self.inner.get(row, col).unwrap_or(0.0);
-                row_values.push(value);
-            }
-            result_rows.push(row_values);
+            result_rows.push(values[row * cols..(row + 1) * cols].to_vec());
         }
 
         Ok(result_rows.to_object(py))
@@ -2140,34 +2029,23 @@ impl PyGraphMatrix {
     /// Apply a Python function to each element of the matrix
     /// Returns: New matrix with function applied element-wise
     fn apply(&self, py: Python, func: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let (rows, cols) = self.inner.shape();
-        let mut result_arrays = Vec::new();
-
-        for col in 0..cols {
-            if let Some(column) = self.inner.get_column(col) {
-                let mut new_values = Vec::new();
-                for value in column.iter() {
-                    // Call Python function on each value
-                    let py_value = value.to_object(py);
-                    let result = func.call1(py, (py_value,))?;
-                    let new_value: f64 = result.extract(py)?;
-                    new_values.push(new_value);
-                }
-                result_arrays.push(groggy::storage::array::NumArray::new(new_values));
-            } else {
-                return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-            }
-        }
-
-        let result_matrix = groggy::storage::GraphMatrix::from_arrays(result_arrays)
-            .map_err(|e| PyRuntimeError::new_err(format!("Apply operation failed: {:?}", e)))?;
-
-        Py::new(
-            py,
-            PyGraphMatrix {
-                inner: result_matrix,
-            },
-        )
+        let snapshot = self
+            .inner
+            .callback_snapshot()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let data = computation::run_owned(py, move || snapshot.into_callback_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let values = data
+            .values()
+            .iter()
+            .map(|&value| func.call1(py, (value,))?.extract::<f64>(py))
+            .collect::<PyResult<Vec<_>>>()?;
+        let output = computation::run_owned(py, move || data.apply_data(values))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let inner = output
+            .into_matrix()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     /// Map a Python function over matrix elements (alias for apply)
@@ -2179,36 +2057,23 @@ impl PyGraphMatrix {
     /// Filter matrix elements based on a condition function
     /// Returns: Matrix with only elements where condition(element) is True, others set to 0
     fn filter(&self, py: Python, condition: PyObject) -> PyResult<Py<PyGraphMatrix>> {
-        let (rows, cols) = self.inner.shape();
-        let mut result_arrays = Vec::new();
-
-        for col in 0..cols {
-            if let Some(column) = self.inner.get_column(col) {
-                let mut filtered_values = Vec::new();
-                for value in column.iter() {
-                    // Test condition on each value
-                    let py_value = value.to_object(py);
-                    let condition_result = condition.call1(py, (py_value,))?;
-                    let passes: bool = condition_result.extract(py)?;
-
-                    // Keep value if condition is true, otherwise set to 0
-                    filtered_values.push(if passes { *value } else { 0.0 });
-                }
-                result_arrays.push(groggy::storage::array::NumArray::new(filtered_values));
-            } else {
-                return Err(PyRuntimeError::new_err("Failed to get matrix column"));
-            }
-        }
-
-        let result_matrix = groggy::storage::GraphMatrix::from_arrays(result_arrays)
-            .map_err(|e| PyRuntimeError::new_err(format!("Filter operation failed: {:?}", e)))?;
-
-        Py::new(
-            py,
-            PyGraphMatrix {
-                inner: result_matrix,
-            },
-        )
+        let snapshot = self
+            .inner
+            .callback_snapshot()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let data = computation::run_owned(py, move || snapshot.into_callback_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let keep = data
+            .values()
+            .iter()
+            .map(|&value| condition.call1(py, (value,))?.extract::<bool>(py))
+            .collect::<PyResult<Vec<_>>>()?;
+        let output = computation::run_owned(py, move || data.filter_data(&keep))
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let inner = output
+            .into_matrix()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
     }
 
     // === ITERATION SUPPORT ===
@@ -2297,17 +2162,32 @@ impl PyGraphMatrix {
 }
 
 impl PyGraphMatrix {
+    fn comparison_result(
+        &self,
+        py: Python,
+        other: &PyAny,
+        op: groggy::storage::array::numeric_arithmetic::NumericComparison,
+    ) -> PyResult<Py<PyGraphMatrix>> {
+        let scalar = crate::ffi::storage::num_array::input(other)?;
+        let inner = computation::run(py, [&self.inner], move |[a]| {
+            a.comparison_mask(scalar, op)?.cast::<f64>()
+        })
+        .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(py, Self { inner })
+    }
+
     /// Create PyGraphMatrix from core GraphMatrix
     pub fn from_graph_matrix(matrix: GraphMatrix) -> Self {
         Self { inner: matrix }
     }
 
-    /// Convert matrix to table representation (placeholder implementation)
-    pub fn to_table(&self, _py: Python) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
-        // TODO: Implement proper matrix-to-table conversion
-        // This would typically convert a matrix to a tabular format
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "Matrix to table conversion not yet implemented.",
-        ))
+    /// Convert all logical cells through the canonical native coordinate capture.
+    pub fn to_table(&self, py: Python<'_>) -> PyResult<crate::ffi::storage::table::PyBaseTable> {
+        let data = computation::run(py, [&self.inner], |[matrix]| matrix.coordinate_data())
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        let table = data
+            .into_table()
+            .map_err(|e| PyRuntimeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::table::PyBaseTable::from_table(table))
     }
 }

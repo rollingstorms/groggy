@@ -2,7 +2,6 @@ use anyhow::{anyhow, Result};
 use std::collections::HashMap;
 
 use crate::algorithms::Context;
-use crate::traits::SubgraphOperations;
 use crate::types::{AttrName, AttrValue, NodeId};
 
 use super::{Step, StepMetadata, StepScope};
@@ -47,6 +46,10 @@ impl SmoothStrokeAttrsStep {
 }
 
 impl Step for SmoothStrokeAttrsStep {
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "drot.smooth_strokes"
     }
@@ -59,13 +62,12 @@ impl Step for SmoothStrokeAttrsStep {
         }
     }
 
-    fn apply(&self, _ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+    fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
         let mut by_stroke: HashMap<i64, Vec<(f64, NodeId, f64, f64)>> = HashMap::new();
 
         for &node in scope.subgraph().nodes().iter() {
             let stroke_val = scope
-                .subgraph()
-                .get_node_attribute(node, &self.attr_stroke)
+                .node_attribute(ctx, node, &self.attr_stroke)
                 .map_err(|err| anyhow!(err))?;
             let stroke_id = match stroke_val.and_then(attr_to_i64) {
                 Some(value) => value,
@@ -78,14 +80,12 @@ impl Step for SmoothStrokeAttrsStep {
             }
 
             let t = scope
-                .subgraph()
-                .get_node_attribute(node, &self.attr_t)
+                .node_attribute(ctx, node, &self.attr_t)
                 .map_err(|err| anyhow!(err))?
                 .and_then(attr_to_f64)
                 .unwrap_or(0.0);
             let x = match scope
-                .subgraph()
-                .get_node_attribute(node, &self.attr_x)
+                .node_attribute(ctx, node, &self.attr_x)
                 .map_err(|err| anyhow!(err))?
                 .and_then(attr_to_f64)
             {
@@ -93,8 +93,7 @@ impl Step for SmoothStrokeAttrsStep {
                 None => continue,
             };
             let y = match scope
-                .subgraph()
-                .get_node_attribute(node, &self.attr_y)
+                .node_attribute(ctx, node, &self.attr_y)
                 .map_err(|err| anyhow!(err))?
                 .and_then(attr_to_f64)
             {
@@ -127,17 +126,16 @@ impl Step for SmoothStrokeAttrsStep {
                 attrs_by_name
                     .entry(target_x.clone())
                     .or_default()
-                    .push((*node, AttrValue::Float(*sx as f32)));
+                    .push((*node, AttrValue::Float64(*sx)));
                 attrs_by_name
                     .entry(target_y.clone())
                     .or_default()
-                    .push((*node, AttrValue::Float(*sy as f32)));
+                    .push((*node, AttrValue::Float64(*sy)));
             }
         }
 
         scope
-            .subgraph()
-            .set_node_attrs(attrs_by_name)
+            .attach_node_attrs(ctx, attrs_by_name)
             .map_err(|err| anyhow!(err))?;
 
         Ok(())
@@ -147,6 +145,7 @@ impl Step for SmoothStrokeAttrsStep {
 fn attr_to_f64(value: AttrValue) -> Option<f64> {
     match value {
         AttrValue::Float(v) => Some(v as f64),
+        AttrValue::Float64(v) => Some(v),
         AttrValue::Int(v) => Some(v as f64),
         AttrValue::SmallInt(v) => Some(v as f64),
         AttrValue::Bool(v) => Some(if v { 1.0 } else { 0.0 }),
@@ -159,6 +158,7 @@ fn attr_to_i64(value: AttrValue) -> Option<i64> {
         AttrValue::Int(v) => Some(v),
         AttrValue::SmallInt(v) => Some(v as i64),
         AttrValue::Float(v) => Some(v as i64),
+        AttrValue::Float64(v) => Some(v as i64),
         AttrValue::Text(text) => text.parse::<i64>().ok(),
         _ => None,
     }

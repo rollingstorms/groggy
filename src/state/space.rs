@@ -1,46 +1,68 @@
-//! Graph Space - Active State Tracker
+//! Selected graph state: active membership, column mappings and derived topology.
 //!
-//! ARCHITECTURE ROLE:
-//! GraphSpace is a **minimal active state tracker**. It simply knows which
-//! nodes and edges are currently "active" and tracks changes. The actual
-//! graph operations happen in the Graph coordinator.
+//! GraphSpace owns the selected node/edge sets, their property-column indices and
+//! topology cache generation. These storage primitives do not publish history.
+//! The Graph coordinator validates operations and owns pending ChangeTracker
+//! records; HistoryForest owns accepted logical deltas. GraphPool retains raw
+//! allocation/content, including inactive identities and retained values.
 //!
-//! DESIGN PHILOSOPHY:
-//! - GraphSpace = Active Set + Change Tracking (minimal responsibility)
-//! - Graph = Operations & Coordination (delegates to pool for data)
-//! - GraphPool = Pure Data Storage (the "database tables")
-//! - Keep GraphSpace minimal and focused
+//! Keep history, mutation coordination and algorithms outside this selected-state
+//! container. Compatibility change queries here describe no local pending queue;
+//! callers needing uncommitted changes must query the owning Graph.
 
-/*
-=== GRAPH SPACE RESPONSIBILITIES ===
-
-GraphSpace is JUST the active state tracker and change recorder.
-It's not a full interface - that's Graph's job.
-
-KEY RESPONSIBILITIES:
-1. ACTIVE SET MANAGEMENT: Track which nodes/edges are currently active
-2. CHANGE TRACKING: Record every modification for history commits
-3. WORKSPACE STATE: Basic queries about current active state
-
-WHAT BELONGS HERE:
-- active_nodes, active_edges HashSets
-- NOTE: change tracking moved to Graph for cleaner separation
-- Simple queries: node_count(), contains_node(), etc.
-- Workspace management: reset(), state queries, etc.
-
-WHAT DOESN'T BELONG HERE:
-- Graph operations like add_node(), set_attr() (that's Graph's job)
-- Complex topology queries (Graph delegates to Pool)
-- History operations (that's HistoryForest's job)
-- Analytics (that's QueryEngine's job)
-*/
-
+mod integrity;
+use crate::ownership::OwnerCell;
 use crate::state::delta::DeltaObject;
 use crate::storage::pool::GraphPool;
 use crate::types::{AttrName, EdgeId, NodeId, StateId};
-use std::collections::{HashMap, HashSet};
-use std::rc::Rc;
-use std::sync::{Arc, RwLock};
+use crate::{GraphError, GraphResult};
+pub(crate) use integrity::CachedTopologyCheck;
+use std::collections::HashMap;
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::RwLock;
+
+/// Cache validity includes the space instance, since restoration replaces a space
+/// and may recreate the same numeric mutation version. This pins identity only.
+#[derive(Debug, Clone)]
+pub(crate) struct SpaceVersion {
+    instance: Arc<()>,
+    version: u64,
+}
+impl PartialEq for SpaceVersion {
+    fn eq(&self, other: &Self) -> bool {
+        self.version == other.version && Arc::ptr_eq(&self.instance, &other.instance)
+    }
+}
+impl Eq for SpaceVersion {}
+
+/// Opaque in-process revision of active node/edge membership. Clone and compare
+/// it for full-selection caches; it retains identity only, not graph payloads.
+/// Property writes and endpoint-only changes do not alter membership. A restored
+/// space has a different instance identity even if its numeric versions match.
+/// This is not a durable state ID, timestamp or checked-write capability.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MembershipRevision(SpaceVersion);
+
+/// Opaque revision of all current readable mappings, not just membership.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadRevision(SpaceVersion);
+
+/// Current-space incidence convention. Kept in one owner for cache assembly and
+/// verification; algorithm-specific/frozen adjacency policy remains separate.
+fn incidence_neighbors(
+    edges: impl IntoIterator<Item = (EdgeId, NodeId, NodeId)>,
+    graph_type: crate::types::GraphType,
+) -> HashMap<NodeId, Vec<(NodeId, EdgeId)>> {
+    let mut neighbors = HashMap::<NodeId, Vec<(NodeId, EdgeId)>>::new();
+    for (edge, u, v) in edges {
+        neighbors.entry(u).or_default().push((v, edge));
+        if graph_type == crate::types::GraphType::Undirected {
+            neighbors.entry(v).or_default().push((u, edge));
+        }
+    }
+    neighbors
+}
 
 /// Snapshot of topology data that can be used without holding locks
 #[derive(Debug, Clone)]
@@ -55,7 +77,7 @@ pub struct TopologySnapshot {
     pub neighbor_nodes: Arc<Vec<NodeId>>,
     pub neighbor_edges: Arc<Vec<EdgeId>>,
     /// Cached adjacency matrix (computed from neighbors for fast access)
-    pub adjacency_matrix: Option<Arc<crate::storage::adjacency::AdjacencyMatrix>>,
+    pub adjacency_matrix: Option<Arc<crate::storage::matrix::adjacency::AdjacencyMatrix>>,
     pub version: u64,
 }
 
@@ -88,14 +110,22 @@ impl CacheState {
     }
 }
 
+/// Reusable frozen payload, keyed separately from branch/write provenance.
+#[derive(Debug)]
+struct CurrentReadCache {
+    checkpoint: StateId,
+    graph_type: crate::types::GraphType,
+    data: super::read_state::WeakReadData,
+}
+
 /// Minimal active state tracker for the current graph
 ///
 /// DESIGN: GraphSpace is just the "active set" tracker. It knows which
-/// nodes and edges are currently active, and tracks changes for commits.
-/// The Graph coordinator handles actual operations.
+/// nodes and edges are currently active and maps their selected column indices.
+/// The Graph coordinator owns pending changes, publication and retained history.
 ///
 /// KEY INSIGHT:
-/// - GraphSpace = Active Sets + Change Tracking (minimal)
+/// - GraphSpace = Selected active sets + column mappings + derived topology cache
 /// - Graph = Operations & Coordination
 /// - GraphPool = Pure Data Storage
 ///
@@ -107,7 +137,7 @@ impl CacheState {
 #[derive(Debug)]
 pub struct GraphSpace {
     /*
-    === ACTIVE SETS - Plain containers (no RefCell) ===
+    === ACTIVE SETS - Plain containers (no OwnerCell) ===
     */
     /// All currently active (not deleted) nodes
     active_nodes: HashSet<NodeId>,
@@ -120,19 +150,26 @@ pub struct GraphSpace {
     */
     /// Shared reference to the graph pool for topology rebuilding
     #[allow(dead_code)]
-    pool: Rc<std::cell::RefCell<GraphPool>>,
+    pool: Arc<crate::ownership::OwnerCell<GraphPool>>,
 
     /*
     === VERSION COUNTER - Plain u64 ===
     */
     /// Version counter - increments on structural changes
     version: u64,
+    membership_version: u64,
+    read_revision: u64,
+    default_capture: OwnerCell<Option<super::read_state::WeakReadCapture>>,
+    cache_identity: Arc<()>,
 
     /*
     === CACHE - RwLock for read-heavy, occasional write ===
     */
     /// Cache state with RwLock for lock-free reads
     cache: RwLock<CacheState>,
+
+    /// Weak ownership avoids extending reader lifetimes or retaining an old checkpoint.
+    current_read: OwnerCell<Option<CurrentReadCache>>,
 
     /*
     === ATTRIBUTE INDEX MAPPINGS - Plain HashMaps ===
@@ -152,13 +189,18 @@ pub struct GraphSpace {
 
 impl GraphSpace {
     /// Create a new empty graph space
-    pub fn new(pool: Rc<std::cell::RefCell<GraphPool>>, base_state: StateId) -> Self {
+    pub fn new(pool: Arc<crate::ownership::OwnerCell<GraphPool>>, base_state: StateId) -> Self {
         Self {
             active_nodes: HashSet::new(),
             active_edges: HashSet::new(),
             pool,
             version: 1, // Start at 1 so empty cache (version 0) is immediately stale
+            membership_version: 1,
+            read_revision: 1,
+            default_capture: OwnerCell::new(None),
+            cache_identity: Arc::new(()),
             cache: RwLock::new(CacheState::new()),
+            current_read: OwnerCell::new(None),
             node_attribute_indices: HashMap::new(),
             edge_attribute_indices: HashMap::new(),
             base_state,
@@ -172,21 +214,38 @@ impl GraphSpace {
 
     /// Add a node to the active set (&mut self)
     pub fn activate_node(&mut self, node_id: NodeId) {
-        self.active_nodes.insert(node_id);
+        self.invalidate_current_read();
+        if self.active_nodes.insert(node_id) {
+            self.version += 1;
+            self.membership_version += 1;
+        }
     }
 
     /// Bulk activate nodes (&mut self - PERFORMANCE: single extend call)
     pub fn activate_nodes<I: IntoIterator<Item = NodeId>>(&mut self, nodes: I) {
+        self.invalidate_current_read();
+        let before = self.active_nodes.len();
         self.active_nodes.extend(nodes);
+        if self.active_nodes.len() != before {
+            self.version += 1;
+            self.membership_version += 1;
+        }
     }
 
     /// Remove multiple nodes from the active set (&mut self)
     pub fn deactivate_nodes(&mut self, nodes: &[NodeId]) {
-        let to_remove: HashSet<NodeId> = nodes.iter().copied().collect();
-        self.active_nodes.retain(|n| !to_remove.contains(n));
+        self.invalidate_current_read();
+        let before = self.active_nodes.len();
+        for node in nodes {
+            self.active_nodes.remove(node);
+        }
+        if self.active_nodes.len() != before {
+            self.version += 1;
+            self.membership_version += 1;
+        }
         // Remove nodes from all attribute indices
         for (_, nodes_map) in self.node_attribute_indices.iter_mut() {
-            for node_id in &to_remove {
+            for node_id in nodes {
                 nodes_map.remove(node_id);
             }
         }
@@ -194,7 +253,11 @@ impl GraphSpace {
 
     /// Remove a node from the active set (&mut self)
     pub fn deactivate_node(&mut self, node_id: NodeId) {
-        self.active_nodes.remove(&node_id);
+        self.invalidate_current_read();
+        if self.active_nodes.remove(&node_id) {
+            self.version += 1;
+            self.membership_version += 1;
+        }
         // Remove node from all attribute indices
         for (_, nodes) in self.node_attribute_indices.iter_mut() {
             nodes.remove(&node_id);
@@ -203,13 +266,19 @@ impl GraphSpace {
 
     /// Add an edge to the active set (&mut self - increments version for topology cache invalidation)
     pub fn activate_edge(&mut self, edge_id: EdgeId, _source: NodeId, _target: NodeId) {
-        self.active_edges.insert(edge_id);
+        self.invalidate_current_read();
+        if self.active_edges.insert(edge_id) {
+            self.membership_version += 1;
+        }
         self.version += 1; // invalidate topology cache
     }
 
     /// Remove an edge from the active set (&mut self)
     pub fn deactivate_edge(&mut self, edge_id: EdgeId) {
-        self.active_edges.remove(&edge_id);
+        self.invalidate_current_read();
+        if self.active_edges.remove(&edge_id) {
+            self.membership_version += 1;
+        }
         // Remove edge from all attribute indices
         for (_, edges) in self.edge_attribute_indices.iter_mut() {
             edges.remove(&edge_id);
@@ -219,17 +288,31 @@ impl GraphSpace {
 
     /// Bulk activate edges (&mut self)
     pub fn activate_edges<I: IntoIterator<Item = EdgeId>>(&mut self, edges: I) {
+        self.invalidate_current_read();
+        let before = self.active_edges.len();
         self.active_edges.extend(edges);
+        if self.active_edges.len() != before {
+            self.membership_version += 1;
+        }
         self.version += 1;
     }
 
     /// Remove multiple edges from the active set (&mut self)
     pub fn deactivate_edges(&mut self, edges: &[EdgeId]) {
-        let to_remove: HashSet<EdgeId> = edges.iter().copied().collect();
-        self.active_edges.retain(|e| !to_remove.contains(e));
+        self.invalidate_current_read();
+        if edges.is_empty() {
+            return;
+        }
+        let before = self.active_edges.len();
+        for edge in edges {
+            self.active_edges.remove(edge);
+        }
+        if self.active_edges.len() != before {
+            self.membership_version += 1;
+        }
         // Remove edges from all attribute indices
         for (_, edges_map) in self.edge_attribute_indices.iter_mut() {
-            for edge_id in &to_remove {
+            for edge_id in edges {
                 edges_map.remove(edge_id);
             }
         }
@@ -252,6 +335,7 @@ impl GraphSpace {
     ) where
         T: Into<usize> + Copy,
     {
+        self.invalidate_current_read();
         let id = entity_id.into();
         if is_node {
             self.node_attribute_indices
@@ -290,6 +374,22 @@ impl GraphSpace {
         }
     }
 
+    /// Remove only the current mapping; immutable pool values remain retained.
+    pub(crate) fn unset_attr_index(
+        &mut self,
+        id: usize,
+        name: &AttrName,
+        is_node: bool,
+    ) -> Option<usize> {
+        self.invalidate_current_read();
+        let columns = if is_node {
+            &mut self.node_attribute_indices
+        } else {
+            &mut self.edge_attribute_indices
+        };
+        columns.get_mut(name).and_then(|column| column.remove(&id))
+    }
+
     /// Get current attribute index for a node (&self - read-only)
     pub fn get_node_attr_index(&self, node_id: NodeId, attr_name: &AttrName) -> Option<usize> {
         self.node_attribute_indices
@@ -323,6 +423,7 @@ impl GraphSpace {
 
     /// Set current attribute index for a node (&mut self)
     pub fn set_node_attr_index(&mut self, node_id: NodeId, attr_name: AttrName, new_index: usize) {
+        self.invalidate_current_read();
         self.node_attribute_indices
             .entry(attr_name)
             .or_default()
@@ -339,6 +440,7 @@ impl GraphSpace {
 
     /// Set current attribute index for an edge (&mut self)
     pub fn set_edge_attr_index(&mut self, edge_id: EdgeId, attr_name: AttrName, new_index: usize) {
+        self.invalidate_current_read();
         self.edge_attribute_indices
             .entry(attr_name)
             .or_default()
@@ -464,7 +566,7 @@ impl GraphSpace {
     ///
     /// PERFORMANCE: Eliminates all HashMap lookups for large sparse attribute queries
     /// This is what the query system should actually use
-    /// Get attribute values for specific nodes (ULTRA-OPTIMIZED: no RefCell churn)
+    /// Get attribute values for specific nodes (ULTRA-OPTIMIZED: no OwnerCell churn)
     pub fn get_attributes_for_nodes<'a>(
         &self,
         pool: &'a GraphPool,
@@ -487,7 +589,7 @@ impl GraphSpace {
         values
     }
 
-    /// Get attribute values for specific edges (ULTRA-OPTIMIZED: no RefCell churn)
+    /// Get attribute values for specific edges (ULTRA-OPTIMIZED: no OwnerCell churn)
     pub fn get_attributes_for_edges<'a>(
         &self,
         pool: &'a GraphPool,
@@ -552,12 +654,12 @@ impl GraphSpace {
         self.active_edges.contains(&edge_id)
     }
 
-    /// Get all active node IDs (compatibility with old RefCell API)
+    /// Get all active node IDs (compatibility with older cell-based accessors)
     pub fn get_active_nodes(&self) -> HashSet<NodeId> {
         self.active_nodes.clone()
     }
 
-    /// Get all active edge IDs (compatibility with old RefCell API)
+    /// Get all active edge IDs (compatibility with older cell-based accessors)
     pub fn get_active_edges(&self) -> HashSet<EdgeId> {
         self.active_edges.clone()
     }
@@ -638,21 +740,14 @@ impl GraphSpace {
         // Build adjacency map from columnar topology (O(E))
         // DIRECTED: Only add source → target edges
         // UNDIRECTED: Add both source ↔ target edges for traversal
-        let mut neighbors = HashMap::<NodeId, Vec<(NodeId, EdgeId)>>::new();
-        let graph_type = pool.graph_type();
-
-        for (i, &edge_id) in edge_ids.iter().enumerate() {
-            let u = sources[i];
-            let v = targets[i];
-
-            // Always add the primary direction (source → target)
-            neighbors.entry(u).or_default().push((v, edge_id));
-
-            // For undirected graphs, also add the reverse direction (target → source)
-            if graph_type == crate::types::GraphType::Undirected {
-                neighbors.entry(v).or_default().push((u, edge_id));
-            }
-        }
+        let neighbors = incidence_neighbors(
+            edge_ids
+                .iter()
+                .zip(&sources)
+                .zip(&targets)
+                .map(|((&edge, &u), &v)| (edge, u, v)),
+            pool.graph_type(),
+        );
 
         // Build CSR adjacency representation for fast traversal access
         let mut node_ids: Vec<NodeId> = self.active_nodes.iter().copied().collect();
@@ -758,6 +853,186 @@ impl GraphSpace {
         (edge_ids, sources, targets)
     }
 
+    /// All column mappings, including inactive entries, for explicit maintenance.
+    pub(crate) fn retained_attr_indices(
+        &self,
+        is_node: bool,
+    ) -> &HashMap<AttrName, HashMap<usize, usize>> {
+        if is_node {
+            &self.node_attribute_indices
+        } else {
+            &self.edge_attribute_indices
+        }
+    }
+
+    /// Install a fully validated column remapping. Does not change logical state.
+    pub(crate) fn replace_attr_indices(
+        &mut self,
+        is_node: bool,
+        indices: HashMap<AttrName, HashMap<usize, usize>>,
+    ) {
+        self.invalidate_current_read();
+        if is_node {
+            self.node_attribute_indices = indices;
+        } else {
+            self.edge_attribute_indices = indices;
+        }
+    }
+
+    /// Borrow only active mappings in column order for an explicit owned import.
+    pub(crate) fn active_attr_indices(
+        &self,
+        is_node: bool,
+    ) -> impl Iterator<Item = (usize, &AttrName, usize)> {
+        let (columns, active) = if is_node {
+            (&self.node_attribute_indices, &self.active_nodes)
+        } else {
+            (&self.edge_attribute_indices, &self.active_edges)
+        };
+        columns.iter().flat_map(move |(name, rows)| {
+            rows.iter()
+                .filter(move |(id, _)| active.contains(id))
+                .map(move |(&id, &index)| (id, name, index))
+        })
+    }
+
+    /// Raw pool access and selected mapping/topology changes must discard reuse.
+    pub(crate) fn invalidate_current_read(&mut self) {
+        self.current_read.get_mut().take();
+        self.default_capture.get_mut().take();
+        self.read_revision = self.read_revision.wrapping_add(1);
+    }
+
+    pub(crate) fn cached_default_capture(&self) -> Option<super::PinnedReadState> {
+        self.default_capture.borrow().as_ref()?.upgrade()
+    }
+    pub(crate) fn cache_default_capture(&self, state: &super::PinnedReadState) {
+        *self.default_capture.borrow_mut() = Some(state.downgrade_capture());
+    }
+    /// Read-only cache stamp; retains an instance marker, never graph payloads.
+    pub fn read_revision(&self) -> ReadRevision {
+        ReadRevision(SpaceVersion {
+            instance: self.cache_identity.clone(),
+            version: self.read_revision,
+        })
+    }
+    pub(crate) fn matches_read_revision(&self, revision: &ReadRevision) -> bool {
+        Arc::ptr_eq(&self.cache_identity, &revision.0.instance)
+            && self.read_revision == revision.0.version
+    }
+
+    /// Reuse current frozen data while a reader holds it. Provenance and retained
+    /// group catalogs are rebound by the graph coordinator on every capture.
+    pub(crate) fn capture_read_state(
+        &self,
+        pool: &GraphPool,
+        checkpoint: StateId,
+    ) -> GraphResult<super::PinnedReadState> {
+        if let Some(cache) = self.current_read.borrow().as_ref() {
+            if cache.checkpoint == checkpoint && cache.graph_type == pool.graph_type() {
+                if let Some(state) = cache.data.upgrade() {
+                    return Ok(state);
+                }
+            }
+        }
+        let state =
+            super::PinnedReadState::from_snapshot(self.capture_read_snapshot(pool, checkpoint)?)?;
+        *self.current_read.borrow_mut() = Some(CurrentReadCache {
+            checkpoint,
+            graph_type: pool.graph_type(),
+            data: state.downgrade_data(),
+        });
+        Ok(state)
+    }
+
+    /// Remember a fully prepared snapshot after its matching publication succeeds.
+    /// The graph coordinator owns that precondition. Retention remains weak, and
+    /// every ordinary space mutation still invalidates this cache.
+    pub(crate) fn cache_accepted_read(&self, state: &super::PinnedReadState) {
+        let snapshot = state.snapshot();
+        *self.current_read.borrow_mut() = Some(CurrentReadCache {
+            checkpoint: snapshot.state_id,
+            graph_type: snapshot.graph_type,
+            data: state.downgrade_data(),
+        });
+    }
+
+    /// Materialize current active values in attribute-first order for an immutable read pin.
+    /// This captures uncheckpointed edits and never changes history or pool values.
+    pub(crate) fn capture_read_snapshot(
+        &self,
+        pool: &GraphPool,
+        checkpoint: StateId,
+    ) -> crate::GraphResult<super::state::GraphSnapshot> {
+        let mut snapshot =
+            super::state::GraphSnapshot::empty_with_type(checkpoint, pool.graph_type());
+        snapshot.active_nodes = self.active_nodes.iter().copied().collect();
+        snapshot.active_nodes.sort_unstable();
+        for &edge in &self.active_edges {
+            let endpoints = pool.get_edge_endpoints(edge).ok_or_else(|| {
+                crate::GraphError::InvalidInput("Active edge has no retained endpoints".into())
+            })?;
+            if !self.active_nodes.contains(&endpoints.0)
+                || !self.active_nodes.contains(&endpoints.1)
+            {
+                return Err(crate::GraphError::InvalidInput(
+                    "Active edge has an inactive endpoint".into(),
+                ));
+            }
+            snapshot.edges.insert(edge, endpoints);
+        }
+        for (columns, active, output, node_values) in [
+            (
+                &self.node_attribute_indices,
+                &self.active_nodes,
+                &mut snapshot.node_attributes,
+                true,
+            ),
+            (
+                &self.edge_attribute_indices,
+                &self.active_edges,
+                &mut snapshot.edge_attributes,
+                false,
+            ),
+        ] {
+            for (name, indices) in columns {
+                for (&id, &index) in indices {
+                    if active.contains(&id) {
+                        let value = pool
+                            .get_attr_by_index(name, index, node_values)
+                            .ok_or_else(|| {
+                                crate::GraphError::InvalidInput(format!(
+                                    "Missing retained value for read snapshot attribute {name}"
+                                ))
+                            })?;
+                        output
+                            .entry(id)
+                            .or_default()
+                            .insert(name.clone(), value.clone());
+                    }
+                }
+            }
+        }
+        Ok(snapshot)
+    }
+
+    /// Read active-membership cache validity in O(1), independently of values
+    /// and ordered endpoints. Comparing stamps also distinguishes restored spaces.
+    pub fn membership_revision(&self) -> MembershipRevision {
+        MembershipRevision(SpaceVersion {
+            instance: self.cache_identity.clone(),
+            version: self.membership_version,
+        })
+    }
+
+    /// Instance-sensitive validity for connected reader caches; no graph payload is retained.
+    pub(crate) fn cache_version(&self) -> SpaceVersion {
+        SpaceVersion {
+            instance: self.cache_identity.clone(),
+            version: self.version,
+        }
+    }
+
     /// Get current version (for debugging/monitoring)
     pub fn get_version(&self) -> u64 {
         self.version
@@ -769,21 +1044,22 @@ impl GraphSpace {
     === CHANGE TRACKING ===
     Workspace state and change management
     */
-    /// Check if there are uncommitted changes
+    /// Compatibility query for this selected space, which owns no pending queue.
+    /// Ask the owning Graph for actual uncommitted changes.
     pub fn has_uncommitted_changes(&self) -> bool {
         // NOTE: Graph manages change tracking now - Space doesn't track changes
         false
     }
 
-    /// Get the number of uncommitted changes
+    /// This selected space has no pending change records; the owning Graph does.
     pub fn uncommitted_change_count(&self) -> usize {
         // NOTE: Graph manages change tracking now - Space doesn't count changes
         0
     }
 
-    /// Get summary of uncommitted changes
+    /// Describe this space's lack of a pending queue, not the owning Graph's writes.
     pub fn change_summary(&self) -> String {
-        // TODO: Graph provides change summary now - placeholder for now
+        // Pending change summaries belong to the Graph coordinator.
         "No changes tracked in Space".to_string()
     }
 
@@ -792,9 +1068,10 @@ impl GraphSpace {
         self.base_state
     }
 
-    /// Create a delta object representing current changes (placeholder)
-    pub fn create_change_delta(&self, _pool: &GraphPool) -> DeltaObject {
-        DeltaObject::empty()
+    /// GraphSpace owns selected membership, not pending mutation history.
+    /// Use the graph coordinator or an explicit ChangeTracker to obtain changes.
+    pub fn create_change_delta(&self, _pool: &GraphPool) -> GraphResult<DeltaObject> {
+        Err(GraphError::InvalidInput("GraphSpace has no pending change authority; use the Graph coordinator or ChangeTracker".into()))
     }
 
     /*

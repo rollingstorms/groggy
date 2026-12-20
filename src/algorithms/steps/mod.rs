@@ -6,11 +6,16 @@
 //! attribute attachment.
 
 // Module declarations
+mod additions;
 mod aggregations;
 mod arithmetic;
 mod attributes;
+mod captured_algorithms;
+pub(crate) mod checked_batch;
 mod community;
+mod component_labels;
 pub mod composition;
+mod convergence;
 mod core;
 pub mod direction;
 mod drawing;
@@ -19,22 +24,30 @@ mod expression;
 mod filtering;
 mod flow;
 mod fused;
+mod grouped_values;
 mod init;
 mod loop_step;
+mod neighbor_ids;
 mod normalization;
 mod pathfinding;
+#[doc(hidden)]
+pub mod read_scope;
 mod registry;
 mod sampling;
 pub mod schema;
 mod structural;
 pub mod temporal;
+mod topology;
 mod transformations;
+mod typed_values;
 pub mod validation;
+
+pub(crate) use core::{CheckedReadStep, StepExecutor};
 
 // Re-export core types
 pub use core::{
-    global_step_registry, Step, StepEdgeInput, StepInput, StepMetadata, StepRegistry, StepScope,
-    StepSpec, StepValue, StepVariables,
+    global_step_registry, AtomicStepEffect, NodeColumn, Step, StepEdgeInput, StepInput,
+    StepMetadata, StepRegistry, StepScope, StepSpec, StepValue, StepVariables,
 };
 
 // Re-export expression types
@@ -117,23 +130,22 @@ mod tests {
     use crate::algorithms::AlgorithmParamValue;
     use crate::algorithms::Context;
     use crate::api::graph::Graph;
+    use crate::ownership::OwnerCell;
     use crate::subgraphs::Subgraph;
     use crate::traits::SubgraphOperations;
     use crate::types::{AttrName, AttrValue, NodeId};
-    use std::cell::RefCell;
     use std::collections::HashMap;
     use std::collections::HashSet;
-    use std::rc::Rc;
     use std::sync::Arc;
 
     fn sample_subgraph() -> (Subgraph, Vec<NodeId>) {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         let nodes = vec![a, b];
         let set: HashSet<NodeId> = nodes.iter().copied().collect();
         let sg =
-            Subgraph::from_nodes(Rc::new(RefCell::new(graph)), set, "test".to_string()).unwrap();
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), set, "test".to_string()).unwrap();
         (sg, nodes)
     }
 
@@ -153,9 +165,9 @@ mod tests {
 
     #[test]
     fn load_node_attr_fetches_values() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         graph
             .set_node_attr(a, "score".into(), AttrValue::Float(0.5))
             .unwrap();
@@ -163,7 +175,8 @@ mod tests {
             .set_node_attr(b, "score".into(), AttrValue::Float(1.5))
             .unwrap();
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
         let step = LoadNodeAttrStep::new(
@@ -179,11 +192,12 @@ mod tests {
 
     #[test]
     fn load_entity_id_defaults_to_node_id() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
         let step = LoadNodeAttrStep::new(
@@ -195,6 +209,166 @@ mod tests {
         let map = scope.variables().node_map("entity_ids").unwrap();
         assert_eq!(map.get(&a), Some(&AlgorithmParamValue::Int(a as i64)));
         assert_eq!(map.get(&b), Some(&AlgorithmParamValue::Int(b as i64)));
+    }
+
+    #[test]
+    fn attach_node_results_reject_removed_targets_in_map_and_column_paths() {
+        for column in [false, true] {
+            let mut graph = Graph::new_publishing();
+            graph.insert_nodes(2).expect("nodes");
+            let shared = Arc::new(OwnerCell::new(graph));
+            let selection =
+                Subgraph::from_nodes(shared.clone(), [0, 1].into_iter().collect(), "stale".into())
+                    .expect("selection");
+            shared.borrow_mut().remove_node(1).expect("deactivate");
+            let state = shared.borrow().current_state_id();
+            let mut vars = StepVariables::default();
+            if column {
+                vars.set_node_column(
+                    "scores",
+                    core::NodeColumn::new(
+                        vec![0, 1],
+                        vec![
+                            AlgorithmParamValue::Float(0.5),
+                            AlgorithmParamValue::Float(0.7),
+                        ],
+                    ),
+                );
+            } else {
+                vars.set_node_map(
+                    "scores",
+                    HashMap::from([
+                        (0, AlgorithmParamValue::Float(0.5)),
+                        (1, AlgorithmParamValue::Float(0.7)),
+                    ]),
+                );
+            }
+            let mut scope = StepScope::new(&selection, &mut vars);
+            let error = AttachNodeAttrStep::new("scores", "score".into())
+                .apply(&mut Context::new(), &mut scope)
+                .expect_err("inactive output target")
+                .to_string();
+            assert!(error.contains("score[1]: node 1"), "{error}");
+            let graph = shared.borrow();
+            assert_eq!(graph.current_state_id(), state);
+            assert!(!graph.has_uncommitted_changes());
+            assert_eq!(
+                graph.get_node_attr(0, &"score".into()).expect("score"),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn transient_node_attachment_returns_owned_typed_map_and_column_results() {
+        for column in [false, true] {
+            let mut graph = Graph::new_publishing();
+            graph.insert_nodes(2).expect("nodes");
+            let shared = Arc::new(OwnerCell::new(graph));
+            let sg = Subgraph::from_nodes(
+                shared.clone(),
+                [0, 1].into_iter().collect(),
+                "output".into(),
+            )
+            .expect("selection");
+            let state = shared.borrow().current_state_id();
+            let mut vars = StepVariables::default();
+            let values = vec![
+                AlgorithmParamValue::Float(1.0000000001),
+                AlgorithmParamValue::None,
+            ];
+            if column {
+                vars.set_node_column("scores", core::NodeColumn::new(vec![1, 0], values));
+            } else {
+                vars.set_node_map(
+                    "scores",
+                    [(1, values[0].clone()), (0, values[1].clone())]
+                        .into_iter()
+                        .collect(),
+                );
+            }
+            let mut ctx = Context::new();
+            ctx.set_persist_results(false);
+            AttachNodeAttrStep::new("scores", "score".into())
+                .apply(&mut ctx, &mut StepScope::new(&sg, &mut vars))
+                .expect("transient attach");
+            let outputs = ctx.take_outputs();
+            let crate::algorithms::AlgorithmOutput::NodeAttributes(rows) =
+                &outputs["node_attributes.score"]
+            else {
+                panic!("typed node output");
+            };
+            assert_eq!(
+                rows,
+                &vec![(0, AttrValue::Null), (1, AttrValue::Float64(1.0000000001))]
+            );
+            assert_eq!(shared.borrow().current_state_id(), state);
+            assert!(!shared.borrow().has_uncommitted_changes());
+            assert_eq!(
+                shared
+                    .borrow()
+                    .get_node_attr(1, &"score".into())
+                    .expect("score"),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn transient_edge_attachment_validates_targets_without_graph_changes() {
+        let mut graph = Graph::new_publishing();
+        graph.insert_nodes(2).expect("nodes");
+        graph.add_edge(0, 1).expect("edge");
+        let shared = Arc::new(OwnerCell::new(graph));
+        let sg = Subgraph::from_nodes(
+            shared.clone(),
+            [0, 1].into_iter().collect(),
+            "output".into(),
+        )
+        .expect("selection");
+        let state = shared.borrow().current_state_id();
+        let mut vars = StepVariables::default();
+        vars.set_edge_map(
+            "weights",
+            HashMap::from([(0, AlgorithmParamValue::Text("typed".into()))]),
+        );
+        let mut ctx = Context::new();
+        ctx.set_persist_results(false);
+        let step = AttachEdgeAttrStep::new("weights", "result".into());
+        step.apply(&mut ctx, &mut StepScope::new(&sg, &mut vars))
+            .expect("transient attach");
+        assert!(
+            matches!(&ctx.take_outputs()["edge_attributes.result"], crate::algorithms::AlgorithmOutput::EdgeAttributes(rows) if rows == &vec![(0, AttrValue::Text("typed".into()))])
+        );
+        shared.borrow_mut().remove_edge(0).expect("remove");
+        assert!(step
+            .apply(&mut ctx, &mut StepScope::new(&sg, &mut vars))
+            .is_err());
+        assert!(ctx.take_outputs().is_empty());
+        assert_eq!(shared.borrow().current_state_id(), state + 1);
+        assert!(!shared.borrow().has_uncommitted_changes());
+    }
+
+    #[test]
+    fn transient_multiple_columns_validate_together_and_cancellation_emits_nothing() {
+        let (sg, nodes) = sample_subgraph();
+        let mut vars = StepVariables::default();
+        let scope = StepScope::new(&sg, &mut vars);
+        let mut ctx = Context::new();
+        ctx.set_persist_results(false);
+        let attrs = HashMap::from([
+            ("ok".into(), vec![(nodes[0], AttrValue::Int(1))]),
+            ("invalid".into(), vec![(99, AttrValue::Int(2))]),
+        ]);
+        assert!(scope.attach_node_attrs(&mut ctx, attrs).is_err());
+        assert!(ctx.take_outputs().is_empty());
+        let token = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let mut ctx = Context::with_cancel_token(token);
+        ctx.set_persist_results(false);
+        assert!(scope
+            .attach_node_column(&mut ctx, "ok".into(), vec![(nodes[0], AttrValue::Int(1))])
+            .is_err());
+        assert!(ctx.take_outputs().is_empty());
     }
 
     #[test]
@@ -287,14 +461,15 @@ mod tests {
 
     #[test]
     fn node_degree_step_computes_degrees() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
-        let c = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
+        let c = graph.add_node().unwrap();
         graph.add_edge(a, b).unwrap();
         graph.add_edge(b, c).unwrap();
         let nodes: HashSet<NodeId> = [a, b, c].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
         let step = NodeDegreeStep::new("degree", None);
@@ -409,10 +584,10 @@ mod tests {
 
     #[test]
     fn weighted_degree_step_computes_weighted_degrees() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
-        let c = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
+        let c = graph.add_node().unwrap();
         let e1 = graph.add_edge(a, b).unwrap();
         let e2 = graph.add_edge(b, c).unwrap();
 
@@ -425,7 +600,8 @@ mod tests {
             .unwrap();
 
         let nodes: HashSet<NodeId> = [a, b, c].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
         let step = WeightedDegreeStep::new(AttrName::from("weight".to_string()), "weighted_deg");
@@ -439,11 +615,11 @@ mod tests {
 
     #[test]
     fn k_core_mark_step_identifies_cores() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
-        let c = graph.add_node();
-        let d = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
+        let c = graph.add_node().unwrap();
+        let d = graph.add_node().unwrap();
 
         // Create a triangle (3-core) plus one peripheral node
         graph.add_edge(a, b).unwrap();
@@ -452,7 +628,8 @@ mod tests {
         graph.add_edge(d, a).unwrap(); // d only connected to a
 
         let nodes: HashSet<NodeId> = [a, b, c, d].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
 
@@ -469,11 +646,11 @@ mod tests {
 
     #[test]
     fn triangle_count_step_counts_triangles() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
-        let c = graph.add_node();
-        let d = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
+        let c = graph.add_node().unwrap();
+        let d = graph.add_node().unwrap();
 
         // Create one triangle: a-b-c
         graph.add_edge(a, b).unwrap();
@@ -483,7 +660,8 @@ mod tests {
         graph.add_edge(d, a).unwrap();
 
         let nodes: HashSet<NodeId> = [a, b, c, d].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
         let step = TriangleCountStep::new("triangles");
@@ -499,14 +677,15 @@ mod tests {
 
     #[test]
     fn normalize_values_step_works_on_edges() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         let e1 = graph.add_edge(a, b).unwrap();
         let e2 = graph.add_edge(b, a).unwrap();
 
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
 
         // Create edge map with values 3.0 and 7.0 (sum = 10.0)
@@ -651,13 +830,13 @@ mod tests {
 
     #[test]
     fn diff_nodes_step_detects_changes() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
-        let b = graph.add_node();
+        let b = graph.add_node().unwrap();
         let commit2 = graph.commit("c2".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let before = graph_rc.borrow().snapshot_at_commit(commit1).unwrap();
         let after = graph_rc.borrow().snapshot_at_commit(commit2).unwrap();
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
@@ -684,14 +863,14 @@ mod tests {
 
     #[test]
     fn diff_edges_step_detects_changes() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
         graph.add_edge(a, b).unwrap();
         let commit2 = graph.commit("c2".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let before = graph_rc.borrow().snapshot_at_commit(commit1).unwrap();
         let after = graph_rc.borrow().snapshot_at_commit(commit2).unwrap();
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
@@ -718,8 +897,8 @@ mod tests {
 
     #[test]
     fn window_aggregate_sums_history() {
-        let mut graph = Graph::new();
-        let node = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
         graph
             .set_node_attr(node, "score".into(), AttrValue::Int(1))
@@ -730,7 +909,7 @@ mod tests {
             .unwrap();
         let commit3 = graph.commit("c3".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes: HashSet<NodeId> = [node].into_iter().collect();
         let sg = Subgraph::from_nodes(graph_rc.clone(), nodes, "test".into()).unwrap();
 
@@ -754,13 +933,13 @@ mod tests {
 
     #[test]
     fn temporal_filter_created_after_filters_nodes() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
-        let b = graph.add_node();
+        let b = graph.add_node().unwrap();
         let _commit2 = graph.commit("c2".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
         let sg = Subgraph::from_nodes(graph_rc.clone(), nodes, "test".into()).unwrap();
 
@@ -778,13 +957,13 @@ mod tests {
 
     #[test]
     fn mark_changed_nodes_marks_created_nodes() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
-        let b = graph.add_node();
+        let b = graph.add_node().unwrap();
         let commit2 = graph.commit("c2".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
         let sg = Subgraph::from_nodes(graph_rc.clone(), nodes, "test".into()).unwrap();
 
@@ -803,10 +982,10 @@ mod tests {
 
     #[test]
     fn snapshot_at_step_stores_snapshot() {
-        let mut graph = Graph::new();
-        let node = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let node = graph.add_node().unwrap();
         let commit = graph.commit("c1".into(), "tester".into()).unwrap();
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes: HashSet<NodeId> = [node].into_iter().collect();
         let sg = Subgraph::from_nodes(graph_rc.clone(), nodes, "test".into()).unwrap();
 
@@ -823,13 +1002,13 @@ mod tests {
 
     #[test]
     fn temporal_window_step_marks_nodes_in_range() {
-        let mut graph = Graph::new();
-        let a = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
         let commit1 = graph.commit("c1".into(), "tester".into()).unwrap();
-        let b = graph.add_node();
+        let b = graph.add_node().unwrap();
         let _commit2 = graph.commit("c2".into(), "tester".into()).unwrap();
 
-        let graph_rc = Rc::new(RefCell::new(graph));
+        let graph_rc = Arc::new(OwnerCell::new(graph));
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
         let sg = Subgraph::from_nodes(graph_rc.clone(), nodes, "test".into()).unwrap();
 
@@ -849,9 +1028,9 @@ mod tests {
     fn filter_nodes_by_attr_gt() {
         use crate::algorithms::steps::filtering::{FilterNodesByAttrStep, Predicate};
 
-        let mut graph = Graph::new();
-        let a = graph.add_node();
-        let b = graph.add_node();
+        let mut graph = Graph::new_manual();
+        let a = graph.add_node().unwrap();
+        let b = graph.add_node().unwrap();
         graph
             .set_node_attr(a, AttrName::from("score"), AttrValue::Int(10))
             .unwrap();
@@ -860,7 +1039,8 @@ mod tests {
             .unwrap();
 
         let nodes: HashSet<NodeId> = [a, b].into_iter().collect();
-        let sg = Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap();
+        let sg =
+            Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap();
         let mut vars = StepVariables::default();
         let mut scope = StepScope::new(&sg, &mut vars);
 

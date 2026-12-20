@@ -1,6 +1,6 @@
 [package]
 name = "python-groggy"
-version = "0.5.2"
+version = "0.6.0"
 edition = "2021"
 
 [lib]
@@ -15,6 +15,9 @@ experimental-delegation = []
 
 [lints.rust]
 non_local_definitions = "allow"
+
+[build-dependencies]
+pyo3-build-config = { version = "0.20", features = ["resolve-config"] }
 
 [dependencies]
 pyo3 = { version = "0.20", features = ["extension-module"] }

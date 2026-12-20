@@ -1,25 +1,17 @@
-//! Graph Traversal Algorithms - Efficient pathfinding and connectivity analysis.
+//! Read-only graph traversal, pathfinding and weak components.
 //!
-//! ARCHITECTURE ROLE:
-//! This module provides high-performance graph traversal algorithms that leverage
-//! the columnar storage and parallel processing capabilities of the graph system.
-//!
-//! DESIGN PHILOSOPHY:
-//! - Performance-first: Use columnar topology access and parallel processing
-//! - Memory-efficient: Reuse data structures and avoid unnecessary allocations
-//! - Modular: Each algorithm implements common traits for consistency
-//! - Configurable: Support filtering, early termination, and custom constraints
+//! Traversals use active GraphSpace membership and shared column predicates.
+//! Adjacency preparation and deterministic neighbor sorting have their own costs;
+//! accepted-node limits do not bound snapshot/preflight work. Execution is serial.
+//! TraversalConfig retains compatibility fields, not enforced resource limits.
 
-use crate::errors::GraphResult;
+use crate::errors::{GraphError, GraphResult};
 use crate::query::query::{EdgeFilter, NodeFilter, QueryEngine};
 use crate::state::space::GraphSpace;
 use crate::storage::pool::GraphPool;
-use crate::types::{AttrName, AttrValue, EdgeId, NodeId};
-use ahash::AHashMap;
-use bitvec::vec::BitVec;
+use crate::types::{AttrName, EdgeId, NodeId};
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
-// use rayon::prelude::*; // TODO: Re-enable when parallel traversal is implemented
 
 /// High-performance graph traversal engine
 ///
@@ -27,7 +19,7 @@ use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 /// - Execute BFS, DFS, and shortest path algorithms
 /// - Find connected components and analyze connectivity
 /// - Support filtered traversals and early termination
-/// - Provide parallel implementations for large graphs
+/// - Reuse native weak-component labels and Dijkstra state
 ///
 /// NOT RESPONSIBLE FOR:
 /// - Graph modification (read-only operations)
@@ -97,7 +89,7 @@ impl TraversalEngine {
         }
     }
 
-    /// Create traversal engine with custom configuration
+    /// Retain compatibility configuration; resource/performance fields are reserved.
     pub fn with_config(config: TraversalConfig) -> Self {
         Self {
             state_pool: TraversalStatePool::new(),
@@ -114,201 +106,178 @@ impl TraversalEngine {
 
     /// Breadth-First Search from a starting node
     ///
-    /// PERFORMANCE: O(V + E) with cached adjacency map - FAST!
-    /// FEATURES: Early termination, filtering, minimal overhead
+    /// Discover an ascending-neighbor BFS tree with accepted-node limits.
+    /// Snapshot/filter preparation and sorting precede the serial walk.
     pub fn bfs(
         &mut self,
         pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
+        space: &GraphSpace,
         start: NodeId,
         options: TraversalOptions,
     ) -> GraphResult<TraversalResult> {
-        let start_time = std::time::Instant::now();
-
-        // Get fresh snapshot with guaranteed consistent adjacency data
-        let (_, _, _, neighbors) = space.snapshot(pool);
-
-        // 🚀 PERFORMANCE: Use Arc reference directly - no O(E) clone needed!
-        // The Arc allows zero-copy sharing of the adjacency map
-
-        // 🚀 PERFORMANCE: Skip bulk pre-filtering - filter nodes individually during traversal
-        // This is much faster for sparse traversals that only visit a small subset of nodes
-
-        let mut visited = HashSet::new();
-        let mut queue = VecDeque::new();
-        let mut result_nodes = Vec::new();
-        let mut result_edges = Vec::new();
-        let mut levels = HashMap::new();
-
-        // Initialize BFS
-        queue.push_back((start, 0)); // (node_id, level)
-        visited.insert(start);
-        levels.insert(start, 0);
-
-        let mut max_depth = 0;
-
-        while let Some((current_node, level)) = queue.pop_front() {
-            // Check termination conditions - skip nodes beyond max depth
-            if let Some(max_depth_limit) = options.max_depth {
-                if level > max_depth_limit {
-                    continue;
-                }
-            }
-
-            if let Some(max_nodes) = options.max_nodes {
-                if result_nodes.len() >= max_nodes {
-                    break;
-                }
-            }
-
-            result_nodes.push(current_node);
-            max_depth = max_depth.max(level);
-
-            // Find neighbors using fresh adjacency map - O(1) lookup, O(degree) iteration - FAST!
-            if let Some(node_neighbors) = neighbors.get(&current_node) {
-                // Check if we can still explore deeper before processing neighbors
-                let next_level = level + 1;
-                let can_explore_deeper = match options.max_depth {
-                    Some(max_depth_limit) => next_level <= max_depth_limit,
-                    None => true,
-                };
-
-                if can_explore_deeper {
-                    for &(neighbor, edge_id) in node_neighbors {
-                        if !visited.contains(&neighbor) {
-                            // 🚀 FAST: Individual node filtering - only check nodes we actually encounter
-                            if self.should_visit_node(pool, space, neighbor, &options)? {
-                                visited.insert(neighbor);
-                                queue.push_back((neighbor, next_level));
-                                result_edges.push(edge_id);
-                                levels.insert(neighbor, next_level);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let duration = start_time.elapsed();
-        self.stats
-            .record_traversal("bfs".to_string(), result_nodes.len(), duration);
-
-        Ok(TraversalResult {
-            algorithm: TraversalAlgorithm::BFS,
-            nodes: result_nodes,
-            edges: result_edges,
-            paths: Vec::new(),
-            metadata: TraversalMetadata {
-                start_node: Some(start),
-                end_node: None,
-                max_depth,
-                nodes_visited: visited.len(),
-                execution_time: duration,
-                levels: Some(levels),
-                discovery_order: None,
-            },
-        })
+        self.traverse(pool, space, start, options, false)
     }
 
-    /// Depth-First Search from a starting node
-    ///
-    /// PERFORMANCE: O(V + E) with cached adjacency map - FAST!
-    /// FEATURES: Iterative implementation, minimal overhead
+    /// Ascending-neighbor DFS discovery tree with filters and accepted-node limits.
     pub fn dfs(
         &mut self,
         pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
+        space: &GraphSpace,
         start: NodeId,
         options: TraversalOptions,
     ) -> GraphResult<TraversalResult> {
+        self.traverse(pool, space, start, options, true)
+    }
+
+    fn traverse(
+        &mut self,
+        pool: &GraphPool,
+        space: &GraphSpace,
+        start: NodeId,
+        options: TraversalOptions,
+        dfs: bool,
+    ) -> GraphResult<TraversalResult> {
         let start_time = std::time::Instant::now();
-
-        // Get fresh snapshot with guaranteed consistent adjacency data
-        let (_, _, _, neighbors) = space.snapshot(pool);
-
-        // 🚀 PERFORMANCE: Use Arc reference directly - no O(E) clone needed!
-        // The Arc allows zero-copy sharing of the adjacency map
-
-        // 🚀 PERFORMANCE: Skip bulk pre-filtering - filter nodes individually during traversal
-        // This is much faster for sparse traversals that only visit a small subset of nodes
-
+        if !space.contains_node(start) {
+            return Err(GraphError::node_not_found(start, "traverse from start"));
+        }
+        let source = super::filtering::Live::new(pool, space, None);
+        let eligible_nodes = options
+            .node_filter
+            .as_ref()
+            .map(|filter| {
+                super::filtering::nodes(&source, &space.node_ids(), filter)
+                    .map(|ids| ids.into_iter().collect::<HashSet<_>>())
+            })
+            .transpose()?;
+        let eligible_edges = options
+            .edge_filter
+            .as_ref()
+            .map(|filter| {
+                super::filtering::edges(&source, &space.edge_ids(), filter)
+                    .map(|ids| ids.into_iter().collect::<HashSet<_>>())
+            })
+            .transpose()?;
+        let allowed = |id| {
+            eligible_nodes
+                .as_ref()
+                .is_none_or(|nodes| nodes.contains(&id))
+        };
+        if !allowed(start) {
+            return Err(GraphError::InvalidInput(
+                "Traversal start is excluded by the node filter".into(),
+            ));
+        }
+        if let Some(target) = options.target_node {
+            if !space.contains_node(target) || !allowed(target) {
+                return Err(GraphError::InvalidInput(
+                    "Traversal target is inactive or excluded by the node filter".into(),
+                ));
+            }
+        }
+        let adjacency = space.snapshot(pool).3;
+        let mut frontier = VecDeque::from([(start, 0usize, None)]);
+        let mut scheduled = HashSet::new();
+        if !dfs {
+            scheduled.insert(start);
+        }
         let mut visited = HashSet::new();
-        let mut stack = Vec::new();
-        let mut result_nodes = Vec::new();
-        let mut result_edges = Vec::new();
-        let mut edge_set = HashSet::new(); // O(1) duplicate check instead of O(n)
-        let mut discovery_order = HashMap::new();
-        let mut discovery_count = 0;
-
-        // Initialize DFS with depth tracking
-        stack.push((start, 0)); // (node, depth)
-
-        while let Some((current_node, depth)) = stack.pop() {
-            if !visited.contains(&current_node) {
-                // Check depth limit before processing
-                if let Some(max_depth_limit) = options.max_depth {
-                    if depth > max_depth_limit {
-                        continue;
-                    }
+        let mut nodes = Vec::new();
+        let mut edges = Vec::new();
+        let mut values = HashMap::new();
+        let mut max_depth = 0;
+        while let Some((node, depth, parent_edge)) = if dfs {
+            frontier.pop_back()
+        } else {
+            frontier.pop_front()
+        } {
+            if options.max_nodes.is_some_and(|limit| nodes.len() >= limit) {
+                break;
+            }
+            if dfs && !visited.insert(node) {
+                continue;
+            }
+            values.insert(node, if dfs { nodes.len() } else { depth });
+            nodes.push(node);
+            if let Some(edge) = parent_edge {
+                edges.push(edge);
+            }
+            max_depth = max_depth.max(depth);
+            if options.target_node == Some(node) {
+                break;
+            }
+            if options.max_depth.is_some_and(|limit| depth >= limit) {
+                continue;
+            }
+            let raw = adjacency.get(&node).map_or(&[][..], Vec::as_slice);
+            let pre_filtered =
+                raw.len() > 1 && (eligible_nodes.is_some() || eligible_edges.is_some());
+            let mut row = if pre_filtered {
+                std::borrow::Cow::Owned(
+                    raw.iter()
+                        .copied()
+                        .filter(|(neighbor, edge)| {
+                            allowed(*neighbor)
+                                && eligible_edges.as_ref().is_none_or(|ids| ids.contains(edge))
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                std::borrow::Cow::Borrowed(raw)
+            };
+            if row.len() > 1 {
+                row.to_mut().sort_unstable();
+            }
+            for index in 0..row.len() {
+                let index = if dfs { row.len() - 1 - index } else { index };
+                let (neighbor, edge) = row[index];
+                if !pre_filtered
+                    && (!allowed(neighbor)
+                        || eligible_edges
+                            .as_ref()
+                            .is_some_and(|ids| !ids.contains(&edge)))
+                {
+                    continue;
                 }
-
-                // 🚀 FAST: Individual node filtering - only check nodes we actually encounter
-                if self.should_visit_node(pool, space, current_node, &options)? {
-                    visited.insert(current_node);
-                    result_nodes.push(current_node);
-                    discovery_order.insert(current_node, discovery_count);
-                    discovery_count += 1;
-
-                    // Check termination conditions
-                    if let Some(max_nodes) = options.max_nodes {
-                        if result_nodes.len() >= max_nodes {
-                            break;
-                        }
-                    }
-
-                    // Get neighbors from fresh adjacency map - O(1) lookup - FAST!
-                    if let Some(node_neighbors) = neighbors.get(&current_node) {
-                        // Check if we can explore deeper
-                        let next_depth = depth + 1;
-                        let can_explore_deeper = match options.max_depth {
-                            Some(max_depth_limit) => next_depth <= max_depth_limit,
-                            None => true,
-                        };
-
-                        if can_explore_deeper {
-                            // Add in reverse order for consistent DFS traversal
-                            for &(neighbor, edge_id) in node_neighbors.iter().rev() {
-                                if !visited.contains(&neighbor) {
-                                    stack.push((neighbor, next_depth));
-                                    if edge_set.insert(edge_id) {
-                                        // O(1) check + insert
-                                        result_edges.push(edge_id);
-                                    }
-                                }
-                            }
-                        }
-                    }
+                let unseen = if dfs {
+                    !visited.contains(&neighbor)
+                } else {
+                    scheduled.insert(neighbor)
+                };
+                if unseen {
+                    frontier.push_back((neighbor, depth + 1, Some(edge)));
                 }
             }
         }
-
         let duration = start_time.elapsed();
-        self.stats
-            .record_traversal("dfs".to_string(), result_nodes.len(), duration);
-
+        self.stats.record_traversal(
+            if dfs { "dfs" } else { "bfs" }.into(),
+            nodes.len(),
+            duration,
+        );
+        let count = nodes.len();
+        let (levels, discovery_order) = if dfs {
+            (None, Some(values))
+        } else {
+            (Some(values), None)
+        };
         Ok(TraversalResult {
-            algorithm: TraversalAlgorithm::DFS,
-            nodes: result_nodes,
-            edges: result_edges,
+            algorithm: if dfs {
+                TraversalAlgorithm::DFS
+            } else {
+                TraversalAlgorithm::BFS
+            },
+            nodes,
+            edges,
             paths: Vec::new(),
             metadata: TraversalMetadata {
                 start_node: Some(start),
-                end_node: None,
-                max_depth: 0, // DFS doesn't track depth easily
-                nodes_visited: discovery_count,
+                end_node: options.target_node,
+                max_depth,
+                nodes_visited: count,
                 execution_time: duration,
-                levels: None,
-                discovery_order: Some(discovery_order),
+                levels,
+                discovery_order,
             },
         })
     }
@@ -320,8 +289,10 @@ impl TraversalEngine {
 
     /// Find shortest path between two nodes using Dijkstra's algorithm
     ///
-    /// PERFORMANCE: O((V + E) log V) with binary heap optimization
-    /// FEATURES: Supports edge weights, early termination at target
+    /// Whole-active-graph weight validation precedes search and trivial results.
+    /// Ordinary search uses a binary heap; binding hop limits use exact-hop
+    /// relaxation with O(L*E) work and O(L*V) predecessor entries, in addition
+    /// to adjacency preparation. Explored nonfinite sums reject.
     pub fn shortest_path(
         &mut self,
         pool: &GraphPool,
@@ -330,7 +301,62 @@ impl TraversalEngine {
         end: NodeId,
         options: PathFindingOptions,
     ) -> GraphResult<Option<Path>> {
+        if !space.contains_node(start) {
+            return Err(GraphError::node_not_found(start, "traverse from start"));
+        }
+        if !space.contains_node(end) {
+            return Err(GraphError::node_not_found(end, "traverse to end"));
+        }
+        if options.heuristic.is_some() {
+            return Err(GraphError::InvalidInput(
+                "Direct shortest_path does not support a heuristic; use the checked A* algorithm"
+                    .into(),
+            ));
+        }
+        // Validate the whole selected weighted graph before early target exit.
+        let mut weights = HashMap::new();
+        if let Some(name) = &options.weight_attribute {
+            let mut edges = space.edge_ids();
+            edges.sort_unstable();
+            let mut errors = Vec::new();
+            for edge in edges {
+                let value = space
+                    .get_edge_attr_index(edge, name)
+                    .map(|index| {
+                        pool.get_attr_by_index(name, index, false).ok_or_else(|| {
+                            GraphError::InvalidInput(format!(
+                                "Missing stored weight for edge {edge}"
+                            ))
+                        })
+                    })
+                    .transpose()?;
+                match super::weights::dijkstra_weight(value, edge) {
+                    Ok(weight) => {
+                        weights.insert(edge, weight);
+                    }
+                    Err(error) => errors.push(error.to_string()),
+                }
+            }
+            if !errors.is_empty() {
+                return Err(GraphError::InvalidInput(errors.join("; ")));
+            }
+        }
         let start_time = std::time::Instant::now();
+        // Nonnegative shortest paths have a simple representative, so a bound
+        // of V-1 or more imposes no additional constraint on the ordinary search.
+        if let Some(limit) = options
+            .max_path_length
+            .filter(|&limit| limit < space.node_count().saturating_sub(1))
+        {
+            let neighbors = space.snapshot(pool).3;
+            let result = Self::bounded_shortest_path(&neighbors, &weights, start, end, limit)?;
+            self.stats.record_traversal(
+                "shortest_path".into(),
+                result.as_ref().map_or(0, |path| path.nodes.len()),
+                start_time.elapsed(),
+            );
+            return Ok(result);
+        }
 
         let mut state = self.state_pool.get_state();
         state.distances.clear();
@@ -347,11 +373,8 @@ impl TraversalEngine {
             distance: 0.0,
         });
 
-        // Get columnar topology with cache maintenance (make owned copies)
-        let (edge_ids_ref, sources_ref, targets_ref, _) = space.snapshot(pool);
-        let edge_ids: Vec<EdgeId> = edge_ids_ref.as_ref().clone();
-        let sources: Vec<NodeId> = sources_ref.as_ref().clone();
-        let targets: Vec<NodeId> = targets_ref.as_ref().clone();
+        // The snapshot adjacency applies the graph's direction policy.
+        let (_, _, _, neighbors) = space.snapshot(pool);
 
         while let Some(DijkstraNode {
             id: current,
@@ -360,7 +383,7 @@ impl TraversalEngine {
         {
             // Early termination if we reached the target
             if current == end {
-                let path = self.reconstruct_path(&state.predecessors, start, end, pool, space)?;
+                let path = self.reconstruct_path(&state.predecessors, start, end, distance)?;
                 self.state_pool.return_state(state);
 
                 let duration = start_time.elapsed();
@@ -382,31 +405,28 @@ impl TraversalEngine {
 
             state.visited.insert(current);
 
-            // Explore neighbors directly from topology
-            for i in 0..sources.len() {
-                let (neighbor, edge_id) = if sources[i] == current {
-                    (targets[i], edge_ids[i])
-                } else if targets[i] == current {
-                    (sources[i], edge_ids[i])
-                } else {
-                    continue;
-                };
-
+            // Explore only traversable edge instances from this node.
+            for &(neighbor, edge_id) in neighbors.get(&current).into_iter().flatten() {
                 if state.visited.contains(&neighbor) {
                     continue;
                 }
 
                 // Calculate edge weight
-                let edge_weight =
-                    self.get_edge_weight(pool, space, edge_id, &options.weight_attribute);
+                let edge_weight = weights.get(&edge_id).copied().unwrap_or(1.0);
                 let new_distance = distance + edge_weight;
+                if !new_distance.is_finite() {
+                    self.state_pool.return_state(state);
+                    return Err(GraphError::InvalidInput(
+                        "Shortest path distance must remain finite".into(),
+                    ));
+                }
 
                 // Update if we found a shorter path
                 if !state.distances.contains_key(&neighbor)
                     || new_distance < state.distances[&neighbor]
                 {
                     state.distances.insert(neighbor, new_distance);
-                    state.predecessors.insert(neighbor, current);
+                    state.predecessors.insert(neighbor, (current, edge_id));
                     heap.push(DijkstraNode {
                         id: neighbor,
                         distance: new_distance,
@@ -424,7 +444,80 @@ impl TraversalEngine {
         Ok(None)
     }
 
-    /// Find all simple paths between two nodes (up to maximum length)
+    /// Minimum finite cost with at most `limit` edges. A layer retains the best
+    /// cost for each exact hop count; a cheap long prefix cannot erase a costlier
+    /// short prefix. Equal-cost end results keep the earlier (shorter) path.
+    fn bounded_shortest_path(
+        neighbors: &HashMap<NodeId, Vec<(NodeId, EdgeId)>>,
+        weights: &HashMap<EdgeId, f64>,
+        start: NodeId,
+        end: NodeId,
+        limit: usize,
+    ) -> GraphResult<Option<Path>> {
+        let mut current = HashMap::from([(start, 0.0_f64)]);
+        let mut predecessors = HashMap::new();
+        let mut best = (start == end).then_some((0.0, 0));
+        for hops in 1..=limit {
+            if best.is_some_and(|(cost, _)| cost == 0.0) {
+                break;
+            }
+            let mut next = HashMap::new();
+            for (&node, &distance) in &current {
+                for &(neighbor, edge) in neighbors.get(&node).into_iter().flatten() {
+                    let candidate = distance + weights.get(&edge).copied().unwrap_or(1.0);
+                    if !candidate.is_finite() {
+                        return Err(GraphError::InvalidInput(
+                            "Shortest path distance must remain finite".into(),
+                        ));
+                    }
+                    if next.get(&neighbor).is_none_or(|&old| candidate < old) {
+                        next.insert(neighbor, candidate);
+                        predecessors.insert((neighbor, hops), (node, edge));
+                    }
+                }
+            }
+            if let Some(&cost) = next.get(&end) {
+                if best.is_none_or(|(old, _)| cost < old) {
+                    best = Some((cost, hops));
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            current = next;
+        }
+        let Some((total_weight, mut hops)) = best else {
+            return Ok(None);
+        };
+        let length = hops;
+        let mut nodes = vec![end];
+        let mut edges = Vec::with_capacity(hops);
+        let mut node = end;
+        while hops > 0 {
+            let &(previous, edge) = predecessors.get(&(node, hops)).ok_or_else(|| {
+                GraphError::InvalidInput("Missing bounded path predecessor".into())
+            })?;
+            nodes.push(previous);
+            edges.push(edge);
+            node = previous;
+            hops -= 1;
+        }
+        nodes.reverse();
+        edges.reverse();
+        Ok(Some(Path {
+            nodes,
+            edges,
+            total_weight,
+            metadata: PathMetadata {
+                algorithm: "shortest_path".into(),
+                is_simple: true,
+                length,
+            },
+        }))
+    }
+
+    /// Find all simple edge-instance paths with at most `max_length` edges.
+    /// The zero-edge path is valid when start equals end. Uses heap DFS frames.
     ///
     /// WARNING: Can be expensive for large graphs or long paths
     pub fn all_paths(
@@ -435,22 +528,53 @@ impl TraversalEngine {
         end: NodeId,
         max_length: usize,
     ) -> GraphResult<Vec<Path>> {
+        if !space.contains_node(start) {
+            return Err(GraphError::node_not_found(start, "traverse from start"));
+        }
+        if !space.contains_node(end) {
+            return Err(GraphError::node_not_found(end, "traverse to end"));
+        }
         let start_time = std::time::Instant::now();
 
+        let adjacency = space.snapshot(pool).3;
+        let max_length = max_length.min(space.node_count().saturating_sub(1));
         let mut all_paths = Vec::new();
-        let mut current_path = Vec::new();
-        let mut visited = HashSet::new();
-
-        self.find_all_paths_recursive(
-            pool,
-            space,
-            start,
-            end,
-            max_length,
-            &mut current_path,
-            &mut visited,
-            &mut all_paths,
-        )?;
+        let mut path_nodes = vec![start];
+        let mut path_edges = Vec::new();
+        let mut visited = HashSet::from([start]);
+        // One heap frame per current path node, storing the next adjacency row
+        // position. Each edge instance gets its own branch, including parallels.
+        let mut positions = vec![0];
+        while let Some(position) = positions.last_mut() {
+            let node = path_nodes[path_nodes.len() - 1];
+            if node == end {
+                all_paths.push(Path {
+                    nodes: path_nodes.clone(),
+                    edges: path_edges.clone(),
+                    total_weight: path_edges.len() as f64,
+                    metadata: PathMetadata {
+                        algorithm: "all_paths".into(),
+                        is_simple: true,
+                        length: path_edges.len(),
+                    },
+                });
+            } else if path_edges.len() < max_length {
+                let row = adjacency.get(&node).map_or(&[][..], Vec::as_slice);
+                if let Some(&(neighbor, edge)) = row.get(*position) {
+                    *position += 1;
+                    if visited.insert(neighbor) {
+                        path_nodes.push(neighbor);
+                        path_edges.push(edge);
+                        positions.push(0);
+                    }
+                    continue;
+                }
+            }
+            positions.pop();
+            visited.remove(&node);
+            path_nodes.pop();
+            path_edges.pop();
+        }
 
         let duration = start_time.elapsed();
         self.stats
@@ -464,35 +588,20 @@ impl TraversalEngine {
     Connected components and connectivity analysis
     */
 
-    /// Find all connected components in the graph
-    ///
-    /// PERFORMANCE: O(V + E) using optimized BFS with adjacency map
+    /// Find complete weakly connected components (orientation is ignored).
+    /// Node/edge predicates select an induced node set and accepted edge instances.
+    /// Depth/node limits and targets reject rather than return partial partitions.
     pub fn connected_components(
         &mut self,
         pool: &GraphPool,
         space: &GraphSpace,
         options: TraversalOptions,
     ) -> GraphResult<ConnectedComponentsResult> {
-        // Use all active nodes if no specific nodes provided
-        let nodes = match &options.node_filter {
-            Some(NodeFilter::NodeSet(node_set)) => node_set.iter().copied().collect(),
-            None => space.get_active_nodes().iter().copied().collect(),
-            _ => {
-                // Apply other filters to active nodes
-                let active_nodes: Vec<NodeId> = space.get_active_nodes().iter().copied().collect();
-                self.query_engine.filter_nodes_columnar(
-                    &active_nodes,
-                    pool,
-                    space,
-                    options.node_filter.as_ref().unwrap(),
-                )?
-            }
-        };
-
-        self.connected_components_for_nodes(pool, space, nodes, options)
+        self.connected_components_for_nodes(pool, space, space.node_ids(), options)
     }
 
-    /// Core connected components implementation that works on any node set
+    /// Complete weak components for an explicit active, unique node selection.
+    /// Uses the same native labeling kernel as captured component reads.
     pub fn connected_components_for_nodes(
         &mut self,
         pool: &GraphPool,
@@ -500,301 +609,110 @@ impl TraversalEngine {
         nodes: Vec<NodeId>,
         options: TraversalOptions,
     ) -> GraphResult<ConnectedComponentsResult> {
+        use super::filtering::{Live, Source};
+        use crate::algorithms::community::components::{bfs_components, NodeIndexer};
+        use crate::state::topology::{build_csr_from_edges_with_scratch, Csr, CsrOptions};
+
         let start_time = std::time::Instant::now();
-
-        if nodes.is_empty() {
-            return Ok(ConnectedComponentsResult {
-                components: Vec::new(),
-                total_components: 0,
-                largest_component_size: 0,
-                execution_time: start_time.elapsed(),
-                preprocessing_time: std::time::Duration::default(),
-                traversal_time: std::time::Duration::default(),
-                postprocessing_time: std::time::Duration::default(),
-            });
+        if options.max_depth.is_some()
+            || options.max_nodes.is_some()
+            || options.target_node.is_some()
+        {
+            return Err(GraphError::InvalidInput(
+                "Complete connected components do not support max_depth, max_nodes or target_node; use BFS/DFS for bounded traversal".into(),
+            ));
         }
-
-        let preprocess_start = std::time::Instant::now();
-
-        // Fetch CSR adjacency snapshot for the active graph view
-        let (csr_node_ids_arc, csr_offsets_arc, csr_neighbors_arc, csr_edges_arc) =
-            space.snapshot_csr(pool);
-        let csr_node_ids = csr_node_ids_arc.as_ref();
-        let csr_offsets = csr_offsets_arc.as_ref();
-        let csr_neighbors = csr_neighbors_arc.as_ref();
-        let csr_edges = csr_edges_arc.as_ref();
-
-        // Build CSR index lookup (dense when node ids are compact)
-        let csr_dense_threshold = csr_node_ids.len().saturating_mul(8).max(1);
-        let csr_dense_map = csr_node_ids
-            .last()
-            .copied()
-            .filter(|&max_id| max_id <= csr_dense_threshold);
-
-        let csr_dense_lookup = csr_dense_map.map(|max_id| {
-            let mut mapping = vec![usize::MAX; max_id + 1];
-            for (idx, &node_id) in csr_node_ids.iter().enumerate() {
-                if node_id < mapping.len() {
-                    mapping[node_id] = idx;
-                }
-            }
-            mapping
-        });
-
-        let csr_sparse_lookup = if csr_dense_map.is_none() {
-            let mut mapping = AHashMap::with_capacity(csr_node_ids.len());
-            for (idx, &node_id) in csr_node_ids.iter().enumerate() {
-                mapping.insert(node_id, idx);
-            }
-            Some(mapping)
+        let mut nodes = nodes;
+        nodes.sort_unstable();
+        if nodes.iter().any(|&node| !space.contains_node(node))
+            || nodes.windows(2).any(|pair| pair[0] == pair[1])
+        {
+            return Err(GraphError::InvalidInput(
+                "Component nodes must be active and unique".into(),
+            ));
+        }
+        let source = Live::new(pool, space, None);
+        let nodes = if let Some(filter) = &options.node_filter {
+            super::filtering::nodes(&source, &nodes, filter)?
         } else {
-            None
+            nodes
         };
-
-        // Pre-compute CSR indices for the requested node set
-        let mut node_csr_indices: Vec<usize> = Vec::with_capacity(nodes.len());
-        for &node_id in &nodes {
-            let csr_index = if let Some(ref dense) = csr_dense_lookup {
-                if node_id < dense.len() {
-                    dense[node_id]
-                } else {
-                    usize::MAX
-                }
-            } else {
-                csr_sparse_lookup
-                    .as_ref()
-                    .and_then(|map| map.get(&node_id).copied())
-                    .unwrap_or(usize::MAX)
-            };
-            node_csr_indices.push(csr_index);
+        if nodes.len() >= u32::MAX as usize {
+            return Err(GraphError::InvalidInput(
+                "Components require fewer than u32::MAX nodes".into(),
+            ));
         }
-
-        // Build local index mapping (dense when possible)
-        let max_node_id = nodes.iter().copied().max().unwrap_or(0);
-        let local_dense_threshold = nodes.len().saturating_mul(8).max(1);
-        let use_dense_local = max_node_id <= local_dense_threshold;
-
-        let local_dense_lookup = if use_dense_local {
-            let mut mapping = vec![usize::MAX; max_node_id + 1];
-            for (idx, &node_id) in nodes.iter().enumerate() {
-                if node_id < mapping.len() {
-                    mapping[node_id] = idx;
-                }
-            }
-            Some(mapping)
+        let index = NodeIndexer::new(&nodes);
+        let candidates = space.edge_ids();
+        let candidates = if let Some(filter) = &options.edge_filter {
+            super::filtering::edges(&source, &candidates, filter)?
         } else {
-            None
+            candidates
         };
-
-        let local_sparse_lookup = if use_dense_local {
-            None
-        } else {
-            let mut mapping = AHashMap::with_capacity(nodes.len());
-            for (idx, &node_id) in nodes.iter().enumerate() {
-                mapping.insert(node_id, idx);
-            }
-            Some(mapping)
-        };
-
-        let max_edge_id = csr_edges.iter().copied().max().unwrap_or(0);
-
-        let mut state = self.state_pool.get_state();
-        state.component_work_queue.clear();
-        state.component_nodes.clear();
-        state.component_ids.resize_with(nodes.len(), || usize::MAX);
-        for id in state.component_ids.iter_mut() {
-            *id = usize::MAX;
-        }
-        state.component_membership.resize(nodes.len(), false);
-        for flag in state.component_membership.iter_mut() {
-            *flag = false;
-        }
-        state.component_edge_marks.resize(max_edge_id + 1, false);
-        state.component_edge_touched.clear();
-
-        let preprocessing_time = preprocess_start.elapsed();
-
-        let traversal_start = std::time::Instant::now();
-        let has_node_filter = options.node_filter.is_some();
-
-        let mut components = Vec::new();
-        let mut component_count = 0;
-
-        for (start_index, &start_node) in nodes.iter().enumerate() {
-            if state.component_ids[start_index] != usize::MAX {
-                continue;
-            }
-
-            let csr_index = node_csr_indices[start_index];
-            if csr_index == usize::MAX {
-                continue;
-            }
-
-            if has_node_filter && !self.should_visit_node(pool, space, start_node, &options)? {
-                continue;
-            }
-
-            let mut component_nodes = Vec::new();
-            let mut component_edges = Vec::new();
-
-            state.component_ids[start_index] = component_count;
-            state.component_membership[start_index] = true;
-            state.component_work_queue.clear();
-            state.component_nodes.clear();
-            state.component_work_queue.push(start_index);
-
-            let mut queue_head = 0;
-            while queue_head < state.component_work_queue.len() {
-                let current_index = state.component_work_queue[queue_head];
-                queue_head += 1;
-
-                state.component_nodes.push(current_index);
-
-                let current_node = nodes[current_index];
-                component_nodes.push(current_node);
-
-                let csr_index = node_csr_indices[current_index];
-                if csr_index == usize::MAX {
-                    continue;
-                }
-
-                let start_offset = csr_offsets[csr_index];
-                let end_offset = csr_offsets[csr_index + 1];
-
-                for pos in start_offset..end_offset {
-                    let neighbor = csr_neighbors[pos];
-                    let neighbor_index = if let Some(ref dense) = local_dense_lookup {
-                        if neighbor < dense.len() {
-                            let idx = dense[neighbor];
-                            if idx != usize::MAX {
-                                Some(idx)
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        }
-                    } else {
-                        local_sparse_lookup
-                            .as_ref()
-                            .and_then(|map| map.get(&neighbor).copied())
-                    };
-
-                    let Some(neighbor_index) = neighbor_index else {
-                        continue;
-                    };
-
-                    if state.component_ids[neighbor_index] == usize::MAX {
-                        if has_node_filter
-                            && !self.should_visit_node(pool, space, neighbor, &options)?
-                        {
-                            continue;
-                        }
-
-                        state.component_ids[neighbor_index] = component_count;
-                        state.component_membership[neighbor_index] = true;
-                        state.component_work_queue.push(neighbor_index);
-                    }
-                }
-            }
-
-            state.component_edge_touched.clear();
-            for &local_index in &state.component_nodes {
-                let csr_index = node_csr_indices[local_index];
-                if csr_index == usize::MAX {
-                    continue;
-                }
-
-                let start_offset = csr_offsets[csr_index];
-                let end_offset = csr_offsets[csr_index + 1];
-
-                for pos in start_offset..end_offset {
-                    let neighbor = csr_neighbors[pos];
-                    let neighbor_index = if let Some(ref dense) = local_dense_lookup {
-                        if neighbor < dense.len() {
-                            let idx = dense[neighbor];
-                            if idx != usize::MAX {
-                                Some(idx)
-                            } else {
-                                None
-                            }
-                        } else {
-                            None
-                        }
-                    } else {
-                        local_sparse_lookup
-                            .as_ref()
-                            .and_then(|map| map.get(&neighbor).copied())
-                    };
-
-                    let Some(neighbor_index) = neighbor_index else {
-                        continue;
-                    };
-
-                    if !state.component_membership[neighbor_index] {
-                        continue;
-                    }
-
-                    let edge_id = csr_edges[pos];
-                    if edge_id >= state.component_edge_marks.len() {
-                        state.component_edge_marks.resize(edge_id + 1, false);
-                    }
-
-                    if !state.component_edge_marks[edge_id] {
-                        state.component_edge_marks.set(edge_id, true);
-                        state.component_edge_touched.push(edge_id);
-                        component_edges.push(edge_id);
-                    }
-                }
-            }
-
-            for &edge_id in &state.component_edge_touched {
-                if edge_id < state.component_edge_marks.len() {
-                    state.component_edge_marks.set(edge_id, false);
-                }
-            }
-            state.component_edge_touched.clear();
-
-            for &local_index in &state.component_nodes {
-                state.component_membership[local_index] = false;
-            }
-            state.component_nodes.clear();
-            state.component_work_queue.clear();
-
-            if !component_nodes.is_empty() {
-                let component_size = component_nodes.len();
-                component_count += 1;
-                components.push(ConnectedComponent {
-                    nodes: component_nodes,
-                    edges: component_edges,
-                    size: component_size,
-                    root: start_node,
-                });
+        // Validate once before the infallible CSR builder; static borrows prevent
+        // endpoint changes between preparation, labeling and result assembly.
+        let mut edges = Vec::new();
+        for edge in candidates {
+            let (u, v) = source.endpoints(edge)?;
+            if index.get(u).is_some() && index.get(v).is_some() {
+                edges.push(edge);
             }
         }
-
-        let traversal_time = traversal_start.elapsed();
-
-        self.state_pool.return_state(state);
-
-        let postprocess_start = std::time::Instant::now();
-        components.sort_unstable_by(|a, b| b.size.cmp(&a.size));
-        let postprocessing_time = postprocess_start.elapsed();
-
-        let execution_time = start_time.elapsed();
-        let total_components = components.len();
-        let largest_component_size = components.iter().map(|c| c.size).max().unwrap_or(0);
-        let visited_nodes: usize = components.iter().map(|c| c.size).sum();
-
-        self.stats.record_traversal(
-            "connected_components".to_string(),
-            visited_nodes,
-            execution_time,
+        edges.sort_unstable();
+        let mut csr = Csr::default();
+        build_csr_from_edges_with_scratch(
+            &mut csr,
+            nodes.len(),
+            edges.iter().copied(),
+            |id| index.get(id),
+            |edge| pool.get_edge_endpoints(edge),
+            CsrOptions {
+                add_reverse_edges: true,
+                sort_neighbors: false,
+            },
         );
-
+        let preprocessing_time = start_time.elapsed();
+        let traversal_start = std::time::Instant::now();
+        let mut labels = vec![0; nodes.len()];
+        let count = bfs_components(&csr, &mut labels, None, None)
+            .map_err(|error| GraphError::InvalidInput(error.to_string()))?
+            as usize;
+        let traversal_time = traversal_start.elapsed();
+        let postprocess_start = std::time::Instant::now();
+        let mut components: Vec<_> = (0..count)
+            .map(|_| ConnectedComponent {
+                nodes: Vec::new(),
+                edges: Vec::new(),
+                size: 0,
+                root: 0,
+            })
+            .collect();
+        for (row, &node) in nodes.iter().enumerate() {
+            let component = &mut components[labels[row] as usize];
+            if component.nodes.is_empty() {
+                component.root = node;
+            }
+            component.nodes.push(node);
+            component.size += 1;
+        }
+        for edge in edges {
+            let (u, _) = pool.get_edge_endpoints(edge).ok_or_else(|| {
+                GraphError::InvalidInput("Missing validated component endpoints".into())
+            })?;
+            let row = index.get(u).ok_or_else(|| {
+                GraphError::InvalidInput("Missing validated component node".into())
+            })?;
+            components[labels[row] as usize].edges.push(edge);
+        }
+        components.sort_unstable_by_key(|c| (std::cmp::Reverse(c.size), c.root));
+        let largest_component_size = components.first().map_or(0, |c| c.size);
+        let postprocessing_time = postprocess_start.elapsed();
+        let execution_time = start_time.elapsed();
+        self.stats
+            .record_traversal("connected_components".into(), nodes.len(), execution_time);
         Ok(ConnectedComponentsResult {
             components,
-            total_components,
+            total_components: count,
             largest_component_size,
             execution_time,
             preprocessing_time,
@@ -807,73 +725,6 @@ impl TraversalEngine {
     === HELPER METHODS ===
     Internal utility methods for traversal algorithms
     */
-
-    /// Check if a node should be visited based on traversal options (FAST: individual filtering)
-    /// This is much faster than bulk pre-filtering for sparse traversals
-    fn should_visit_node(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        node_id: NodeId,
-        options: &TraversalOptions,
-    ) -> GraphResult<bool> {
-        if let Some(ref filter) = options.node_filter {
-            self.should_visit_node_inline(pool, space, node_id, filter)
-        } else {
-            Ok(true)
-        }
-    }
-
-    /// Inline node filter matching for maximum performance
-    fn should_visit_node_inline(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        node_id: NodeId,
-        filter: &NodeFilter,
-    ) -> GraphResult<bool> {
-        match filter {
-            NodeFilter::HasAttribute { name } => {
-                Ok(space.get_node_attr_index(node_id, name).is_some())
-            }
-            NodeFilter::AttributeEquals { name, value } => {
-                if let Some(index) = space.get_node_attr_index(node_id, name) {
-                    if let Some(attr_value) = pool.get_attr_by_index(name, index, true) {
-                        return Ok(attr_value == value);
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::AttributeFilter { name, filter } => {
-                if let Some(index) = space.get_node_attr_index(node_id, name) {
-                    if let Some(attr_value) = pool.get_attr_by_index(name, index, true) {
-                        return Ok(filter.matches(attr_value));
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::And(filters) => {
-                for f in filters {
-                    if !self.should_visit_node_inline(pool, space, node_id, f)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            NodeFilter::Or(filters) => {
-                for f in filters {
-                    if self.should_visit_node_inline(pool, space, node_id, f)? {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
-            NodeFilter::Not(filter) => {
-                Ok(!self.should_visit_node_inline(pool, space, node_id, filter)?)
-            }
-            _ => Ok(true), // Accept other filter types for now
-        }
-    }
 
     /// Pre-filter nodes using bulk operations for O(n) performance instead of O(n²)
     /// NOTE: This is slower for sparse traversals - kept for compatibility
@@ -904,60 +755,25 @@ impl TraversalEngine {
     }
 
     /// Get edge weight for pathfinding algorithms
-    fn get_edge_weight(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        edge_id: EdgeId,
-        weight_attr: &Option<AttrName>,
-    ) -> f64 {
-        if let Some(attr_name) = weight_attr {
-            // Try to get edge attribute value (using space since pool doesn't have this method)
-            if let Some(index) = space.get_edge_attr_index(edge_id, attr_name) {
-                if let Some(attr_value) = pool.get_attr_by_index(attr_name, index, false) {
-                    match attr_value {
-                        AttrValue::Float(f) => *f as f64,
-                        AttrValue::Int(i) => *i as f64,
-                        _ => 1.0, // Default weight
-                    }
-                } else {
-                    1.0
-                }
-            } else {
-                1.0
-            }
-        } else {
-            1.0 // Default unit weight
-        }
-    }
-
     /// Reconstruct path from predecessor information
     fn reconstruct_path(
         &self,
-        predecessors: &HashMap<NodeId, NodeId>,
+        predecessors: &HashMap<NodeId, (NodeId, EdgeId)>,
         start: NodeId,
         end: NodeId,
-        pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
+        total_weight: f64,
     ) -> GraphResult<Path> {
         let mut path_nodes = Vec::new();
         let mut path_edges = Vec::new();
         let mut current = end;
-        let mut total_weight = 0.0;
 
         // Build path backwards
         path_nodes.push(current);
 
         while current != start {
-            if let Some(&predecessor) = predecessors.get(&current) {
+            if let Some(&(predecessor, edge_id)) = predecessors.get(&current) {
                 path_nodes.push(predecessor);
-
-                // Find the edge between predecessor and current
-                if let Some(edge_id) = self.find_edge_between(pool, space, predecessor, current)? {
-                    path_edges.push(edge_id);
-                    total_weight += self.get_edge_weight(pool, space, edge_id, &None);
-                }
-
+                path_edges.push(edge_id);
                 current = predecessor;
             } else {
                 return Err(crate::errors::GraphError::InternalError {
@@ -984,99 +800,6 @@ impl TraversalEngine {
                 length: path_length,
             },
         })
-    }
-
-    /// Find edge between two nodes (helper for path reconstruction)
-    fn find_edge_between(
-        &self,
-        pool: &GraphPool,
-        space: &GraphSpace,
-        node1: NodeId,
-        node2: NodeId,
-    ) -> GraphResult<Option<EdgeId>> {
-        let (edge_ids, sources, targets, _) = space.snapshot(pool);
-
-        for i in 0..sources.len() {
-            if (sources[i] == node1 && targets[i] == node2)
-                || (sources[i] == node2 && targets[i] == node1)
-            {
-                return Ok(Some(edge_ids[i]));
-            }
-        }
-
-        Ok(None)
-    }
-
-    /// Recursive helper for finding all paths
-    fn find_all_paths_recursive(
-        &mut self,
-        pool: &GraphPool,
-        space: &GraphSpace, // Changed to &GraphSpace (no longer mutable)
-        current: NodeId,
-        target: NodeId,
-        max_length: usize,
-        path: &mut Vec<NodeId>,
-        visited: &mut HashSet<NodeId>,
-        all_paths: &mut Vec<Path>,
-    ) -> GraphResult<()> {
-        if path.len() >= max_length {
-            return Ok(());
-        }
-
-        path.push(current);
-        visited.insert(current);
-
-        if current == target {
-            // Found a path - convert to Path structure
-            let path_nodes = path.clone();
-            let mut path_edges = Vec::new();
-            let mut total_weight = 0.0;
-
-            for i in 0..path_nodes.len() - 1 {
-                if let Some(edge_id) =
-                    self.find_edge_between(pool, space, path_nodes[i], path_nodes[i + 1])?
-                {
-                    path_edges.push(edge_id);
-                    total_weight += self.get_edge_weight(pool, space, edge_id, &None);
-                }
-            }
-
-            all_paths.push(Path {
-                nodes: path_nodes,
-                edges: path_edges,
-                total_weight,
-                metadata: PathMetadata {
-                    algorithm: "all_paths".to_string(),
-                    is_simple: true,
-                    length: path.len() - 1,
-                },
-            });
-        } else {
-            // Continue exploring - get topology data
-            let (_edge_ids, sources, targets, _) = space.snapshot(pool);
-
-            // Collect neighbors first to avoid borrowing conflicts
-            let mut neighbors = Vec::new();
-            for i in 0..sources.len() {
-                if sources[i] == current {
-                    neighbors.push(targets[i]);
-                } else if targets[i] == current {
-                    neighbors.push(sources[i]);
-                }
-            }
-
-            for neighbor in neighbors {
-                if !visited.contains(&neighbor) {
-                    self.find_all_paths_recursive(
-                        pool, space, neighbor, target, max_length, path, visited, all_paths,
-                    )?;
-                }
-            }
-        }
-
-        path.pop();
-        visited.remove(&current);
-        Ok(())
     }
 
     /// Get traversal statistics
@@ -1146,12 +869,6 @@ impl TraversalStatePool {
                 queue: VecDeque::new(),
                 distances: HashMap::new(),
                 predecessors: HashMap::new(),
-                component_work_queue: Vec::new(),
-                component_nodes: Vec::new(),
-                component_ids: Vec::new(),
-                component_membership: Vec::new(),
-                component_edge_marks: BitVec::new(),
-                component_edge_touched: Vec::new(),
             })
     }
 
@@ -1167,23 +884,20 @@ struct TraversalState {
     #[allow(dead_code)] // TODO: Implement queue-based traversal
     queue: VecDeque<NodeId>,
     distances: HashMap<NodeId, f64>,
-    predecessors: HashMap<NodeId, NodeId>,
-    component_work_queue: Vec<usize>,
-    component_ids: Vec<usize>,
-    component_nodes: Vec<usize>,
-    component_membership: Vec<bool>,
-    component_edge_marks: BitVec,
-    component_edge_touched: Vec<EdgeId>,
+    predecessors: HashMap<NodeId, (NodeId, EdgeId)>,
 }
 
-/// Configuration for traversal algorithms
+/// Compatibility configuration; these fields currently do not alter execution.
+///
+/// Traversals run serially, no memory budget is enforced, and statistics are
+/// collected regardless of track_performance. These are not resource guarantees.
 #[derive(Debug, Clone)]
 pub struct TraversalConfig {
-    /// Use parallel processing when nodes/edges exceed this threshold
+    /// Reserved parallel threshold; currently ignored.
     pub parallel_threshold: usize,
-    /// Maximum memory to use for state (bytes)
+    /// Reserved state-memory budget in bytes; currently ignored.
     pub max_memory: usize,
-    /// Enable performance tracking
+    /// Reserved statistics toggle; currently ignored.
     pub track_performance: bool,
 }
 
@@ -1229,9 +943,9 @@ impl Default for TraversalOptions {
 pub struct PathFindingOptions {
     /// Attribute name to use as edge weight
     pub weight_attribute: Option<AttrName>,
-    /// Maximum path length to consider
+    /// Maximum number of edge instances in the minimum-cost path (zero is valid).
     pub max_path_length: Option<usize>,
-    /// Heuristic function for A* (future)
+    /// Reserved for A*; any supplied value rejects in direct shortest_path.
     pub heuristic: Option<String>,
 }
 
@@ -1253,6 +967,32 @@ pub struct TraversalResult {
     pub edges: Vec<EdgeId>,
     pub paths: Vec<Path>,
     pub metadata: TraversalMetadata,
+}
+
+impl TraversalResult {
+    /// Checked scalar rows for explicit BFS-distance or DFS-order attachment.
+    /// Interpretation and range validation finish before the caller publishes writes.
+    pub fn attribute_values(&self) -> GraphResult<Vec<(NodeId, crate::AttrValue)>> {
+        let values = match self.algorithm {
+            TraversalAlgorithm::BFS => self.metadata.levels.as_ref(),
+            TraversalAlgorithm::DFS => self.metadata.discovery_order.as_ref(),
+            _ => None,
+        }
+        .ok_or_else(|| {
+            GraphError::InvalidInput("Traversal has no scalar result metadata".into())
+        })?;
+        self.nodes
+            .iter()
+            .map(|&node| {
+                let value = values.get(&node).ok_or_else(|| {
+                    GraphError::InvalidInput("Missing traversal scalar row".into())
+                })?;
+                let value = i64::try_from(*value)
+                    .map_err(|_| GraphError::InvalidInput("Traversal scalar exceeds i64".into()))?;
+                Ok((node, crate::AttrValue::Int(value)))
+            })
+            .collect()
+    }
 }
 
 /// Type of traversal algorithm
@@ -1284,6 +1024,62 @@ pub struct Path {
     pub edges: Vec<EdgeId>,
     pub total_weight: f64,
     pub metadata: PathMetadata,
+}
+
+/// Scalar node output to prepare from the selected shortest path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathNodeOutput {
+    /// Zero-based position from source to target.
+    Order,
+    /// Weight accumulated along the selected edge instances, starting at zero.
+    CumulativeWeight,
+}
+
+/// A selected path and owned node values prepared from the same graph state.
+#[derive(Debug, Clone)]
+pub struct PathNodeValues {
+    pub path: Path,
+    pub values: Vec<(NodeId, crate::AttrValue)>,
+}
+
+impl Path {
+    pub(crate) fn node_values(
+        &self,
+        output: PathNodeOutput,
+        mut edge_weight: impl FnMut(EdgeId) -> GraphResult<f64>,
+    ) -> GraphResult<Vec<(NodeId, crate::AttrValue)>> {
+        if self.nodes.is_empty() || self.edges.len() != self.nodes.len() - 1 {
+            return Err(GraphError::InvalidInput(
+                "Invalid path shape for node output".into(),
+            ));
+        }
+        let mut cumulative = 0.0;
+        self.nodes
+            .iter()
+            .enumerate()
+            .map(|(position, &node)| {
+                let value = match output {
+                    PathNodeOutput::Order => {
+                        crate::AttrValue::Int(i64::try_from(position).map_err(|_| {
+                            GraphError::InvalidInput("Path order exceeds i64".into())
+                        })?)
+                    }
+                    PathNodeOutput::CumulativeWeight => {
+                        if position > 0 {
+                            cumulative += edge_weight(self.edges[position - 1])?;
+                            if !cumulative.is_finite() {
+                                return Err(GraphError::InvalidInput(
+                                    "Cumulative path weight must remain finite".into(),
+                                ));
+                            }
+                        }
+                        crate::AttrValue::Float64(cumulative)
+                    }
+                };
+                Ok((node, value))
+            })
+            .collect()
+    }
 }
 
 /// Metadata about a path
@@ -1379,38 +1175,3 @@ impl Default for TraversalEngine {
         Self::new()
     }
 }
-
-/*
-=== IMPLEMENTATION NOTES ===
-
-PERFORMANCE OPTIMIZATIONS:
-1. Columnar topology access for cache-friendly iteration
-2. Parallel processing for large graphs using Rayon
-3. State pooling to avoid allocations
-4. Early termination conditions
-5. Efficient data structures (BinaryHeap for Dijkstra)
-
-MEMORY EFFICIENCY:
-1. Reusable state objects
-2. In-place operations where possible
-3. Configurable memory limits
-4. Lazy evaluation for expensive operations
-
-ALGORITHM IMPLEMENTATIONS:
-1. BFS: Level-by-level with parallel processing per level
-2. DFS: Iterative to avoid stack overflow
-3. Shortest Path: Dijkstra with early termination
-4. Connected Components: Union-find approach with BFS
-
-EXTENSIBILITY:
-1. Common TraversalOptions for all algorithms
-2. Pluggable filtering during traversal
-3. Configurable performance vs memory trade-offs
-4. Statistics tracking for optimization
-
-INTEGRATION:
-1. Uses existing NodeFilter/EdgeFilter from query engine
-2. Leverages GraphSpace's columnar topology
-3. Compatible with GraphPool's attribute system
-4. Consistent error handling with rest of system
-*/

@@ -4,16 +4,18 @@
 
 use groggy::storage::array::BaseArray; // Modern array types
 use groggy::storage::table::Table; // Add Table trait for select method
-use groggy::{AttrValue, EdgeId, NodeId};
+use groggy::{AttrName, AttrValue, EdgeId, NodeId};
 use pyo3::exceptions::{
     PyAttributeError, PyIndexError, PyKeyError, PyRuntimeError, PyTypeError, PyValueError,
 };
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PySlice};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 // Import utils for conversion functions
-use crate::ffi::utils::python_value_to_attr_value;
+use crate::ffi::utils::{
+    attr_value_to_python_value, graph_error_to_py_err, python_value_to_attr_value,
+};
 
 // Import table FFI types
 
@@ -21,26 +23,13 @@ use crate::ffi::utils::python_value_to_attr_value;
 use crate::ffi::storage::array::PyBaseArray;
 use crate::ffi::storage::num_array::PyNumArray;
 
-/// Utility function to convert AttrValue to Python object
-fn attr_value_to_python_value(py: Python, attr_value: &AttrValue) -> PyResult<PyObject> {
-    match attr_value {
-        AttrValue::Int(val) => Ok(val.to_object(py)),
-        AttrValue::SmallInt(val) => Ok((*val as i64).to_object(py)),
-        AttrValue::Float(val) => Ok(val.to_object(py)),
-        AttrValue::Bool(val) => Ok(val.to_object(py)),
-        AttrValue::Text(val) => Ok(val.to_object(py)),
-        AttrValue::CompactText(val) => Ok(val.as_str().to_object(py)),
-        _ => Ok(py.None()),
-    }
-}
-
 // Import types from our FFI modules
 use crate::ffi::subgraphs::subgraph::PySubgraph;
 
 /// Smart helper function to create appropriate Node entity from core Graph
 /// Returns PyMetaNode for meta-nodes, PyNode for regular nodes
 fn create_node_entity_from_core(
-    graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     py: Python,
     node_id: NodeId,
 ) -> PyResult<PyObject> {
@@ -93,7 +82,7 @@ fn create_node_entity_from_core(
 /// Smart helper function to create appropriate Edge entity from core Graph
 /// Returns PyMetaEdge for meta-edges, PyEdge for regular edges
 fn create_edge_entity_from_core(
-    graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     py: Python,
     edge_id: EdgeId,
 ) -> PyResult<PyObject> {
@@ -152,9 +141,9 @@ fn create_edge_entity_from_core(
 }
 
 /// Iterator for nodes that yields NodeViews
-#[pyclass(unsendable)]
+#[pyclass]
 pub struct NodesIterator {
-    graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     node_ids: Vec<NodeId>,
     index: usize,
 }
@@ -181,9 +170,9 @@ impl NodesIterator {
 
 /// Wrapper for g.nodes that supports indexing syntax: g.nodes[id] -> NodeView
 #[derive(Clone)]
-#[pyclass(name = "NodesAccessor", unsendable)]
+#[pyclass(name = "NodesAccessor")]
 pub struct PyNodesAccessor {
-    pub graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    pub graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     /// Optional constraint: if Some, only these nodes are accessible
     pub constrained_nodes: Option<Vec<NodeId>>,
 }
@@ -621,58 +610,16 @@ impl PyNodesAccessor {
             )));
         }
 
-        // Optimize: Use existing set_attrs bulk method for better performance on larger datasets
-        if node_ids.len() > 10 {
-            // For larger datasets, use existing set_attrs bulk infrastructure (inherently atomic)
-            // Create a Python dict with the format: {attr_name: {node_id: value, ...}}
-            let py_dict = PyDict::new(py);
-            let node_values_dict = PyDict::new(py);
-
-            // Build the inner dict mapping node_id -> value
-            for (i, &node_id) in node_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    let py_value = attr_value_to_python_value(py, value)?;
-                    node_values_dict.set_item(node_id, py_value)?;
-                }
-            }
-
-            py_dict.set_item(&attr_name, node_values_dict)?;
-            // The set_attrs_internal method provides atomic transaction semantics
-            self.set_attrs_internal(py, py_dict)?;
-        } else {
-            // For small datasets, implement atomic transaction semantics manually
-            // Phase 1: Pre-validate all operations will succeed (fail-fast)
-            let mut updates = Vec::new();
-            for (i, &node_id) in node_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    // Pre-validate node exists
-                    {
-                        let graph = self.graph.borrow();
-                        if !graph.contains_node(node_id) {
-                            return Err(PyRuntimeError::new_err(format!(
-                                "Node {} not found during atomic validation",
-                                node_id
-                            )));
-                        }
-                    }
-                    updates.push((node_id, value.clone()));
-                }
-            }
-
-            // Phase 2: Apply all updates atomically (all-or-nothing)
-            let mut graph = self.graph.borrow_mut();
-            for (node_id, value) in updates {
-                graph
-                    .set_node_attr(node_id, attr_name.clone(), value)
-                    .map_err(|e| {
-                        PyRuntimeError::new_err(format!(
-                            "Atomic transaction failed at node {}: {}",
-                            node_id, e
-                        ))
-                    })?;
-            }
-            // If we reach here, all updates succeeded atomically
-        }
+        // Marshal the complete column once. Native bulk preparation owns validation,
+        // publication and manual staging, independent of the column's size.
+        let updates = node_ids.into_iter().enumerate().map(|(i, id)| {
+            attr_array.get(i).cloned().map(|value| (id, value)).ok_or_else(|| {
+                PyValueError::new_err("Column value is missing at a validated position")
+            })
+        }).collect::<PyResult<Vec<_>>>()?;
+        self.graph.borrow_mut().set_node_attrs(
+            std::collections::HashMap::from([(attr_name, updates)])
+        ).map_err(graph_error_to_py_err)?;
 
         Ok(())
     }
@@ -719,19 +666,23 @@ impl PyNodesAccessor {
 
     /// Get a NodesTable representation of accessible nodes  
     /// Implements: g.nodes.table()
-    pub fn table(&self) -> PyResult<crate::ffi::storage::table::PyNodesTable> {
-        let nodes_table = if let Some(ref constrained) = self.constrained_nodes {
-            // Constrained case: create table with only the specified nodes
-            self.create_constrained_nodes_table(constrained)?
-        } else {
-            // Unconstrained case: use the full graph table
-            let graph = self.graph.borrow();
-            graph.nodes_table().map_err(|e| {
-                PyRuntimeError::new_err(format!("Failed to create nodes table: {}", e))
-            })?
-        };
-
-        Ok(crate::ffi::storage::table::PyNodesTable { table: nodes_table })
+    pub fn table(&self, py: Python<'_>) -> PyResult<crate::ffi::storage::table::PyNodesTable> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let selected = &self.constrained_nodes;
+        let table = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_nodes(ids)?,
+                    None => view,
+                };
+                view.nodes_table()
+            })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(crate::ffi::storage::table::PyNodesTable { table })
     }
 
     /// Get node IDs as an IntArray for integer operations
@@ -745,9 +696,7 @@ impl PyNodesAccessor {
         };
 
         // Return as IntArray to preserve integer type for node IDs
-        Ok(crate::ffi::storage::num_array::PyIntArray::from_node_ids(
-            node_ids,
-        ))
+        crate::ffi::storage::num_array::PyIntArray::from_node_ids(node_ids)
     }
 
     /// Get all nodes as a subgraph (equivalent to g.nodes[:]) - DELEGATED to SubgraphOperations  
@@ -836,40 +785,12 @@ impl PyNodesAccessor {
             )));
         }
 
-        // Create attribute values in node_ids order (same as table order)
-        // This ensures g.nodes[g.nodes['attr'] == value] works correctly
-        let mut values: Vec<Option<PyObject>> = Vec::with_capacity(node_ids.len());
-
-        for &node_id in &node_ids {
-            if graph.contains_node(node_id) {
-                match graph.get_node_attr(node_id, &attr_name.to_string()) {
-                    Ok(Some(value)) => {
-                        // Convert the attribute value to Python object
-                        let py_value = attr_value_to_python_value(py, &value)?;
-                        values.push(Some(py_value));
-                    }
-                    Ok(None) => {
-                        values.push(None);
-                    }
-                    Err(_) => {
-                        values.push(None);
-                    }
-                }
-            } else {
-                values.push(None);
-            }
-        }
-
-        // Convert to AttrValue vector for BaseArray
-        let attr_values: Vec<groggy::AttrValue> = values
+        // Retain Rust property types until the selected cells cross the FFI boundary.
+        let attr_values: Vec<groggy::AttrValue> = graph
+            .get_nodes_attrs(&attr_name.to_string(), &node_ids)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?
             .into_iter()
-            .map(|opt_val| match opt_val {
-                Some(val) => {
-                    // Convert Python object back to AttrValue
-                    python_value_to_attr_value(val.as_ref(py)).unwrap_or(groggy::AttrValue::Null)
-                }
-                None => groggy::AttrValue::Null,
-            })
+            .map(|value| value.unwrap_or(groggy::AttrValue::Null))
             .collect();
 
         // Create BaseArray for mixed attribute data
@@ -1169,133 +1090,103 @@ impl PyNodesAccessor {
 
     /// Get viz accessor for visualization operations
     #[getter]
-    fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        // Create a subgraph from the constrained nodes for visualization
-        let mut viz_graph = groggy::api::graph::Graph::new();
+    fn viz(&self, py: Python<'_>) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(graph_error_to_py_err)?;
+        let selected = &self.constrained_nodes;
+        let source = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_nodes(ids)?,
+                    None => view,
+                };
+                groggy::viz::streaming::GraphDataSource::from_node_view(&view)
+            })
+            .map_err(graph_error_to_py_err)?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(source, "NodesAccessor".into()),
+        )
+    }
 
-        // Get the constrained node IDs or all nodes if no constraint
-        let node_ids = if let Some(ref constrained) = self.constrained_nodes {
-            constrained.clone()
-        } else {
-            self.graph.borrow().node_ids()
-        };
-
-        // Add nodes to the viz graph (basic implementation for now)
-        for _node_id in &node_ids {
-            let _new_node_id = viz_graph.add_node();
-            // TODO: Copy attributes from original nodes
+    /// Append a new node to the graph with attributes (graph-aware table.append)
+    ///
+    /// Creates a new node in the underlying graph and sets its attributes.
+    /// This maintains consistency between the graph structure and node table.
+    ///
+    /// # Arguments
+    /// * `attrs_dict` - Dictionary mapping attribute names to values
+    ///
+    /// # Returns
+    /// NodeId of the newly created node
+    ///
+    /// # Examples
+    /// ```python
+    /// # Add a new node with attributes
+    /// node_id = g.nodes.append({'name': 'Alice', 'age': 30})
+    ///
+    /// # Node is immediately available in both graph and table
+    /// print(g.get_node_attr(node_id, 'name'))  # 'Alice'
+    /// print(g.nodes.table())  # Shows Alice in the table
+    /// ```
+    pub fn append(&self, _py: Python, attrs_dict: &PyDict) -> PyResult<NodeId> {
+        let mut attributes = std::collections::HashMap::new();
+        for (key, value) in attrs_dict.iter() {
+            attributes.insert(key.extract::<String>()?, python_value_to_attr_value(value)?);
         }
+        let mut ids = self
+            .graph
+            .borrow_mut()
+            .add_nodes_with_attrs(vec![attributes])
+            .map_err(graph_error_to_py_err)?;
+        ids.pop()
+            .ok_or_else(|| PyRuntimeError::new_err("native append returned no node ID"))
+    }
 
-        let graph_data_source = groggy::viz::streaming::GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "NodesAccessor".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+    /// Extend the graph with multiple new nodes and their attributes (graph-aware table.extend)
+    ///
+    /// Creates multiple nodes in the underlying graph and sets their attributes.
+    /// This is more efficient than calling append multiple times.
+    ///
+    /// # Arguments
+    /// * `rows_data` - List of dictionaries, each representing a node's attributes
+    ///
+    /// # Returns
+    /// List of NodeIds for the newly created nodes
+    ///
+    /// # Examples
+    /// ```python
+    /// # Add multiple nodes with attributes
+    /// node_ids = g.nodes.extend([
+    ///     {'name': 'Alice', 'age': 30},
+    ///     {'name': 'Bob', 'age': 25},
+    ///     {'name': 'Carol', 'age': 35}
+    /// ])
+    ///
+    /// # All nodes are immediately available
+    /// print(len(g.nodes))  # Increased by 3
+    /// ```
+    pub fn extend(&self, _py: Python, rows_data: &pyo3::types::PyList) -> PyResult<Vec<NodeId>> {
+        let mut rows = Vec::with_capacity(rows_data.len());
+        for row_item in rows_data.iter() {
+            let row_dict: &PyDict = row_item.downcast()?;
+            let mut attributes = std::collections::HashMap::new();
+            for (key, value) in row_dict.iter() {
+                attributes.insert(key.extract::<String>()?, python_value_to_attr_value(value)?);
+            }
+            rows.push(attributes);
+        }
+        self.graph
+            .borrow_mut()
+            .add_nodes_with_attrs(rows)
+            .map_err(graph_error_to_py_err)
     }
 }
 
 impl PyNodesAccessor {
-    /// Create a NodesTable for only the constrained nodes
-    fn create_constrained_nodes_table(
-        &self,
-        constrained_nodes: &[groggy::NodeId],
-    ) -> PyResult<groggy::storage::table::NodesTable> {
-        use groggy::storage::array::BaseArray;
-        use groggy::storage::table::{BaseTable, NodesTable};
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-
-        // Collect all constrained nodes with their attributes
-        let mut attribute_columns: HashMap<String, Vec<groggy::AttrValue>> = HashMap::new();
-
-        // Initialize with node_id column
-        attribute_columns.insert("node_id".to_string(), Vec::new());
-
-        // First pass: collect all attribute names that exist on ANY of the constrained nodes
-        let mut all_attr_names = std::collections::HashSet::new();
-        all_attr_names.insert("node_id".to_string());
-
-        for &node_id in constrained_nodes {
-            if let Ok(attrs) = graph.get_node_attrs(node_id) {
-                for attr_name in attrs.keys() {
-                    all_attr_names.insert(attr_name.clone());
-                }
-            }
-        }
-
-        // Initialize all columns
-        for attr_name in &all_attr_names {
-            if !attribute_columns.contains_key(attr_name) {
-                attribute_columns.insert(attr_name.clone(), Vec::new());
-            }
-        }
-
-        // Second pass: collect data for each constrained node
-        for &node_id in constrained_nodes {
-            // Add node_id
-            attribute_columns
-                .get_mut("node_id")
-                .unwrap()
-                .push(groggy::AttrValue::Int(node_id as i64));
-
-            // Get all attributes for this node
-            let node_attrs = graph.get_node_attrs(node_id).unwrap_or_default();
-
-            // For each expected attribute, add the value or null
-            for attr_name in &all_attr_names {
-                if attr_name == "node_id" {
-                    continue; // Already handled
-                }
-
-                let attr_value = node_attrs
-                    .get(attr_name)
-                    .cloned()
-                    .unwrap_or(groggy::AttrValue::Null);
-
-                attribute_columns
-                    .get_mut(attr_name)
-                    .unwrap()
-                    .push(attr_value);
-            }
-        }
-
-        // Apply auto-slicing: remove columns that are all null for this node set
-        let _node_set: std::collections::HashSet<groggy::NodeId> =
-            constrained_nodes.iter().copied().collect();
-        let mut columns_to_keep = Vec::new();
-
-        for (attr_name, values) in &attribute_columns {
-            if attr_name == "node_id" {
-                // Always keep node_id column
-                columns_to_keep.push(attr_name.clone());
-            } else {
-                // Check if this column has any non-null values
-                let has_non_null = values.iter().any(|v| !matches!(v, groggy::AttrValue::Null));
-                if has_non_null {
-                    columns_to_keep.push(attr_name.clone());
-                }
-            }
-        }
-
-        // Create filtered attribute columns
-        let mut filtered_columns = HashMap::new();
-        for attr_name in columns_to_keep {
-            if let Some(values) = attribute_columns.remove(&attr_name) {
-                filtered_columns.insert(attr_name, BaseArray::from_attr_values(values));
-            }
-        }
-
-        // Convert to BaseTable and then NodesTable
-        let base_table = BaseTable::from_columns(filtered_columns)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to create BaseTable: {}", e)))?;
-
-        NodesTable::from_base_table(base_table)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to convert to NodesTable: {}", e)))
-    }
-
     /// Get filtered node IDs based on entity type
     ///
     /// Args:
@@ -1346,7 +1237,11 @@ impl PyNodesAccessor {
 
     /// Set attributes for multiple nodes (bulk operation) - internal method callable from Rust
     /// Supports the same formats as the main graph: node-centric, column-centric, etc.
-    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+    pub(crate) fn parse_attrs_internal(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(NodeId, AttrValue)>>> {
         use crate::ffi::api::graph_attributes::PyGraphAttrMut;
 
         if attrs_dict.is_empty() {
@@ -1398,35 +1293,30 @@ impl PyNodesAccessor {
             }
         }
 
-        // Create a mutable graph attributes handler
-        let mut attr_handler = PyGraphAttrMut::new(self.graph.clone());
+        PyGraphAttrMut::new(self.graph.clone()).parse_node_attrs(py, attrs_dict_ref)
+    }
 
-        // If this accessor is constrained to specific nodes, we need to validate
-        if let Some(ref constrained_nodes) = self.constrained_nodes {
-            // Validate that all node IDs in attrs_dict are in our constrained set
-            let constrained_set: std::collections::HashSet<NodeId> =
-                constrained_nodes.iter().copied().collect();
-
-            for (attr_name_py, node_values_py) in attrs_dict_ref.iter() {
-                let _attr_name: String = attr_name_py.extract()?;
-
-                // Handle different formats - for now assume node-centric format
-                if let Ok(node_dict) = node_values_py.extract::<&pyo3::types::PyDict>() {
-                    for (node_py, _value_py) in node_dict.iter() {
-                        let node_id: NodeId = node_py.extract()?;
-                        if !constrained_set.contains(&node_id) {
-                            return Err(pyo3::exceptions::PyPermissionError::new_err(format!(
-                                "Cannot set attribute for node {} - not in this subgraph/view",
-                                node_id
-                            )));
-                        }
-                    }
-                }
-            }
+    /// Decode once, then validate membership and publish through the native scope.
+    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+        let attrs = self.parse_attrs_internal(py, attrs_dict)?;
+        if let Some(ids) = &self.constrained_nodes {
+            // Marshal an execution-only membership scope. Its ID is never retained
+            // or exposed; native SubgraphOperations owns all domain/write checks.
+            let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
+                self.graph.clone(),
+                ids.iter().copied().collect(),
+                HashSet::new(),
+                "accessor_write".into(),
+                0,
+            );
+            use groggy::traits::SubgraphOperations;
+            scope.set_selected_node_attrs(attrs).map_err(graph_error_to_py_err)
+        } else {
+            self.graph
+                .borrow_mut()
+                .set_node_attrs(attrs)
+                .map_err(graph_error_to_py_err)
         }
-
-        // Delegate to the graph attributes handler (it has the smart format detection)
-        attr_handler.set_node_attrs(py, attrs_dict_ref)
     }
 
     /// Apply auto-slicing to remove columns that are all NaN/None for the given node set
@@ -1589,109 +1479,6 @@ impl PyNodesAccessor {
         Ok(BaseArray::from_attr_values(attr_values))
     }
 
-    /// Append a new node to the graph with attributes (graph-aware table.append)
-    ///
-    /// Creates a new node in the underlying graph and sets its attributes.
-    /// This maintains consistency between the graph structure and node table.
-    ///
-    /// # Arguments
-    /// * `attrs_dict` - Dictionary mapping attribute names to values
-    ///
-    /// # Returns
-    /// NodeId of the newly created node
-    ///
-    /// # Examples
-    /// ```python
-    /// # Add a new node with attributes
-    /// node_id = g.nodes.append({'name': 'Alice', 'age': 30})
-    ///
-    /// # Node is immediately available in both graph and table
-    /// print(g.get_node_attr(node_id, 'name'))  # 'Alice'
-    /// print(g.nodes.table())  # Shows Alice in the table
-    /// ```
-    pub fn append(&self, _py: Python, attrs_dict: &PyDict) -> PyResult<NodeId> {
-        let mut graph = self.graph.borrow_mut();
-
-        // Create a new node in the graph
-        let node_id = graph.add_node();
-
-        // Convert Python dict to attribute map
-        let mut attributes = std::collections::HashMap::new();
-        for (key, value) in attrs_dict.iter() {
-            let attr_name: String = key.extract()?;
-            let attr_value = python_value_to_attr_value(value)?;
-            attributes.insert(attr_name, attr_value);
-        }
-
-        // Set attributes using the graph's bulk set method
-        for (attr_name, attr_value) in attributes {
-            graph
-                .set_node_attr(node_id, attr_name.clone(), attr_value)
-                .map_err(|e| {
-                    PyRuntimeError::new_err(format!(
-                        "Failed to set attribute '{}': {}",
-                        attr_name, e
-                    ))
-                })?;
-        }
-
-        Ok(node_id)
-    }
-
-    /// Extend the graph with multiple new nodes and their attributes (graph-aware table.extend)
-    ///
-    /// Creates multiple nodes in the underlying graph and sets their attributes.
-    /// This is more efficient than calling append multiple times.
-    ///
-    /// # Arguments
-    /// * `rows_data` - List of dictionaries, each representing a node's attributes
-    ///
-    /// # Returns
-    /// List of NodeIds for the newly created nodes
-    ///
-    /// # Examples
-    /// ```python
-    /// # Add multiple nodes with attributes
-    /// node_ids = g.nodes.extend([
-    ///     {'name': 'Alice', 'age': 30},
-    ///     {'name': 'Bob', 'age': 25},
-    ///     {'name': 'Carol', 'age': 35}
-    /// ])
-    ///
-    /// # All nodes are immediately available
-    /// print(len(g.nodes))  # Increased by 3
-    /// ```
-    pub fn extend(&self, _py: Python, rows_data: &pyo3::types::PyList) -> PyResult<Vec<NodeId>> {
-        let mut graph = self.graph.borrow_mut();
-        let mut new_node_ids = Vec::new();
-
-        // Process each row
-        for row_item in rows_data.iter() {
-            let row_dict: &PyDict = row_item.downcast()?;
-
-            // Create a new node in the graph
-            let node_id = graph.add_node();
-
-            // Convert Python dict to attribute map and set attributes
-            for (key, value) in row_dict.iter() {
-                let attr_name: String = key.extract()?;
-                let attr_value = python_value_to_attr_value(value)?;
-                graph
-                    .set_node_attr(node_id, attr_name.clone(), attr_value)
-                    .map_err(|e| {
-                        PyRuntimeError::new_err(format!(
-                            "Failed to set attribute '{}' on node {}: {}",
-                            attr_name, node_id, e
-                        ))
-                    })?;
-            }
-
-            new_node_ids.push(node_id);
-        }
-
-        Ok(new_node_ids)
-    }
-
     /// Remove nodes from the graph by their indices in the table (graph-aware table.drop)
     ///
     /// Removes nodes from the underlying graph structure, which automatically
@@ -1756,9 +1543,9 @@ impl PyNodesAccessor {
 }
 
 /// Iterator for edges that yields EdgeViews
-#[pyclass(unsendable)]
+#[pyclass]
 pub struct EdgesIterator {
-    graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     edge_ids: Vec<EdgeId>,
     index: usize,
 }
@@ -1785,9 +1572,9 @@ impl EdgesIterator {
 
 /// Wrapper for g.edges that supports indexing syntax: g.edges[id] -> EdgeView  
 #[derive(Clone)]
-#[pyclass(name = "EdgesAccessor", unsendable)]
+#[pyclass(name = "EdgesAccessor")]
 pub struct PyEdgesAccessor {
-    pub graph: std::rc::Rc<std::cell::RefCell<groggy::Graph>>,
+    pub graph: std::sync::Arc<groggy::ownership::OwnerCell<groggy::Graph>>,
     /// Optional constraint: if Some, only these edges are accessible
     pub constrained_edges: Option<Vec<EdgeId>>,
 }
@@ -2201,58 +1988,16 @@ impl PyEdgesAccessor {
             )));
         }
 
-        // Optimize: Use existing set_attrs bulk method for better performance on larger datasets
-        if edge_ids.len() > 10 {
-            // For larger datasets, use existing set_attrs bulk infrastructure (inherently atomic)
-            // Create a Python dict with the format: {attr_name: {edge_id: value, ...}}
-            let py_dict = PyDict::new(py);
-            let edge_values_dict = PyDict::new(py);
-
-            // Build the inner dict mapping edge_id -> value
-            for (i, &edge_id) in edge_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    let py_value = attr_value_to_python_value(py, value)?;
-                    edge_values_dict.set_item(edge_id, py_value)?;
-                }
-            }
-
-            py_dict.set_item(&attr_name, edge_values_dict)?;
-            // The set_attrs_internal method provides atomic transaction semantics
-            self.set_attrs_internal(py, py_dict)?;
-        } else {
-            // For small datasets, implement atomic transaction semantics manually
-            // Phase 1: Pre-validate all operations will succeed (fail-fast)
-            let mut updates = Vec::new();
-            for (i, &edge_id) in edge_ids.iter().enumerate() {
-                if let Some(value) = attr_array.get(i) {
-                    // Pre-validate edge exists
-                    {
-                        let graph = self.graph.borrow();
-                        if !graph.contains_edge(edge_id) {
-                            return Err(PyRuntimeError::new_err(format!(
-                                "Edge {} not found during atomic validation",
-                                edge_id
-                            )));
-                        }
-                    }
-                    updates.push((edge_id, value.clone()));
-                }
-            }
-
-            // Phase 2: Apply all updates atomically (all-or-nothing)
-            let mut graph = self.graph.borrow_mut();
-            for (edge_id, value) in updates {
-                graph
-                    .set_edge_attr(edge_id, attr_name.clone(), value)
-                    .map_err(|e| {
-                        PyRuntimeError::new_err(format!(
-                            "Atomic transaction failed at edge {}: {}",
-                            edge_id, e
-                        ))
-                    })?;
-            }
-            // If we reach here, all updates succeeded atomically
-        }
+        // Marshal the complete column once. Native bulk preparation owns validation,
+        // publication and manual staging, independent of the column's size.
+        let updates = edge_ids.into_iter().enumerate().map(|(i, id)| {
+            attr_array.get(i).cloned().map(|value| (id, value)).ok_or_else(|| {
+                PyValueError::new_err("Column value is missing at a validated position")
+            })
+        }).collect::<PyResult<Vec<_>>>()?;
+        self.graph.borrow_mut().set_edge_attrs(
+            std::collections::HashMap::from([(attr_name, updates)])
+        ).map_err(graph_error_to_py_err)?;
 
         Ok(())
     }
@@ -2398,36 +2143,12 @@ impl PyEdgesAccessor {
             )));
         }
 
-        // Create attribute values in edge_ids order (same as table order)
-        // This ensures g.edges[g.edges['attr'] == value] works correctly
-        let mut values: Vec<Option<PyObject>> = Vec::with_capacity(edge_ids.len());
-
-        for &edge_id in &edge_ids {
-            match graph.get_edge_attr(edge_id, &attr_name.to_string()) {
-                Ok(Some(value)) => {
-                    // Convert the attribute value to Python object
-                    let py_value = attr_value_to_python_value(py, &value)?;
-                    values.push(Some(py_value));
-                }
-                Ok(None) => {
-                    values.push(None);
-                }
-                Err(_) => {
-                    values.push(None);
-                }
-            }
-        }
-
-        // Convert to AttrValue vector for BaseArray (consistent with nodes accessor)
-        let attr_values: Vec<groggy::AttrValue> = values
+        // Retain Rust property types until the selected cells cross the FFI boundary.
+        let attr_values: Vec<groggy::AttrValue> = graph
+            .get_edges_attrs(&attr_name.to_string(), &edge_ids)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?
             .into_iter()
-            .map(|opt_val| match opt_val {
-                Some(val) => {
-                    // Convert Python object back to AttrValue
-                    python_value_to_attr_value(val.as_ref(py)).unwrap_or(groggy::AttrValue::Null)
-                }
-                None => groggy::AttrValue::Null,
-            })
+            .map(|value| value.unwrap_or(groggy::AttrValue::Null))
             .collect();
 
         // Create BaseArray for mixed attribute data (consistent with nodes accessor)
@@ -2482,19 +2203,23 @@ impl PyEdgesAccessor {
 
     /// Get an EdgesTable representation of accessible edges
     /// Implements: g.edges.table()  
-    pub fn table(&self) -> PyResult<crate::ffi::storage::table::PyEdgesTable> {
-        let edges_table = if let Some(ref constrained) = self.constrained_edges {
-            // Constrained case: create table with only the specified edges
-            self.create_constrained_edges_table(constrained)?
-        } else {
-            // Unconstrained case: use the full graph table
-            let graph = self.graph.borrow();
-            graph.edges_table().map_err(|e| {
-                PyRuntimeError::new_err(format!("Failed to create edges table: {}", e))
-            })?
-        };
-
-        Ok(crate::ffi::storage::table::PyEdgesTable { table: edges_table })
+    pub fn table(&self, py: Python<'_>) -> PyResult<crate::ffi::storage::table::PyEdgesTable> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        let selected = &self.constrained_edges;
+        let table = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_edges(ids)?,
+                    None => view,
+                };
+                view.edges_table()
+            })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(crate::ffi::storage::table::PyEdgesTable { table })
     }
 
     /// Get edge IDs as a NumArray for numerical operations
@@ -2708,7 +2433,8 @@ impl PyEdgesAccessor {
                 subgraph_name,
             );
 
-            subgraphs.push(crate::ffi::subgraphs::subgraph::PySubgraph { inner: subgraph });
+            subgraphs
+                .push(crate::ffi::subgraphs::subgraph::PySubgraph::from_core_subgraph(subgraph)?);
         }
 
         Ok(crate::ffi::storage::subgraph_array::PySubgraphArray::new(
@@ -2718,182 +2444,36 @@ impl PyEdgesAccessor {
 
     /// Get viz accessor for visualization operations
     #[getter]
-    fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        // Create a viz graph from the constrained edges
-        let mut viz_graph = groggy::api::graph::Graph::new();
-
-        // Get the constrained edge IDs or all edges if no constraint
-        let edge_ids = if let Some(ref constrained) = self.constrained_edges {
-            constrained.clone()
-        } else {
-            self.graph.borrow().edge_ids()
-        };
-
-        // Add nodes and edges to viz graph based on the edges in this accessor
-        {
-            let graph_ref = self.graph.borrow();
-            let mut node_map = std::collections::HashMap::new();
-
-            // Add nodes based on the edges' endpoints
-            for &edge_id in &edge_ids {
-                if let Ok((source, target)) = graph_ref.edge_endpoints(edge_id) {
-                    // Add source node if not already added
-                    node_map
-                        .entry(source)
-                        .or_insert_with(|| viz_graph.add_node());
-
-                    // Add target node if not already added
-                    node_map
-                        .entry(target)
-                        .or_insert_with(|| viz_graph.add_node());
-
-                    // Add the edge
-                    if let Some(&new_source) = node_map.get(&source) {
-                        if let Some(&new_target) = node_map.get(&target) {
-                            let _new_edge_id = viz_graph.add_edge(new_source, new_target);
-                            // TODO: Copy edge attributes
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = groggy::viz::streaming::GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "EdgesAccessor".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+    fn viz(&self, py: Python<'_>) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
+        let view = self
+            .graph
+            .borrow()
+            .read_view()
+            .map_err(graph_error_to_py_err)?;
+        let selected = &self.constrained_edges;
+        let source = py
+            .allow_threads(|| {
+                let view = match selected {
+                    Some(ids) => view.select_edges(ids)?,
+                    None => view.select_edges(&view.edge_ids())?,
+                };
+                groggy::viz::streaming::GraphDataSource::from_view(&view)
+            })
+            .map_err(graph_error_to_py_err)?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(source, "EdgesAccessor".into()),
+        )
     }
 }
 
 impl PyEdgesAccessor {
-    /// Create an EdgesTable for only the constrained edges
-    fn create_constrained_edges_table(
-        &self,
-        constrained_edges: &[groggy::EdgeId],
-    ) -> PyResult<groggy::storage::table::EdgesTable> {
-        use groggy::storage::array::BaseArray;
-        use groggy::storage::table::{BaseTable, EdgesTable};
-        use std::collections::HashMap;
-
-        let graph = self.graph.borrow();
-
-        // Collect all constrained edges with their attributes
-        let mut attribute_columns: HashMap<String, Vec<groggy::AttrValue>> = HashMap::new();
-
-        // Initialize with required edge columns: edge_id, source, target
-        attribute_columns.insert("edge_id".to_string(), Vec::new());
-        attribute_columns.insert("source".to_string(), Vec::new());
-        attribute_columns.insert("target".to_string(), Vec::new());
-
-        // First pass: collect all attribute names that exist on ANY of the constrained edges
-        let mut all_attr_names = std::collections::HashSet::new();
-        all_attr_names.insert("edge_id".to_string());
-        all_attr_names.insert("source".to_string());
-        all_attr_names.insert("target".to_string());
-
-        for &edge_id in constrained_edges {
-            if let Ok(attrs) = graph.get_edge_attrs(edge_id) {
-                for attr_name in attrs.keys() {
-                    all_attr_names.insert(attr_name.clone());
-                }
-            }
-        }
-
-        // Initialize all columns
-        for attr_name in &all_attr_names {
-            if !attribute_columns.contains_key(attr_name) {
-                attribute_columns.insert(attr_name.clone(), Vec::new());
-            }
-        }
-
-        // Second pass: collect data for each constrained edge
-        for &edge_id in constrained_edges {
-            // Add edge_id
-            attribute_columns
-                .get_mut("edge_id")
-                .unwrap()
-                .push(groggy::AttrValue::Int(edge_id as i64));
-
-            // Add source and target
-            if let Ok((source, target)) = graph.edge_endpoints(edge_id) {
-                attribute_columns
-                    .get_mut("source")
-                    .unwrap()
-                    .push(groggy::AttrValue::Int(source as i64));
-                attribute_columns
-                    .get_mut("target")
-                    .unwrap()
-                    .push(groggy::AttrValue::Int(target as i64));
-            } else {
-                // Handle missing endpoints
-                attribute_columns
-                    .get_mut("source")
-                    .unwrap()
-                    .push(groggy::AttrValue::Null);
-                attribute_columns
-                    .get_mut("target")
-                    .unwrap()
-                    .push(groggy::AttrValue::Null);
-            }
-
-            // Get all attributes for this edge
-            let edge_attrs = graph.get_edge_attrs(edge_id).unwrap_or_default();
-
-            // For each expected attribute, add the value or null
-            for attr_name in &all_attr_names {
-                if matches!(attr_name.as_str(), "edge_id" | "source" | "target") {
-                    continue; // Already handled
-                }
-
-                let attr_value = edge_attrs
-                    .get(attr_name)
-                    .cloned()
-                    .unwrap_or(groggy::AttrValue::Null);
-
-                attribute_columns
-                    .get_mut(attr_name)
-                    .unwrap()
-                    .push(attr_value);
-            }
-        }
-
-        // Apply auto-slicing: remove columns that are all null for this edge set
-        let mut columns_to_keep = Vec::new();
-
-        for (attr_name, values) in &attribute_columns {
-            if matches!(attr_name.as_str(), "edge_id" | "source" | "target") {
-                // Always keep required edge columns
-                columns_to_keep.push(attr_name.clone());
-            } else {
-                // Check if this column has any non-null values
-                let has_non_null = values.iter().any(|v| !matches!(v, groggy::AttrValue::Null));
-                if has_non_null {
-                    columns_to_keep.push(attr_name.clone());
-                }
-            }
-        }
-
-        // Create filtered attribute columns
-        let mut filtered_columns = HashMap::new();
-        for attr_name in columns_to_keep {
-            if let Some(values) = attribute_columns.remove(&attr_name) {
-                filtered_columns.insert(attr_name, BaseArray::from_attr_values(values));
-            }
-        }
-
-        // Convert to BaseTable and then EdgesTable
-        let base_table = BaseTable::from_columns(filtered_columns)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to create BaseTable: {}", e)))?;
-
-        EdgesTable::from_base_table(base_table)
-            .map_err(|e| PyRuntimeError::new_err(format!("Failed to convert to EdgesTable: {}", e)))
-    }
-
     /// Set attributes for multiple edges (bulk operation) - internal method callable from Rust
-    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+    pub(crate) fn parse_attrs_internal(
+        &self,
+        py: Python,
+        attrs_dict: &PyDict,
+    ) -> PyResult<HashMap<AttrName, Vec<(EdgeId, AttrValue)>>> {
         use crate::ffi::api::graph_attributes::PyGraphAttrMut;
 
         if attrs_dict.is_empty() {
@@ -2902,32 +2482,28 @@ impl PyEdgesAccessor {
             ));
         }
 
-        // Create a mutable graph attributes handler
-        let mut attr_handler = PyGraphAttrMut::new(self.graph.clone());
+        PyGraphAttrMut::new(self.graph.clone()).parse_edge_attrs(py, attrs_dict)
+    }
 
-        // If this accessor is constrained to specific edges, validate
-        if let Some(ref constrained_edges) = self.constrained_edges {
-            let constrained_set: std::collections::HashSet<EdgeId> =
-                constrained_edges.iter().copied().collect();
-
-            for (attr_name_py, edge_values_py) in attrs_dict.iter() {
-                let _attr_name: String = attr_name_py.extract()?;
-
-                if let Ok(edge_dict) = edge_values_py.extract::<&pyo3::types::PyDict>() {
-                    for (edge_py, _value_py) in edge_dict.iter() {
-                        let edge_id: EdgeId = edge_py.extract()?;
-                        if !constrained_set.contains(&edge_id) {
-                            return Err(pyo3::exceptions::PyPermissionError::new_err(format!(
-                                "Cannot set attribute for edge {} - not in this subgraph/view",
-                                edge_id
-                            )));
-                        }
-                    }
-                }
-            }
+    /// Decode once, then delegate selected write validation and acceptance to Rust.
+    pub fn set_attrs_internal(&self, py: Python, attrs_dict: &PyDict) -> PyResult<()> {
+        let attrs = self.parse_attrs_internal(py, attrs_dict)?;
+        if let Some(ids) = &self.constrained_edges {
+            let scope = groggy::subgraphs::Subgraph::new_with_simple_id(
+                self.graph.clone(),
+                HashSet::new(),
+                ids.iter().copied().collect(),
+                "accessor_write".into(),
+                0,
+            );
+            use groggy::traits::SubgraphOperations;
+            scope.set_selected_edge_attrs(attrs).map_err(graph_error_to_py_err)
+        } else {
+            self.graph
+                .borrow_mut()
+                .set_edge_attrs(attrs)
+                .map_err(graph_error_to_py_err)
         }
-
-        attr_handler.set_edge_attrs(py, attrs_dict)
     }
 
     /// Get filtered edge IDs based on entity_type attribute

@@ -44,6 +44,11 @@ impl BoolArray {
         self.inner.get(index).copied()
     }
 
+    /// Borrow typed values for native reduction dispatch.
+    pub fn as_slice(&self) -> &[bool] {
+        self.inner.as_slice()
+    }
+
     /// Get an iterator over the boolean values
     pub fn iter(&self) -> impl Iterator<Item = &bool> {
         self.inner.iter()
@@ -102,6 +107,36 @@ impl BoolArray {
             .collect()
     }
 
+    /// Elementwise conjunction; reject unequal lengths before constructing output.
+    pub fn checked_and(&self, other: &Self) -> GraphResult<Self> {
+        self.checked_binary(other, |left, right| left && right)
+    }
+
+    /// Elementwise disjunction; reject unequal lengths before constructing output.
+    pub fn checked_or(&self, other: &Self) -> GraphResult<Self> {
+        self.checked_binary(other, |left, right| left || right)
+    }
+
+    fn checked_binary(
+        &self,
+        other: &Self,
+        operation: impl Fn(bool, bool) -> bool,
+    ) -> GraphResult<Self> {
+        if self.length != other.length {
+            return Err(crate::errors::GraphError::InvalidInput(format!(
+                "Boolean array length mismatch: left {}, right {}",
+                self.length, other.length
+            )));
+        }
+        Ok(Self::new(
+            self.inner
+                .iter()
+                .zip(other.inner.iter())
+                .map(|(&left, &right)| operation(left, right))
+                .collect(),
+        ))
+    }
+
     /// Apply this boolean mask to a slice of data
     /// Returns elements where the mask is True
     pub fn apply_mask<T: Clone>(&self, data: &[T]) -> GraphResult<Vec<T>> {
@@ -136,82 +171,29 @@ impl BoolArray {
     }
 }
 
-// Implement boolean operations using bitwise operators (following NumPy/pandas convention)
+// Checked operators share the same shape validation and truth-table kernels.
 impl BitAnd for BoolArray {
-    type Output = BoolArray;
-
-    fn bitand(self, other: BoolArray) -> BoolArray {
-        if self.length != other.length {
-            // Return empty array on length mismatch for now
-            // TODO: Better error handling
-            return BoolArray::new(vec![]);
-        }
-
-        let result_data: Vec<bool> = self
-            .inner
-            .iter()
-            .zip(other.inner.iter())
-            .map(|(&a, &b)| a && b)
-            .collect();
-
-        BoolArray::new(result_data)
+    type Output = GraphResult<BoolArray>;
+    fn bitand(self, other: BoolArray) -> Self::Output {
+        self.checked_and(&other)
     }
 }
-
 impl BitAnd for &BoolArray {
-    type Output = BoolArray;
-
-    fn bitand(self, other: &BoolArray) -> BoolArray {
-        if self.length != other.length {
-            return BoolArray::new(vec![]);
-        }
-
-        let result_data: Vec<bool> = self
-            .inner
-            .iter()
-            .zip(other.inner.iter())
-            .map(|(&a, &b)| a && b)
-            .collect();
-
-        BoolArray::new(result_data)
+    type Output = GraphResult<BoolArray>;
+    fn bitand(self, other: &BoolArray) -> Self::Output {
+        self.checked_and(other)
     }
 }
-
 impl BitOr for BoolArray {
-    type Output = BoolArray;
-
-    fn bitor(self, other: BoolArray) -> BoolArray {
-        if self.length != other.length {
-            return BoolArray::new(vec![]);
-        }
-
-        let result_data: Vec<bool> = self
-            .inner
-            .iter()
-            .zip(other.inner.iter())
-            .map(|(&a, &b)| a || b)
-            .collect();
-
-        BoolArray::new(result_data)
+    type Output = GraphResult<BoolArray>;
+    fn bitor(self, other: BoolArray) -> Self::Output {
+        self.checked_or(&other)
     }
 }
-
 impl BitOr for &BoolArray {
-    type Output = BoolArray;
-
-    fn bitor(self, other: &BoolArray) -> BoolArray {
-        if self.length != other.length {
-            return BoolArray::new(vec![]);
-        }
-
-        let result_data: Vec<bool> = self
-            .inner
-            .iter()
-            .zip(other.inner.iter())
-            .map(|(&a, &b)| a || b)
-            .collect();
-
-        BoolArray::new(result_data)
+    type Output = GraphResult<BoolArray>;
+    fn bitor(self, other: &BoolArray) -> Self::Output {
+        self.checked_or(other)
     }
 }
 
@@ -325,11 +307,11 @@ mod tests {
         let bool_array2 = BoolArray::new(data2);
 
         // Test AND operation
-        let and_result = &bool_array1 & &bool_array2;
+        let and_result = (&bool_array1 & &bool_array2).unwrap();
         assert_eq!(and_result.to_vec(), vec![false, false, true, false]);
 
         // Test OR operation
-        let or_result = &bool_array1 | &bool_array2;
+        let or_result = (&bool_array1 | &bool_array2).unwrap();
         assert_eq!(or_result.to_vec(), vec![true, true, true, false]);
 
         // Test NOT operation

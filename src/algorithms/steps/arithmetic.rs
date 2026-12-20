@@ -1,5 +1,6 @@
 //! Arithmetic operation step primitives.
 
+use super::read_scope::{sealed, ReadStep, ReadStepScope};
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -9,15 +10,18 @@ use anyhow::{anyhow, bail, Result};
 use crate::types::{EdgeId, NodeId};
 
 use super::super::{AlgorithmParamValue, Context, CostHint};
-use super::core::{Step, StepMetadata, StepScope, StepSpec};
+use super::core::{AtomicStepEffect, Step, StepMetadata, StepScope, StepSpec};
 
-/// Binary arithmetic operations (add, sub, mul, div).
+/// Binary arithmetic operations over scalar/node/edge values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BinaryOperation {
     Add,
     Sub,
     Mul,
     Div,
+    Pow,
+    Min,
+    Max,
 }
 
 impl BinaryOperation {
@@ -27,6 +31,9 @@ impl BinaryOperation {
             BinaryOperation::Sub => "Element-wise subtraction",
             BinaryOperation::Mul => "Element-wise multiplication",
             BinaryOperation::Div => "Element-wise division",
+            BinaryOperation::Pow => "Checked element-wise power",
+            BinaryOperation::Min => "Exact element-wise minimum",
+            BinaryOperation::Max => "Exact element-wise maximum",
         }
     }
 
@@ -42,11 +49,32 @@ impl BinaryOperation {
             BinaryOperation::Sub => apply_sub(lhs, rhs, lhs_name, rhs_name),
             BinaryOperation::Mul => apply_mul(lhs, rhs, lhs_name, rhs_name),
             BinaryOperation::Div => apply_div(lhs, rhs, lhs_name, rhs_name),
+            BinaryOperation::Min | BinaryOperation::Max => {
+                NumericValue::from(lhs, lhs_name)?;
+                NumericValue::from(rhs, rhs_name)?;
+                if [lhs, rhs]
+                    .iter()
+                    .any(|value| matches!(value, AlgorithmParamValue::Float(v) if !v.is_finite()))
+                {
+                    bail!("minimum/maximum requires finite numbers");
+                }
+                let order = super::filtering::compare_values(lhs, rhs)
+                    .ok_or_else(|| anyhow!("minimum/maximum requires comparable numbers"))?;
+                let left = if self == BinaryOperation::Min {
+                    !order.is_gt()
+                } else {
+                    !order.is_lt()
+                };
+                Ok(if left { lhs.clone() } else { rhs.clone() })
+            }
+            BinaryOperation::Pow => {
+                super::expression::eval_binary_op(super::expression::BinaryOp::Pow, lhs, rhs)
+            }
         }
     }
 }
 
-/// Element-wise binary arithmetic on node or edge maps.
+/// Binary arithmetic on scalars or element-wise on node/edge maps.
 pub struct BinaryArithmeticStep {
     id: &'static str,
     left: String,
@@ -74,6 +102,14 @@ impl BinaryArithmeticStep {
 }
 
 impl Step for BinaryArithmeticStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }
@@ -86,7 +122,17 @@ impl Step for BinaryArithmeticStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for BinaryArithmeticStep {}
+impl ReadStep for BinaryArithmeticStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("{} cancelled", self.id));
         }
@@ -137,8 +183,12 @@ impl Step for BinaryArithmeticStep {
                     .set_edge_map(self.target.clone(), result);
                 Ok(())
             }
-            (Operand::Scalar(_), Operand::Scalar(_)) => {
-                Err(anyhow!("{} requires at least one map operand", self.id))
+            (Operand::Scalar(lhs), Operand::Scalar(rhs)) => {
+                let result = self.op.apply(lhs, rhs, &self.left, &self.right)?;
+                scope
+                    .variables_mut()
+                    .set_scalar(self.target.clone(), result);
+                Ok(())
             }
             (Operand::NodeMap(_), Operand::EdgeMap(_))
             | (Operand::EdgeMap(_), Operand::NodeMap(_)) => Err(anyhow!(
@@ -149,13 +199,148 @@ impl Step for BinaryArithmeticStep {
     }
 }
 
+/// Checked value math using the canonical expression kernels, with preserved map kind.
+pub(crate) struct UnaryMathStep {
+    id: &'static str,
+    source: String,
+    target: String,
+    operation: super::expression::UnaryOp,
+    log_divisor: Option<AlgorithmParamValue>,
+}
+impl UnaryMathStep {
+    pub(crate) fn new(
+        id: &'static str,
+        source: String,
+        target: String,
+        operation: super::expression::UnaryOp,
+        base: Option<f64>,
+    ) -> Result<Self> {
+        let log_divisor = base
+            .map(|base| {
+                if operation != super::expression::UnaryOp::Log
+                    || !base.is_finite()
+                    || base <= 0.
+                    || base == 1.
+                {
+                    bail!("log base must be finite, positive and different from one");
+                }
+                super::expression::eval_unary_op(
+                    super::expression::UnaryOp::Log,
+                    &AlgorithmParamValue::Float(base),
+                )
+            })
+            .transpose()?;
+        Ok(Self {
+            id,
+            source,
+            target,
+            operation,
+            log_divisor,
+        })
+    }
+    fn evaluate(&self, value: &AlgorithmParamValue) -> Result<AlgorithmParamValue> {
+        let result = super::expression::eval_unary_op(self.operation, value)?;
+        match &self.log_divisor {
+            Some(divisor) => super::expression::eval_binary_op(
+                super::expression::BinaryOp::Div,
+                &result,
+                divisor,
+            ),
+            None => Ok(result),
+        }
+    }
+    fn map<K: Copy + Ord + Eq + Hash>(
+        &self,
+        values: &HashMap<K, AlgorithmParamValue>,
+        ctx: &Context,
+    ) -> Result<HashMap<K, AlgorithmParamValue>> {
+        let mut keys: Vec<_> = values.keys().copied().collect();
+        keys.sort_unstable();
+        let mut result = HashMap::with_capacity(keys.len());
+        for key in keys {
+            if ctx.is_cancelled() {
+                bail!("{} cancelled", self.id);
+            }
+            let value = values
+                .get(&key)
+                .ok_or_else(|| anyhow!("{} missing input entry", self.id))?;
+            result.insert(key, self.evaluate(value)?);
+        }
+        Ok(result)
+    }
+}
+impl Step for UnaryMathStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn id(&self) -> &'static str {
+        self.id
+    }
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+    fn metadata(&self) -> StepMetadata {
+        StepMetadata {
+            id: self.id.into(),
+            description: "Checked element-wise scalar/node/edge math".into(),
+            cost_hint: CostHint::Linear,
+        }
+    }
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
+    fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for UnaryMathStep {}
+impl ReadStep for UnaryMathStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
+        if ctx.is_cancelled() {
+            bail!("{} cancelled", self.id);
+        }
+        match resolve_operand(scope, &self.source)? {
+            Operand::NodeMap(values) => {
+                let result = self.map(values, ctx)?;
+                if ctx.is_cancelled() {
+                    bail!("{} cancelled", self.id);
+                }
+                scope
+                    .variables_mut()
+                    .set_node_map(self.target.clone(), result);
+            }
+            Operand::EdgeMap(values) => {
+                let result = self.map(values, ctx)?;
+                if ctx.is_cancelled() {
+                    bail!("{} cancelled", self.id);
+                }
+                scope
+                    .variables_mut()
+                    .set_edge_map(self.target.clone(), result);
+            }
+            Operand::Scalar(value) => {
+                let result = self.evaluate(value)?;
+                if ctx.is_cancelled() {
+                    bail!("{} cancelled", self.id);
+                }
+                scope
+                    .variables_mut()
+                    .set_scalar(self.target.clone(), result);
+            }
+        }
+        Ok(())
+    }
+}
+
 enum Operand<'a> {
     NodeMap(&'a HashMap<NodeId, AlgorithmParamValue>),
     EdgeMap(&'a HashMap<EdgeId, AlgorithmParamValue>),
     Scalar(&'a AlgorithmParamValue),
 }
 
-fn resolve_operand<'a>(scope: &'a StepScope<'a>, name: &str) -> Result<Operand<'a>> {
+fn resolve_operand<'a>(scope: &'a ReadStepScope<'_>, name: &str) -> Result<Operand<'a>> {
     if !scope.variables().contains(name) {
         bail!("variable '{name}' not found");
     }
@@ -381,7 +566,7 @@ fn apply_div(
     let right = NumericValue::from(rhs, rhs_name)?;
 
     let divisor = right.as_f64();
-    if divisor.abs() <= f64::EPSILON {
+    if divisor == 0.0 {
         bail!(
             "division by zero: '{}' value is zero while evaluating '{}'",
             rhs_name,
@@ -410,6 +595,14 @@ impl RecipStep {
 }
 
 impl Step for RecipStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.recip"
     }
@@ -422,7 +615,17 @@ impl Step for RecipStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for RecipStep {}
+impl ReadStep for RecipStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.recip cancelled"));
         }
@@ -534,15 +737,23 @@ impl CompareOp {
         }
     }
 
-    fn apply(self, left: f64, right: f64) -> bool {
-        match self {
-            CompareOp::Eq => (left - right).abs() < f64::EPSILON,
-            CompareOp::Ne => (left - right).abs() >= f64::EPSILON,
-            CompareOp::Lt => left < right,
-            CompareOp::Le => left <= right,
-            CompareOp::Gt => left > right,
-            CompareOp::Ge => left >= right,
-        }
+    pub(crate) fn apply_values(
+        self,
+        left: &AlgorithmParamValue,
+        right: &AlgorithmParamValue,
+    ) -> Result<bool> {
+        NumericValue::from(left, "comparison left")?;
+        NumericValue::from(right, "comparison right")?;
+        let order = super::filtering::compare_values(left, right)
+            .ok_or_else(|| anyhow!("comparison requires numeric values without NaN"))?;
+        Ok(match self {
+            CompareOp::Eq => order.is_eq(),
+            CompareOp::Ne => !order.is_eq(),
+            CompareOp::Lt => order.is_lt(),
+            CompareOp::Le => !order.is_gt(),
+            CompareOp::Gt => order.is_gt(),
+            CompareOp::Ge => !order.is_lt(),
+        })
     }
 }
 
@@ -578,6 +789,14 @@ impl CompareStep {
 }
 
 impl Step for CompareStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.compare"
     }
@@ -590,7 +809,17 @@ impl Step for CompareStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for CompareStep {}
+impl ReadStep for CompareStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.compare cancelled"));
         }
@@ -671,10 +900,7 @@ where
             )
         })?;
 
-        let left_num = NumericValue::from(left_value, left_name)?;
-        let right_num = NumericValue::from(right_value, right_name)?;
-
-        let cmp_result = op.apply(left_num.as_f64(), right_num.as_f64());
+        let cmp_result = op.apply_values(left_value, right_value)?;
         let mask_value = if cmp_result { 1.0 } else { 0.0 };
 
         result.insert(key, AlgorithmParamValue::Float(mask_value));
@@ -708,21 +934,23 @@ where
         return Ok(HashMap::new());
     }
 
-    let scalar_num = NumericValue::from(scalar, scalar_name)?;
-    let scalar_val = scalar_num.as_f64();
+    NumericValue::from(scalar, scalar_name)?;
 
     let mut result = HashMap::with_capacity(map.len());
     for (&key, value) in map.iter() {
-        let num = NumericValue::from(value, map_name)?;
-        let val = num.as_f64();
-
-        let cmp_result = op.apply(val, scalar_val);
+        NumericValue::from(value, map_name)?;
+        let cmp_result = op.apply_values(value, scalar)?;
         let mask_value = if cmp_result { 1.0 } else { 0.0 };
 
         result.insert(key, AlgorithmParamValue::Float(mask_value));
     }
 
     Ok(result)
+}
+
+/// Shared builder-mask rule; keep map and execution-block selection identical.
+pub(crate) fn condition_is_true(value: &AlgorithmParamValue, context: &str) -> Result<bool> {
+    Ok(NumericValue::from(value, context)?.as_f64().abs() > f64::EPSILON)
 }
 
 /// Element-wise conditional selection (where/if-then-else).
@@ -760,6 +988,14 @@ impl WhereStep {
 }
 
 impl Step for WhereStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.where"
     }
@@ -772,7 +1008,17 @@ impl Step for WhereStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for WhereStep {}
+impl ReadStep for WhereStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.where cancelled"));
         }
@@ -834,8 +1080,7 @@ fn where_node_map(
 
     for node in keys {
         let cond_val = condition.get(&node).expect("key must exist");
-        let cond_num = NumericValue::from(cond_val, cond_name)?;
-        let is_true = cond_num.as_f64().abs() > f64::EPSILON;
+        let is_true = condition_is_true(cond_val, cond_name)?;
 
         let selected = if is_true {
             match &if_true {
@@ -886,8 +1131,7 @@ fn where_edge_map(
 
     for edge in keys {
         let cond_val = condition.get(&edge).expect("key must exist");
-        let cond_num = NumericValue::from(cond_val, cond_name)?;
-        let is_true = cond_num.as_f64().abs() > f64::EPSILON;
+        let is_true = condition_is_true(cond_val, cond_name)?;
 
         let selected = if is_true {
             match &if_true {
@@ -948,23 +1192,6 @@ impl ReductionOp {
             ReductionOp::Max => "Max reduction",
         }
     }
-
-    fn apply(self, values: &[f64]) -> Option<f64> {
-        if values.is_empty() {
-            return None;
-        }
-
-        match self {
-            ReductionOp::Sum => Some(values.iter().sum()),
-            ReductionOp::Mean => Some(values.iter().sum::<f64>() / values.len() as f64),
-            ReductionOp::Min => values.iter().copied().fold(f64::INFINITY, f64::min).into(),
-            ReductionOp::Max => values
-                .iter()
-                .copied()
-                .fold(f64::NEG_INFINITY, f64::max)
-                .into(),
-        }
-    }
 }
 
 /// Reduce a node or edge map to a single scalar value.
@@ -985,6 +1212,14 @@ impl ReduceScalarStep {
 }
 
 impl Step for ReduceScalarStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.reduce_scalar"
     }
@@ -997,7 +1232,17 @@ impl Step for ReduceScalarStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for ReduceScalarStep {}
+impl ReadStep for ReduceScalarStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.reduce_scalar cancelled"));
         }
@@ -1032,17 +1277,24 @@ where
         return Ok(AlgorithmParamValue::Float(0.0));
     }
 
-    let mut values = Vec::with_capacity(map.len());
-    let mut keys: Vec<K> = map.keys().copied().collect();
+    let mut keys: Vec<_> = map.keys().copied().collect();
     keys.sort_unstable();
-    for key in keys {
-        let value = map.get(&key).expect("key must exist");
-        let num = NumericValue::from(value, map_name)?;
-        values.push(num.as_f64());
-    }
-
-    let result = op.apply(&values).unwrap_or(0.0);
-    Ok(AlgorithmParamValue::Float(result))
+    let values = keys
+        .into_iter()
+        .map(|key| {
+            super::aggregations::numeric_value(
+                map.get(&key)
+                    .ok_or_else(|| anyhow!("Missing value in '{}'", map_name))?,
+            )
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let reducer = match op {
+        ReductionOp::Sum => super::aggregations::Reduction::Sum,
+        ReductionOp::Mean => super::aggregations::Reduction::Mean,
+        ReductionOp::Min => super::aggregations::Reduction::Min,
+        ReductionOp::Max => super::aggregations::Reduction::Max,
+    };
+    reducer.apply_values(&values)
 }
 
 /// Broadcast a scalar value to all nodes/edges in a reference map.
@@ -1067,6 +1319,14 @@ impl BroadcastScalarStep {
 }
 
 impl Step for BroadcastScalarStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.broadcast_scalar"
     }
@@ -1079,7 +1339,17 @@ impl Step for BroadcastScalarStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for BroadcastScalarStep {}
+impl ReadStep for BroadcastScalarStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.broadcast_scalar cancelled"));
         }
@@ -1180,6 +1450,7 @@ pub struct CollectNeighborValuesStep {
     source: String,
     target: String,
     include_self: bool,
+    direction: Option<super::direction::NeighborDirection>,
 }
 
 /// Tie-breaking strategy for mode calculation
@@ -1215,6 +1486,14 @@ impl ModeListStep {
 }
 
 impl Step for ModeListStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::ImmutableInputs
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.mode_list"
     }
@@ -1227,7 +1506,17 @@ impl Step for ModeListStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
+
+impl sealed::Sealed for ModeListStep {}
+impl ReadStep for ModeListStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.mode_list cancelled"));
         }
@@ -1240,6 +1529,28 @@ impl Step for ModeListStep {
                 return Err(anyhow!("core.mode_list cancelled"));
             }
 
+            // Keep integer labels typed through counting. The generic JSON path
+            // remains authoritative for mixed domains and floating labels.
+            let integer_mode = match value {
+                AlgorithmParamValue::IntList(values) => {
+                    Some(mode_integers(ctx, values.iter().copied(), self.tie_break)?)
+                }
+                AlgorithmParamValue::Json(serde_json::Value::Array(values))
+                    if values.iter().all(|value| value.as_i64().is_some()) =>
+                {
+                    Some(mode_integers(
+                        ctx,
+                        values.iter().filter_map(|value| value.as_i64()),
+                        self.tie_break,
+                    )?)
+                }
+                _ => None,
+            };
+            if let Some(value) = integer_mode {
+                result.insert(node_id, value);
+                continue;
+            }
+            super::expression::validate_value(value)?;
             // Extract array from JSON value
             let array = match value {
                 AlgorithmParamValue::Json(serde_json::Value::Array(arr)) => arr,
@@ -1272,6 +1583,9 @@ impl Step for ModeListStep {
                 std::collections::HashMap::new();
 
             for val in array {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("core.mode_list cancelled"));
+                }
                 let key = serde_json::to_string(val).unwrap_or_default();
                 freq_map
                     .entry(key)
@@ -1293,6 +1607,11 @@ impl Step for ModeListStep {
                 .map(|(_, (_, val))| val)
                 .collect();
 
+            if !matches!(self.tie_break, ModeTieBreak::Keep) {
+                for candidate in &candidates {
+                    compare_json_values(candidate, &candidates[0])?;
+                }
+            }
             // Apply tie-breaking
             let mode_value = match self.tie_break {
                 ModeTieBreak::Keep => {
@@ -1315,14 +1634,18 @@ impl Step for ModeListStep {
                 ModeTieBreak::Lowest => {
                     // Find the minimum value
                     candidates.sort_by(|a, b| {
-                        compare_json_values(a, b).unwrap_or(std::cmp::Ordering::Equal)
+                        compare_json_values(a, b)
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| a.to_string().cmp(&b.to_string()))
                     });
                     candidates.into_iter().next().unwrap()
                 }
                 ModeTieBreak::Highest => {
                     // Find the maximum value
                     candidates.sort_by(|a, b| {
-                        compare_json_values(b, a).unwrap_or(std::cmp::Ordering::Equal)
+                        compare_json_values(b, a)
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| a.to_string().cmp(&b.to_string()))
                     });
                     candidates.into_iter().next().unwrap()
                 }
@@ -1340,17 +1663,59 @@ impl Step for ModeListStep {
     }
 }
 
-fn compare_json_values(a: &serde_json::Value, b: &serde_json::Value) -> Result<std::cmp::Ordering> {
-    use serde_json::Value;
-    match (a, b) {
-        (Value::Number(na), Value::Number(nb)) => {
-            let fa = na.as_f64().unwrap_or(0.0);
-            let fb = nb.as_f64().unwrap_or(0.0);
-            Ok(fa.partial_cmp(&fb).unwrap_or(std::cmp::Ordering::Equal))
+/// Integer specialization of the same mode contract: exact category identity,
+/// modal frequency first, then numeric or first-occurrence tie resolution.
+fn mode_integers(
+    ctx: &Context,
+    values: impl Iterator<Item = i64>,
+    tie_break: ModeTieBreak,
+) -> Result<AlgorithmParamValue> {
+    let mut counts: HashMap<i64, (usize, usize)> = HashMap::new();
+    for (position, value) in values.enumerate() {
+        if ctx.is_cancelled() {
+            return Err(anyhow!("core.mode_list cancelled"));
         }
-        (Value::String(sa), Value::String(sb)) => Ok(sa.cmp(sb)),
-        (Value::Bool(ba), Value::Bool(bb)) => Ok(ba.cmp(bb)),
-        _ => Ok(std::cmp::Ordering::Equal),
+        let entry = counts.entry(value).or_insert((0, position));
+        entry.0 = entry
+            .0
+            .checked_add(1)
+            .ok_or_else(|| anyhow!("Mode frequency exceeds usize"))?;
+    }
+    let best = counts
+        .into_iter()
+        .max_by(|(left, (lc, lp)), (right, (rc, rp))| {
+            lc.cmp(rc).then_with(|| match tie_break {
+                ModeTieBreak::Lowest => right.cmp(left),
+                ModeTieBreak::Highest => left.cmp(right),
+                ModeTieBreak::Keep => rp.cmp(lp),
+            })
+        });
+    Ok(best
+        .map(|(value, _)| AlgorithmParamValue::Int(value))
+        .unwrap_or(AlgorithmParamValue::None))
+}
+
+fn compare_json_values(a: &serde_json::Value, b: &serde_json::Value) -> Result<std::cmp::Ordering> {
+    use crate::storage::numeric::scalar::{compare_inputs, NumericInput};
+    use serde_json::Value;
+    let input = |n: &serde_json::Number| -> Result<NumericInput> {
+        if let Some(i) = n.as_i64() {
+            Ok(NumericInput::Integer(i128::from(i)))
+        } else if let Some(i) = n.as_u64() {
+            Ok(NumericInput::Integer(i128::from(i)))
+        } else {
+            n.as_f64()
+                .map(NumericInput::Float)
+                .ok_or_else(|| anyhow!("Invalid numeric label"))
+        }
+    };
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => compare_inputs(input(a)?, input(b)?)
+            .ok_or_else(|| anyhow!("Mode ties require ordered numeric labels")),
+        (Value::String(a), Value::String(b)) => Ok(a.cmp(b)),
+        (Value::Bool(a), Value::Bool(b)) => Ok(a.cmp(b)),
+        (Value::Null, Value::Null) => Ok(std::cmp::Ordering::Equal),
+        _ => Err(anyhow!("Mode ties require comparable scalar labels")),
     }
 }
 
@@ -1379,11 +1744,25 @@ impl CollectNeighborValuesStep {
             source: source.into(),
             target: target.into(),
             include_self,
+            direction: None,
         }
+    }
+    /// Override graph-default adjacency with an explicit traversal direction.
+    pub fn with_direction(mut self, direction: super::direction::NeighborDirection) -> Self {
+        self.direction = Some(direction);
+        self
     }
 }
 
 impl Step for CollectNeighborValuesStep {
+    fn atomic_effect(&self) -> AtomicStepEffect {
+        AtomicStepEffect::PendingProperties
+    }
+
+    fn supports_atomic_properties(&self) -> bool {
+        true
+    }
+
     fn id(&self) -> &'static str {
         "core.collect_neighbor_values"
     }
@@ -1396,57 +1775,33 @@ impl Step for CollectNeighborValuesStep {
         }
     }
 
+    fn read_kernel(&self) -> Option<&dyn ReadStep> {
+        Some(self)
+    }
     fn apply(&self, ctx: &mut Context, scope: &mut StepScope<'_>) -> Result<()> {
-        use crate::state::topology::{build_csr_from_edges_with_scratch, Csr, CsrOptions};
+        self.apply_read(ctx, &mut scope.read_scope())
+    }
+}
 
+impl sealed::Sealed for CollectNeighborValuesStep {}
+impl ReadStep for CollectNeighborValuesStep {
+    fn apply_read(&self, ctx: &mut Context, scope: &mut ReadStepScope<'_>) -> Result<()> {
         if ctx.is_cancelled() {
             return Err(anyhow!("core.collect_neighbor_values cancelled"));
         }
 
         // Get ordered nodes and build CSR
-        let subgraph = scope.subgraph();
-        let nodes = subgraph.ordered_nodes();
+        let nodes = scope.ordered_nodes();
 
-        // Detect if graph is directed
-        let graph_rc = subgraph.graph();
-        let add_reverse = {
-            let graph = graph_rc.borrow();
-            graph.is_undirected()
-        };
-
-        // Get or build CSR
-        let csr = if let Some(cached) = subgraph.csr_cache_get(add_reverse) {
-            cached
-        } else {
-            let mut csr = Csr::default();
-            let edges = subgraph.edges();
-
-            let mut node_to_idx = std::collections::HashMap::new();
-            for (idx, &node_id) in nodes.iter().enumerate() {
-                node_to_idx.insert(node_id, idx);
+        let direction = self.direction.unwrap_or_else(|| {
+            if scope.is_directed() {
+                super::direction::NeighborDirection::Out
+            } else {
+                super::direction::NeighborDirection::Undirected
             }
-
-            {
-                let graph = graph_rc.borrow();
-                let pool = graph.pool();
-
-                let _build_time = build_csr_from_edges_with_scratch(
-                    &mut csr,
-                    nodes.len(),
-                    edges.iter().copied(),
-                    |nid| node_to_idx.get(&nid).copied(),
-                    |eid| pool.get_edge_endpoints(eid),
-                    CsrOptions {
-                        add_reverse_edges: add_reverse,
-                        sort_neighbors: false,
-                    },
-                );
-            }
-
-            let csr_arc = std::sync::Arc::new(csr);
-            subgraph.csr_cache_store(add_reverse, csr_arc.clone());
-            csr_arc
-        };
+        });
+        let topology = scope.selected_csr(ctx, direction)?;
+        let csr = &topology.csr;
 
         // Get source values
         let source_map = scope.variables().node_map(&self.source)?;
@@ -1468,14 +1823,19 @@ impl Step for CollectNeighborValuesStep {
             // Optionally include self value
             if self.include_self {
                 if let Some(self_value) = source_map.get(&node) {
+                    super::expression::validate_value(self_value)?;
                     values.push(value_to_json(self_value));
                 }
             }
 
             // Collect neighbor values
             for &nbr_idx in nbrs {
+                if ctx.is_cancelled() {
+                    return Err(anyhow!("core.collect_neighbor_values cancelled"));
+                }
                 let nbr_node = nodes[nbr_idx];
                 if let Some(value) = source_map.get(&nbr_node) {
+                    super::expression::validate_value(value)?;
                     values.push(value_to_json(value));
                 }
             }
@@ -1490,5 +1850,29 @@ impl Step for CollectNeighborValuesStep {
             .variables_mut()
             .set_node_map(self.target.clone(), result);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod checked_comparison_tests {
+    use super::*;
+    #[test]
+    fn comparisons_preserve_adjacent_integers_and_distinguish_tiny_floats() {
+        let low = AlgorithmParamValue::Int(9_007_199_254_740_992);
+        let high = AlgorithmParamValue::Int(9_007_199_254_740_993);
+        assert!(CompareOp::Lt.apply_values(&low, &high).unwrap());
+        assert!(!CompareOp::Eq.apply_values(&low, &high).unwrap());
+        assert!(CompareOp::Gt
+            .apply_values(&high, &AlgorithmParamValue::Float(9_007_199_254_740_992.))
+            .unwrap());
+        assert!(!CompareOp::Eq
+            .apply_values(
+                &AlgorithmParamValue::Float(1e-20),
+                &AlgorithmParamValue::Float(0.)
+            )
+            .unwrap());
+        assert!(CompareOp::Eq
+            .apply_values(&AlgorithmParamValue::Float(f64::NAN), &low)
+            .is_err());
     }
 }

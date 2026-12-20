@@ -4,7 +4,7 @@
 //! efficient node storage and algorithms. All node operations delegate to our
 //! optimized GraphPool/GraphSpace/HistoryForest infrastructure.
 
-use crate::errors::GraphResult;
+use crate::errors::{GraphError, GraphResult};
 use crate::query::traversal::TraversalEngine;
 use crate::traits::{GraphEntity, SubgraphOperations};
 use crate::types::{AttrName, AttrValue, NodeId};
@@ -56,18 +56,17 @@ pub trait NodeOperations: GraphEntity {
         graph.neighbors(self.node_id())
     }
 
-    /// All node attributes from GraphPool
+    /// All attributes of an active node
     ///
     /// # Returns
     /// HashMap of all attributes for this node
     ///
     /// # Performance
-    /// Iterates through node's attributes in GraphPool columnar storage
+    /// Uses the graph's active-state check before reading columnar values
     fn node_attributes(&self) -> GraphResult<HashMap<AttrName, AttrValue>> {
         let binding = self.graph_ref();
         let graph = binding.borrow();
-        let x = graph.pool().get_all_node_attributes(self.node_id());
-        x
+        graph.get_node_attrs(self.node_id())
     }
 
     /// Get specific node attribute from GraphPool
@@ -106,90 +105,7 @@ pub trait NodeOperations: GraphEntity {
     /// # Performance
     /// Queries GraphPool for subgraph reference, then reconstructs appropriate subgraph type
     fn expand_to_subgraph(&self) -> GraphResult<Option<Box<dyn SubgraphOperations>>> {
-        // First check if this node has a subgraph reference
-        let subgraph_id_opt = {
-            let binding = self.graph_ref();
-            let graph = binding.borrow();
-            let x = graph
-                .pool()
-                .get_node_attribute(self.node_id(), &"contained_subgraph".into())?;
-            x
-        };
-
-        if let Some(AttrValue::SubgraphRef(subgraph_id)) = subgraph_id_opt {
-            // Get all needed data in separate scopes to avoid long-lived borrows
-            let (nodes, edges, subgraph_type) = {
-                let binding = self.graph_ref();
-                let graph = binding.borrow();
-                let x = graph.pool().get_subgraph(subgraph_id)?;
-                x
-            };
-
-            // Create appropriate subgraph type based on stored metadata
-            let subgraph: Box<dyn SubgraphOperations> = match subgraph_type.as_str() {
-                "neighborhood" => {
-                    // Reconstruct NeighborhoodSubgraph with metadata from node attributes
-                    let _central_nodes = {
-                        let binding = self.graph_ref();
-                        let graph = binding.borrow();
-                        let x = if let Some(AttrValue::NodeArray(central)) = graph
-                            .pool()
-                            .get_node_attribute(self.node_id(), &"central_nodes".into())?
-                        {
-                            central
-                        } else {
-                            vec![self.node_id()] // Default to this node as central
-                        };
-                        x
-                    };
-
-                    let _hops = {
-                        let binding = self.graph_ref();
-                        let graph = binding.borrow();
-                        let x = if let Some(AttrValue::SmallInt(h)) = graph
-                            .pool()
-                            .get_node_attribute(self.node_id(), &"expansion_hops".into())?
-                        {
-                            h as usize
-                        } else {
-                            1 // Default hops
-                        };
-                        x
-                    };
-
-                    // For now, just create a regular Subgraph since NeighborhoodSubgraph::from_stored doesn't exist
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-                "component" => {
-                    // TODO: Implement ComponentSubgraph when needed
-                    // For now, return basic Subgraph
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-                _ => {
-                    // Default to base Subgraph
-                    Box::new(crate::subgraphs::subgraph::Subgraph::new(
-                        self.graph_ref(),
-                        nodes,
-                        edges,
-                        subgraph_type.clone(),
-                    ))
-                }
-            };
-
-            Ok(Some(subgraph))
-        } else {
-            Ok(None)
-        }
+        crate::entities::meta_node::expand_node_group(self.graph_ref(), self.node_id(), false)
     }
 
     /// Check if this is a meta-node (contains a subgraph)
@@ -200,11 +116,8 @@ pub trait NodeOperations: GraphEntity {
     /// # Performance
     /// O(1) - Single attribute lookup in GraphPool
     fn is_meta_node(&self) -> bool {
-        self.graph_ref()
-            .borrow()
-            .pool()
-            .get_node_attribute(self.node_id(), &"contained_subgraph".into())
-            .map(|attr_opt| attr_opt.is_some())
+        crate::entities::meta_node::node_group_reference(&self.graph_ref().borrow(), self.node_id())
+            .map(|reference| reference.is_some())
             .unwrap_or(false)
     }
 
@@ -232,24 +145,27 @@ pub trait NodeOperations: GraphEntity {
     /// * `hops` - Number of hops to expand the neighborhood
     ///
     /// # Returns
-    /// NeighborhoodSubgraph containing this node and its k-hop neighbors
+    /// Frozen NeighborhoodSubgraph containing this node and its k-hop neighbors.
+    /// Uses outgoing incidence for directed graphs and both orientations for
+    /// undirected graphs, preserving induced parallel edges and self-loops.
+    /// Missing/inactive centers reject even for zero hops.
     ///
     /// # Performance
     /// Uses existing efficient neighborhood expansion algorithm
     fn neighborhood(&self, hops: usize) -> GraphResult<Box<dyn SubgraphOperations>> {
-        // Use existing NeighborhoodSampler for efficient neighborhood expansion (same as EntityNode)
         let binding = self.graph_ref();
-        let mut neighborhood_sampler = crate::subgraphs::neighborhood::NeighborhoodSampler::new();
-        neighborhood_sampler.set_graph_ref(&binding);
-        let graph = binding.borrow_mut();
-        let result = neighborhood_sampler.unified_neighborhood(
-            &graph.pool(),
-            graph.space(),
-            &[self.node_id()],
-            hops,
-        )?;
-
-        // unified_neighborhood already returns a NeighborhoodSubgraph
+        let graph = binding.borrow();
+        if !graph.contains_node(self.node_id()) {
+            return Err(GraphError::node_not_found(
+                self.node_id(),
+                "expand node neighborhood",
+            ));
+        }
+        let mut sampler = crate::subgraphs::neighborhood::NeighborhoodSampler::new();
+        sampler.set_graph_ref(&binding);
+        let result = sampler.unified_from_view(&graph.view()?, &[self.node_id()], hops)?;
+        // The shared adapter already retained the receiver's source and the
+        // specialized wrapper/ID; no owner reborrow or recapture is needed.
         Ok(Box::new(result))
     }
 
@@ -259,39 +175,75 @@ pub trait NodeOperations: GraphEntity {
     /// * `targets` - Slice of target node IDs
     ///
     /// # Returns
-    /// Vector of path subgraphs, one for each reachable target
+    /// Frozen path subgraphs in target order, including repeated reachable targets.
+    /// Current inactive/unknown source or targets reject, even for empty requests.
+    /// One captured source is shared by every result; no graph change is published.
+    ///
+    /// ```
+    /// use groggy::{Graph, AttrValue, entities::Node, traits::NodeOperations};
+    /// # fn main() -> groggy::GraphResult<()> {
+    /// let mut graph = Graph::new();
+    /// let a = graph.add_node()?;
+    /// let b = graph.add_node()?;
+    /// graph.add_edge(a, b)?;
+    /// graph.set_node_attr(b, "score".into(), AttrValue::Int(1))?;
+    /// let owner = graph.into_shared();
+    /// let node = Node::new(a, owner.clone())?;
+    /// let paths = node.shortest_paths(&[b])?;
+    /// owner.borrow_mut().set_node_attr(b, "score".into(), AttrValue::Int(2))?;
+    /// assert_eq!(paths[0].get_node_attribute(b, &"score".into())?, Some(AttrValue::Int(1)));
+    /// # Ok(())
+    /// # }
+    /// ```
     ///
     /// # Performance
     /// Uses existing efficient shortest path algorithm with multiple targets
     fn shortest_paths(&self, targets: &[NodeId]) -> GraphResult<Vec<Box<dyn SubgraphOperations>>> {
         let binding = self.graph_ref();
-        let graph = binding.borrow_mut();
-        let mut paths = Vec::new();
-
+        let graph = binding.borrow();
+        let source = self.node_id();
+        if !graph.contains_node(source) {
+            return Err(GraphError::node_not_found(source, "traverse from start"));
+        }
+        // Validate the entire explicit domain, including unreachable targets.
         for &target in targets {
-            let options = crate::query::traversal::PathFindingOptions::default();
-            // Use TraversalEngine directly
-            let mut traversal_engine = TraversalEngine::new();
-            if let Some(path_result) = traversal_engine.shortest_path(
-                &graph.pool(),
-                graph.space(),
-                self.node_id(),
-                target,
-                options,
-            )? {
-                // TODO: Implement PathSubgraph when needed
-                // For now, create basic Subgraph for path
-                let path_subgraph = crate::subgraphs::subgraph::Subgraph::new(
-                    self.graph_ref(),
-                    path_result.nodes.into_iter().collect(),
-                    path_result.edges.into_iter().collect(),
-                    format!("path_{}_{}", self.node_id(), target),
-                );
-                paths.push(Box::new(path_subgraph) as Box<dyn SubgraphOperations>);
+            if !graph.contains_node(target) {
+                return Err(GraphError::node_not_found(target, "traverse to end"));
             }
         }
-
-        Ok(paths)
+        if targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Keep one immutable capture alive through all result wrapping. The
+        // default-view weak cache shares it; it creates no permanent history pin.
+        let _capture = graph.view()?;
+        let mut engine = TraversalEngine::new();
+        let mut selected = Vec::new();
+        for &target in targets {
+            if let Some(path) = engine.shortest_path(
+                &graph.pool(),
+                graph.space(),
+                source,
+                target,
+                crate::query::traversal::PathFindingOptions::default(),
+            )? {
+                selected.push((target, path));
+            }
+        }
+        drop(graph);
+        selected
+            .into_iter()
+            .map(|(target, path)| {
+                let result = crate::subgraphs::Subgraph::new(
+                    binding.clone(),
+                    path.nodes.into_iter().collect(),
+                    path.edges.into_iter().collect(),
+                    format!("path_{source}_{target}"),
+                )
+                .freeze()?;
+                Ok(Box::new(result) as Box<dyn SubgraphOperations>)
+            })
+            .collect()
     }
 
     /// Get all edges connected to this node

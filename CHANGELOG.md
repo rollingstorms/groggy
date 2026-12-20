@@ -7,14 +7,106 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 🐛 Fixed
-- **Batch executor variable mapping bug**: Fixed critical issue where loop-carried variables in batch-compiled loops were using internal IR variable names instead of actual property names, causing "variable not stored" errors
-- **Batch compilation validation**: Added compatibility checks to prevent compilation of loops containing unsupported operations (e.g., `node_degree`, scalar operations), ensuring graceful fallback to step-by-step execution
-- **Loop variable storage names**: Corrected LoadNodeProp/StoreNodeProp instructions to use proper storage names for loop-carried variables
+### Preparing 0.6.0
 
-### ✨ Improved
-- Multi-iteration algorithms (PageRank, LPA) now execute reliably with batch optimization when operations are supported
-- Batch compiler now validates operations before attempting compilation, providing better error handling
+- Native edge-to-subgraph conversions retain immutable selected data and checked
+  writeback. Ordinary node handles expand the actual retained group source;
+  compatibility metadata and the historical property alias remain supported.
+  Directed parallel lookup excludes reverse-oriented edges.
+
+- Composite meta-node reads propagate expansion failures and preserve compact
+  integer group references; invalid groups no longer yield a successful partial
+  neighbor result. Retained contents keep their original source and values.
+
+- Native related-entity adapters retain selected snapshot values and recursive
+  scope; base Subgraph now returns its nodes. Captured writes preserve old reads
+  and reject stale/foreign sources. Containment distinguishes fact namespaces,
+  verified local legacy history and anonymous captures.
+
+- Graph and raw neighborhood samplers return captured values/topology, reject all
+  invalid seeds before partial batch statistics, and share canonical traversal.
+  Shared-owner writes retain checked provenance; raw storage snapshots are read-only.
+  Python preserves the native pin instead of rebuilding neighborhood membership.
+
+- Native node neighborhood/path helpers validate active inputs, use shared owner
+  reads and return immutable selected results. Canonical and compatibility node
+  handles share the adapters; existing target order/ties and selection IDs remain.
+
+- Matrix callbacks move owned values/labels through native worker payloads,
+  removing temporary matrix reconstruction and output recapture. Filter masks
+  reuse captured values; logical APIs and explicit tracking errors are preserved.
+
+- Matrix apply/map/filter preserve empty dimensions, positional labels and
+  column-first callback order; checked native transfers replace silent-zero
+  Python list/dictionary/flatten conversions.
+- Tracked inverse/solve/refined/least-squares inputs now reject unsupported
+  automatic gradients instead of silently returning detached matrices. Explicitly
+  disable tracking for an owned numerical solve; supported factor derivatives
+  and arithmetic tape composition retain their documented domains.
+
+- Checked automatic Python mutation publication, explicit effective-time deltas,
+  immutable read defaults, pinned table/query identity and tracked restoration.
+- Retained archives, journal recovery, explicit checkpoints and retention tools,
+  within the documented storage and platform boundaries.
+- Consolidated matrix/numeric foundations, f64 property defaults and expanded
+  graph/numerical algorithms; broader conformance and scale work remains open.
+- Classic BFS, DFS, Dijkstra and A* now consume pending selected topology and
+  values through shared native read frames, preserving one outer acceptance.
+- Selected retained lifecycle/window helpers now follow surviving pending IDs
+  after topology changes; provisional IDs remain guarded against invented history.
+- Accepted snapshot acquisition and node/edge retained diffs now compose after
+  pending topology while keeping unpublished working state separate from history.
+- Fixed child frames validate every node/edge attachment target before staging,
+  publication or transient output, including full-owner history diff maps.
+- Pending child captures share one accepted base and prepared topology, copy only
+  frame values and revalidate changed targets, reducing measured repeated allocation.
+- Pending subgraph producers and certified for-each bodies now use exact child
+  selections, shared nested parsing and execution, and immutable emitted sources.
+- Long atomic runs reclaim expired weak capture metadata and oversized registry
+  capacity while preserving live earlier table attachment authority.
+- Temporal value decay now accepts pending selected nodes/edges and ordered
+  columns, preserving explicit input identity and one atomic acceptance.
+- Flow-map update/residual primitives now use checked integer/finite arithmetic
+  and compose with pending topology without rebinding explicit map IDs.
+- Filters/order, numerical maps, fused/community primitives and sampling masks
+  now compose after pending topology through shared selected readers.
+- Typed immutable pipeline inputs, staged topology creation/revision/removal and
+  13 captured algorithm-table kernels in local and outer atomic programs. Shared
+  creation IDs, effect-order preflight, exact final selections and late rollback
+  preserve one accepted mutation across builders. Certified property loads,
+  initialization, arithmetic and attachments now use the pending selected state
+  after topology, including provisional IDs and property reloads. Structural,
+  neighbor, expression-transform and path readers now share that selected source.
+  Explicit captured-table attachments preserve row identity, optional effective
+  times and one acceptance, with weak capture authority and strict alias checks.
+  Certified compute loops and message-passing blocks refresh pending reads and
+  retain typed loop bindings through the shared native executor. General topology loops and
+  unadapted effects remain open.
+- Explicit storage platform capabilities, Windows locked-handle verification,
+  compatible schema migration examples and independent finite graph references.
+- Measured archive validation allocation reductions and contiguous dense-product
+  access with preserved checked arithmetic; broad memory/throughput targets remain open.
+- Cargo-derived distribution/runtime version, standard Maturin builds without
+  build-time extension introspection, packaged stubs/typing marker, and working
+  public native display helper exports.
+- Executable embedded-core acceptance workflow across graph, table, numerical,
+  temporal and recovery APIs.
+- Artifact-backed Python/docs and ownership gates, locked source-distribution
+  rebuild verification, SHA256 qualification receipts and publication gated by
+  native/platform checks. Manual artifact qualification cannot publish.
+- Package interpreter range `>=3.8,<3.13` matches the current PyO3 build limit;
+  the nested build no longer forces experimental forward compatibility.
+- Creator-checked Arc/OwnerCell handles permit safe native finalization on any
+  thread, fixing writable Graph/connected-wrapper cyclic-GC destruction errors.
+  Durable GC releases file locks without owner polling; foreign live access still
+  rejects. Native attribute collections and matrix-view metadata retain their
+  backing owners. Explicit Rust handle types and custom temporal strategy bounds
+  have migration changes documented in the owner-lifetime guide.
+
+This is an unreleased development version. See [0.6.0 scope and migration
+notes](RELEASE_NOTES_0.6.0.md) and [release qualification](RELEASE_STATUS.md).
+The writable-owner cyclic finalization defect is fixed within the documented
+thread-access boundary.
 
 ## [0.5.2] - 2024-12-04
 
@@ -367,7 +459,7 @@ See [RELEASE_NOTES_v0.4.0.md](documentation/releases/RELEASE_NOTES_v0.4.0.md) fo
 
 ## [0.3.0] - 2025-08-15
 
-See [upcoming_release_notes_draft.md](documentation/releases/upcoming_release_notes_draft.md) for details.
+See [upcoming_release_notes_draft.md](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/releases/history/upcoming_release_notes_draft.md) for details.
 
 **Key achievements**:
 - GraphArray analytics system

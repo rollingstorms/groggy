@@ -1,11 +1,16 @@
 //! BaseTable - unified table implementation built on BaseArray columns
 
+#[path = "joins.rs"]
+mod joins;
+#[path = "row_ops.rs"]
+mod row_ops;
+
 use super::traits::Table;
-use crate::core::{DisplayDataSchema, DisplayDataWindow};
+use crate::display::render::{ColumnSchema, DataType, DisplayConfig, DisplayEngine, OutputFormat};
+use crate::display::render::{DataSchema as DisplayDataSchema, DataWindow as DisplayDataWindow};
 use crate::errors::GraphResult;
 use crate::storage::array::BaseArray;
 use crate::types::AttrValue;
-use crate::viz::display::{ColumnSchema, DataType, DisplayConfig, DisplayEngine, OutputFormat};
 use crate::viz::streaming::data_source::{DataSchema, DataWindow};
 use crate::viz::streaming::data_source::{GraphNode, LayoutAlgorithm, NodePosition};
 use crate::viz::streaming::server::StreamingServer;
@@ -31,6 +36,7 @@ struct ColumnStatistics {
 /// This provides the foundation for all table types in the system
 #[derive(Debug)]
 pub struct BaseTable {
+    pub(super) provenance: Option<super::provenance::TableProvenance>,
     /// Columns stored as BaseArrays with AttrValue type
     columns: HashMap<String, BaseArray<AttrValue>>,
     /// Column order for consistent iteration
@@ -63,12 +69,30 @@ impl Clone for BaseTable {
             active_server_handles: Vec::new(), // Don't clone server handles
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.clone(),
             version: self.version,
         }
     }
 }
 
 impl BaseTable {
+    pub(super) fn collection_result<'a>(
+        columns: HashMap<String, BaseArray<AttrValue>>,
+        order: Vec<String>,
+        rows: usize,
+        sources: impl IntoIterator<Item = &'a BaseTable>,
+    ) -> GraphResult<Self> {
+        let mut result = Self::with_column_order(columns, order)?;
+        result.nrows = rows;
+        for table in sources {
+            result.provenance = super::provenance::TableProvenance::joined(
+                result.provenance.as_ref(),
+                table.provenance.as_ref(),
+            );
+        }
+        Ok(result)
+    }
+
     /// Create a new empty BaseTable
     pub fn new() -> Self {
         use std::time::{SystemTime, UNIX_EPOCH};
@@ -86,6 +110,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: StreamingConfig::default(),
             source_id: format!("basetable_{}", timestamp),
+            provenance: None,
             version: 1,
         }
     }
@@ -131,6 +156,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: StreamingConfig::default(),
             source_id: format!("basetable_{}", timestamp),
+            provenance: None,
             version: 1,
         })
     }
@@ -148,6 +174,18 @@ impl BaseTable {
                     col
                 )));
             }
+        }
+
+        let names: std::collections::HashSet<_> = column_order.iter().collect();
+        if names.len() != column_order.len() {
+            return Err(crate::GraphError::InvalidInput(
+                "Column order contains duplicate names".into(),
+            ));
+        }
+        if names.len() != columns.len() {
+            return Err(crate::GraphError::InvalidInput(
+                "Column order must name every column exactly once".into(),
+            ));
         }
 
         if columns.is_empty() {
@@ -182,6 +220,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: StreamingConfig::default(),
             source_id: format!("basetable_{}", timestamp),
+            provenance: None,
             version: 1,
         })
     }
@@ -205,29 +244,27 @@ impl BaseTable {
         }
     }
 
-    /// Convert to NodesTable with UID key validation (Phase 2 plan method)
+    /// Convert to a checked NodesTable, renaming the explicitly chosen integer
+    /// identity column to node_id. Duplicate/malformed IDs and name collisions
+    /// reject. Graph ownership is never inferred from an arbitrary ID column.
     pub fn to_nodes(self, uid_key: &str) -> GraphResult<super::nodes::NodesTable> {
-        // Validate that the UID key column exists
         if !self.has_column(uid_key) {
             return Err(crate::errors::GraphError::InvalidInput(format!(
                 "UID column '{}' not found",
                 uid_key
             )));
         }
-
-        // If uid_key is not "node_id", we need to rename it
-        let table_with_node_id = if uid_key == "node_id" {
+        let base = if uid_key == "node_id" {
             self
         } else {
-            // For now, require that the UID column is already named "node_id"
-            // Future enhancement could rename the column
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "UID column must be named 'node_id', found '{}'",
-                uid_key
-            )));
+            self.rename(HashMap::from([(uid_key.to_string(), "node_id".into())]))?
         };
-
-        super::nodes::NodesTable::from_base_table(table_with_node_id)
+        let mut table = super::nodes::NodesTable::from_base_table(base)?;
+        table.validate_uids()?;
+        table
+            .base_table_mut()
+            .retain_entity_conversion_binding(true)?;
+        Ok(table)
     }
 
     /// Convert to EdgesTable if appropriate (contains edge_id column)  
@@ -239,20 +276,16 @@ impl BaseTable {
         }
     }
 
-    /// Convert to EdgesTable with validation (Phase 3 plan method)
+    /// Convert to a checked EdgesTable using the existing structural aliases.
+    /// IDs/endpoints must be nonnegative integers and edge IDs unique. Parallel
+    /// edges and self loops are allowed; no outside node graph is inferred.
     pub fn to_edges(self) -> GraphResult<super::edges::EdgesTable> {
-        // Validate that required edge columns exist
-        let required_cols = ["edge_id", "source", "target"];
-        for col in &required_cols {
-            if !self.has_column(col) {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "EdgesTable requires '{}' column",
-                    col
-                )));
-            }
-        }
-
-        super::edges::EdgesTable::from_base_table(self)
+        let mut table = super::edges::EdgesTable::from_base_table(self)?;
+        table.validate_edges(&super::edges::EdgeConfig::default())?;
+        table
+            .base_table_mut()
+            .retain_entity_conversion_binding(false)?;
+        Ok(table)
     }
 
     // =============================================================================
@@ -298,10 +331,15 @@ impl BaseTable {
                     AttrValue::Int(_) => AttrValueType::Int,
                     AttrValue::SmallInt(_) => AttrValueType::SmallInt,
                     AttrValue::Float(_) => AttrValueType::Float,
+                    AttrValue::Float64(_) => AttrValueType::Float64,
+                    AttrValue::UtcInstant(_) => AttrValueType::UtcInstant,
+                    AttrValue::Date(_) => AttrValueType::Date,
+                    AttrValue::Duration(_) => AttrValueType::Duration,
                     AttrValue::Text(_) => AttrValueType::Text,
                     AttrValue::CompactText(_) => AttrValueType::CompactText,
                     AttrValue::Bool(_) => AttrValueType::Bool,
                     AttrValue::FloatVec(_) => AttrValueType::FloatVec,
+                    AttrValue::Float64Vec(_) => AttrValueType::Float64Vec,
                     AttrValue::Bytes(_) => AttrValueType::Bytes,
                     AttrValue::Null => AttrValueType::Null,
                     _ => AttrValueType::Text, // fallback for other types
@@ -350,10 +388,15 @@ impl BaseTable {
                 AttrValue::Int(_) => AttrValueType::Int,
                 AttrValue::SmallInt(_) => AttrValueType::SmallInt,
                 AttrValue::Float(_) => AttrValueType::Float,
+                AttrValue::Float64(_) => AttrValueType::Float64,
+                AttrValue::UtcInstant(_) => AttrValueType::UtcInstant,
+                AttrValue::Date(_) => AttrValueType::Date,
+                AttrValue::Duration(_) => AttrValueType::Duration,
                 AttrValue::Text(_) => AttrValueType::Text,
                 AttrValue::CompactText(_) => AttrValueType::CompactText,
                 AttrValue::Bool(_) => AttrValueType::Bool,
                 AttrValue::FloatVec(_) => AttrValueType::FloatVec,
+                AttrValue::Float64Vec(_) => AttrValueType::Float64Vec,
                 AttrValue::Bytes(_) => AttrValueType::Bytes,
                 AttrValue::Null => AttrValueType::Null,
                 _ => AttrValueType::Text,
@@ -601,7 +644,9 @@ impl BaseTable {
         };
 
         if sample_size == 0 {
-            return Ok(BaseTable::new());
+            let mut empty = BaseTable::new();
+            empty.provenance = self.provenance.as_ref().map(|source| source.derived());
+            return Ok(empty);
         }
 
         // Prepare row weights
@@ -688,6 +733,7 @@ impl BaseTable {
                                 AttrValue::Int(i) => i.to_string(),
                                 AttrValue::SmallInt(i) => i.to_string(),
                                 AttrValue::Float(f) => f.to_string(),
+                                AttrValue::Float64(f) => f.to_string(),
                                 AttrValue::Bool(b) => b.to_string(),
                                 _ => continue,
                             };
@@ -852,15 +898,12 @@ impl Table for BaseTable {
     }
 
     fn slice(&self, start: usize, end: usize) -> Self {
-        if start >= self.nrows || end <= start {
-            return Self::new();
-        }
-
-        let actual_end = std::cmp::min(end, self.nrows);
+        let start = start.min(self.nrows);
+        let actual_end = end.min(self.nrows).max(start);
         let mut new_columns = HashMap::new();
 
         for (name, column) in &self.columns {
-            new_columns.insert(name.clone(), column.slice(start, actual_end));
+            new_columns.insert(name.clone(), column.slice(start, actual_end - start));
         }
 
         Self {
@@ -872,6 +915,10 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self
+                .provenance
+                .as_ref()
+                .map(|source| source.slice(start, actual_end)),
             version: self.version + 1, // Increment version for new slice
         }
     }
@@ -882,7 +929,15 @@ impl Table for BaseTable {
         })?;
 
         // Get sort indices
-        let indices = sort_column.sort_indices(ascending);
+        let mut indices: Vec<_> = (0..self.nrows).collect();
+        indices.sort_by(|&a, &b| {
+            let order = super::numeric::compare(&sort_column.data()[a], &sort_column.data()[b]);
+            if ascending {
+                order
+            } else {
+                order.reverse()
+            }
+        });
 
         // Apply indices to all columns
         let mut new_columns = HashMap::new();
@@ -899,6 +954,7 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.as_ref().map(|source| source.take(&indices)),
             version: self.version + 1,
         })
     }
@@ -997,6 +1053,7 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.as_ref().map(|source| source.take(&indices)),
             version: self.version + 1,
         })
     }
@@ -1022,6 +1079,7 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.as_ref().map(|source| source.filter(&mask)),
             version: self.version + 1,
         })
     }
@@ -1031,48 +1089,14 @@ impl Table for BaseTable {
             return Ok(vec![self.clone()]);
         }
 
-        // Validate that all group columns exist
-        for col_name in columns {
-            if !self.columns.contains_key(col_name) {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "Column '{}' not found in table",
-                    col_name
-                )));
-            }
-        }
-
-        // Create groups by building composite keys
-        let mut groups: HashMap<Vec<String>, Vec<usize>> = HashMap::new();
-
-        for row_idx in 0..self.nrows {
-            // Build composite key for this row
-            let mut key = Vec::new();
-            for col_name in columns {
-                if let Some(column) = self.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        key.push(format!("{:?}", value));
-                    } else {
-                        key.push("NULL".to_string());
-                    }
-                } else {
-                    key.push("NULL".to_string());
-                }
-            }
-
-            groups.entry(key).or_insert_with(Vec::new).push(row_idx);
-        }
-
-        // Create a table for each group
-        let mut result = Vec::new();
-        for (_, row_indices) in groups {
-            let group_table = self.select_rows(&row_indices)?;
-            result.push(group_table);
-        }
-
-        Ok(result)
+        self.stable_groups(&columns.iter().map(String::as_str).collect::<Vec<_>>())?
+            .into_iter()
+            .map(|(_, rows)| self.select_rows(&rows))
+            .collect()
     }
 
     fn select(&self, column_names: &[String]) -> GraphResult<Self> {
+        self.key_columns(&column_names.iter().map(String::as_str).collect::<Vec<_>>())?;
         let mut new_columns = HashMap::new();
 
         for name in column_names {
@@ -1091,12 +1115,13 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.clone(),
             version: self.version + 1,
         })
     }
 
     fn with_column(&self, name: String, column: BaseArray<AttrValue>) -> GraphResult<Self> {
-        if column.len() != self.nrows && self.nrows > 0 {
+        if column.len() != self.nrows && (self.nrows > 0 || !self.columns.is_empty()) {
             return Err(crate::errors::GraphError::InvalidInput(format!(
                 "New column has {} rows but table has {} rows",
                 column.len(),
@@ -1126,6 +1151,13 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.as_ref().map(|source| {
+                source.for_rows(if self.nrows == 0 {
+                    column.len()
+                } else {
+                    self.nrows
+                })
+            }),
             version: self.version + 1,
         })
     }
@@ -1148,6 +1180,7 @@ impl Table for BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.clone(),
             version: self.version + 1,
         })
     }
@@ -1201,6 +1234,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self.provenance.as_ref().map(|source| source.filter(mask)),
             version: self.version + 1,
         })
     }
@@ -1418,7 +1452,9 @@ impl BaseTable {
                 match value {
                     crate::types::AttrValue::Int(_) => return DataType::Integer,
                     crate::types::AttrValue::SmallInt(_) => return DataType::Integer,
-                    crate::types::AttrValue::Float(_) => return DataType::Float,
+                    crate::types::AttrValue::Float(_) | crate::types::AttrValue::Float64(_) => {
+                        return DataType::Float
+                    }
                     crate::types::AttrValue::Bool(_) => return DataType::Boolean,
                     crate::types::AttrValue::Text(_) => return DataType::String,
                     crate::types::AttrValue::CompactText(_) => return DataType::String,
@@ -1790,54 +1826,16 @@ impl BaseTable {
     ) -> GraphResult<bool> {
         use crate::types::AttrValue;
 
+        use crate::storage::numeric::scalar::{attribute_number, compare_operator, NumericInput};
+        if let Some(number) = attribute_number(attr_val) {
+            let target = value_str
+                .parse::<i128>()
+                .map(NumericInput::Integer)
+                .ok()
+                .or_else(|| value_str.parse::<f64>().ok().map(NumericInput::Float));
+            return Ok(target.is_some_and(|target| compare_operator(number, target, operator)));
+        }
         let result = match attr_val {
-            AttrValue::Int(i) => {
-                if let Ok(val) = value_str.parse::<i64>() {
-                    match operator {
-                        "==" => *i == val,
-                        "!=" => *i != val,
-                        "<" => *i < val,
-                        "<=" => *i <= val,
-                        ">" => *i > val,
-                        ">=" => *i >= val,
-                        _ => false,
-                    }
-                } else {
-                    false
-                }
-            }
-            AttrValue::SmallInt(i) => {
-                if let Ok(val) = value_str.parse::<i32>() {
-                    let i_val = *i as i64;
-                    let val_i64 = val as i64;
-                    match operator {
-                        "==" => i_val == val_i64,
-                        "!=" => i_val != val_i64,
-                        "<" => i_val < val_i64,
-                        "<=" => i_val <= val_i64,
-                        ">" => i_val > val_i64,
-                        ">=" => i_val >= val_i64,
-                        _ => false,
-                    }
-                } else {
-                    false
-                }
-            }
-            AttrValue::Float(f) => {
-                if let Ok(val) = value_str.parse::<f32>() {
-                    match operator {
-                        "==" => (*f - val).abs() < f32::EPSILON,
-                        "!=" => (*f - val).abs() >= f32::EPSILON,
-                        "<" => *f < val,
-                        "<=" => *f <= val,
-                        ">" => *f > val,
-                        ">=" => *f >= val,
-                        _ => false,
-                    }
-                } else {
-                    false
-                }
-            }
             AttrValue::Bool(b) => {
                 if let Ok(val) = value_str.parse::<bool>() {
                     match operator {
@@ -1960,7 +1958,8 @@ impl BaseTable {
                 match value {
                     crate::types::AttrValue::Int(_)
                     | crate::types::AttrValue::SmallInt(_)
-                    | crate::types::AttrValue::Float(_) => {
+                    | crate::types::AttrValue::Float(_)
+                    | crate::types::AttrValue::Float64(_) => {
                         value_indices.push((value.clone(), i));
                     }
                     _ => {} // Skip non-numeric values
@@ -2008,7 +2007,8 @@ impl BaseTable {
                 match value {
                     crate::types::AttrValue::Int(_)
                     | crate::types::AttrValue::SmallInt(_)
-                    | crate::types::AttrValue::Float(_) => {
+                    | crate::types::AttrValue::Float(_)
+                    | crate::types::AttrValue::Float64(_) => {
                         value_indices.push((value.clone(), i));
                     }
                     _ => {} // Skip non-numeric values
@@ -2033,34 +2033,8 @@ impl BaseTable {
     }
 
     /// Helper method to compare AttrValues for sorting (used by nlargest/nsmallest)
-    fn compare_attr_values_for_sort(
-        &self,
-        a: &crate::types::AttrValue,
-        b: &crate::types::AttrValue,
-    ) -> std::cmp::Ordering {
-        use crate::types::AttrValue;
-        match (a, b) {
-            (AttrValue::Int(a), AttrValue::Int(b)) => a.cmp(b),
-            (AttrValue::SmallInt(a), AttrValue::SmallInt(b)) => a.cmp(b),
-            (AttrValue::Float(a), AttrValue::Float(b)) => {
-                a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
-            }
-            (AttrValue::Int(a), AttrValue::Float(b)) => (*a as f32)
-                .partial_cmp(b)
-                .unwrap_or(std::cmp::Ordering::Equal),
-            (AttrValue::Float(a), AttrValue::Int(b)) => a
-                .partial_cmp(&(*b as f32))
-                .unwrap_or(std::cmp::Ordering::Equal),
-            (AttrValue::SmallInt(a), AttrValue::Float(b)) => (*a as f32)
-                .partial_cmp(b)
-                .unwrap_or(std::cmp::Ordering::Equal),
-            (AttrValue::Float(a), AttrValue::SmallInt(b)) => a
-                .partial_cmp(&(*b as f32))
-                .unwrap_or(std::cmp::Ordering::Equal),
-            (AttrValue::Int(a), AttrValue::SmallInt(b)) => (*a).cmp(&(*b as i64)),
-            (AttrValue::SmallInt(a), AttrValue::Int(b)) => (*a as i64).cmp(b),
-            _ => std::cmp::Ordering::Equal, // For non-comparable or mixed types
-        }
+    fn compare_attr_values_for_sort(&self, a: &AttrValue, b: &AttrValue) -> std::cmp::Ordering {
+        super::numeric::compare(a, b)
     }
 
     /// Pandas-style query method for string-based filtering
@@ -2129,6 +2103,7 @@ impl BaseTable {
         values_col: &str,
         agg_func: &str,
     ) -> GraphResult<Self> {
+        super::numeric::aggregate(&[], agg_func, true)?;
         // Validation
         if index_cols.is_empty() {
             return Err(crate::errors::GraphError::InvalidInput(
@@ -2160,6 +2135,8 @@ impl BaseTable {
             )));
         }
 
+        self.key_columns(&index_cols.iter().map(String::as_str).collect::<Vec<_>>())?;
+
         // Get unique values from columns_col to determine new column names
         let columns_array = self.column(columns_col).unwrap();
         let mut unique_values = std::collections::HashSet::new();
@@ -2172,24 +2149,9 @@ impl BaseTable {
         let mut unique_sorted: Vec<AttrValue> = unique_values.into_iter().collect();
         unique_sorted.sort_by(|a, b| self.compare_attr_values_for_sort(a, b));
 
-        // Create groups based on index columns
-        let mut groups: HashMap<Vec<AttrValue>, Vec<usize>> = HashMap::new();
-
-        for row_idx in 0..self.nrows {
-            let mut group_key = Vec::new();
-            for col_name in index_cols {
-                let col = self.column(col_name).unwrap();
-                if let Some(value) = col.get(row_idx) {
-                    group_key.push(value.clone());
-                } else {
-                    group_key.push(AttrValue::Null);
-                }
-            }
-            groups
-                .entry(group_key)
-                .or_insert_with(Vec::new)
-                .push(row_idx);
-        }
+        // Reuse typed, stable grouping rather than random HashMap iteration.
+        let groups =
+            self.stable_groups(&index_cols.iter().map(String::as_str).collect::<Vec<_>>())?;
 
         // Build the pivot table
         let mut new_columns = HashMap::new();
@@ -2206,6 +2168,15 @@ impl BaseTable {
             new_column_order.push(col_name);
         }
 
+        let mut output_names = std::collections::HashSet::new();
+        if new_column_order
+            .iter()
+            .any(|name| !output_names.insert(name))
+        {
+            return Err(crate::GraphError::InvalidInput(
+                "Pivot keys produce duplicate output column names".into(),
+            ));
+        }
         let num_groups = groups.len();
 
         // Initialize column data vectors
@@ -2237,9 +2208,7 @@ impl BaseTable {
                     if let (Some(col_val), Some(val)) =
                         (columns_array.get(row_idx), values_array.get(row_idx))
                     {
-                        if self.compare_attr_values_for_sort(col_val, unique_val)
-                            == std::cmp::Ordering::Equal
-                        {
+                        if col_val == unique_val {
                             values_to_agg.push(val);
                         }
                     }
@@ -2270,6 +2239,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: format!("{}_pivot", self.source_id),
+            provenance: self.provenance.as_ref().map(|source| source.derived()),
             version: self.version + 1,
         })
     }
@@ -2326,6 +2296,19 @@ impl BaseTable {
                 .collect()
         };
 
+        self.key_columns(&id_vars.iter().map(String::as_str).collect::<Vec<_>>())?;
+        self.key_columns(&value_vars.iter().map(String::as_str).collect::<Vec<_>>())?;
+        if value_vars.iter().any(|name| id_vars.contains(name)) {
+            return Err(crate::GraphError::InvalidInput(
+                "Melt ID and value columns overlap".into(),
+            ));
+        }
+        if var_name == value_name || id_vars.contains(&var_name) || id_vars.contains(&value_name) {
+            return Err(crate::GraphError::InvalidInput(
+                "Melt output column names collide".into(),
+            ));
+        }
+
         if value_vars.is_empty() {
             return Err(crate::errors::GraphError::InvalidInput(
                 "No columns to melt".to_string(),
@@ -2333,7 +2316,10 @@ impl BaseTable {
         }
 
         // Calculate the number of rows in the melted table
-        let melted_rows = self.nrows * value_vars.len();
+        let melted_rows = self
+            .nrows
+            .checked_mul(value_vars.len())
+            .ok_or_else(|| crate::GraphError::InvalidInput("Melt row count overflow".into()))?;
 
         // Create new column order: id_vars + var_name + value_name
         let mut new_column_order = id_vars.to_vec();
@@ -2393,6 +2379,7 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: format!("{}_melt", self.source_id),
+            provenance: self.provenance.as_ref().map(|source| source.derived()),
             version: self.version + 1,
         })
     }
@@ -2694,7 +2681,10 @@ impl BaseTable {
                 let has_numeric = column.iter().any(|val| {
                     matches!(
                         val,
-                        AttrValue::Int(_) | AttrValue::SmallInt(_) | AttrValue::Float(_)
+                        AttrValue::Int(_)
+                            | AttrValue::SmallInt(_)
+                            | AttrValue::Float(_)
+                            | AttrValue::Float64(_)
                     )
                 });
                 if has_numeric {
@@ -2730,11 +2720,7 @@ impl BaseTable {
 
             for col2 in &numeric_columns {
                 let array2 = self.column(col2).unwrap();
-                let corr_value = if col1 == col2 {
-                    AttrValue::Float(1.0) // Self-correlation is always 1
-                } else {
-                    array1.corr(array2, method).unwrap_or(AttrValue::Null)
-                };
+                let corr_value = array1.corr(array2, method)?;
                 correlations.push(corr_value);
             }
 
@@ -2803,7 +2789,10 @@ impl BaseTable {
                 let has_numeric = column.iter().any(|val| {
                     matches!(
                         val,
-                        AttrValue::Int(_) | AttrValue::SmallInt(_) | AttrValue::Float(_)
+                        AttrValue::Int(_)
+                            | AttrValue::SmallInt(_)
+                            | AttrValue::Float(_)
+                            | AttrValue::Float64(_)
                     )
                 });
                 if has_numeric {
@@ -2839,7 +2828,7 @@ impl BaseTable {
 
             for col2 in &numeric_columns {
                 let array2 = self.column(col2).unwrap();
-                let cov_value = array1.cov(array2, ddof).unwrap_or(AttrValue::Null);
+                let cov_value = array1.cov(array2, ddof)?;
                 covariances.push(cov_value);
             }
 
@@ -2897,7 +2886,10 @@ impl BaseTable {
             result_columns.insert(col_name, BaseArray::from_attr_values(values));
         }
 
-        Self::from_columns(result_columns)
+        Self::from_columns(result_columns).map(|mut result| {
+            result.provenance = self.provenance.as_ref().map(|source| source.derived());
+            result
+        })
     }
 
     /// Apply a function to each row in the table (pandas-style apply with axis=1)
@@ -2957,7 +2949,10 @@ impl BaseTable {
             BaseArray::from_attr_values(result_values),
         );
 
-        Self::from_columns(result_columns)
+        Self::from_columns(result_columns).map(|mut result| {
+            result.provenance = self.provenance.as_ref().map(|source| source.derived());
+            result
+        })
     }
 
     /// Append a new row to the table (pandas-style append)
@@ -3090,88 +3085,7 @@ impl BaseTable {
 
     /// Helper method to aggregate a list of values using the specified function
     fn aggregate_values(&self, values: &[&AttrValue], agg_func: &str) -> GraphResult<AttrValue> {
-        if values.is_empty() {
-            return Ok(AttrValue::Null);
-        }
-
-        match agg_func {
-            "count" => Ok(AttrValue::Int(values.len() as i64)),
-            "sum" => {
-                let mut sum = 0.0;
-                for value in values {
-                    match value {
-                        AttrValue::Int(i) => sum += *i as f64,
-                        AttrValue::SmallInt(i) => sum += *i as f64,
-                        AttrValue::Float(f) => sum += *f as f64,
-                        AttrValue::Null => continue, // Skip nulls
-                        _ => {
-                            return Err(crate::errors::GraphError::InvalidInput(format!(
-                                "Cannot sum non-numeric value: {:?}",
-                                value
-                            )))
-                        }
-                    }
-                }
-                Ok(AttrValue::Float(sum as f32))
-            }
-            "mean" => {
-                let mut sum = 0.0;
-                let mut count = 0;
-                for value in values {
-                    match value {
-                        AttrValue::Int(i) => {
-                            sum += *i as f64;
-                            count += 1;
-                        }
-                        AttrValue::SmallInt(i) => {
-                            sum += *i as f64;
-                            count += 1;
-                        }
-                        AttrValue::Float(f) => {
-                            sum += *f as f64;
-                            count += 1;
-                        }
-                        AttrValue::Null => continue, // Skip nulls
-                        _ => {
-                            return Err(crate::errors::GraphError::InvalidInput(format!(
-                                "Cannot calculate mean of non-numeric value: {:?}",
-                                value
-                            )))
-                        }
-                    }
-                }
-                if count == 0 {
-                    Ok(AttrValue::Null)
-                } else {
-                    Ok(AttrValue::Float((sum / count as f64) as f32))
-                }
-            }
-            "min" => {
-                let mut min_val = values[0];
-                for &value in values.iter().skip(1) {
-                    if self.compare_attr_values_for_sort(value, min_val) == std::cmp::Ordering::Less
-                    {
-                        min_val = value;
-                    }
-                }
-                Ok(min_val.clone())
-            }
-            "max" => {
-                let mut max_val = values[0];
-                for &value in values.iter().skip(1) {
-                    if self.compare_attr_values_for_sort(value, max_val)
-                        == std::cmp::Ordering::Greater
-                    {
-                        max_val = value;
-                    }
-                }
-                Ok(max_val.clone())
-            }
-            _ => Err(crate::errors::GraphError::InvalidInput(format!(
-                "Unsupported aggregation function: {}",
-                agg_func
-            ))),
-        }
+        super::numeric::aggregate(values, agg_func, true)
     }
 
     /// Helper method to convert AttrValue to string for column naming
@@ -3180,6 +3094,7 @@ impl BaseTable {
             AttrValue::Int(i) => i.to_string(),
             AttrValue::SmallInt(i) => i.to_string(),
             AttrValue::Float(f) => f.to_string(),
+            AttrValue::Float64(f) => f.to_string(),
             AttrValue::Bool(b) => b.to_string(),
             AttrValue::Text(s) => s.clone(),
             AttrValue::CompactText(s) => s.as_str().to_string(),
@@ -3323,7 +3238,7 @@ impl BaseTable {
                 let is_numeric = column
                     .data()
                     .iter()
-                    .any(|val| matches!(val, AttrValue::Int(_) | AttrValue::Float(_)));
+                    .any(|val| crate::storage::numeric::scalar::attribute_number(val).is_some());
 
                 if is_numeric {
                     let rolling_result = column.rolling(window, operation)?;
@@ -3338,7 +3253,13 @@ impl BaseTable {
             }
         }
 
-        Self::from_columns(result_columns)
+        Self::from_columns(result_columns).map(|mut result| {
+            result.provenance = self
+                .provenance
+                .as_ref()
+                .map(|source| source.for_rows(self.nrows));
+            result
+        })
     }
 
     /// Apply expanding window operations to all numeric columns
@@ -3357,7 +3278,7 @@ impl BaseTable {
                 let is_numeric = column
                     .data()
                     .iter()
-                    .any(|val| matches!(val, AttrValue::Int(_) | AttrValue::Float(_)));
+                    .any(|val| crate::storage::numeric::scalar::attribute_number(val).is_some());
 
                 if is_numeric {
                     let expanding_result = column.expanding(operation)?;
@@ -3372,7 +3293,13 @@ impl BaseTable {
             }
         }
 
-        Self::from_columns(result_columns)
+        Self::from_columns(result_columns).map(|mut result| {
+            result.provenance = self
+                .provenance
+                .as_ref()
+                .map(|source| source.for_rows(self.nrows));
+            result
+        })
     }
 
     /// Comprehensive data profiling and quality assessment
@@ -3401,39 +3328,41 @@ impl BaseTable {
                 column_names.push(AttrValue::Text(column_name.clone()));
 
                 // Analyze data types and nulls
-                let mut type_counts: HashMap<String, usize> = HashMap::new();
+                let mut type_counts: HashMap<&str, usize> = HashMap::new();
                 let mut null_count = 0;
-                let mut unique_values: std::collections::HashSet<String> =
+                let mut unique_values: std::collections::HashSet<&AttrValue> =
                     std::collections::HashSet::new();
 
                 for value in column.data() {
                     match value {
                         AttrValue::Null => null_count += 1,
-                        AttrValue::Int(_) => {
-                            *type_counts.entry("integer".to_string()).or_insert(0) += 1
-                        }
+                        AttrValue::Int(_) => *type_counts.entry("integer").or_insert(0) += 1,
                         AttrValue::SmallInt(_) => {
-                            *type_counts.entry("small_integer".to_string()).or_insert(0) += 1
+                            *type_counts.entry("small_integer").or_insert(0) += 1
                         }
-                        AttrValue::Float(_) => {
-                            *type_counts.entry("float".to_string()).or_insert(0) += 1
+                        AttrValue::Float(_) => *type_counts.entry("float").or_insert(0) += 1,
+                        AttrValue::Float64(_) => *type_counts.entry("float64").or_insert(0) += 1,
+                        AttrValue::FloatVec(_) => *type_counts.entry("float_vec").or_insert(0) += 1,
+                        AttrValue::Float64Vec(_) => {
+                            *type_counts.entry("float64_vec").or_insert(0) += 1
                         }
-                        AttrValue::Bool(_) => {
-                            *type_counts.entry("boolean".to_string()).or_insert(0) += 1
+                        AttrValue::UtcInstant(_) => {
+                            *type_counts.entry("utc_instant").or_insert(0) += 1
                         }
-                        AttrValue::Text(s) => {
-                            *type_counts.entry("text".to_string()).or_insert(0) += 1;
-                            unique_values.insert(s.clone());
+                        AttrValue::Date(_) => *type_counts.entry("date").or_insert(0) += 1,
+                        AttrValue::Duration(_) => *type_counts.entry("duration").or_insert(0) += 1,
+                        AttrValue::Bool(_) => *type_counts.entry("boolean").or_insert(0) += 1,
+                        AttrValue::Text(_) => {
+                            *type_counts.entry("text").or_insert(0) += 1;
                         }
-                        AttrValue::CompactText(s) => {
-                            *type_counts.entry("compact_text".to_string()).or_insert(0) += 1;
-                            unique_values.insert(s.as_str().to_string());
+                        AttrValue::CompactText(_) => {
+                            *type_counts.entry("compact_text").or_insert(0) += 1;
                         }
-                        _ => *type_counts.entry("other".to_string()).or_insert(0) += 1,
+                        _ => *type_counts.entry("other").or_insert(0) += 1,
                     }
 
                     // Add to unique values for all types
-                    unique_values.insert(format!("{:?}", value));
+                    unique_values.insert(value);
                 }
 
                 let total_count = column.len();
@@ -3442,75 +3371,36 @@ impl BaseTable {
                 // Determine primary data type
                 let primary_type = type_counts
                     .iter()
-                    .max_by_key(|(_, count)| *count)
-                    .map(|(type_name, _)| type_name.clone())
+                    .max_by(|(a, ac), (b, bc)| ac.cmp(bc).then_with(|| b.cmp(a)))
+                    .map(|(type_name, _)| (*type_name).to_string())
                     .unwrap_or_else(|| "unknown".to_string());
 
                 data_types.push(AttrValue::Text(primary_type));
                 non_null_counts.push(AttrValue::Int(non_null_count as i64));
                 null_counts.push(AttrValue::Int(null_count as i64));
-                null_percentages.push(AttrValue::Float(
-                    (null_count as f32 / total_count as f32) * 100.0,
-                ));
-                unique_counts.push(AttrValue::Int(unique_values.len() as i64));
-                cardinalities.push(AttrValue::Float(
-                    unique_values.len() as f32 / total_count as f32,
-                ));
-
-                // Statistical analysis for numeric columns
-                let numeric_values: Vec<f64> = column
-                    .data()
-                    .iter()
-                    .filter_map(|val| match val {
-                        AttrValue::Int(i) => Some(*i as f64),
-                        AttrValue::SmallInt(i) => Some(*i as f64),
-                        AttrValue::Float(f) => Some(*f as f64),
-                        _ => None,
-                    })
-                    .collect();
-
-                if !numeric_values.is_empty() {
-                    let mean_val = numeric_values.iter().sum::<f64>() / numeric_values.len() as f64;
-                    means.push(AttrValue::Float(mean_val as f32));
-
-                    // Calculate median
-                    let mut sorted_values = numeric_values.clone();
-                    sorted_values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                    let median_val = if sorted_values.len().is_multiple_of(2) {
-                        (sorted_values[sorted_values.len() / 2 - 1]
-                            + sorted_values[sorted_values.len() / 2])
-                            / 2.0
+                let ratio = |numerator: usize| {
+                    if total_count == 0 {
+                        AttrValue::Null
                     } else {
-                        sorted_values[sorted_values.len() / 2]
-                    };
-                    medians.push(AttrValue::Float(median_val as f32));
+                        AttrValue::Float64(numerator as f64 / total_count as f64)
+                    }
+                };
+                null_percentages.push(if total_count == 0 {
+                    AttrValue::Null
+                } else {
+                    AttrValue::Float64(100.0 * null_count as f64 / total_count as f64)
+                });
+                unique_counts.push(AttrValue::Int(unique_values.len() as i64));
+                cardinalities.push(ratio(unique_values.len()));
 
-                    // Calculate standard deviation
-                    let variance = numeric_values
-                        .iter()
-                        .map(|x| (x - mean_val).powi(2))
-                        .sum::<f64>()
-                        / numeric_values.len() as f64;
-                    stds.push(AttrValue::Float(variance.sqrt() as f32));
-
-                    // Min and Max
-                    let min_val = numeric_values.iter().cloned().fold(f64::INFINITY, f64::min);
-                    let max_val = numeric_values
-                        .iter()
-                        .cloned()
-                        .fold(f64::NEG_INFINITY, f64::max);
-                    mins.push(AttrValue::Float(min_val as f32));
-                    maxs.push(AttrValue::Float(max_val as f32));
-
-                    // Quartiles
-                    let q25_idx = (sorted_values.len() as f64 * 0.25) as usize;
-                    let q75_idx = (sorted_values.len() as f64 * 0.75) as usize;
-                    q25s.push(AttrValue::Float(
-                        *sorted_values.get(q25_idx).unwrap_or(&0.0) as f32,
-                    ));
-                    q75s.push(AttrValue::Float(
-                        *sorted_values.get(q75_idx).unwrap_or(&0.0) as f32,
-                    ));
+                if let Some(stats) = super::numeric::profile(column.data())? {
+                    means.push(stats.mean);
+                    medians.push(stats.median);
+                    stds.push(stats.std);
+                    mins.push(stats.min);
+                    maxs.push(stats.max);
+                    q25s.push(stats.q25);
+                    q75s.push(stats.q75);
                 } else {
                     // Non-numeric columns
                     means.push(AttrValue::Null);
@@ -3558,7 +3448,10 @@ impl BaseTable {
         profile_data.insert("q75".to_string(), BaseArray::from_attr_values(q75s));
         profile_data.insert("max".to_string(), BaseArray::from_attr_values(maxs));
 
-        Self::from_columns(profile_data)
+        Self::from_columns(profile_data).map(|mut result| {
+            result.provenance = self.provenance.as_ref().map(|source| source.derived());
+            result
+        })
     }
 
     /// Detect outliers in numeric columns using IQR method
@@ -3574,67 +3467,10 @@ impl BaseTable {
         column: &str,
         factor: Option<f64>,
     ) -> GraphResult<BaseArray<AttrValue>> {
-        let factor = factor.unwrap_or(1.5);
-
         let column_data = self.column(column).ok_or_else(|| {
             crate::errors::GraphError::InvalidInput(format!("Column '{}' not found", column))
         })?;
-
-        // Extract numeric values
-        let numeric_values: Vec<f64> = column_data
-            .data()
-            .iter()
-            .filter_map(|val| match val {
-                AttrValue::Int(i) => Some(*i as f64),
-                AttrValue::SmallInt(i) => Some(*i as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                _ => None,
-            })
-            .collect();
-
-        if numeric_values.is_empty() {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Column '{}' contains no numeric values",
-                column
-            )));
-        }
-
-        // Calculate quartiles
-        let mut sorted_values = numeric_values.clone();
-        sorted_values.sort_by(|a, b| a.partial_cmp(b).unwrap());
-
-        let q1_idx = (sorted_values.len() as f64 * 0.25) as usize;
-        let q3_idx = (sorted_values.len() as f64 * 0.75) as usize;
-
-        let q1 = sorted_values[q1_idx];
-        let q3 = sorted_values[q3_idx];
-        let iqr = q3 - q1;
-
-        let lower_bound = q1 - factor * iqr;
-        let upper_bound = q3 + factor * iqr;
-
-        // Mark outliers
-        let mut outlier_flags = Vec::new();
-        for val in column_data.data() {
-            let is_outlier = match val {
-                AttrValue::Int(i) => {
-                    let v = *i as f64;
-                    v < lower_bound || v > upper_bound
-                }
-                AttrValue::SmallInt(i) => {
-                    let v = *i as f64;
-                    v < lower_bound || v > upper_bound
-                }
-                AttrValue::Float(f) => {
-                    let v = *f as f64;
-                    v < lower_bound || v > upper_bound
-                }
-                _ => false, // Non-numeric values are not outliers
-            };
-            outlier_flags.push(AttrValue::Bool(is_outlier));
-        }
-
-        Ok(BaseArray::from_attr_values(outlier_flags))
+        super::numeric::outliers(column_data.data(), factor.unwrap_or(1.5))
     }
 
     /// Validate table schema against expected schema
@@ -3665,6 +3501,12 @@ impl BaseTable {
                         AttrValue::Int(_) => "integer",
                         AttrValue::SmallInt(_) => "small_integer",
                         AttrValue::Float(_) => "float",
+                        AttrValue::Float64(_) => "float64",
+                        AttrValue::UtcInstant(_) => "utc_instant",
+                        AttrValue::Date(_) => "date",
+                        AttrValue::Duration(_) => "duration",
+                        AttrValue::FloatVec(_) => "float_vec",
+                        AttrValue::Float64Vec(_) => "float64_vec",
                         AttrValue::Bool(_) => "boolean",
                         AttrValue::Text(_) => "text",
                         AttrValue::CompactText(_) => "compact_text",
@@ -3681,7 +3523,11 @@ impl BaseTable {
 
                 actual_types.push(AttrValue::Text(actual_type.clone()));
 
-                let matches = actual_type == *expected_type;
+                let matches = actual_type == *expected_type
+                    || (expected_type == "float" && actual_type == "float64")
+                    || (expected_type == "float32" && actual_type == "float")
+                    || (expected_type == "float_vec" && actual_type == "float64_vec")
+                    || (expected_type == "float32_vec" && actual_type == "float_vec");
                 type_matches.push(AttrValue::Bool(matches));
 
                 if matches {
@@ -3713,6 +3559,12 @@ impl BaseTable {
                             AttrValue::Int(_) => "integer",
                             AttrValue::SmallInt(_) => "small_integer",
                             AttrValue::Float(_) => "float",
+                            AttrValue::Float64(_) => "float64",
+                            AttrValue::UtcInstant(_) => "utc_instant",
+                            AttrValue::Date(_) => "date",
+                            AttrValue::Duration(_) => "duration",
+                            AttrValue::FloatVec(_) => "float_vec",
+                            AttrValue::Float64Vec(_) => "float64_vec",
                             AttrValue::Bool(_) => "boolean",
                             AttrValue::Text(_) => "text",
                             AttrValue::CompactText(_) => "compact_text",
@@ -3755,7 +3607,10 @@ impl BaseTable {
         );
         validation_data.insert("issues".to_string(), BaseArray::from_attr_values(issues));
 
-        Self::from_columns(validation_data)
+        Self::from_columns(validation_data).map(|mut result| {
+            result.provenance = self.provenance.as_ref().map(|source| source.derived());
+            result
+        })
     }
 }
 
@@ -3880,13 +3735,6 @@ impl BaseTable {
         use std::io::Write;
 
         let path = path.as_ref();
-        let mut file = File::create(path).map_err(|e| {
-            crate::errors::GraphError::InvalidInput(format!(
-                "Failed to create JSON file '{}': {}",
-                path.display(),
-                e
-            ))
-        })?;
 
         // Create JSON structure with metadata
         let mut json_data = serde_json::Map::new();
@@ -3913,7 +3761,7 @@ impl BaseTable {
             for col_name in &self.column_order {
                 if let Some(column) = self.columns.get(col_name) {
                     let value = if let Some(attr_value) = column.get(i) {
-                        self.attr_value_to_json(attr_value)
+                        self.attr_value_to_json(attr_value)?
                     } else {
                         serde_json::Value::Null
                     };
@@ -3927,6 +3775,14 @@ impl BaseTable {
         // Write to file
         let json_string = serde_json::to_string_pretty(&json_data).map_err(|e| {
             crate::errors::GraphError::InvalidInput(format!("Failed to serialize to JSON: {}", e))
+        })?;
+
+        let mut file = File::create(path).map_err(|e| {
+            crate::errors::GraphError::InvalidInput(format!(
+                "Failed to create JSON file '{}': {}",
+                path.display(),
+                e
+            ))
         })?;
 
         file.write_all(json_string.as_bytes()).map_err(|e| {
@@ -4027,42 +3883,7 @@ impl BaseTable {
 
     /// Helper method to convert AttrValue to CSV string representation
     fn attr_value_to_csv_string(&self, value: &crate::types::AttrValue) -> String {
-        match value {
-            crate::types::AttrValue::Int(i) => i.to_string(),
-            crate::types::AttrValue::SmallInt(i) => i.to_string(),
-            crate::types::AttrValue::Float(f) => f.to_string(),
-            crate::types::AttrValue::Text(s) => {
-                // Escape quotes by doubling them, and wrap in quotes if contains comma/quote/newline
-                if s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r') {
-                    format!("\"{}\"", s.replace("\"", "\"\""))
-                } else {
-                    s.clone()
-                }
-            }
-            crate::types::AttrValue::CompactText(s) => {
-                let text = s.as_str();
-                if text.contains(',')
-                    || text.contains('"')
-                    || text.contains('\n')
-                    || text.contains('\r')
-                {
-                    format!("\"{}\"", text.replace("\"", "\"\""))
-                } else {
-                    text.to_string()
-                }
-            }
-            crate::types::AttrValue::Bool(b) => b.to_string(),
-            crate::types::AttrValue::Null => String::new(),
-            crate::types::AttrValue::FloatVec(v) => format!(
-                "[{}]",
-                v.iter()
-                    .map(|f| f.to_string())
-                    .collect::<Vec<_>>()
-                    .join(",")
-            ),
-            crate::types::AttrValue::Bytes(b) => format!("bytes:{}", b.len()),
-            _ => format!("{:?}", value), // Fallback for other types
-        }
+        super::text::csv_field(value)
     }
 
     /// Helper method to parse CSV field to AttrValue
@@ -4085,8 +3906,8 @@ impl BaseTable {
         }
 
         // 3. Float
-        if let Ok(f) = field.parse::<f32>() {
-            return crate::types::AttrValue::Float(f);
+        if let Ok(f) = field.parse::<f64>() {
+            return crate::types::AttrValue::Float64(f);
         }
 
         // 4. Default to text
@@ -4094,35 +3915,11 @@ impl BaseTable {
     }
 
     /// Helper method to convert AttrValue to JSON value
-    fn attr_value_to_json(&self, value: &crate::types::AttrValue) -> serde_json::Value {
-        match value {
-            crate::types::AttrValue::Int(i) => {
-                serde_json::Value::Number(serde_json::Number::from(*i))
-            }
-            crate::types::AttrValue::SmallInt(i) => {
-                serde_json::Value::Number(serde_json::Number::from(*i))
-            }
-            crate::types::AttrValue::Float(f) => serde_json::Value::Number(
-                serde_json::Number::from_f64(*f as f64).unwrap_or(serde_json::Number::from(0)),
-            ),
-            crate::types::AttrValue::Text(s) => serde_json::Value::String(s.clone()),
-            crate::types::AttrValue::CompactText(s) => {
-                serde_json::Value::String(s.as_str().to_string())
-            }
-            crate::types::AttrValue::Bool(b) => serde_json::Value::Bool(*b),
-            crate::types::AttrValue::Null => serde_json::Value::Null,
-            crate::types::AttrValue::FloatVec(v) => serde_json::Value::Array(
-                v.iter()
-                    .map(|f| {
-                        serde_json::Value::Number(
-                            serde_json::Number::from_f64(*f as f64)
-                                .unwrap_or(serde_json::Number::from(0)),
-                        )
-                    })
-                    .collect(),
-            ),
-            _ => serde_json::Value::String(format!("{:?}", value)), // Fallback
-        }
+    fn attr_value_to_json(
+        &self,
+        value: &crate::types::AttrValue,
+    ) -> GraphResult<serde_json::Value> {
+        super::text::json_field(value)
     }
 
     /// Helper method to convert JSON value to AttrValue  
@@ -4134,7 +3931,7 @@ impl BaseTable {
                 if let Some(i) = n.as_i64() {
                     crate::types::AttrValue::Int(i)
                 } else if let Some(f) = n.as_f64() {
-                    crate::types::AttrValue::Float(f as f32)
+                    crate::types::AttrValue::Float64(f)
                 } else {
                     crate::types::AttrValue::Null
                 }
@@ -4142,13 +3939,13 @@ impl BaseTable {
             serde_json::Value::String(s) => crate::types::AttrValue::Text(s.clone()),
             serde_json::Value::Array(arr) => {
                 // Try to convert to float vector
-                let floats: Result<Vec<f32>, _> = arr
+                let floats: Result<Vec<f64>, _> = arr
                     .iter()
-                    .map(|v| v.as_f64().map(|f| f as f32).ok_or("Not a number"))
+                    .map(|v| v.as_f64().ok_or("Not a number"))
                     .collect();
 
                 if let Ok(float_vec) = floats {
-                    crate::types::AttrValue::FloatVec(float_vec)
+                    crate::types::AttrValue::Float64Vec(float_vec)
                 } else {
                     // Fallback to string representation
                     crate::types::AttrValue::Text(format!("{:?}", arr))
@@ -4161,6 +3958,26 @@ impl BaseTable {
         }
     }
 
+    /// Broadcast a checked table aggregation back to each group's original rows.
+    /// Shares typed key equality and numeric/null rules with `group_by_agg`.
+    pub(crate) fn group_transform(
+        &self,
+        group_cols: &[&str],
+        column: &str,
+        operation: &str,
+    ) -> GraphResult<Vec<AttrValue>> {
+        self.apply_aggregation(&[], column, operation)?;
+        let groups = self.stable_groups(group_cols)?;
+        let mut output = vec![AttrValue::Null; self.nrows];
+        for (_, rows) in groups {
+            let aggregate = self.apply_aggregation(&rows, column, operation)?;
+            for row in rows {
+                output[row] = aggregate.clone();
+            }
+        }
+        Ok(output)
+    }
+
     /// Group by columns and apply aggregations
     pub fn group_by_agg(
         &self,
@@ -4171,33 +3988,17 @@ impl BaseTable {
             return self.aggregate(agg_specs);
         }
 
-        // Validate group columns exist
-        for col_name in group_cols {
-            if !self.columns.contains_key(col_name) {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "Group column '{}' not found in table",
-                    col_name
+        let groups =
+            self.stable_groups(&group_cols.iter().map(String::as_str).collect::<Vec<_>>())?;
+        let mut specs: Vec<_> = agg_specs.iter().collect();
+        specs.sort_by_key(|(name, _)| *name);
+        for (name, operation) in &specs {
+            if group_cols.contains(name) {
+                return Err(crate::GraphError::InvalidInput(format!(
+                    "Aggregation column '{name}' collides with group key"
                 )));
             }
-        }
-
-        // Create groups
-        let mut groups: HashMap<Vec<String>, Vec<usize>> = HashMap::new();
-
-        for row_idx in 0..self.nrows {
-            let mut key = Vec::new();
-            for col_name in group_cols {
-                if let Some(column) = self.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        key.push(format!("{:?}", value));
-                    } else {
-                        key.push("NULL".to_string());
-                    }
-                } else {
-                    key.push("NULL".to_string());
-                }
-            }
-            groups.entry(key).or_insert_with(Vec::new).push(row_idx);
+            self.apply_aggregation(&[], name, operation)?;
         }
 
         // Build result table
@@ -4210,7 +4011,7 @@ impl BaseTable {
         }
 
         // Initialize aggregation columns
-        for (col_name, _agg_func) in &agg_specs {
+        for &(col_name, _agg_func) in &specs {
             column_order.push(col_name.clone());
             result_columns.insert(col_name.clone(), Vec::new());
         }
@@ -4220,26 +4021,12 @@ impl BaseTable {
             // Add group key values
             for (i, col_name) in group_cols.iter().enumerate() {
                 if let Some(column) = result_columns.get_mut(col_name) {
-                    let key_value = &group_key[i];
-                    if key_value == "NULL" {
-                        column.push(crate::types::AttrValue::Null);
-                    } else {
-                        // Parse key value back - simplified for now
-                        if let Ok(int_val) = key_value.parse::<i64>() {
-                            column.push(crate::types::AttrValue::Int(int_val));
-                        } else if let Ok(float_val) = key_value.parse::<f64>() {
-                            column.push(crate::types::AttrValue::Float(float_val as f32));
-                        } else {
-                            // Remove quotes from debug format
-                            let clean_str = key_value.trim_matches('"');
-                            column.push(crate::types::AttrValue::Text(clean_str.to_string()));
-                        }
-                    }
+                    column.push(group_key[i].clone());
                 }
             }
 
             // Apply aggregations
-            for (agg_col, agg_func) in &agg_specs {
+            for &(agg_col, agg_func) in &specs {
                 let agg_result = self.apply_aggregation(&row_indices, agg_col, agg_func)?;
                 if let Some(column) = result_columns.get_mut(agg_col) {
                     column.push(agg_result);
@@ -4255,6 +4042,7 @@ impl BaseTable {
 
         // Create result table
         let mut result = BaseTable::from_columns(base_columns)?;
+        result.provenance = self.provenance.as_ref().map(|source| source.derived());
         result.column_order = column_order;
         Ok(result)
     }
@@ -4265,142 +4053,39 @@ impl BaseTable {
         row_indices: &[usize],
         col_name: &str,
         agg_func: &str,
-    ) -> GraphResult<crate::types::AttrValue> {
+    ) -> GraphResult<AttrValue> {
         let column = self.columns.get(col_name).ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput(format!(
-                "Column '{}' not found for aggregation",
-                col_name
+            crate::GraphError::InvalidInput(format!(
+                "Column '{col_name}' not found for aggregation"
             ))
         })?;
-
-        match agg_func.to_lowercase().as_str() {
-            "count" => Ok(crate::types::AttrValue::Int(row_indices.len() as i64)),
-            "sum" => {
-                let mut sum = 0.0;
-                let mut count = 0;
-                for &idx in row_indices {
-                    if let Some(value) = column.get(idx) {
-                        match value {
-                            crate::types::AttrValue::Int(i) => {
-                                sum += *i as f64;
-                                count += 1;
-                            }
-                            crate::types::AttrValue::Float(f) => {
-                                sum += *f as f64;
-                                count += 1;
-                            }
-                            _ => {} // Skip non-numeric values
-                        }
-                    }
-                }
-                if count == 0 {
-                    Ok(crate::types::AttrValue::Null)
-                } else if sum.fract() == 0.0 && sum.abs() <= i64::MAX as f64 {
-                    Ok(crate::types::AttrValue::Int(sum as i64))
-                } else {
-                    Ok(crate::types::AttrValue::Float(sum as f32))
-                }
-            }
-            "avg" | "mean" => {
-                let mut sum = 0.0;
-                let mut count = 0;
-                for &idx in row_indices {
-                    if let Some(value) = column.get(idx) {
-                        match value {
-                            crate::types::AttrValue::Int(i) => {
-                                sum += *i as f64;
-                                count += 1;
-                            }
-                            crate::types::AttrValue::Float(f) => {
-                                // Skip NaN values (common with meta nodes)
-                                if !f.is_nan() {
-                                    sum += *f as f64;
-                                    count += 1;
-                                }
-                            }
-                            _ => {} // Skip non-numeric values and nulls
-                        }
-                    }
-                }
-                if count == 0 {
-                    Ok(crate::types::AttrValue::Null)
-                } else {
-                    Ok(crate::types::AttrValue::Float((sum / count as f64) as f32))
-                }
-            }
-            "min" => {
-                let mut min_val: Option<crate::types::AttrValue> = None;
-                for &idx in row_indices {
-                    if let Some(value) = column.get(idx) {
-                        match value {
-                            crate::types::AttrValue::Int(_) => {
-                                if min_val.is_none()
-                                    || self.compare_values(value, min_val.as_ref().unwrap()) < 0
-                                {
-                                    min_val = Some(value.clone());
-                                }
-                            }
-                            crate::types::AttrValue::Float(f) => {
-                                // Skip NaN values (common with meta nodes)
-                                if !f.is_nan()
-                                    && (min_val.is_none()
-                                        || self.compare_values(value, min_val.as_ref().unwrap())
-                                            < 0)
-                                {
-                                    min_val = Some(value.clone());
-                                }
-                            }
-                            _ => {} // Skip non-numeric values and nulls for min/max
-                        }
-                    }
-                }
-                Ok(min_val.unwrap_or(crate::types::AttrValue::Null))
-            }
-            "max" => {
-                let mut max_val: Option<crate::types::AttrValue> = None;
-                for &idx in row_indices {
-                    if let Some(value) = column.get(idx) {
-                        match value {
-                            crate::types::AttrValue::Int(_) => {
-                                if max_val.is_none()
-                                    || self.compare_values(value, max_val.as_ref().unwrap()) > 0
-                                {
-                                    max_val = Some(value.clone());
-                                }
-                            }
-                            crate::types::AttrValue::Float(f) => {
-                                // Skip NaN values (common with meta nodes)
-                                if !f.is_nan()
-                                    && (max_val.is_none()
-                                        || self.compare_values(value, max_val.as_ref().unwrap())
-                                            > 0)
-                                {
-                                    max_val = Some(value.clone());
-                                }
-                            }
-                            _ => {} // Skip non-numeric values and nulls for min/max
-                        }
-                    }
-                }
-                Ok(max_val.unwrap_or(crate::types::AttrValue::Null))
-            }
-            _ => Err(crate::errors::GraphError::InvalidInput(format!(
-                "Unknown aggregation function: {}",
-                agg_func
-            ))),
-        }
+        let values = row_indices
+            .iter()
+            .map(|&index| {
+                column.get(index).ok_or_else(|| {
+                    crate::GraphError::InvalidInput(format!(
+                        "Aggregation row {index} exceeds column length"
+                    ))
+                })
+            })
+            .collect::<GraphResult<Vec<_>>>()?;
+        super::numeric::aggregate(&values, &agg_func.to_lowercase(), false)
     }
 
     /// Aggregate entire table (no grouping)
     pub fn aggregate(&self, agg_specs: HashMap<String, String>) -> GraphResult<Self> {
         if agg_specs.is_empty() {
-            return Ok(BaseTable::new());
+            let mut empty = BaseTable::new();
+            empty.provenance = self.provenance.as_ref().map(|source| source.derived());
+            return Ok(empty);
         }
 
         let mut result_columns = HashMap::new();
         let mut column_order = Vec::new();
 
-        for (col_name, agg_func) in &agg_specs {
+        let mut specs: Vec<_> = agg_specs.iter().collect();
+        specs.sort_by_key(|(name, _)| *name);
+        for (col_name, agg_func) in specs {
             column_order.push(col_name.clone());
             let row_indices: Vec<usize> = (0..self.nrows).collect();
             let agg_result = self.apply_aggregation(&row_indices, col_name, agg_func)?;
@@ -4411,32 +4096,18 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(result_columns)?;
+        result.provenance = self.provenance.as_ref().map(|source| source.derived());
         result.column_order = column_order;
         Ok(result)
     }
 
-    /// Helper method to compare AttrValues for min/max operations
-    fn compare_values(&self, a: &crate::types::AttrValue, b: &crate::types::AttrValue) -> i32 {
-        use crate::types::AttrValue;
-        match (a, b) {
-            (AttrValue::Int(a), AttrValue::Int(b)) => a.cmp(b) as i32,
-            (AttrValue::Float(a), AttrValue::Float(b)) => {
-                a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal) as i32
-            }
-            (AttrValue::Int(a), AttrValue::Float(b)) => (*a as f32)
-                .partial_cmp(b)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                as i32,
-            (AttrValue::Float(a), AttrValue::Int(b)) => {
-                a.partial_cmp(&(*b as f32))
-                    .unwrap_or(std::cmp::Ordering::Equal) as i32
-            }
-            _ => 0, // Equal for non-comparable types
-        }
-    }
-
     /// Select specific rows by indices
     pub fn select_rows(&self, row_indices: &[usize]) -> GraphResult<Self> {
+        if row_indices.iter().any(|&row| row >= self.nrows) {
+            return Err(crate::GraphError::InvalidInput(
+                "Table row index out of bounds".into(),
+            ));
+        }
         let mut new_columns = HashMap::new();
 
         // Delegate to BaseArray take_indices operation for each column
@@ -4454,700 +4125,12 @@ impl BaseTable {
             active_server_handles: Vec::new(),
             streaming_config: self.streaming_config.clone(),
             source_id: self.source_id.clone(),
+            provenance: self
+                .provenance
+                .as_ref()
+                .map(|source| source.take(row_indices)),
             version: self.version + 1,
         })
-    }
-
-    /// Inner join with another table on specified columns
-    pub fn inner_join(&self, other: &Self, left_on: &str, right_on: &str) -> GraphResult<Self> {
-        // Validate join columns exist
-        if !self.has_column(left_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Left join column '{}' not found in table",
-                left_on
-            )));
-        }
-        if !other.has_column(right_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Right join column '{}' not found in other table",
-                right_on
-            )));
-        }
-
-        let left_col = self.column(left_on).unwrap();
-        let right_col = other.column(right_on).unwrap();
-
-        // Build index for right table
-        let mut right_index: HashMap<String, Vec<usize>> = HashMap::new();
-        for i in 0..other.nrows {
-            if let Some(value) = right_col.get(i) {
-                let key = format!("{:?}", value);
-                right_index.entry(key).or_insert_with(Vec::new).push(i);
-            }
-        }
-
-        // Find matching rows
-        let mut result_rows = Vec::new();
-        for left_idx in 0..self.nrows {
-            if let Some(left_value) = left_col.get(left_idx) {
-                let key = format!("{:?}", left_value);
-                if let Some(right_indices) = right_index.get(&key) {
-                    for &right_idx in right_indices {
-                        result_rows.push((left_idx, right_idx));
-                    }
-                }
-            }
-        }
-
-        // Build result table
-        let mut result_columns = HashMap::new();
-        let mut column_order = Vec::new();
-
-        // Add left table columns (with left_ prefix for duplicates)
-        for col_name in &self.column_order {
-            let final_name = if other.has_column(col_name) && col_name != left_on {
-                format!("left_{}", col_name)
-            } else {
-                col_name.clone()
-            };
-            column_order.push(final_name.clone());
-
-            let mut new_values = Vec::new();
-            if let Some(column) = self.columns.get(col_name) {
-                for &(left_idx, _) in &result_rows {
-                    if let Some(value) = column.get(left_idx) {
-                        new_values.push(value.clone());
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null);
-                    }
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        // Add right table columns (with right_ prefix for duplicates, skip join column)
-        for col_name in &other.column_order {
-            if col_name == right_on {
-                continue; // Skip join column from right table
-            }
-
-            let final_name = if self.has_column(col_name) {
-                format!("right_{}", col_name)
-            } else {
-                col_name.clone()
-            };
-            column_order.push(final_name.clone());
-
-            let mut new_values = Vec::new();
-            if let Some(column) = other.columns.get(col_name) {
-                for &(_, right_idx) in &result_rows {
-                    if let Some(value) = column.get(right_idx) {
-                        new_values.push(value.clone());
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null);
-                    }
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        let mut result = BaseTable::from_columns(result_columns)?;
-        result.column_order = column_order;
-        Ok(result)
-    }
-
-    /// Left join with another table on specified columns
-    pub fn left_join(&self, other: &Self, left_on: &str, right_on: &str) -> GraphResult<Self> {
-        // Validate join columns exist
-        if !self.has_column(left_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Left join column '{}' not found in table",
-                left_on
-            )));
-        }
-        if !other.has_column(right_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Right join column '{}' not found in other table",
-                right_on
-            )));
-        }
-
-        let left_col = self.column(left_on).unwrap();
-        let right_col = other.column(right_on).unwrap();
-
-        // Build index for right table
-        let mut right_index: HashMap<String, Vec<usize>> = HashMap::new();
-        for i in 0..other.nrows {
-            if let Some(value) = right_col.get(i) {
-                let key = format!("{:?}", value);
-                right_index.entry(key).or_insert_with(Vec::new).push(i);
-            }
-        }
-
-        // Find matching rows (include all left rows)
-        let mut result_rows = Vec::new();
-        for left_idx in 0..self.nrows {
-            if let Some(left_value) = left_col.get(left_idx) {
-                let key = format!("{:?}", left_value);
-                if let Some(right_indices) = right_index.get(&key) {
-                    for &right_idx in right_indices {
-                        result_rows.push((left_idx, Some(right_idx)));
-                    }
-                } else {
-                    result_rows.push((left_idx, None)); // No match in right table
-                }
-            } else {
-                result_rows.push((left_idx, None)); // NULL left value
-            }
-        }
-
-        // Build result table
-        let mut result_columns = HashMap::new();
-        let mut column_order = Vec::new();
-
-        // Add left table columns
-        for col_name in &self.column_order {
-            let final_name = if other.has_column(col_name) && col_name != left_on {
-                format!("left_{}", col_name)
-            } else {
-                col_name.clone()
-            };
-            column_order.push(final_name.clone());
-
-            let mut new_values = Vec::new();
-            if let Some(column) = self.columns.get(col_name) {
-                for &(left_idx, _) in &result_rows {
-                    if let Some(value) = column.get(left_idx) {
-                        new_values.push(value.clone());
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null);
-                    }
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        // Add right table columns (NULL when no match)
-        for col_name in &other.column_order {
-            if col_name == right_on {
-                continue; // Skip join column from right table
-            }
-
-            let final_name = if self.has_column(col_name) {
-                format!("right_{}", col_name)
-            } else {
-                col_name.clone()
-            };
-            column_order.push(final_name.clone());
-
-            let mut new_values = Vec::new();
-            if let Some(column) = other.columns.get(col_name) {
-                for &(_, right_idx_opt) in &result_rows {
-                    if let Some(right_idx) = right_idx_opt {
-                        if let Some(value) = column.get(right_idx) {
-                            new_values.push(value.clone());
-                        } else {
-                            new_values.push(crate::types::AttrValue::Null);
-                        }
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null); // No match
-                    }
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        let mut result = BaseTable::from_columns(result_columns)?;
-        result.column_order = column_order;
-        Ok(result)
-    }
-
-    /// Right join with another table on specified columns
-    /// Returns all rows from the right table, with matching rows from the left table
-    pub fn right_join(&self, other: &Self, left_on: &str, right_on: &str) -> GraphResult<Self> {
-        // Right join is equivalent to left join with the tables swapped
-        other.left_join(self, right_on, left_on)
-    }
-
-    /// Full outer join with another table on specified columns
-    /// Returns all rows from both tables, with null values where no match exists
-    pub fn outer_join(&self, other: &Self, left_on: &str, right_on: &str) -> GraphResult<Self> {
-        // Validate join columns exist
-        if !self.has_column(left_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Left join column '{}' not found in table",
-                left_on
-            )));
-        }
-        if !other.has_column(right_on) {
-            return Err(crate::errors::GraphError::InvalidInput(format!(
-                "Right join column '{}' not found in other table",
-                right_on
-            )));
-        }
-
-        let left_col = self.column(left_on).unwrap();
-        let right_col = other.column(right_on).unwrap();
-
-        // Build indexes for both tables
-        let mut left_index: HashMap<String, Vec<usize>> = HashMap::new();
-        for i in 0..self.nrows {
-            if let Some(value) = left_col.get(i) {
-                let key = format!("{:?}", value);
-                left_index.entry(key).or_insert_with(Vec::new).push(i);
-            }
-        }
-
-        let mut right_index: HashMap<String, Vec<usize>> = HashMap::new();
-        for i in 0..other.nrows {
-            if let Some(value) = right_col.get(i) {
-                let key = format!("{:?}", value);
-                right_index.entry(key).or_insert_with(Vec::new).push(i);
-            }
-        }
-
-        // Collect all unique keys from both tables
-        let mut all_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
-        for key in left_index.keys() {
-            all_keys.insert(key.clone());
-        }
-        for key in right_index.keys() {
-            all_keys.insert(key.clone());
-        }
-
-        // Create result rows
-        let mut result_rows = Vec::new();
-
-        let empty_vec = Vec::new();
-        for key in all_keys {
-            let left_indices = left_index.get(&key).unwrap_or(&empty_vec);
-            let right_indices = right_index.get(&key).unwrap_or(&empty_vec);
-
-            if left_indices.is_empty() {
-                // Only right matches - add rows with null left values
-                for &right_idx in right_indices {
-                    result_rows.push((None, Some(right_idx)));
-                }
-            } else if right_indices.is_empty() {
-                // Only left matches - add rows with null right values
-                for &left_idx in left_indices {
-                    result_rows.push((Some(left_idx), None));
-                }
-            } else {
-                // Both sides have matches - cartesian product
-                for &left_idx in left_indices {
-                    for &right_idx in right_indices {
-                        result_rows.push((Some(left_idx), Some(right_idx)));
-                    }
-                }
-            }
-        }
-
-        // Build column order: left columns + right columns (avoiding duplicates)
-        let mut column_order = self.column_order.clone();
-        for col in &other.column_order {
-            if col != right_on || left_on != right_on {
-                let mut final_name = col.clone();
-                if self.has_column(col) && col != right_on {
-                    final_name = format!("{}_right", col);
-                }
-                column_order.push(final_name);
-            }
-        }
-
-        // Create result columns
-        let mut result_columns = HashMap::new();
-
-        // Add left table columns
-        for col_name in &self.column_order {
-            let column = self.column(col_name).unwrap();
-            let mut new_values = Vec::with_capacity(result_rows.len());
-
-            for (left_idx_opt, _) in &result_rows {
-                if let Some(left_idx) = left_idx_opt {
-                    if let Some(value) = column.get(*left_idx) {
-                        new_values.push(value.clone());
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null);
-                    }
-                } else {
-                    new_values.push(crate::types::AttrValue::Null); // No left match
-                }
-            }
-            result_columns.insert(col_name.clone(), BaseArray::from_attr_values(new_values));
-        }
-
-        // Add right table columns
-        for col_name in &other.column_order {
-            if col_name == right_on && left_on == right_on {
-                continue; // Skip duplicate join column
-            }
-
-            let column = other.column(col_name).unwrap();
-            let mut final_name = col_name.clone();
-            if self.has_column(col_name) && col_name != right_on {
-                final_name = format!("{}_right", col_name);
-            }
-
-            let mut new_values = Vec::with_capacity(result_rows.len());
-
-            for (_, right_idx_opt) in &result_rows {
-                if let Some(right_idx) = right_idx_opt {
-                    if let Some(value) = column.get(*right_idx) {
-                        new_values.push(value.clone());
-                    } else {
-                        new_values.push(crate::types::AttrValue::Null);
-                    }
-                } else {
-                    new_values.push(crate::types::AttrValue::Null); // No right match
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        let mut result = BaseTable::from_columns(result_columns)?;
-        result.column_order = column_order;
-        Ok(result)
-    }
-
-    /// Cross join (Cartesian product) with another table
-    /// Returns all possible combinations of rows from both tables
-    pub fn cross_join(&self, other: &Self) -> GraphResult<Self> {
-        let result_size = self.nrows * other.nrows;
-
-        // Build column order: left columns + right columns (handling name conflicts)
-        let mut column_order = self.column_order.clone();
-        for col in &other.column_order {
-            let mut final_name = col.clone();
-            if self.has_column(col) {
-                final_name = format!("{}_right", col);
-            }
-            column_order.push(final_name);
-        }
-
-        // Create result columns
-        let mut result_columns = HashMap::new();
-
-        // Add left table columns (each value repeated for all right rows)
-        for col_name in &self.column_order {
-            let column = self.column(col_name).unwrap();
-            let mut new_values = Vec::with_capacity(result_size);
-
-            for left_idx in 0..self.nrows {
-                let value = column
-                    .get(left_idx)
-                    .cloned()
-                    .unwrap_or(crate::types::AttrValue::Null);
-                // Repeat this value for all right table rows
-                for _ in 0..other.nrows {
-                    new_values.push(value.clone());
-                }
-            }
-            result_columns.insert(col_name.clone(), BaseArray::from_attr_values(new_values));
-        }
-
-        // Add right table columns (cycle through all values for each left row)
-        for col_name in &other.column_order {
-            let column = other.column(col_name).unwrap();
-            let mut final_name = col_name.clone();
-            if self.has_column(col_name) {
-                final_name = format!("{}_right", col_name);
-            }
-
-            let mut new_values = Vec::with_capacity(result_size);
-
-            for _ in 0..self.nrows {
-                // For each left row, add all right values
-                for right_idx in 0..other.nrows {
-                    let value = column
-                        .get(right_idx)
-                        .cloned()
-                        .unwrap_or(crate::types::AttrValue::Null);
-                    new_values.push(value);
-                }
-            }
-            result_columns.insert(final_name, BaseArray::from_attr_values(new_values));
-        }
-
-        let mut result = BaseTable::from_columns(result_columns)?;
-        result.column_order = column_order;
-        Ok(result)
-    }
-
-    /// Union with another table (combines all rows, removes duplicates)
-    pub fn union(&self, other: &Self) -> GraphResult<Self> {
-        // Tables must have the same schema
-        if self.column_order != other.column_order {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Union requires tables with identical column schemas".to_string(),
-            ));
-        }
-
-        let mut result_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-        for col_name in &self.column_order {
-            result_columns.insert(col_name.clone(), Vec::new());
-        }
-
-        // Track unique rows
-        let mut unique_rows = std::collections::HashSet::new();
-
-        // Add rows from first table
-        for row_idx in 0..self.nrows {
-            let mut row_key = Vec::new();
-            for col_name in &self.column_order {
-                if let Some(column) = self.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        row_key.push(format!("{:?}", value));
-                    } else {
-                        row_key.push("NULL".to_string());
-                    }
-                }
-            }
-
-            let row_hash = row_key.join("|");
-            if unique_rows.insert(row_hash) {
-                // Add this unique row
-                for col_name in &self.column_order {
-                    if let Some(column) = self.columns.get(col_name) {
-                        if let Some(values) = result_columns.get_mut(col_name) {
-                            if let Some(value) = column.get(row_idx) {
-                                values.push(value.clone());
-                            } else {
-                                values.push(crate::types::AttrValue::Null);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Add rows from second table
-        for row_idx in 0..other.nrows {
-            let mut row_key = Vec::new();
-            for col_name in &other.column_order {
-                if let Some(column) = other.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        row_key.push(format!("{:?}", value));
-                    } else {
-                        row_key.push("NULL".to_string());
-                    }
-                }
-            }
-
-            let row_hash = row_key.join("|");
-            if unique_rows.insert(row_hash) {
-                // Add this unique row
-                for col_name in &other.column_order {
-                    if let Some(column) = other.columns.get(col_name) {
-                        if let Some(values) = result_columns.get_mut(col_name) {
-                            if let Some(value) = column.get(row_idx) {
-                                values.push(value.clone());
-                            } else {
-                                values.push(crate::types::AttrValue::Null);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Convert to BaseArray columns
-        let mut base_columns = HashMap::new();
-        for (name, values) in result_columns {
-            base_columns.insert(name, BaseArray::from_attr_values(values));
-        }
-
-        let mut result = BaseTable::from_columns(base_columns)?;
-        result.column_order = self.column_order.clone();
-        Ok(result)
-    }
-
-    /// Stack tables vertically (concatenate rows) - similar to pandas.concat(axis=0)
-    /// TODO: Implement vertical stacking/concatenation for tables
-    /// This should append rows from other table to this table, handling schema differences
-    pub fn stack(&self, other: &Self) -> GraphResult<Self> {
-        // TODO: Allow stacking tables with different schemas by:
-        // 1. Create union of all column names from both tables
-        // 2. Fill missing columns with AttrValue::Null
-        // 3. Concatenate all rows maintaining original order
-        // 4. Return new table with combined schema and all rows
-
-        // For now, require same schema like union but without deduplication
-        if self.column_order != other.column_order {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Stack requires tables with identical column schemas (TODO: support different schemas)".to_string()
-            ));
-        }
-
-        let mut result_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-        for col_name in &self.column_order {
-            result_columns.insert(col_name.clone(), Vec::new());
-        }
-
-        // Add all rows from first table (no deduplication)
-        for row_idx in 0..self.nrows {
-            for col_name in &self.column_order {
-                if let Some(column) = self.columns.get(col_name) {
-                    if let Some(values) = result_columns.get_mut(col_name) {
-                        if let Some(value) = column.get(row_idx) {
-                            values.push(value.clone());
-                        } else {
-                            values.push(crate::types::AttrValue::Null);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Add all rows from second table (no deduplication)
-        for row_idx in 0..other.nrows {
-            for col_name in &other.column_order {
-                if let Some(column) = other.columns.get(col_name) {
-                    if let Some(values) = result_columns.get_mut(col_name) {
-                        if let Some(value) = column.get(row_idx) {
-                            values.push(value.clone());
-                        } else {
-                            values.push(crate::types::AttrValue::Null);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Convert to BaseArray columns
-        let mut base_columns = HashMap::new();
-        for (name, values) in result_columns {
-            base_columns.insert(name, BaseArray::from_attr_values(values));
-        }
-
-        let mut result = BaseTable::from_columns(base_columns)?;
-        result.column_order = self.column_order.clone();
-        Ok(result)
-    }
-
-    /// Concatenate tables horizontally (add columns) - similar to pandas.concat(axis=1)
-    /// TODO: Implement horizontal concatenation for tables
-    pub fn concat(&self, other: &Self) -> GraphResult<Self> {
-        // TODO: Implement horizontal concatenation by:
-        // 1. Combine column sets from both tables
-        // 2. Handle column name conflicts (add suffix like _x, _y)
-        // 3. Align rows by index (pad shorter table with nulls)
-        // 4. Return new table with combined columns
-
-        // Basic implementation for now
-        let mut result_columns = self.columns.clone();
-        let target_rows = std::cmp::max(self.nrows, other.nrows);
-
-        // Add columns from other table, handling conflicts
-        for (col_name, column) in &other.columns {
-            let final_col_name = if result_columns.contains_key(col_name) {
-                format!("{}_y", col_name) // TODO: Better conflict resolution
-            } else {
-                col_name.clone()
-            };
-
-            // Pad column to match target row count
-            let mut values = column.data().clone();
-            while values.len() < target_rows {
-                values.push(crate::types::AttrValue::Null);
-            }
-
-            result_columns.insert(final_col_name.clone(), BaseArray::from_attr_values(values));
-        }
-
-        // Pad existing columns to match target row count
-        for column in result_columns.values_mut() {
-            let mut values = column.data().clone();
-            while values.len() < target_rows {
-                values.push(crate::types::AttrValue::Null);
-            }
-            *column = BaseArray::from_attr_values(values);
-        }
-
-        let mut result = BaseTable::from_columns(result_columns)?;
-        // TODO: Proper column order management for concatenated tables
-        result
-            .column_order
-            .extend(other.column_order.iter().map(|name| {
-                if self.column_order.contains(name) {
-                    format!("{}_y", name)
-                } else {
-                    name.clone()
-                }
-            }));
-        Ok(result)
-    }
-
-    /// Intersect with another table (returns only common rows)
-    pub fn intersect(&self, other: &Self) -> GraphResult<Self> {
-        // Tables must have the same schema
-        if self.column_order != other.column_order {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Intersect requires tables with identical column schemas".to_string(),
-            ));
-        }
-
-        // Build set of rows from the other table
-        let mut other_rows = std::collections::HashSet::new();
-        for row_idx in 0..other.nrows {
-            let mut row_key = Vec::new();
-            for col_name in &other.column_order {
-                if let Some(column) = other.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        row_key.push(format!("{:?}", value));
-                    } else {
-                        row_key.push("NULL".to_string());
-                    }
-                }
-            }
-            other_rows.insert(row_key.join("|"));
-        }
-
-        let mut result_columns: HashMap<String, Vec<crate::types::AttrValue>> = HashMap::new();
-        for col_name in &self.column_order {
-            result_columns.insert(col_name.clone(), Vec::new());
-        }
-
-        // Find intersecting rows from first table
-        let mut seen_rows = std::collections::HashSet::new();
-        for row_idx in 0..self.nrows {
-            let mut row_key = Vec::new();
-            for col_name in &self.column_order {
-                if let Some(column) = self.columns.get(col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        row_key.push(format!("{:?}", value));
-                    } else {
-                        row_key.push("NULL".to_string());
-                    }
-                }
-            }
-
-            let row_hash = row_key.join("|");
-            if other_rows.contains(&row_hash) && seen_rows.insert(row_hash) {
-                // Add this intersecting row
-                for col_name in &self.column_order {
-                    if let Some(column) = self.columns.get(col_name) {
-                        if let Some(values) = result_columns.get_mut(col_name) {
-                            if let Some(value) = column.get(row_idx) {
-                                values.push(value.clone());
-                            } else {
-                                values.push(crate::types::AttrValue::Null);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Convert to BaseArray columns
-        let mut base_columns = HashMap::new();
-        for (name, values) in result_columns {
-            base_columns.insert(name, BaseArray::from_attr_values(values));
-        }
-
-        let mut result = BaseTable::from_columns(base_columns)?;
-        result.column_order = self.column_order.clone();
-        Ok(result)
     }
 
     /// Generate descriptive statistics for all numeric columns
@@ -5170,7 +4153,10 @@ impl BaseTable {
                     column.data().iter().any(|v| {
                         matches!(
                             v,
-                            AttrValue::Int(_) | AttrValue::SmallInt(_) | AttrValue::Float(_)
+                            AttrValue::Int(_)
+                                | AttrValue::SmallInt(_)
+                                | AttrValue::Float(_)
+                                | AttrValue::Float64(_)
                         )
                     })
                 } else {
@@ -5182,11 +4168,10 @@ impl BaseTable {
 
         // If no numeric columns, return empty table
         if numeric_columns.is_empty() {
-            return Ok(BaseTable::new());
+            let mut empty = BaseTable::new();
+            empty.provenance = self.provenance.as_ref().map(|source| source.derived());
+            return Ok(empty);
         }
-
-        // Statistics to calculate
-        let stats = vec!["count", "mean", "std", "min", "25%", "50%", "75%", "max"];
 
         // Initialize result columns - one column per original numeric column
         let mut result_columns: HashMap<String, Vec<AttrValue>> = HashMap::new();
@@ -5194,26 +4179,21 @@ impl BaseTable {
             result_columns.insert(col_name.clone(), Vec::new());
         }
 
-        // Calculate statistics for each numeric column
-        for stat in &stats {
-            for col_name in &numeric_columns {
-                if let Some(column) = self.columns.get(col_name) {
-                    let stats_result = self.calculate_column_statistics(column)?;
-
-                    let stat_value = match *stat {
-                        "count" => AttrValue::Float(stats_result.count as f32),
-                        "mean" => AttrValue::Float(stats_result.mean as f32),
-                        "std" => AttrValue::Float(stats_result.std as f32),
-                        "min" => stats_result.min,
-                        "25%" => stats_result.q25,
-                        "50%" => stats_result.q50,
-                        "75%" => stats_result.q75,
-                        "max" => stats_result.max,
-                        _ => AttrValue::Null,
-                    };
-
-                    result_columns.get_mut(col_name).unwrap().push(stat_value);
-                }
+        // Compute the complete set once per column, not once per statistic.
+        for col_name in &numeric_columns {
+            if let Some(column) = self.columns.get(col_name) {
+                let summary = self.calculate_column_statistics(column)?;
+                let values = vec![
+                    crate::storage::numeric::attributes::float_output(summary.count as f64)?,
+                    crate::storage::numeric::attributes::float_output(summary.mean)?,
+                    crate::storage::numeric::attributes::float_output(summary.std)?,
+                    summary.min,
+                    summary.q25,
+                    summary.q50,
+                    summary.q75,
+                    summary.max,
+                ];
+                result_columns.insert(col_name.clone(), values);
             }
         }
 
@@ -5227,6 +4207,7 @@ impl BaseTable {
 
         // Create result table
         let mut result = BaseTable::from_columns(base_columns)?;
+        result.provenance = self.provenance.as_ref().map(|source| source.derived());
         result.column_order = numeric_columns;
 
         Ok(result)
@@ -5237,80 +4218,35 @@ impl BaseTable {
         &self,
         column: &BaseArray<AttrValue>,
     ) -> GraphResult<ColumnStatistics> {
-        // Extract numeric values
-        let mut numeric_values: Vec<f64> = Vec::new();
-
-        for value in column.data() {
-            match value {
-                AttrValue::Int(i) => numeric_values.push(*i as f64),
-                AttrValue::SmallInt(i) => numeric_values.push(*i as f64),
-                AttrValue::Float(f) => numeric_values.push(*f as f64),
-                AttrValue::Null => {} // Skip nulls
-                _ => {}               // Skip non-numeric
-            }
-        }
-
-        if numeric_values.is_empty() {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "No numeric values found in column".to_string(),
-            ));
-        }
-
-        // Sort for percentiles
-        numeric_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-
-        // Calculate basic statistics
-        let count = numeric_values.len();
-        let sum: f64 = numeric_values.iter().sum();
-        let mean = sum / count as f64;
-
-        // Calculate standard deviation
-        let variance = numeric_values
-            .iter()
-            .map(|x| (x - mean).powi(2))
-            .sum::<f64>()
-            / count as f64;
-        let std = variance.sqrt();
-
-        // Calculate percentiles
-        let min = numeric_values[0];
-        let max = numeric_values[count - 1];
-        let q25 = Self::percentile(&numeric_values, 0.25);
-        let q50 = Self::percentile(&numeric_values, 0.50); // median
-        let q75 = Self::percentile(&numeric_values, 0.75);
-
+        use crate::storage::numeric::{attributes, reductions};
+        let values = attributes::values(column.data())?;
+        let std = reductions::population_std_iter(values.iter().copied()).ok_or_else(|| {
+            crate::GraphError::InvalidInput("No numeric values found in column".into())
+        })?;
+        let minimum = reductions::extremum(&values, true).ok_or_else(|| {
+            crate::GraphError::InvalidInput("No numeric values found in column".into())
+        })?;
+        let maximum = reductions::extremum(&values, false).ok_or_else(|| {
+            crate::GraphError::InvalidInput("No numeric values found in column".into())
+        })?;
+        let numeric = BaseArray::new(
+            column
+                .data()
+                .iter()
+                .filter(|v| attributes::Value::parse(v).is_some())
+                .cloned()
+                .collect(),
+        );
         Ok(ColumnStatistics {
-            count,
-            mean,
+            count: values.len(),
+            mean: numeric.mean()?,
             std,
-            min: AttrValue::Float(min as f32),
-            q25: AttrValue::Float(q25 as f32),
-            q50: AttrValue::Float(q50 as f32),
-            q75: AttrValue::Float(q75 as f32),
-            max: AttrValue::Float(max as f32),
+            min: attributes::float_output(minimum)?,
+            max: attributes::float_output(maximum)?,
+            q25: column.quantile(0.25, "linear")?,
+            q50: column.quantile(0.5, "linear")?,
+            q75: column.quantile(0.75, "linear")?,
         })
-    }
-
-    /// Calculate percentile from sorted numeric values
-    fn percentile(sorted_values: &[f64], p: f64) -> f64 {
-        let n = sorted_values.len();
-        if n == 0 {
-            return 0.0;
-        }
-        if n == 1 {
-            return sorted_values[0];
-        }
-
-        let index = p * (n - 1) as f64;
-        let lower = index.floor() as usize;
-        let upper = index.ceil() as usize;
-
-        if lower == upper {
-            sorted_values[lower]
-        } else {
-            let weight = index - lower as f64;
-            sorted_values[lower] * (1.0 - weight) + sorted_values[upper] * weight
-        }
     }
 
     // ==================================================================================
@@ -5347,6 +4283,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(filtered_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.filter(&row_mask));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5382,6 +4322,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(filtered_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.filter(&row_mask));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5403,6 +4347,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(null_mask_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.for_rows(self.nrows));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5425,6 +4373,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(not_null_mask_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.for_rows(self.nrows));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5468,6 +4420,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(filled_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.for_rows(self.nrows));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5481,6 +4437,10 @@ impl BaseTable {
         }
 
         let mut result = BaseTable::from_columns(filled_columns)?;
+        result.provenance = self
+            .provenance
+            .as_ref()
+            .map(|source| source.for_rows(self.nrows));
         result.column_order = self.column_order.clone();
         Ok(result)
     }
@@ -5488,82 +4448,6 @@ impl BaseTable {
     // ==================================================================================
     // GROUPBY OPERATIONS
     // ==================================================================================
-
-    /// Group table by one or more columns, returning a TableArray
-    /// This enables powerful fluent operations like groupby().sum(), groupby().agg()
-    ///
-    /// # Arguments
-    /// * `by` - Column names to group by
-    ///
-    /// # Returns
-    /// A TableArray where each table represents one group, with group keys attached
-    ///
-    /// # Examples
-    /// ```ignore
-    /// // Group by single column
-    /// let grouped = table.groupby(&["category"])?;
-    /// let sums = grouped.sum()?;  // Sum each group
-    ///
-    /// // Group by multiple columns
-    /// let grouped = table.groupby(&["category", "region"])?;
-    /// let aggregated = grouped.agg(hashmap!{
-    ///     "sales" => "sum",
-    ///     "price" => "mean"
-    /// })?;
-    /// ```ignore
-    pub fn groupby(&self, by: &[&str]) -> GraphResult<super::TableArray> {
-        use super::TableArray;
-
-        // Validate that all groupby columns exist
-        for col_name in by {
-            if !self.columns.contains_key(*col_name) {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "Column '{}' not found in table",
-                    col_name
-                )));
-            }
-        }
-
-        // Create group keys by iterating through rows
-        let mut groups: HashMap<Vec<AttrValue>, Vec<usize>> = HashMap::new();
-
-        for row_idx in 0..self.nrows {
-            let mut key = Vec::new();
-
-            // Build group key from specified columns
-            for col_name in by {
-                if let Some(column) = self.columns.get(*col_name) {
-                    if let Some(value) = column.get(row_idx) {
-                        key.push(value.clone());
-                    } else {
-                        key.push(AttrValue::Null);
-                    }
-                }
-            }
-
-            groups.entry(key).or_insert_with(Vec::new).push(row_idx);
-        }
-
-        // Create tables for each group
-        let mut group_tables = Vec::new();
-        let mut group_keys = Vec::new();
-
-        for (group_key, row_indices) in groups {
-            // Create a table for this group by selecting the relevant rows
-            let group_table = self.select_rows(&row_indices)?;
-
-            // Create group key mapping
-            let mut key_map = HashMap::new();
-            for (i, col_name) in by.iter().enumerate() {
-                key_map.insert(col_name.to_string(), group_key[i].clone());
-            }
-
-            group_tables.push(group_table);
-            group_keys.push(key_map);
-        }
-
-        Ok(TableArray::from_tables_with_keys(group_tables, group_keys))
-    }
 
     /// Group by single column (convenience method)
     pub fn groupby_single(&self, column: &str) -> GraphResult<super::TableArray> {
@@ -5726,6 +4610,7 @@ impl BaseTable {
 
         let mut result = self.clone();
         result.columns = new_columns;
+        result.provenance = self.provenance.as_ref().map(|source| source.derived());
         result.nrows += 1;
         result.version += 1;
 
@@ -5771,6 +4656,7 @@ impl BaseTable {
 
         let mut result = self.clone();
         result.columns = new_columns;
+        result.provenance = self.provenance.as_ref().map(|source| source.derived());
         result.nrows += rows.len();
         result.version += 1;
 
@@ -5793,81 +4679,12 @@ impl BaseTable {
             }
         }
 
-        let mut new_columns = HashMap::new();
-        for col_name in &self.column_order {
-            // Delegate to BaseArray drop_elements operation
-            let new_array = self.columns[col_name].drop_elements(indices)?;
-            new_columns.insert(col_name.clone(), new_array);
-        }
-
-        let new_nrows = self.nrows - indices.len();
-        let mut result = self.clone();
-        result.columns = new_columns;
-        result.nrows = new_nrows;
-        result.version += 1;
-
-        Ok(result)
-    }
-
-    /// Drop duplicate rows based on specified columns (or all columns if none specified)
-    pub fn drop_duplicates(&self, subset: Option<&[String]>) -> GraphResult<Self> {
-        let columns_to_check = match subset {
-            Some(cols) => {
-                // Validate that all specified columns exist
-                for col in cols {
-                    if !self.columns.contains_key(col) {
-                        return Err(crate::errors::GraphError::InvalidInput(format!(
-                            "Column '{}' does not exist",
-                            col
-                        )));
-                    }
-                }
-                cols.to_vec()
-            }
-            None => self.column_order.clone(),
-        };
-
-        let mut seen_rows = std::collections::HashSet::new();
-        let mut keep_indices = Vec::new();
-
-        for i in 0..self.nrows {
-            // Create a tuple of values for the columns we're checking
-            let mut row_key = Vec::new();
-            for col_name in &columns_to_check {
-                if let Some(val) = self.columns[col_name].get(i) {
-                    // Convert AttrValue to a hashable representation
-                    let key_part = match val {
-                        AttrValue::Int(x) => format!("i:{}", x),
-                        AttrValue::SmallInt(x) => format!("si:{}", x),
-                        AttrValue::Float(x) => format!("f:{}", x),
-                        AttrValue::Text(x) => format!("t:{}", x),
-                        AttrValue::CompactText(x) => format!("ct:{:?}", x),
-                        AttrValue::Bool(x) => format!("b:{}", x),
-                        AttrValue::Null => "null".to_string(),
-                        AttrValue::FloatVec(v) => format!("fv:{:?}", v),
-                        AttrValue::Bytes(b) => format!("by:{:?}", b),
-                        _ => format!("other:{:?}", val),
-                    };
-                    row_key.push(key_part);
-                }
-            }
-
-            let row_signature = row_key.join("|");
-            if seen_rows.insert(row_signature) {
-                keep_indices.push(i);
-            }
-        }
-
-        // If all rows are unique, return clone
-        if keep_indices.len() == self.nrows {
-            return Ok(self.clone());
-        }
-
-        // Delegate to select_rows which uses BaseArray take_indices
-        let mut result = self.select_rows(&keep_indices)?;
-        result.version += 1;
-
-        Ok(result)
+        let dropped: std::collections::HashSet<_> = indices.iter().copied().collect();
+        self.select_rows(
+            &(0..self.nrows)
+                .filter(|row| !dropped.contains(row))
+                .collect::<Vec<_>>(),
+        )
     }
 
     // ==================================================================================
@@ -6040,6 +4857,7 @@ impl DataSource for BaseTable {
                         AttrValue::Int(i) => AttrValue::Text(i.to_string()),
                         AttrValue::SmallInt(i) => AttrValue::Text(i.to_string()),
                         AttrValue::Float(f) => AttrValue::Text(f.to_string()),
+                        AttrValue::Float64(f) => AttrValue::Text(f.to_string()),
                         AttrValue::Bool(b) => AttrValue::Text(b.to_string()),
                         AttrValue::Text(s) => AttrValue::Text(s.clone()),
                         AttrValue::CompactText(s) => AttrValue::Text(s.as_str().to_string()),

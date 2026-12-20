@@ -8,11 +8,11 @@
 use super::*;
 use crate::api::graph::Graph;
 use crate::errors::{GraphError, GraphResult};
-use crate::storage::advanced_matrix::numeric_type::NumericType;
+use crate::storage::matrix::numeric_type::NumericType;
 use crate::storage::matrix::GraphMatrix;
-use crate::viz::embeddings::flat_embedding::{compute_flat_embedding, FlatEmbedConfig};
+use crate::viz::embeddings::flat_embedding::{compute_flat_embedding_matrix, FlatEmbedConfig};
 use crate::viz::embeddings::{EmbeddingMethod, GraphEmbeddingExt};
-use crate::viz::projection::GraphProjectionExt;
+use crate::viz::projection::{GraphProjectionExt, ProjectionConfig};
 use crate::viz::realtime::accessor::{
     EngineSnapshot, EngineUpdate, PositionsPayload, UpdateEnvelope,
 };
@@ -30,6 +30,81 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{broadcast, mpsc};
 use tokio::time::interval;
+
+/// Absent controls use defaults; malformed supplied controls are never ignored.
+fn layout_parameter<T: std::str::FromStr>(
+    params: &HashMap<String, String>,
+    key: &str,
+    default: T,
+) -> GraphResult<T> {
+    match params.get(key) {
+        Some(value) => value.trim().parse().map_err(|_| {
+            GraphError::InvalidInput(format!("Invalid layout parameter {key}: {value:?}"))
+        }),
+        None => Ok(default),
+    }
+}
+
+/// Return None only when preprocessing is explicitly disabled or not requested.
+fn prepare_flat_embedding(
+    embedding: &GraphMatrix,
+    graph: &Graph,
+    params: &HashMap<String, String>,
+) -> GraphResult<Option<GraphMatrix>> {
+    let enabled = match params.get("flat_embed") {
+        None => false,
+        Some(value) => match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" => true,
+            "false" | "0" => false,
+            _ => {
+                return Err(GraphError::InvalidInput(format!(
+                    "Invalid layout parameter flat_embed: {value:?}; expected true, false, 1 or 0",
+                )))
+            }
+        },
+    };
+    if !enabled {
+        return Ok(None);
+    }
+    let default = FlatEmbedConfig::default();
+    let config = FlatEmbedConfig {
+        iterations: layout_parameter(params, "flat_embed.iterations", default.iterations)?,
+        learning_rate: layout_parameter(params, "flat_embed.learning_rate", default.learning_rate)?,
+        edge_cohesion_weight: layout_parameter(
+            params,
+            "flat_embed.edge_cohesion_weight",
+            default.edge_cohesion_weight,
+        )?,
+        repulsion_weight: layout_parameter(
+            params,
+            "flat_embed.repulsion_weight",
+            default.repulsion_weight,
+        )?,
+        repulsion_power: layout_parameter(
+            params,
+            "flat_embed.repulsion_power",
+            default.repulsion_power,
+        )?,
+        spread_weight: layout_parameter(params, "flat_embed.spread_weight", default.spread_weight)?,
+        radius_clip: layout_parameter(params, "flat_embed.radius_clip", default.radius_clip)?,
+        seed: layout_parameter(params, "flat_embed.seed", default.seed)?,
+    };
+    compute_flat_embedding_matrix(embedding, graph, &config).map(Some)
+}
+
+/// Computed coordinates and derived controls, still unpublished.
+struct PreparedLayout {
+    positions: Vec<Position>,
+    cell_size: Option<f64>,
+}
+
+fn envelope_timestamp_ms() -> GraphResult<u64> {
+    let elapsed = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| GraphError::InvalidInput(format!("system time error: {error}")))?;
+    u64::try_from(elapsed.as_millis())
+        .map_err(|_| GraphError::InvalidInput("Envelope timestamp overflow".into()))
+}
 
 /// Main real-time visualization engine
 pub struct RealTimeVizEngine {
@@ -405,23 +480,27 @@ impl RealTimeVizEngine {
     async fn process_control_command(&mut self, command: ControlCommand) -> GraphResult<()> {
         match command {
             ControlCommand::UpdateEmbeddingParams { method, dimensions } => {
-                self.config.embedding_config.method = method;
-                self.config.embedding_config.dimensions = dimensions;
-                self.trigger_full_recomputation().await?;
+                let mut candidate = self.config.clone();
+                candidate.embedding_config.method = method;
+                candidate.embedding_config.dimensions = dimensions;
+                self.apply_visual_config_change(candidate, true)?;
             }
 
             ControlCommand::UpdateProjectionParams {
                 method,
                 honeycomb_config,
             } => {
-                self.config.projection_config.method = method;
-                self.config.projection_config.honeycomb_config = honeycomb_config;
-                self.trigger_projection_recomputation().await?;
+                let mut candidate = self.config.clone();
+                candidate.projection_config.method = method;
+                candidate.projection_config.honeycomb_config = honeycomb_config;
+                self.apply_visual_config_change(candidate, false)?;
             }
 
-            ControlCommand::UpdateQualitySettings { config } => {
-                self.config.projection_config.quality_config = config;
-                self.trigger_quality_recomputation().await?;
+            ControlCommand::UpdateQualitySettings { .. } => {
+                return Err(GraphError::NotImplemented {
+                    feature: "Realtime quality-only recomputation".into(),
+                    tracking_issue: None,
+                });
             }
 
             ControlCommand::ApplyFilter {
@@ -811,79 +890,40 @@ impl RealTimeVizEngine {
             (state.current_layout, state.current_layout_params.clone())
         };
 
+        let prepared = self.prepare_layout_algorithm(
+            embedding,
+            layout_kind,
+            &params,
+            &self.config.projection_config,
+        )?;
+        if let Some(cell_size) = prepared.cell_size {
+            self.update_layout_param_if_changed("honeycomb.cell_size", cell_size);
+        }
+        Ok(prepared.positions)
+    }
+
+    /// Compute a candidate without changing configuration, caches or published state.
+    fn prepare_layout_algorithm(
+        &self,
+        embedding: &GraphMatrix,
+        layout_kind: LayoutKind,
+        params: &HashMap<String, String>,
+        projection_config: &ProjectionConfig,
+    ) -> GraphResult<PreparedLayout> {
+        let mut derived_cell_size = None;
         let mut positions = match layout_kind {
             LayoutKind::Honeycomb => {
-                let mut config = self.config.projection_config.clone();
+                let mut config = projection_config.clone();
 
-                // Check for flat embedding flag
-                let use_flat_embed = params
-                    .get("flat_embed")
-                    .map(|s| s == "true" || s == "1")
-                    .unwrap_or(false);
-
-                // Apply flat embedding preprocessing if requested
-                let flat_embedding_matrix;
-                let embedding_to_use = if use_flat_embed {
-                    // Applying flat embedding preprocessing
-
-                    // Create flat embedding configuration
-                    let flat_config = FlatEmbedConfig {
-                        iterations: params
-                            .get("flat_embed.iterations")
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(800),
-                        learning_rate: params
-                            .get("flat_embed.learning_rate")
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(0.03),
-                        edge_cohesion_weight: params
-                            .get("flat_embed.edge_cohesion_weight")
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(1.0),
-                        repulsion_weight: params
-                            .get("flat_embed.repulsion_weight")
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(0.1),
-                        spread_weight: params
-                            .get("flat_embed.spread_weight")
-                            .and_then(|s| s.parse().ok())
-                            .unwrap_or(0.05),
-                        ..FlatEmbedConfig::default()
-                    };
-
-                    match compute_flat_embedding(
-                        embedding,
-                        &self.graph.lock().unwrap(),
-                        &flat_config,
-                    ) {
-                        Ok(flat_positions) => {
-                            // Flat embedding computed successfully
-
-                            // Convert positions back to GraphMatrix for honeycomb projection
-                            let flat_data: Vec<f64> = flat_positions
-                                .iter()
-                                .flat_map(|pos| vec![pos.x, pos.y])
-                                .collect();
-
-                            match crate::storage::advanced_matrix::unified_matrix::UnifiedMatrix::from_data(flat_data, flat_positions.len(), 2) {
-                                Ok(unified) => {
-                                    flat_embedding_matrix = crate::storage::matrix::GraphMatrix::from_storage(unified);
-                                    &flat_embedding_matrix
-                                }
-                                Err(_e) => {
-                                    // Failed to create matrix from flat positions, using original embedding
-                                    embedding
-                                }
-                            }
-                        }
-                        Err(_e) => {
-                            // Flat embedding failed, using original embedding
-                            embedding
-                        }
-                    }
-                } else {
-                    embedding
+                let flat_embedding_matrix = {
+                    let graph = self.graph.lock().map_err(|_| {
+                        GraphError::InvalidInput(
+                            "Cannot prepare flat layout: graph lock is poisoned".into(),
+                        )
+                    })?;
+                    prepare_flat_embedding(embedding, &graph, params)?
                 };
+                let embedding_to_use = flat_embedding_matrix.as_ref().unwrap_or(embedding);
 
                 // Check for explicit cell size first
                 let explicit_cell_size = params
@@ -894,7 +934,7 @@ impl RealTimeVizEngine {
 
                 if let Some(cell_size) = explicit_cell_size {
                     config.honeycomb_config.cell_size = cell_size;
-                    self.update_layout_param_if_changed("honeycomb.cell_size", cell_size);
+                    derived_cell_size = Some(cell_size);
                 } else {
                     // Apply bin density calculation as per fix plan
                     let target_bins = params
@@ -906,7 +946,7 @@ impl RealTimeVizEngine {
                         self.calculate_honeycomb_cell_size_from_bins(embedding_to_use, target_bins)
                     {
                         config.honeycomb_config.cell_size = cell_size;
-                        self.update_layout_param_if_changed("honeycomb.cell_size", cell_size);
+                        derived_cell_size = Some(cell_size);
                         eprintln!(
                             "🔶 DEBUG: Auto-scaled honeycomb cell size to {:.2} for {} target bins",
                             cell_size, target_bins
@@ -915,7 +955,7 @@ impl RealTimeVizEngine {
                         self.auto_scale_honeycomb_cell_size(embedding_to_use)
                     {
                         config.honeycomb_config.cell_size = cell_size;
-                        self.update_layout_param_if_changed("honeycomb.cell_size", cell_size);
+                        derived_cell_size = Some(cell_size);
                     }
                 }
 
@@ -925,24 +965,42 @@ impl RealTimeVizEngine {
             LayoutKind::ForceDirected => {
                 // Using force-directed layout
                 let graph = self.graph.lock().unwrap();
-                self.apply_force_directed_layout(&graph, embedding, &params)?
+                self.apply_force_directed_layout(&graph, embedding, params)?
             }
             LayoutKind::Circular => {
                 // Using circular layout
                 let graph = self.graph.lock().unwrap();
-                self.apply_circular_layout(&graph, embedding, &params)?
+                self.apply_circular_layout(&graph, embedding, params)?
             }
             LayoutKind::Grid => {
                 // Using grid layout
                 let graph = self.graph.lock().unwrap();
-                self.apply_grid_layout(&graph, embedding, &params)?
+                self.apply_grid_layout(&graph, embedding, params)?
             }
         };
 
-        // Center & fit to a sensible radius (~350 px)
+        if positions
+            .iter()
+            .any(|p| !p.x.is_finite() || !p.y.is_finite())
+        {
+            return Err(GraphError::InvalidInput(
+                "Layout produced nonfinite coordinates".into(),
+            ));
+        }
         positions = Self::center_and_fit_positions(positions, Some(350.0));
+        if positions
+            .iter()
+            .any(|p| !p.x.is_finite() || !p.y.is_finite())
+        {
+            return Err(GraphError::InvalidInput(
+                "Layout centering overflowed".into(),
+            ));
+        }
 
-        Ok(positions)
+        Ok(PreparedLayout {
+            positions,
+            cell_size: derived_cell_size,
+        })
     }
 
     /// Apply force-directed layout algorithm with parameters
@@ -1132,9 +1190,6 @@ impl RealTimeVizEngine {
     }
 
     // Placeholder methods for incremental updates and other features
-    async fn trigger_full_recomputation(&mut self) -> GraphResult<()> {
-        self.compute_initial_layout().await
-    }
 
     async fn trigger_projection_recomputation(&mut self) -> GraphResult<()> {
         // Check if we have a cached embedding to reuse
@@ -1481,11 +1536,6 @@ impl RealTimeVizEngine {
         Ok(())
     }
 
-    async fn trigger_quality_recomputation(&mut self) -> GraphResult<()> {
-        // TODO: Implement quality-only recomputation
-        Ok(())
-    }
-
     async fn apply_realtime_filter(
         &mut self,
         _filter_type: FilterType,
@@ -1608,12 +1658,12 @@ impl RealTimeVizEngine {
 
         {
             let mut graph = self.graph.lock().unwrap();
-            *graph = Graph::new();
+            *graph = Graph::new_manual();
 
             // Map snapshot node IDs → engine node IDs if needed
             let mut id_map = HashMap::new();
             for n in &snapshot.nodes {
-                let nid = graph.add_node();
+                let nid = graph.add_node()?;
                 id_map.insert(n.id, nid);
             }
             for e in &snapshot.edges {
@@ -1631,6 +1681,7 @@ impl RealTimeVizEngine {
         // Apply control-style updates immediately (do NOT enqueue)
         match &update {
             EngineUpdate::LayoutChanged { .. }
+            | EngineUpdate::EmbeddingChanged { .. }
             | EngineUpdate::PositionsBatch(_)  // Position updates should be broadcast immediately
             // Add other non-structural/visual control updates you want to bypass ordering for:
             // | EngineUpdate::UpdateQuality { .. }
@@ -1752,17 +1803,10 @@ impl RealTimeVizEngine {
                 // This is just a synchronization marker
             }
             EngineUpdate::LayoutChanged { algorithm, params } => {
-                match algorithm.parse::<LayoutKind>() {
-                    Ok(layout_kind) => {
-                        self.apply_layout_change(layout_kind, params).await?;
-                    }
-                    Err(err) => {
-                        eprintln!(
-                            "⚠️  WARNING: {} – ignoring layout change and keeping current layout",
-                            err
-                        );
-                    }
-                }
+                let layout_kind = algorithm
+                    .parse::<LayoutKind>()
+                    .map_err(|error| GraphError::InvalidInput(error.to_string()))?;
+                self.apply_layout_change(layout_kind, params).await?;
             }
             EngineUpdate::EmbeddingChanged { method, dimensions } => {
                 // Map method string to EmbeddingMethod enum
@@ -1778,41 +1822,28 @@ impl RealTimeVizEngine {
                         },
                         normalize: true,
                     },
-                    "energy" => EmbeddingMethod::EnergyND {
+                    "energy" | "energy_nd" => EmbeddingMethod::EnergyND {
                         iterations: 1000,
                         learning_rate: 0.01,
                         annealing: true,
                     },
-                    "force_directed" => EmbeddingMethod::ForceDirectedND {
+                    "force_directed" | "force_directed_nd" => EmbeddingMethod::ForceDirectedND {
                         spring_constant: 1.0,
                         repulsion_strength: 100.0,
                         iterations: 1000,
                     },
-                    // Fallback to spectral for unknown methods
                     _ => {
-                        eprintln!(
-                            "⚠️  WARNING: Unknown embedding method '{}', falling back to spectral",
-                            method
-                        );
-                        EmbeddingMethod::Spectral {
-                            normalized: true,
-                            eigenvalue_threshold: 1e-6,
-                        }
+                        return Err(GraphError::InvalidInput(format!(
+                            "Unknown embedding method {method:?}"
+                        )))
                     }
                 };
-
-                // Update the current embedding configuration in state
-                self.config.embedding_config.dimensions = dimensions;
-                self.config.embedding_config.method = embedding_method;
-
-                eprintln!(
-                    "🧠 DEBUG: Mapped method '{}' to enum variant, updated config",
-                    method
-                );
-
-                // Trigger full recomputation (embedding + projection)
-                self.trigger_full_recomputation().await?;
+                let mut candidate = self.config.clone();
+                candidate.embedding_config.dimensions = dimensions;
+                candidate.embedding_config.method = embedding_method;
+                self.apply_visual_config_change(candidate, true)?;
             }
+
             EngineUpdate::UpdateEnvelope(envelope) => {
                 eprintln!(
                     "📦 DEBUG: Engine received UpdateEnvelope frame {} ({} params_changed)",
@@ -1836,116 +1867,197 @@ impl RealTimeVizEngine {
         Ok(())
     }
 
+    /// Prepare embedding/projection configuration changes without publishing on failure.
+    fn apply_visual_config_change(
+        &mut self,
+        mut candidate: RealTimeVizConfig,
+        recompute_embedding: bool,
+    ) -> GraphResult<()> {
+        let (layout, mut params, cached) = {
+            let state = self
+                .state
+                .lock()
+                .map_err(|_| GraphError::InvalidInput("Visual state lock is poisoned".into()))?;
+            (
+                state.current_layout,
+                state.current_layout_params.clone(),
+                state.embedding.clone(),
+            )
+        };
+        let started = Instant::now();
+        let needs_embedding = recompute_embedding || cached.is_none();
+        let embedding = if needs_embedding {
+            let graph = self
+                .graph
+                .lock()
+                .map_err(|_| GraphError::InvalidInput("Visual graph lock is poisoned".into()))?;
+            graph.compute_embedding(&candidate.embedding_config)?
+        } else {
+            cached.ok_or_else(|| GraphError::InvalidInput("Missing prepared embedding".into()))?
+        };
+        let embedding_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let embedding_dimensions = embedding.shape().1;
+        let started = Instant::now();
+        let prepared = self.prepare_layout_algorithm(
+            &embedding,
+            layout,
+            &params,
+            &candidate.projection_config,
+        )?;
+        let projection_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let timestamp = envelope_timestamp_ms()?;
+        if let Some(size) = prepared.cell_size {
+            params.insert("honeycomb.cell_size".into(), format!("{size:.6}"));
+            candidate.projection_config.honeycomb_config.cell_size = size;
+        }
+        let mut changed = HashMap::from([
+            (
+                "layout".into(),
+                json!({"algorithm":layout.to_string(),"params":params}),
+            ),
+            ("projection".into(), json!(candidate.projection_config)),
+        ]);
+        if recompute_embedding {
+            changed.insert("embedding".into(), json!(candidate.embedding_config));
+        }
+        {
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| GraphError::InvalidInput("Visual state lock is poisoned".into()))?;
+            state.embedding = Some(embedding);
+            state.positions = prepared.positions;
+            state.current_layout_params = params.clone();
+            state.layout_param_cache.insert(layout, params);
+            state.animation_state = AnimationState::default();
+            if needs_embedding {
+                state.performance.last_embedding_time_ms = embedding_ms;
+            }
+            state.performance.last_projection_time_ms = projection_ms;
+            state.last_update = Instant::now();
+        }
+        self.config = candidate;
+        self.sync_manager.discard_coalesced_positions();
+        if needs_embedding {
+            let _ = self
+                .active_controller
+                .on_activate(Some(embedding_dimensions));
+        }
+        let view = self.current_view_json();
+        self.broadcast_envelope_at(timestamp, Some(changed), None, view, true);
+        Ok(())
+    }
+
     async fn apply_layout_change(
         &mut self,
         layout_kind: LayoutKind,
         mut incoming_params: HashMap<String, String>,
     ) -> GraphResult<()> {
-        eprintln!(
-            "📐 DEBUG: Applying layout change to {} with params {:?}",
-            layout_kind, incoming_params
-        );
-
-        if incoming_params.is_empty() {
-            if let Some(cached) = {
-                let state = self.state.lock().unwrap();
-                state.layout_param_cache.get(&layout_kind).cloned()
-            } {
-                eprintln!(
-                    "📐 DEBUG: Restoring cached params for {}: {:?}",
-                    layout_kind, cached
-                );
-                incoming_params = cached;
+        // Resolve the request and optional cached embedding without mutating either.
+        let cached_embedding = {
+            let state = self
+                .state
+                .lock()
+                .map_err(|_| GraphError::InvalidInput("Layout state lock is poisoned".into()))?;
+            if incoming_params.is_empty() {
+                if let Some(cached) = state.layout_param_cache.get(&layout_kind) {
+                    incoming_params = cached.clone();
+                }
             }
+            state.embedding.clone()
+        };
+        let embedding = match cached_embedding {
+            Some(embedding) => embedding,
+            None => {
+                let graph = self.graph.lock().map_err(|_| {
+                    GraphError::InvalidInput("Layout graph lock is poisoned".into())
+                })?;
+                graph.compute_embedding(&self.config.embedding_config)?
+            }
+        };
+        let mut projection_config = self.config.projection_config.clone();
+        if layout_kind == LayoutKind::Honeycomb {
+            projection_config.honeycomb_config = crate::viz::projection::HoneycombConfig::default();
         }
+        let started = Instant::now();
+        let prepared = self.prepare_layout_algorithm(
+            &embedding,
+            layout_kind,
+            &incoming_params,
+            &projection_config,
+        )?;
+        let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let timestamp_ms = envelope_timestamp_ms()?;
+        if let Some(cell_size) = prepared.cell_size {
+            projection_config.honeycomb_config.cell_size = cell_size;
+            incoming_params.insert("honeycomb.cell_size".into(), format!("{cell_size:.6}"));
+        }
+        let params_changed = HashMap::from([(
+            "layout".into(),
+            json!({
+                "algorithm": layout_kind.to_string(), "params": incoming_params,
+            }),
+        )]);
 
-        self.configure_controller_for_layout(layout_kind);
-        self.broadcast_view_state().await?;
-
-        self.cancel_interpolation();
-        self.reset_layout_config_for(layout_kind);
-
+        // All recoverable computation/clock/lock failures precede publication.
         {
-            let mut state = self.state.lock().unwrap();
+            let mut state = self
+                .state
+                .lock()
+                .map_err(|_| GraphError::InvalidInput("Layout state lock is poisoned".into()))?;
             let previous_layout = state.current_layout;
-            let previous_snapshot = state.current_layout_params.clone();
+            let previous_params = state.current_layout_params.clone();
             state
                 .layout_param_cache
-                .insert(previous_layout, previous_snapshot);
+                .insert(previous_layout, previous_params);
             state.current_layout = layout_kind;
             state.current_layout_params = incoming_params.clone();
             state
                 .layout_param_cache
-                .insert(layout_kind, incoming_params.clone());
+                .insert(layout_kind, incoming_params);
+            state.embedding = Some(embedding);
+            state.positions = prepared.positions;
+            state.animation_state = AnimationState::default();
+            state.performance.last_projection_time_ms = elapsed_ms;
+            state.last_update = Instant::now();
         }
-
-        {
-            let map = self.pending_params_changed.get_or_insert_with(HashMap::new);
-            map.insert(
-                "layout.algorithm".to_string(),
-                json!(layout_kind.to_string()),
-            );
+        self.config.projection_config = projection_config;
+        // A new layout supersedes position deltas, never attribute/structural updates.
+        self.sync_manager.discard_coalesced_positions();
+        let pending = self.pending_params_changed.get_or_insert_with(HashMap::new);
+        pending.insert("layout.algorithm".into(), json!(layout_kind.to_string()));
+        if let Some(cell_size) = prepared.cell_size {
+            pending.insert("honeycomb.cell_size".into(), json!(cell_size));
         }
-
-        let flushed_updates = self.sync_manager.flush_all_coalesced().await?;
-        if !flushed_updates.is_empty() {
-            eprintln!(
-                "🚨 DEBUG: Discarded {} coalesced updates prior to layout recompute",
-                flushed_updates.len()
-            );
-        }
-
-        self.trigger_projection_recomputation().await?;
-
+        self.configure_controller_for_layout(layout_kind);
+        let view_changed = self.current_view_json();
+        self.broadcast_envelope_at(timestamp_ms, Some(params_changed), None, view_changed, true);
         Ok(())
     }
 
-    fn cancel_interpolation(&mut self) {
-        let mut state = self.state.lock().unwrap();
-        if state.animation_state.is_animating {
-            // Cancelling active interpolation before layout switch
-        }
-        state.animation_state = AnimationState::default();
-    }
-
-    fn reset_layout_config_for(&mut self, layout_kind: LayoutKind) {
-        if let LayoutKind::Honeycomb = layout_kind {
-            // Resetting honeycomb projection config to defaults
-            self.config.projection_config.honeycomb_config =
-                crate::viz::projection::HoneycombConfig::default();
+    fn current_view_json(&self) -> Option<serde_json::Value> {
+        if let Some(view) = self.active_controller.view_3d() {
+            Some(json!({"view_3d": {
+                "center": view.center, "distance": view.distance, "quat": view.quat,
+            }}))
+        } else {
+            self.active_controller.view_2d().map(|view| {
+                json!({"view_2d": {
+                    "x": view.x, "y": view.y, "zoom": view.zoom, "rotation": view.rotation,
+                }})
+            })
         }
     }
 
     async fn broadcast_view_state(&mut self) -> GraphResult<()> {
-        if let Some(view) = self.active_controller.view_3d() {
-            let view_json = json!({
-                "view_3d": {
-                    "center": view.center,
-                    "distance": view.distance,
-                    "quat": view.quat,
-                }
-            });
-
-            // For 3D controllers, re-project embedding with view transform to show visible orbiting
-            if self.active_controller.name() == "globe-3d" {
-                // Trigger view-aware projection that applies 3D transform before 2D projection
-                self.trigger_view_aware_projection(view.clone()).await?;
-            } else {
-                // For non-globe 3D controllers, just broadcast view state
-                self.broadcast_envelope(None, None, Some(view_json), false)?;
+        if self.active_controller.name() == "globe-3d" {
+            if let Some(view) = self.active_controller.view_3d() {
+                return self.trigger_view_aware_projection(view.clone()).await;
             }
-        } else if let Some(view) = self.active_controller.view_2d() {
-            let view_json = json!({
-                "view_2d": {
-                    "x": view.x,
-                    "y": view.y,
-                    "zoom": view.zoom,
-                    "rotation": view.rotation,
-                }
-            });
+        }
+        if let Some(view_json) = self.current_view_json() {
             self.broadcast_envelope(None, None, Some(view_json), false)?;
         }
-
         Ok(())
     }
 
@@ -2207,15 +2319,31 @@ impl RealTimeVizEngine {
     /// Build and broadcast a unified UpdateEnvelope (positions + optional patch/params)
     fn broadcast_envelope(
         &mut self,
-        mut params_changed: Option<HashMap<String, serde_json::Value>>,
+        params_changed: Option<HashMap<String, serde_json::Value>>,
         graph_patch: Option<GraphPatch>,
         view_changed: Option<serde_json::Value>,
         include_positions: bool,
     ) -> GraphResult<()> {
-        let timestamp_ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| GraphError::InvalidInput(format!("system time error: {}", e)))?
-            .as_millis() as u64;
+        let timestamp_ms = envelope_timestamp_ms()?;
+        self.broadcast_envelope_at(
+            timestamp_ms,
+            params_changed,
+            graph_patch,
+            view_changed,
+            include_positions,
+        );
+        Ok(())
+    }
+
+    /// Publish after all fallible preparation, using a prevalidated timestamp.
+    fn broadcast_envelope_at(
+        &mut self,
+        timestamp_ms: u64,
+        mut params_changed: Option<HashMap<String, serde_json::Value>>,
+        graph_patch: Option<GraphPatch>,
+        view_changed: Option<serde_json::Value>,
+        include_positions: bool,
+    ) {
         let frame_id = FRAME_ID_SEQ.fetch_add(1, Ordering::Relaxed);
 
         if let Some(pending) = self.pending_params_changed.take() {
@@ -2287,8 +2415,6 @@ impl RealTimeVizEngine {
                 .update_broadcaster
                 .send(EngineUpdate::PositionsBatch(positions_vec));
         }
-
-        Ok(())
     }
 
     /// Subscribe to engine-generated updates
@@ -2432,9 +2558,610 @@ pub enum AnimationType {
 mod tests {
     use super::*;
 
+    fn flat_fixture() -> (Graph, GraphMatrix) {
+        let mut graph = Graph::new_manual();
+        graph.add_nodes(4).unwrap();
+        graph.remove_node(1).unwrap();
+        graph.add_edge(0, 3).unwrap();
+        let mut input = GraphMatrix::from_row_major_data(vec![1.0; 9], 3, 3, None).unwrap();
+        input.set_row_labels(Some(vec![
+            "node_3".into(),
+            "node_0".into(),
+            "node_2".into(),
+        ]));
+        (graph, input)
+    }
+
+    #[test]
+    fn flat_preprocessing_preserves_owned_row_identity_and_all_typed_controls() {
+        let (graph, input) = flat_fixture();
+        let before = input.to_vec().unwrap();
+        let config = FlatEmbedConfig {
+            iterations: 5,
+            learning_rate: 0.02,
+            edge_cohesion_weight: 0.8,
+            repulsion_weight: 0.03,
+            repulsion_power: 2.0,
+            spread_weight: 0.1,
+            radius_clip: 0.2,
+            seed: 19,
+        };
+        let params = HashMap::from([
+            ("flat_embed".into(), "true".into()),
+            ("flat_embed.iterations".into(), "5".into()),
+            ("flat_embed.learning_rate".into(), "0.02".into()),
+            ("flat_embed.edge_cohesion_weight".into(), "0.8".into()),
+            ("flat_embed.repulsion_weight".into(), "0.03".into()),
+            ("flat_embed.repulsion_power".into(), "2".into()),
+            ("flat_embed.spread_weight".into(), "0.1".into()),
+            ("flat_embed.radius_clip".into(), "0.2".into()),
+            ("flat_embed.seed".into(), "19".into()),
+        ]);
+        let output = prepare_flat_embedding(&input, &graph, &params)
+            .unwrap()
+            .unwrap();
+        let expected = compute_flat_embedding_matrix(&input, &graph, &config).unwrap();
+        assert_eq!(output.to_vec().unwrap(), expected.to_vec().unwrap());
+        assert_eq!(output.row_labels(), input.row_labels());
+        assert_eq!(output.column_names(), ["flat_x", "flat_y"]);
+        assert_eq!(input.to_vec().unwrap(), before);
+        assert_eq!(graph.edge_count(), 1);
+        let defaults = prepare_flat_embedding(
+            &input,
+            &graph,
+            &HashMap::from([("flat_embed".into(), "1".into())]),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            defaults.to_vec().unwrap(),
+            compute_flat_embedding_matrix(&input, &graph, &FlatEmbedConfig::default())
+                .unwrap()
+                .to_vec()
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn requested_flat_failures_and_malformed_parameters_never_become_defaults() {
+        let (graph, input) = flat_fixture();
+        for (key, value) in [
+            ("flat_embed", "maybe"),
+            ("flat_embed.iterations", "oops"),
+            ("flat_embed.iterations", "-1"),
+            ("flat_embed.seed", "bad"),
+            ("flat_embed.learning_rate", "oops"),
+            ("flat_embed.edge_cohesion_weight", "oops"),
+            ("flat_embed.repulsion_weight", "oops"),
+            ("flat_embed.repulsion_power", "oops"),
+            ("flat_embed.spread_weight", "oops"),
+            ("flat_embed.radius_clip", "oops"),
+        ] {
+            let mut params = HashMap::from([("flat_embed".into(), "true".into())]);
+            params.insert(key.into(), value.into());
+            let error = prepare_flat_embedding(&input, &graph, &params)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(key), "{error}");
+        }
+        for (key, value) in [
+            ("learning_rate", "0"),
+            ("learning_rate", "NaN"),
+            ("edge_cohesion_weight", "-1"),
+            ("repulsion_weight", "inf"),
+            ("repulsion_power", "0"),
+            ("spread_weight", "-1"),
+            ("radius_clip", "0"),
+        ] {
+            let params = HashMap::from([
+                ("flat_embed".into(), "true".into()),
+                (format!("flat_embed.{key}"), value.into()),
+            ]);
+            let error = prepare_flat_embedding(&input, &graph, &params)
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(key), "{error}");
+        }
+        let params = HashMap::from([("flat_embed".into(), "true".into())]);
+        assert!(prepare_flat_embedding(&GraphMatrix::zeros(2, 3), &graph, &params).is_err());
+        let mut bad = input.clone();
+        bad.set_row_labels(Some(vec![
+            "node_0".into(),
+            "node_0".into(),
+            "node_3".into(),
+        ]));
+        assert!(prepare_flat_embedding(&bad, &graph, &params).is_err());
+        // Disabled preprocessing does not consume otherwise unused flat controls.
+        for flag in ["false", "0", " FALSE "] {
+            let params = HashMap::from([
+                ("flat_embed".into(), flag.into()),
+                ("flat_embed.iterations".into(), "bad".into()),
+            ]);
+            assert!(prepare_flat_embedding(&input, &graph, &params)
+                .unwrap()
+                .is_none());
+        }
+        assert!(prepare_flat_embedding(&input, &graph, &HashMap::new())
+            .unwrap()
+            .is_none());
+    }
+
+    #[tokio::test]
+    async fn flat_recomputation_errors_preserve_positions_and_emit_no_success() {
+        let (graph, input) = flat_fixture();
+        let mut engine = RealTimeVizEngine::new(graph, RealTimeVizConfig::default());
+        let mut updates = engine.subscribe();
+        let last_update;
+        {
+            let mut state = engine.state.lock().unwrap();
+            state.embedding = Some(input);
+            state.positions = vec![Position { x: 7.0, y: 9.0 }; 3];
+            state.current_layout_params = HashMap::from([
+                ("flat_embed".into(), "true".into()),
+                ("flat_embed.learning_rate".into(), "-1".into()),
+            ]);
+            last_update = state.last_update;
+        }
+        let error = engine.trigger_projection_recomputation().await.unwrap_err();
+        assert!(error.to_string().contains("learning_rate"));
+        let state = engine.state.lock().unwrap();
+        assert!(state
+            .positions
+            .iter()
+            .all(|position| position.x == 7.0 && position.y == 9.0));
+        assert_eq!(state.last_update, last_update);
+        assert!(matches!(
+            updates.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
+    }
+
+    #[tokio::test]
+    async fn unknown_layout_request_returns_error_without_broadcasting_success() {
+        let mut engine = RealTimeVizEngine::new(Graph::new_manual(), RealTimeVizConfig::default());
+        let mut updates = engine.subscribe();
+        let error = engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "not-a-layout".into(),
+                params: HashMap::new(),
+            })
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("unknown layout algorithm"));
+        assert!(matches!(
+            updates.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
+        assert_eq!(
+            engine.state.lock().unwrap().current_layout,
+            LayoutKind::Honeycomb
+        );
+    }
+
+    fn staged_layout_fixture(cached: bool) -> RealTimeVizEngine {
+        let (graph, input) = flat_fixture();
+        let mut config = RealTimeVizConfig::default();
+        config.embedding_config.method = EmbeddingMethod::RandomND {
+            distribution: crate::viz::embeddings::RandomDistribution::Uniform {
+                min: -1.0,
+                max: 1.0,
+            },
+            normalize: false,
+        };
+        config.embedding_config.dimensions = 3;
+        config.embedding_config.seed = Some(17);
+        config.projection_config.honeycomb_config.cell_size = 77.0;
+        let mut engine = RealTimeVizEngine::new(graph, config);
+        engine.active_controller = Box::new(GlobeController::new());
+        engine.node_drag_policy = NodeDragPolicy::Disabled;
+        engine.canvas_drag_policy = CanvasDragPolicy::Trackball3D;
+        engine.pending_params_changed = Some(HashMap::from([("prior".into(), json!(42))]));
+        {
+            let mut state = engine.state.lock().unwrap();
+            if cached {
+                state.embedding = Some(input);
+            }
+            state.node_index = HashMap::from([(3, 0), (0, 1), (2, 2)]);
+            state.positions = vec![Position { x: 7.0, y: 9.0 }; 3];
+            state.current_layout = LayoutKind::Grid;
+            state.current_layout_params = HashMap::from([("spacing".into(), "37".into())]);
+            state.layout_param_cache.insert(
+                LayoutKind::Circular,
+                HashMap::from([("radius".into(), "91".into())]),
+            );
+            state.animation_state.is_animating = true;
+            state.animation_state.progress = 0.375;
+            state.animation_state.source_positions = state.positions.clone();
+            state.animation_state.target_positions = vec![Position { x: -1.0, y: 2.0 }; 3];
+            state.performance.last_projection_time_ms = 123.0;
+        }
+        engine
+    }
+
+    fn layout_signature(engine: &RealTimeVizEngine) -> serde_json::Value {
+        let state = engine.state.lock().unwrap();
+        json!({
+            "config": engine.config,
+            "layout": state.current_layout, "params": state.current_layout_params,
+            "cache": state.layout_param_cache, "positions": state.positions,
+            "embedding": state.embedding.as_ref().map(|matrix| (matrix.to_vec().unwrap(), matrix.shape(), matrix.row_labels(), matrix.column_names())),
+            "animation": format!("{:?}", state.animation_state),
+            "performance": state.performance, "last_update": format!("{:?}", state.last_update),
+            "controller": engine.active_controller.name(), "view": engine.current_view_json(),
+            "node_drag": format!("{:?}", engine.node_drag_policy),
+            "canvas_drag": format!("{:?}", engine.canvas_drag_policy),
+            "pending": engine.pending_params_changed, "sync": engine.sync_manager.get_stats(),
+        })
+    }
+
+    async fn queue_layout_updates(engine: &mut RealTimeVizEngine) {
+        engine.sync_manager.set_coalescing_window(Duration::ZERO);
+        engine
+            .sync_manager
+            .queue_update(
+                EngineUpdate::PositionDelta {
+                    node_id: 3,
+                    delta: vec![1.0, 2.0],
+                },
+                1,
+            )
+            .await
+            .unwrap();
+        engine
+            .sync_manager
+            .queue_update(
+                EngineUpdate::NodeChanged {
+                    id: 3,
+                    attributes: HashMap::from([(
+                        "name".into(),
+                        crate::AttrValue::Text("retained".into()),
+                    )]),
+                },
+                2,
+            )
+            .await
+            .unwrap();
+        engine
+            .sync_manager
+            .queue_update(EngineUpdate::NodeRemoved(99), 3)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_layout_requests_preserve_config_controller_animation_caches_and_queues() {
+        for cached in [false, true] {
+            let mut engine = staged_layout_fixture(cached);
+            queue_layout_updates(&mut engine).await;
+            let mut messages = engine.subscribe();
+            let before = layout_signature(&engine);
+            let error = engine
+                .apply(EngineUpdate::LayoutChanged {
+                    algorithm: "honeycomb".into(),
+                    params: HashMap::from([
+                        ("flat_embed".into(), "true".into()),
+                        ("flat_embed.learning_rate".into(), "-1".into()),
+                    ]),
+                })
+                .await
+                .unwrap_err();
+            assert!(error.to_string().contains("learning_rate"));
+            assert_eq!(layout_signature(&engine), before);
+            assert!(matches!(
+                messages.try_recv(),
+                Err(broadcast::error::TryRecvError::Empty)
+            ));
+            let retained = engine.sync_manager.get_ready_updates().await.unwrap();
+            assert_eq!(retained.len(), 3);
+            assert!(retained.iter().any(|update| matches!(update,EngineUpdate::PositionDelta { node_id:3, delta } if delta == &[1.0,2.0])));
+            assert!(retained.iter().any(|update| matches!(update,EngineUpdate::NodeChanged { id:3, attributes } if attributes.get("name") == Some(&crate::AttrValue::Text("retained".into())))));
+            assert!(retained
+                .iter()
+                .any(|update| matches!(update, EngineUpdate::NodeRemoved(99))));
+        }
+    }
+
+    #[tokio::test]
+    async fn late_projection_and_embedding_failures_do_not_publish_derived_controls() {
+        let mut engine = staged_layout_fixture(true);
+        engine.config.projection_config.method = crate::viz::projection::ProjectionMethod::TSNE {
+            perplexity: 100.0,
+            iterations: 1,
+            learning_rate: 1.0,
+            early_exaggeration: 1.0,
+        };
+        let mut messages = engine.subscribe();
+        let before = layout_signature(&engine);
+        assert!(engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "honeycomb".into(),
+                params: HashMap::from([("honeycomb.cell_size".into(), "0.25".into())]),
+            })
+            .await
+            .is_err());
+        assert_eq!(layout_signature(&engine), before);
+        assert!(matches!(
+            messages.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
+
+        let mut engine = staged_layout_fixture(false);
+        engine.config.embedding_config.method = EmbeddingMethod::EnergyND {
+            iterations: 0,
+            learning_rate: 0.0,
+            annealing: false,
+        };
+        let before = layout_signature(&engine);
+        assert!(engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "grid".into(),
+                params: HashMap::new()
+            })
+            .await
+            .is_err());
+        assert_eq!(layout_signature(&engine), before);
+
+        let mut engine = staged_layout_fixture(true);
+        engine
+            .state
+            .lock()
+            .unwrap()
+            .embedding
+            .as_mut()
+            .unwrap()
+            .set(0, 0, f64::NAN)
+            .unwrap();
+        let before = layout_signature(&engine);
+        let error = engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "force".into(),
+                params: HashMap::new(),
+            })
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("nonfinite"));
+        assert_eq!(layout_signature(&engine), before);
+    }
+
+    #[tokio::test]
+    async fn successful_retry_publishes_one_coherent_layout_and_retains_nonmotion_updates() {
+        let mut engine = staged_layout_fixture(true);
+        queue_layout_updates(&mut engine).await;
+        let mut messages = engine.subscribe();
+        assert!(engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "honeycomb".into(),
+                params: HashMap::from([("flat_embed".into(), "bad".into())]),
+            })
+            .await
+            .is_err());
+        assert!(matches!(
+            messages.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
+        let params = HashMap::from([
+            ("flat_embed".into(), "true".into()),
+            ("flat_embed.iterations".into(), "0".into()),
+            ("honeycomb.cell_size".into(), "0.25".into()),
+        ]);
+        engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "honeycomb".into(),
+                params,
+            })
+            .await
+            .unwrap();
+        {
+            let state = engine.state.lock().unwrap();
+            assert_eq!(state.current_layout, LayoutKind::Honeycomb);
+            assert_eq!(
+                state.current_layout_params["honeycomb.cell_size"],
+                "0.250000"
+            );
+            assert_eq!(state.layout_param_cache[&LayoutKind::Grid]["spacing"], "37");
+            assert_eq!(
+                state.layout_param_cache[&LayoutKind::Honeycomb],
+                state.current_layout_params
+            );
+            assert!(!state.animation_state.is_animating);
+            assert_eq!(state.positions.len(), 3);
+            assert!(state
+                .positions
+                .iter()
+                .all(|p| p.x.is_finite() && p.y.is_finite()));
+        }
+        assert_eq!(engine.active_controller.name(), "honeycomb-nd");
+        assert_eq!(
+            engine.config.projection_config.honeycomb_config.cell_size,
+            0.25
+        );
+        assert!(engine.pending_params_changed.is_none());
+        let mut envelopes = Vec::new();
+        while let Ok(message) = messages.try_recv() {
+            if let EngineUpdate::UpdateEnvelope(envelope) = message {
+                envelopes.push(envelope);
+            }
+        }
+        assert_eq!(envelopes.len(), 1);
+        let envelope = &envelopes[0];
+        let changed = envelope.params_changed.as_ref().unwrap();
+        assert_eq!(changed["layout"]["algorithm"], json!("honeycomb"));
+        assert_eq!(
+            changed["layout"]["params"]["honeycomb.cell_size"],
+            json!("0.250000")
+        );
+        assert_eq!(changed["prior"], json!(42));
+        assert_eq!(changed["layout.algorithm"], json!("honeycomb"));
+        assert_eq!(envelope.view_changed, engine.current_view_json());
+        assert_eq!(
+            envelope.positions.as_ref().unwrap().layout.as_deref(),
+            Some("honeycomb")
+        );
+        let retained = engine.sync_manager.get_ready_updates().await.unwrap();
+        assert_eq!(retained.len(), 2);
+        assert!(retained
+            .iter()
+            .any(|update| matches!(update, EngineUpdate::NodeChanged { id: 3, .. })));
+        assert!(retained
+            .iter()
+            .any(|update| matches!(update, EngineUpdate::NodeRemoved(99))));
+        // Switching back with no explicit controls restores only accepted cached settings.
+        engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "grid".into(),
+                params: HashMap::new(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            engine.state.lock().unwrap().current_layout_params["spacing"],
+            "37"
+        );
+        engine
+            .apply(EngineUpdate::LayoutChanged {
+                algorithm: "honeycomb".into(),
+                params: HashMap::new(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            engine.state.lock().unwrap().current_layout_params["flat_embed"],
+            "true"
+        );
+    }
+
+    #[tokio::test]
+    async fn visual_config_failures_preserve_all_prior_state_and_queues() {
+        for cached in [true, false] {
+            let mut engine = staged_layout_fixture(cached);
+            engine.state.lock().unwrap().current_layout = LayoutKind::Honeycomb;
+            queue_layout_updates(&mut engine).await;
+            let mut messages = engine.subscribe();
+            let before = layout_signature(&engine);
+            let invalid = ControlCommand::UpdateProjectionParams {
+                method: crate::viz::projection::ProjectionMethod::TSNE {
+                    perplexity: 100.0,
+                    iterations: 1,
+                    learning_rate: 1.0,
+                    early_exaggeration: 1.0,
+                },
+                honeycomb_config: crate::viz::projection::HoneycombConfig::default(),
+            };
+            assert!(engine.handle_control_command(invalid).await.is_err());
+            assert_eq!(layout_signature(&engine), before);
+            assert!(engine
+                .handle_control_command(ControlCommand::UpdateEmbeddingParams {
+                    method: EmbeddingMethod::EnergyND {
+                        iterations: 0,
+                        learning_rate: 0.0,
+                        annealing: false
+                    },
+                    dimensions: 3,
+                })
+                .await
+                .is_err());
+            assert_eq!(layout_signature(&engine), before);
+            assert!(engine
+                .handle_control_command(ControlCommand::UpdateQualitySettings {
+                    config: crate::viz::projection::QualityConfig::default(),
+                })
+                .await
+                .is_err());
+            assert_eq!(layout_signature(&engine), before);
+            assert!(engine
+                .apply(EngineUpdate::EmbeddingChanged {
+                    method: "unknown".into(),
+                    dimensions: 3
+                })
+                .await
+                .is_err());
+            assert_eq!(layout_signature(&engine), before);
+            assert!(matches!(
+                messages.try_recv(),
+                Err(broadcast::error::TryRecvError::Empty)
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn accepted_embedding_and_projection_configs_publish_coherent_envelopes() {
+        let mut engine = staged_layout_fixture(true);
+        engine.state.lock().unwrap().current_layout = LayoutKind::Honeycomb;
+        let controller = engine.active_controller.name().to_string();
+        let view = engine.current_view_json();
+        let mut messages = engine.subscribe();
+        engine
+            .apply(EngineUpdate::EmbeddingChanged {
+                method: "random".into(),
+                dimensions: 4,
+            })
+            .await
+            .unwrap();
+        assert_eq!(engine.config.embedding_config.dimensions, 4);
+        assert_eq!(
+            engine
+                .state
+                .lock()
+                .unwrap()
+                .embedding
+                .as_ref()
+                .unwrap()
+                .shape(),
+            (3, 4)
+        );
+        assert_eq!(engine.active_controller.name(), controller);
+        assert_eq!(engine.current_view_json(), view);
+        let mut envelopes = Vec::new();
+        while let Ok(update) = messages.try_recv() {
+            if let EngineUpdate::UpdateEnvelope(env) = update {
+                envelopes.push(env);
+            }
+        }
+        assert_eq!(envelopes.len(), 1);
+        assert_eq!(
+            envelopes[0].params_changed.as_ref().unwrap()["embedding"]["dimensions"],
+            json!(4)
+        );
+        let saved = engine
+            .state
+            .lock()
+            .unwrap()
+            .embedding
+            .as_ref()
+            .unwrap()
+            .to_vec()
+            .unwrap();
+        engine
+            .handle_control_command(ControlCommand::UpdateProjectionParams {
+                method: crate::viz::projection::ProjectionMethod::PCA {
+                    center: false,
+                    standardize: false,
+                },
+                honeycomb_config: crate::viz::projection::HoneycombConfig::default(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            engine
+                .state
+                .lock()
+                .unwrap()
+                .embedding
+                .as_ref()
+                .unwrap()
+                .to_vec()
+                .unwrap(),
+            saved
+        );
+        let env = messages.try_recv().unwrap();
+        assert!(
+            matches!(env,EngineUpdate::UpdateEnvelope(ref env) if env.params_changed.as_ref().unwrap().contains_key("projection"))
+        );
+    }
+
     #[test]
     fn test_engine_creation() {
-        let graph = Graph::new();
+        let graph = Graph::new_manual();
         let config = RealTimeVizConfig::default();
         let engine = RealTimeVizEngine::new(graph, config);
         assert!(!engine.is_running);
@@ -2442,7 +3169,7 @@ mod tests {
 
     #[test]
     fn test_easing_functions() {
-        let graph = Graph::new();
+        let graph = Graph::new_manual();
         let config = RealTimeVizConfig::default();
         let engine = RealTimeVizEngine::new(graph, config);
 
@@ -2456,7 +3183,7 @@ mod tests {
 
     #[test]
     fn test_position_interpolation() {
-        let graph = Graph::new();
+        let graph = Graph::new_manual();
         let config = RealTimeVizConfig::default();
         let engine = RealTimeVizEngine::new(graph, config);
 

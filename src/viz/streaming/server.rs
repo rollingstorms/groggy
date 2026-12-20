@@ -34,6 +34,9 @@ impl StreamingServer {
     /// legacy interface. The `addr` parameter is ignored because the realtime stack binds
     /// to localhost; it is retained so existing call sites continue to compile.
     pub fn start_background(&self, _addr: IpAddr, port_hint: u16) -> StreamingResult<ServerHandle> {
+        self.data_source
+            .validate()
+            .map_err(|error| StreamingError::Server(error.to_string()))?;
         // Prefer explicit configuration, otherwise fall back to the caller hint (with zero
         // signalling "choose any available port").
         let desired_port = if self.config.port != 0 {

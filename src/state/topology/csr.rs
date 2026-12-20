@@ -13,6 +13,25 @@ pub struct Csr {
 }
 
 impl Csr {
+    /// Validate caller-owned adjacency buffers in O(nodes + incidences).
+    /// Empty default buffers represent an empty graph. Rows may contain parallel
+    /// occurrences, self-loops and arbitrary neighbor order.
+    pub fn validate(&self) -> crate::GraphResult<()> {
+        let nodes = self.node_count();
+        let valid_empty = self.offsets.is_empty() && self.neighbors.is_empty();
+        if !valid_empty
+            && (self.offsets.first() != Some(&0)
+                || self.offsets.last() != Some(&self.neighbors.len())
+                || self.offsets.windows(2).any(|row| row[0] > row[1])
+                || self.neighbors.iter().any(|&neighbor| neighbor >= nodes))
+        {
+            return Err(crate::GraphError::InvalidInput(
+                "Invalid adjacency CSR offsets or neighbor indices".into(),
+            ));
+        }
+        Ok(())
+    }
+
     #[inline]
     pub fn node_count(&self) -> usize {
         self.offsets.len().saturating_sub(1)

@@ -231,6 +231,7 @@ class DataflowAnalyzer:
 
         # Iterate backward until fixed point
         nodes = list(reversed(self.graph.topological_order()))
+        dependents = self.graph._binding_maps()[1]
         changed = True
         max_iterations = 100
         iteration = 0
@@ -245,7 +246,7 @@ class DataflowAnalyzer:
 
                 # live_out = union of live_in of all successors
                 info.live_out = set()
-                for succ in self.graph.get_dependents(node):
+                for succ in dependents[node.id]:
                     succ_info = self.analysis.liveness[succ.id]
                     info.live_out.update(succ_info.live_in)
 
@@ -324,18 +325,22 @@ class DataflowAnalyzer:
         3. Neighbor operations: transform + neighbor_agg + transform
         """
         visited = set()
+        dependents = self.graph._binding_maps()[1]
 
         for node in self.graph.topological_order():
             if node.id in visited:
                 continue
 
             # Try to extend a chain from this node
-            chain = self._try_build_chain(node, visited)
+            chain = self._try_build_chain(node, visited, dependents)
             if chain and len(chain.nodes) > 1:
                 self.analysis.fusion_chains.append(chain)
 
     def _try_build_chain(
-        self, start_node: AnyIRNode, visited: Set[str]
+        self,
+        start_node: AnyIRNode,
+        visited: Set[str],
+        dependents: Optional[Dict[str, List[AnyIRNode]]] = None,
     ) -> Optional[DependencyChain]:
         """
         Try to build a fusion chain starting from a node.
@@ -347,13 +352,15 @@ class DataflowAnalyzer:
         Returns:
             DependencyChain if a fusable pattern found, else None
         """
+        if dependents is None:
+            dependents = self.graph._binding_maps()[1]
         chain = DependencyChain(nodes=[start_node], domain=start_node.domain)
         visited.add(start_node.id)
 
         # Extend chain forward while nodes are fusable
         current = start_node
         while True:
-            successors = self.graph.get_dependents(current)
+            successors = dependents[current.id]
 
             # Chain continues only if there's exactly one successor
             # and it's in the same domain (for now - could relax this)
@@ -433,10 +440,11 @@ class DataflowAnalyzer:
         # Compute depth for each node (longest path from root)
         depths: Dict[str, int] = {}
         paths: Dict[str, List[AnyIRNode]] = {}
+        dependencies = self.graph._binding_maps()[0]
 
         for node in self.graph.topological_order():
             # Depth is 1 + max depth of dependencies
-            deps = self.graph.get_dependencies(node)
+            deps = dependencies[node.id]
             if not deps:
                 depths[node.id] = 0
                 paths[node.id] = [node]

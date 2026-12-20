@@ -12,10 +12,16 @@ pub mod adjacency;
 pub mod advanced_matrix;
 pub mod array; // BaseArray system
 pub mod edge;
+pub mod filesystem;
+pub mod journal;
 pub mod matrix;
 pub mod node;
+pub mod numeric;
 pub mod pool;
-pub mod table; // BaseTable system // Advanced Matrix System - Foundation Infrastructure
+pub mod retained_group;
+pub mod table; // BaseTable system
+pub(crate) mod value_codec;
+pub(crate) mod value_references;
 
 // Re-export components
 pub use adjacency::*;
@@ -25,8 +31,8 @@ pub use node::*;
 pub use pool::*;
 pub use table::*;
 
-// Re-export advanced_matrix items (canonical benchmark items)
-pub use advanced_matrix::{
+// Re-export canonical numerical engine items; legacy imports remain aliases.
+pub use matrix::{
     quick_benchmark as matrix_quick_benchmark, AdvancedMemoryPool, BenchmarkConfig,
     BenchmarkResult, BlasBackend, BlasType, DType, MatrixBenchmarkSuite, MatrixLayout, MemoryError,
     MemoryResult, NumPyBackend, NumericType, SharedBuffer, UnifiedMatrix,

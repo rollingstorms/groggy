@@ -4,6 +4,19 @@ use crate::types::AttrValue;
 use crate::viz::VizModule;
 use std::sync::Arc;
 
+/// Property metadata counts. Distinct count includes Null; non-null count does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PropertyArraySummary {
+    /// All observed cells, including Null.
+    pub count: usize,
+    /// Cells containing a non-null value of any type.
+    pub non_null: usize,
+    /// Explicit Null cells.
+    pub null: usize,
+    /// Distinct properties under AttrValue equality/hash, including Null.
+    pub unique: usize,
+}
+
 /// BaseArray provides fundamental array operations for all array types.
 /// This is the foundation that all specialized arrays delegate to for basic functionality.
 #[derive(Debug, Clone)]
@@ -17,6 +30,14 @@ impl<T> BaseArray<T> {
         Self {
             inner: Arc::new(data),
         }
+    }
+
+    /// Explicit copy-on-write access; other owned array snapshots keep their values.
+    pub fn data_mut(&mut self) -> &mut Vec<T>
+    where
+        T: Clone,
+    {
+        Arc::make_mut(&mut self.inner)
     }
 
     /// Get the number of elements in the array
@@ -113,6 +134,94 @@ where
 
 // Specialized implementation for AttrValue (used by table system)
 impl BaseArray<AttrValue> {
+    /// Compare a scalar using exact numeric predicates and separate logical domains.
+    pub fn compare_scalar(
+        &self,
+        other: &AttrValue,
+        operator: &str,
+    ) -> crate::GraphResult<Vec<bool>> {
+        if !["==", "!=", ">", "<", ">=", "<="].contains(&operator) {
+            return Err(crate::GraphError::InvalidInput(
+                "Unknown comparison operator".into(),
+            ));
+        }
+        use crate::storage::numeric::scalar::{attribute_number, compare_operator};
+        use std::cmp::Ordering;
+        self.iter()
+            .map(|value| {
+                if let Some((a, b)) = attribute_number(value).zip(attribute_number(other)) {
+                    return Ok(compare_operator(a, b, operator));
+                }
+                if operator == "==" || operator == "!=" {
+                    let equal = value == other;
+                    return Ok(if operator == "==" { equal } else { !equal });
+                }
+                let order = if let Some(order) = value.temporal_cmp(other) {
+                    order
+                } else {
+                    match (value, other) {
+                        (AttrValue::Null, AttrValue::Null) => Ordering::Equal,
+                        (AttrValue::Null, _) => Ordering::Less,
+                        (_, AttrValue::Null) => Ordering::Greater,
+                        (AttrValue::Bool(a), AttrValue::Bool(b)) => a.cmp(b),
+                        _ => match (value.get_text(), other.get_text()) {
+                            (Some(a), Some(b)) => a.cmp(&b),
+                            _ => {
+                                return Err(crate::GraphError::InvalidInput(format!(
+                                    "Comparison not supported between {value:?} and {other:?}"
+                                )))
+                            }
+                        },
+                    }
+                };
+                Ok(match operator {
+                    ">" => order.is_gt(),
+                    "<" => order.is_lt(),
+                    ">=" => !order.is_lt(),
+                    "<=" => !order.is_gt(),
+                    _ => {
+                        return Err(crate::GraphError::InvalidInput(
+                            "Unknown comparison operator".into(),
+                        ))
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Infer the promoted stored numeric type, skipping nulls and rejecting other domains.
+    pub fn infer_numeric_type(&self) -> Option<crate::types::NumericType> {
+        let mut inferred: Option<crate::types::NumericType> = None;
+        for value in self.iter().filter(|v| !matches!(v, AttrValue::Null)) {
+            let dtype = value.numeric_type()?;
+            inferred = Some(inferred.map_or(dtype, |previous| previous.promote_with(dtype)));
+        }
+        inferred
+    }
+
+    /// Numeric-only compatibility aggregation; nonnumeric cells are not observations.
+    pub fn aggregate_numeric(&self, operation: &str) -> crate::GraphResult<AttrValue> {
+        use crate::storage::numeric::scalar::attribute_number;
+        let values: Vec<_> = self
+            .iter()
+            .filter(|v| attribute_number(v).is_some())
+            .cloned()
+            .collect();
+        if values.is_empty() {
+            return Ok(AttrValue::Null);
+        }
+        let column = Self::new(values);
+        match operation {
+            "sum" => column.sum(),
+            "mean" | "avg" => column.mean().map(AttrValue::Float64),
+            "min" => column.min(),
+            "max" => column.max(),
+            _ => Err(crate::GraphError::InvalidInput(format!(
+                "Unknown numeric aggregation {operation}"
+            ))),
+        }
+    }
+
     /// Create a BaseArray from a vector of AttrValues
     pub fn from_attr_values(values: Vec<AttrValue>) -> Self {
         Self::new(values)
@@ -148,9 +257,9 @@ impl BaseArray<AttrValue> {
 
     /// Create a slice of the array (for table operations)
     pub fn slice(&self, start: usize, length: usize) -> Self {
-        let end = (start + length).min(self.len());
-        let sliced_data = self.inner[start..end].to_vec();
-        Self::new(sliced_data)
+        let start = start.min(self.len());
+        let end = start.saturating_add(length).min(self.len());
+        Self::new(self.inner[start..end].to_vec())
     }
 
     /// Get sorted indices (for table sorting)
@@ -158,7 +267,20 @@ impl BaseArray<AttrValue> {
         let mut indices: Vec<usize> = (0..self.len()).collect();
 
         indices.sort_by(|&a, &b| {
-            let ordering = self.inner[a].cmp(&self.inner[b]);
+            use crate::storage::numeric::scalar::{attribute_number, compare_inputs};
+            let (left, right) = (&self.inner[a], &self.inner[b]);
+            let ordering = match (left, right) {
+                (AttrValue::Null, AttrValue::Null) => std::cmp::Ordering::Equal,
+                (AttrValue::Null, _) => std::cmp::Ordering::Less,
+                (_, AttrValue::Null) => std::cmp::Ordering::Greater,
+                _ => match (attribute_number(left), attribute_number(right)) {
+                    (Some(a), Some(b)) => compare_inputs(a, b)
+                        .unwrap_or_else(|| a.as_f64().is_nan().cmp(&b.as_f64().is_nan())),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    _ => left.cmp(right),
+                },
+            };
             if ascending {
                 ordering
             } else {
@@ -170,32 +292,56 @@ impl BaseArray<AttrValue> {
     }
 
     /// Take values at specified indices (for table operations)
-    pub fn take_indices(&self, indices: &[usize]) -> Result<Self, crate::errors::GraphError> {
-        let selected_data: Vec<AttrValue> = indices
-            .iter()
-            .filter_map(|&i| self.inner.get(i).cloned())
-            .collect();
-        Ok(Self::new(selected_data))
+    pub fn take_indices(&self, indices: &[usize]) -> GraphResult<Self> {
+        if let Some(&index) = indices.iter().find(|&&index| index >= self.len()) {
+            return Err(crate::errors::GraphError::InvalidInput(format!(
+                "Index {index} out of bounds for array of length {}",
+                self.len()
+            )));
+        }
+        Ok(Self::new(
+            indices
+                .iter()
+                .map(|&index| self.inner[index].clone())
+                .collect(),
+        ))
     }
 
-    /// Filter by boolean mask (for table operations)
-    pub fn filter_by_mask(&self, mask: &[bool]) -> Result<Self, crate::errors::GraphError> {
-        let filtered_data: Vec<AttrValue> = self
-            .inner
-            .iter()
-            .zip(mask.iter())
-            .filter_map(|(value, &keep)| if keep { Some(value.clone()) } else { None })
-            .collect();
-        Ok(Self::new(filtered_data))
+    /// Filter by a full-length boolean mask; mismatches are errors.
+    pub fn filter_by_mask(&self, mask: &[bool]) -> GraphResult<Self> {
+        if mask.len() != self.len() {
+            return Err(crate::errors::GraphError::InvalidInput(format!(
+                "Mask length {} does not match array length {}",
+                mask.len(),
+                self.len()
+            )));
+        }
+        Ok(Self::new(
+            self.inner
+                .iter()
+                .zip(mask)
+                .filter_map(|(value, &keep)| if keep { Some(value.clone()) } else { None })
+                .collect(),
+        ))
     }
 
     /// Create BaseArray from NodeIds (specialized for nodes table)
-    pub fn from_node_ids(node_ids: Vec<crate::types::NodeId>) -> Self {
-        let values: Vec<AttrValue> = node_ids
-            .into_iter()
-            .map(|id| AttrValue::Int(id as i64))
-            .collect();
-        Self::new(values)
+    pub fn try_from_node_ids(ids: Vec<crate::types::NodeId>) -> GraphResult<Self> {
+        let values = super::NumArray::<i64>::from_usize_ids(&ids)?;
+        Ok(Self::new(
+            values
+                .as_slice()
+                .iter()
+                .copied()
+                .map(AttrValue::Int)
+                .collect(),
+        ))
+    }
+    /// Legacy infallible wrapper; use the checked constructor for external IDs.
+    pub fn from_node_ids(ids: Vec<crate::types::NodeId>) -> Self {
+        Self::try_from_node_ids(ids).unwrap_or_else(|error| {
+            panic!("BaseArray ID construction failed: {error}; use try_from_node_ids")
+        })
     }
 
     /// Convert to NodeIds (specialized for nodes table)
@@ -205,8 +351,8 @@ impl BaseArray<AttrValue> {
         for value in self.inner.iter() {
             match value {
                 AttrValue::Int(id) => {
-                    if *id >= 0 {
-                        node_ids.push(*id as crate::types::NodeId);
+                    if let Ok(id) = usize::try_from(*id) {
+                        node_ids.push(id);
                     } else {
                         return Err(crate::errors::GraphError::InvalidInput(format!(
                             "Invalid node ID: {}",
@@ -233,8 +379,8 @@ impl BaseArray<AttrValue> {
 
         for (idx, value) in self.inner.iter().enumerate() {
             if let AttrValue::Int(id) = value {
-                if *id >= 0 {
-                    node_ids.push(*id as crate::types::NodeId);
+                if let Ok(id) = usize::try_from(*id) {
+                    node_ids.push(id);
                     valid_indices.push(idx);
                 }
             }
@@ -243,28 +389,54 @@ impl BaseArray<AttrValue> {
         (node_ids, valid_indices)
     }
 
-    /// Get unique values in the array
-    pub fn unique_values(&self) -> Result<Vec<AttrValue>, crate::errors::GraphError> {
-        use std::collections::HashSet;
-        let mut seen = HashSet::new();
-        let mut unique_vals = Vec::new();
-
+    /// Metadata-only summary; preserve logical property equality and Null presence.
+    pub fn metadata_summary(&self) -> PropertyArraySummary {
+        let mut seen = std::collections::HashSet::new();
+        let mut null = 0;
         for value in self.inner.iter() {
-            if seen.insert(value.clone()) {
-                unique_vals.push(value.clone());
-            }
+            null += usize::from(matches!(value, AttrValue::Null));
+            seen.insert(value);
         }
+        PropertyArraySummary {
+            count: self.len(),
+            non_null: self.len() - null,
+            null,
+            unique: seen.len(),
+        }
+    }
 
-        Ok(unique_vals)
+    /// First-occurrence properties; borrowed set keys avoid cloning inputs twice.
+    pub(crate) fn distinct_values(&self) -> Vec<AttrValue> {
+        let mut seen = std::collections::HashSet::new();
+        self.inner
+            .iter()
+            .filter(|value| seen.insert(*value))
+            .cloned()
+            .collect()
+    }
+
+    /// Get distinct properties, including Null, preserving their first occurrences.
+    pub fn unique_values(&self) -> Result<Vec<AttrValue>, crate::errors::GraphError> {
+        Ok(self.distinct_values())
     }
 
     /// Create BaseArray from EdgeIds (specialized for edges table)
-    pub fn from_edge_ids(edge_ids: Vec<crate::types::EdgeId>) -> Self {
-        let values: Vec<AttrValue> = edge_ids
-            .into_iter()
-            .map(|id| AttrValue::Int(id as i64))
-            .collect();
-        Self::new(values)
+    pub fn try_from_edge_ids(ids: Vec<crate::types::EdgeId>) -> GraphResult<Self> {
+        let values = super::NumArray::<i64>::from_usize_ids(&ids)?;
+        Ok(Self::new(
+            values
+                .as_slice()
+                .iter()
+                .copied()
+                .map(AttrValue::Int)
+                .collect(),
+        ))
+    }
+    /// Legacy infallible wrapper; use the checked constructor for external IDs.
+    pub fn from_edge_ids(ids: Vec<crate::types::EdgeId>) -> Self {
+        Self::try_from_edge_ids(ids).unwrap_or_else(|error| {
+            panic!("BaseArray ID construction failed: {error}; use try_from_edge_ids")
+        })
     }
 
     /// Convert to EdgeIds with filtering (specialized for edges table)
@@ -275,8 +447,8 @@ impl BaseArray<AttrValue> {
 
         for (idx, value) in self.inner.iter().enumerate() {
             if let AttrValue::Int(id) = value {
-                if *id >= 0 {
-                    edge_ids.push(*id as crate::types::EdgeId);
+                if let Ok(id) = usize::try_from(*id) {
+                    edge_ids.push(id);
                     valid_indices.push(idx);
                 }
             }
@@ -582,264 +754,45 @@ impl BaseArray<AttrValue> {
         Ok(sampled)
     }
 
-    /// Calculate sum of numeric values in the array
-    pub fn sum(&self) -> crate::errors::GraphResult<AttrValue> {
-        let mut sum_int: i64 = 0;
-        let mut sum_float: f64 = 0.0;
-        let mut has_float = false;
-        let mut count = 0;
-
-        for val in self.inner.iter() {
-            match val {
-                AttrValue::Int(i) => {
-                    if has_float {
-                        sum_float += *i as f64;
-                    } else {
-                        sum_int += i;
-                    }
-                    count += 1;
-                }
-                AttrValue::SmallInt(i) => {
-                    if has_float {
-                        sum_float += *i as f64;
-                    } else {
-                        sum_int += *i as i64;
-                    }
-                    count += 1;
-                }
-                AttrValue::Float(f) => {
-                    if !has_float {
-                        // Convert previous int sum to float
-                        sum_float = sum_int as f64 + *f as f64;
-                        has_float = true;
-                    } else {
-                        sum_float += *f as f64;
-                    }
-                    count += 1;
-                }
-                AttrValue::Null => {} // Skip null values
-                _ => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute sum of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            }
-        }
-
-        if count == 0 {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Cannot compute sum of empty array".to_string(),
-            ));
-        }
-
-        if has_float {
-            Ok(AttrValue::Float(sum_float as f32))
-        } else {
-            Ok(AttrValue::Int(sum_int))
-        }
+    /// Sum finite numeric values, skipping nulls. Keep i64/f32 output types;
+    /// reject out-of-range results rather than wrapping or returning infinity.
+    pub fn sum(&self) -> GraphResult<AttrValue> {
+        super::reductions::sum(self.inner.as_slice())
     }
 
-    /// Calculate mean of numeric values in the array
-    pub fn mean(&self) -> crate::errors::GraphResult<f64> {
-        let mut sum: f64 = 0.0;
-        let mut count = 0;
-
-        for val in self.inner.iter() {
-            match val {
-                AttrValue::Int(i) => {
-                    sum += *i as f64;
-                    count += 1;
-                }
-                AttrValue::SmallInt(i) => {
-                    sum += *i as f64;
-                    count += 1;
-                }
-                AttrValue::Float(f) => {
-                    sum += *f as f64;
-                    count += 1;
-                }
-                AttrValue::Null => {} // Skip null values
-                _ => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute mean of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            }
-        }
-
-        if count == 0 {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Cannot compute mean of empty array".to_string(),
-            ));
-        }
-
-        Ok(sum / count as f64)
+    /// Compensated finite numeric mean, skipping nulls; empty/all-null input errors.
+    pub fn mean(&self) -> GraphResult<f64> {
+        super::reductions::mean(self.inner.as_slice())
     }
 
-    /// Calculate median of numeric values in the array
-    pub fn median(&self) -> crate::errors::GraphResult<f64> {
-        let mut numeric_values: Vec<f64> = Vec::new();
-
-        for val in self.inner.iter() {
-            match val {
-                AttrValue::Int(i) => numeric_values.push(*i as f64),
-                AttrValue::SmallInt(i) => numeric_values.push(*i as f64),
-                AttrValue::Float(f) => numeric_values.push(*f as f64),
-                AttrValue::Null => {} // Skip null values
-                _ => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute median of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            }
-        }
-
-        if numeric_values.is_empty() {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Cannot compute median of empty array".to_string(),
-            ));
-        }
-
-        numeric_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-
-        let len = numeric_values.len();
-        if len.is_multiple_of(2) {
-            // Even number of values - average of middle two
-            let mid1 = numeric_values[len / 2 - 1];
-            let mid2 = numeric_values[len / 2];
-            Ok((mid1 + mid2) / 2.0)
-        } else {
-            // Odd number of values - middle value
-            Ok(numeric_values[len / 2])
-        }
+    /// Numeric median with exact integer ordering before conversion to f64.
+    pub fn median(&self) -> GraphResult<f64> {
+        super::reductions::median(self.inner.as_slice())
     }
 
-    /// Calculate standard deviation of numeric values in the array
-    pub fn std(&self) -> crate::errors::GraphResult<f64> {
-        let variance = self.var()?;
-        Ok(variance.sqrt())
+    /// Sample standard deviation; require at least two finite non-null numbers.
+    pub fn std(&self) -> GraphResult<f64> {
+        super::reductions::std(self.inner.as_slice())
     }
 
-    /// Calculate variance of numeric values in the array
-    pub fn var(&self) -> crate::errors::GraphResult<f64> {
-        let mean = self.mean()?;
-        let mut sum_squared_diff: f64 = 0.0;
-        let mut count = 0;
-
-        for val in self.inner.iter() {
-            match val {
-                AttrValue::Int(i) => {
-                    let diff = (*i as f64) - mean;
-                    sum_squared_diff += diff * diff;
-                    count += 1;
-                }
-                AttrValue::SmallInt(i) => {
-                    let diff = (*i as f64) - mean;
-                    sum_squared_diff += diff * diff;
-                    count += 1;
-                }
-                AttrValue::Float(f) => {
-                    let diff = (*f as f64) - mean;
-                    sum_squared_diff += diff * diff;
-                    count += 1;
-                }
-                AttrValue::Null => {} // Skip null values
-                _ => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute variance of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            }
-        }
-
-        if count <= 1 {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Cannot compute variance with less than 2 values".to_string(),
-            ));
-        }
-
-        // Sample variance (n-1 denominator)
-        Ok(sum_squared_diff / (count - 1) as f64)
+    /// Compensated sample variance, retaining small differences near i64 boundaries.
+    pub fn var(&self) -> GraphResult<f64> {
+        super::reductions::variance(self.inner.as_slice())
     }
 
-    /// Find minimum value in the array (numeric only)
-    pub fn min(&self) -> crate::errors::GraphResult<AttrValue> {
-        let mut min_val: Option<(AttrValue, f64)> = None;
-
-        for val in self.inner.iter() {
-            if matches!(val, AttrValue::Null) {
-                continue;
-            }
-
-            let numeric = match Self::extract_numeric(val) {
-                Some(value) => value,
-                None => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute min of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            };
-
-            match &mut min_val {
-                Some((_current_attr, current_numeric)) if numeric >= *current_numeric => {}
-                _ => {
-                    min_val = Some((val.clone(), numeric));
-                }
-            }
-        }
-
-        min_val.map(|(value, _)| value).ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput(
-                "Cannot find minimum of empty array".to_string(),
-            )
-        })
+    /// Select the first numeric minimum without rounding integers to floats.
+    pub fn min(&self) -> GraphResult<AttrValue> {
+        super::reductions::numeric_extremum(self.inner.as_slice(), true)
     }
 
-    /// Find maximum value in the array (numeric only)
-    pub fn max(&self) -> crate::errors::GraphResult<AttrValue> {
-        let mut max_val: Option<(AttrValue, f64)> = None;
-
-        for val in self.inner.iter() {
-            if matches!(val, AttrValue::Null) {
-                continue;
-            }
-
-            let numeric = match Self::extract_numeric(val) {
-                Some(value) => value,
-                None => {
-                    return Err(crate::errors::GraphError::InvalidInput(format!(
-                        "Cannot compute max of non-numeric data type: {:?}",
-                        val
-                    )));
-                }
-            };
-
-            match &mut max_val {
-                Some((_current_attr, current_numeric)) if numeric <= *current_numeric => {}
-                _ => {
-                    max_val = Some((val.clone(), numeric));
-                }
-            }
-        }
-
-        max_val.map(|(value, _)| value).ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput(
-                "Cannot find maximum of empty array".to_string(),
-            )
-        })
+    /// Select the first numeric maximum; reject nonfinite and nonnumeric values.
+    pub fn max(&self) -> GraphResult<AttrValue> {
+        super::reductions::numeric_extremum(self.inner.as_slice(), false)
     }
 
     /// Count non-null values in the array
     pub fn count(&self) -> usize {
-        self.inner
-            .iter()
-            .filter(|val| !matches!(val, AttrValue::Null))
-            .count()
+        super::reductions::count_non_null(self.inner.iter())
     }
 
     /// Count unique non-null values in the array
@@ -851,16 +804,6 @@ impl BaseArray<AttrValue> {
             }
         }
         seen.len()
-    }
-
-    /// Extract a numeric value for comparison-based operations
-    fn extract_numeric(value: &AttrValue) -> Option<f64> {
-        match value {
-            AttrValue::Int(i) => Some(*i as f64),
-            AttrValue::SmallInt(i) => Some(*i as f64),
-            AttrValue::Float(f) => Some(*f as f64),
-            _ => None,
-        }
     }
 
     /// Detect missing/null values in the array
@@ -1042,9 +985,9 @@ impl BaseArray<AttrValue> {
         // Sort if requested
         if sort {
             if ascending {
-                results.sort_by(|a, b| a.1.cmp(&b.1));
+                results.sort_by_key(|entry| entry.1);
             } else {
-                results.sort_by(|a, b| b.1.cmp(&a.1));
+                results.sort_by_key(|entry| std::cmp::Reverse(entry.1));
             }
         }
 
@@ -1132,80 +1075,8 @@ impl BaseArray<AttrValue> {
     /// // Multiple quantiles
     /// let quartiles = array.quantiles(&[0.25, 0.5, 0.75], "linear")?;
     /// ```ignore
-    pub fn quantile(&self, q: f64, interpolation: &str) -> crate::errors::GraphResult<AttrValue> {
-        if !(0.0..=1.0).contains(&q) {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Quantile must be between 0.0 and 1.0".to_string(),
-            ));
-        }
-
-        // Extract numeric values, filtering out non-numeric and null values
-        let mut numeric_values: Vec<f64> = Vec::new();
-        for value in self.inner.iter() {
-            match value {
-                AttrValue::Int(i) => numeric_values.push(*i as f64),
-                AttrValue::SmallInt(i) => numeric_values.push(*i as f64),
-                AttrValue::Float(f) => numeric_values.push(*f as f64),
-                AttrValue::Null => continue, // Skip nulls
-                _ => continue,               // Skip non-numeric values
-            }
-        }
-
-        if numeric_values.is_empty() {
-            return Ok(AttrValue::Null);
-        }
-
-        // Sort the values
-        numeric_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-
-        let n = numeric_values.len();
-        if n == 1 {
-            return Ok(AttrValue::Float(numeric_values[0] as f32));
-        }
-
-        // Calculate the position
-        let position = q * (n - 1) as f64;
-        let lower_index = position.floor() as usize;
-        let upper_index = position.ceil() as usize;
-
-        // Handle interpolation
-        let result = match interpolation {
-            "linear" => {
-                if lower_index == upper_index {
-                    numeric_values[lower_index]
-                } else {
-                    let fraction = position - lower_index as f64;
-                    let lower_value = numeric_values[lower_index];
-                    let upper_value = numeric_values[upper_index];
-                    lower_value + fraction * (upper_value - lower_value)
-                }
-            }
-            "lower" => numeric_values[lower_index],
-            "higher" => numeric_values[upper_index],
-            "midpoint" => {
-                if lower_index == upper_index {
-                    numeric_values[lower_index]
-                } else {
-                    (numeric_values[lower_index] + numeric_values[upper_index]) / 2.0
-                }
-            }
-            "nearest" => {
-                let fraction = position - lower_index as f64;
-                if fraction < 0.5 {
-                    numeric_values[lower_index]
-                } else {
-                    numeric_values[upper_index]
-                }
-            }
-            _ => {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "Invalid interpolation method: {}",
-                    interpolation
-                )))
-            }
-        };
-
-        Ok(AttrValue::Float(result as f32))
+    pub fn quantile(&self, q: f64, interpolation: &str) -> GraphResult<AttrValue> {
+        crate::storage::numeric::attributes::quantile(self.data(), q, interpolation)
     }
 
     /// Compute multiple quantiles for the array
@@ -1301,68 +1172,8 @@ impl BaseArray<AttrValue> {
     /// // Perfect positive correlation
     /// let corr = array1.corr(&array2, "pearson")?; // AttrValue::Float(1.0)
     /// ```ignore
-    pub fn corr(
-        &self,
-        other: &BaseArray<AttrValue>,
-        method: &str,
-    ) -> crate::errors::GraphResult<AttrValue> {
-        // Extract numeric values from both arrays, filtering out non-numeric and null values
-        let mut values1: Vec<f64> = Vec::new();
-        let mut values2: Vec<f64> = Vec::new();
-
-        let min_len = std::cmp::min(self.inner.len(), other.inner.len());
-
-        for i in 0..min_len {
-            let val1 = self.inner.get(i).unwrap_or(&AttrValue::Null);
-            let val2 = other.inner.get(i).unwrap_or(&AttrValue::Null);
-
-            let num1 = match val1 {
-                AttrValue::Int(n) => Some(*n as f64),
-                AttrValue::SmallInt(n) => Some(*n as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                AttrValue::Null => None,
-                _ => None,
-            };
-
-            let num2 = match val2 {
-                AttrValue::Int(n) => Some(*n as f64),
-                AttrValue::SmallInt(n) => Some(*n as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                AttrValue::Null => None,
-                _ => None,
-            };
-
-            if let (Some(n1), Some(n2)) = (num1, num2) {
-                values1.push(n1);
-                values2.push(n2);
-            }
-        }
-
-        if values1.len() < 2 {
-            return Ok(AttrValue::Null);
-        }
-
-        let correlation = match method {
-            "pearson" => self.pearson_correlation(&values1, &values2)?,
-            "spearman" => {
-                // Convert to ranks and compute Pearson correlation of ranks
-                let ranks1 = self.compute_ranks(&values1);
-                let ranks2 = self.compute_ranks(&values2);
-                self.pearson_correlation(&ranks1, &ranks2)?
-            }
-            "kendall" => {
-                // Kendall's tau correlation
-                self.kendall_correlation(&values1, &values2)?
-            }
-            _ => {
-                return Err(crate::errors::GraphError::InvalidInput(format!(
-                    "Invalid correlation method: {}. Use 'pearson', 'spearman', or 'kendall'",
-                    method
-                )))
-            }
-        };
-
-        Ok(AttrValue::Float(correlation as f32))
+    pub fn corr(&self, other: &BaseArray<AttrValue>, method: &str) -> GraphResult<AttrValue> {
+        crate::storage::numeric::attributes::correlation(self.data(), other.data(), method)
     }
 
     /// Compute covariance with another array (pandas-style cov)
@@ -1379,151 +1190,8 @@ impl BaseArray<AttrValue> {
     /// let cov = array1.cov(&array2, 1)?; // Sample covariance
     /// let cov_pop = array1.cov(&array2, 0)?; // Population covariance
     /// ```ignore
-    pub fn cov(
-        &self,
-        other: &BaseArray<AttrValue>,
-        ddof: i32,
-    ) -> crate::errors::GraphResult<AttrValue> {
-        // Extract numeric values from both arrays
-        let mut values1: Vec<f64> = Vec::new();
-        let mut values2: Vec<f64> = Vec::new();
-
-        let min_len = std::cmp::min(self.inner.len(), other.inner.len());
-
-        for i in 0..min_len {
-            let val1 = self.inner.get(i).unwrap_or(&AttrValue::Null);
-            let val2 = other.inner.get(i).unwrap_or(&AttrValue::Null);
-
-            let num1 = match val1 {
-                AttrValue::Int(n) => Some(*n as f64),
-                AttrValue::SmallInt(n) => Some(*n as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                AttrValue::Null => None,
-                _ => None,
-            };
-
-            let num2 = match val2 {
-                AttrValue::Int(n) => Some(*n as f64),
-                AttrValue::SmallInt(n) => Some(*n as f64),
-                AttrValue::Float(f) => Some(*f as f64),
-                AttrValue::Null => None,
-                _ => None,
-            };
-
-            if let (Some(n1), Some(n2)) = (num1, num2) {
-                values1.push(n1);
-                values2.push(n2);
-            }
-        }
-
-        if values1.len() <= ddof as usize {
-            return Ok(AttrValue::Null);
-        }
-
-        // Calculate means
-        let mean1: f64 = values1.iter().sum::<f64>() / values1.len() as f64;
-        let mean2: f64 = values2.iter().sum::<f64>() / values2.len() as f64;
-
-        // Calculate covariance
-        let covariance: f64 = values1
-            .iter()
-            .zip(values2.iter())
-            .map(|(x1, x2)| (x1 - mean1) * (x2 - mean2))
-            .sum::<f64>()
-            / (values1.len() as f64 - ddof as f64);
-
-        Ok(AttrValue::Float(covariance as f32))
-    }
-
-    /// Helper function to compute Pearson correlation coefficient
-    fn pearson_correlation(&self, x: &[f64], y: &[f64]) -> crate::errors::GraphResult<f64> {
-        let n = x.len() as f64;
-        if n < 2.0 {
-            return Ok(0.0);
-        }
-
-        let mean_x = x.iter().sum::<f64>() / n;
-        let mean_y = y.iter().sum::<f64>() / n;
-
-        let mut numerator = 0.0;
-        let mut sum_sq_x = 0.0;
-        let mut sum_sq_y = 0.0;
-
-        for i in 0..x.len() {
-            let dx = x[i] - mean_x;
-            let dy = y[i] - mean_y;
-            numerator += dx * dy;
-            sum_sq_x += dx * dx;
-            sum_sq_y += dy * dy;
-        }
-
-        let denominator = (sum_sq_x * sum_sq_y).sqrt();
-        if denominator == 0.0 {
-            Ok(0.0)
-        } else {
-            Ok(numerator / denominator)
-        }
-    }
-
-    /// Helper function to compute ranks for Spearman correlation
-    fn compute_ranks(&self, values: &[f64]) -> Vec<f64> {
-        let mut indexed_values: Vec<(usize, f64)> =
-            values.iter().enumerate().map(|(i, &v)| (i, v)).collect();
-
-        // Sort by value
-        indexed_values.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-
-        let mut ranks = vec![0.0; values.len()];
-        let mut i = 0;
-        while i < indexed_values.len() {
-            let current_value = indexed_values[i].1;
-            let start = i;
-
-            // Find all equal values
-            while i < indexed_values.len() && indexed_values[i].1 == current_value {
-                i += 1;
-            }
-
-            // Assign average rank to all equal values
-            let avg_rank = (start + i + 1) as f64 / 2.0;
-            for j in start..i {
-                ranks[indexed_values[j].0] = avg_rank;
-            }
-        }
-
-        ranks
-    }
-
-    /// Helper function to compute Kendall's tau correlation
-    fn kendall_correlation(&self, x: &[f64], y: &[f64]) -> crate::errors::GraphResult<f64> {
-        let n = x.len();
-        if n < 2 {
-            return Ok(0.0);
-        }
-
-        let mut concordant = 0;
-        let mut discordant = 0;
-
-        for i in 0..n {
-            for j in i + 1..n {
-                let x_diff = x[i] - x[j];
-                let y_diff = y[i] - y[j];
-
-                if (x_diff > 0.0 && y_diff > 0.0) || (x_diff < 0.0 && y_diff < 0.0) {
-                    concordant += 1;
-                } else if (x_diff > 0.0 && y_diff < 0.0) || (x_diff < 0.0 && y_diff > 0.0) {
-                    discordant += 1;
-                }
-                // If either difference is 0, it's a tie and doesn't count
-            }
-        }
-
-        let total_pairs = n * (n - 1) / 2;
-        if total_pairs == 0 {
-            Ok(0.0)
-        } else {
-            Ok((concordant as f64 - discordant as f64) / total_pairs as f64)
-        }
+    pub fn cov(&self, other: &BaseArray<AttrValue>, ddof: i32) -> GraphResult<AttrValue> {
+        crate::storage::numeric::attributes::covariance(self.data(), other.data(), ddof)
     }
 
     /// Rolling window operation with specified window size
@@ -1535,61 +1203,9 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with rolling operation results
     pub fn rolling(&self, window: usize, operation: &str) -> GraphResult<Self> {
-        if window == 0 {
-            return Err(crate::errors::GraphError::InvalidInput(
-                "Window size must be greater than 0".to_string(),
-            ));
-        }
-
-        let mut result_values = Vec::new();
-
-        for i in 0..self.data().len() {
-            if i + 1 < window {
-                // Not enough data for window, use null
-                result_values.push(AttrValue::Null);
-            } else {
-                // Extract window data
-                let start_idx = if i + 1 >= window { i + 1 - window } else { 0 };
-                let window_data: Vec<f64> = self.data()[start_idx..=i]
-                    .iter()
-                    .filter_map(|val| match val {
-                        AttrValue::Int(i) => Some(*i as f64),
-                        AttrValue::Float(f) => Some(*f as f64),
-                        _ => None,
-                    })
-                    .collect();
-
-                if window_data.is_empty() {
-                    result_values.push(AttrValue::Null);
-                } else {
-                    let result = match operation {
-                        "mean" => window_data.iter().sum::<f64>() / window_data.len() as f64,
-                        "sum" => window_data.iter().sum::<f64>(),
-                        "min" => window_data.iter().cloned().fold(f64::INFINITY, f64::min),
-                        "max" => window_data
-                            .iter()
-                            .cloned()
-                            .fold(f64::NEG_INFINITY, f64::max),
-                        "std" => {
-                            let mean = window_data.iter().sum::<f64>() / window_data.len() as f64;
-                            let variance =
-                                window_data.iter().map(|x| (x - mean).powi(2)).sum::<f64>()
-                                    / window_data.len() as f64;
-                            variance.sqrt()
-                        }
-                        _ => {
-                            return Err(crate::errors::GraphError::InvalidInput(format!(
-                                "Unsupported rolling operation: {}",
-                                operation
-                            )));
-                        }
-                    };
-                    result_values.push(AttrValue::Float(result as f32));
-                }
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::rolling(self.data(), window, operation)?,
+        ))
     }
 
     /// Expanding window operation (cumulative from start)
@@ -1600,48 +1216,9 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with expanding operation results
     pub fn expanding(&self, operation: &str) -> GraphResult<Self> {
-        let mut result_values = Vec::new();
-
-        for i in 0..self.data().len() {
-            // Extract data from start to current position
-            let window_data: Vec<f64> = self.data()[0..=i]
-                .iter()
-                .filter_map(|val| match val {
-                    AttrValue::Int(i) => Some(*i as f64),
-                    AttrValue::Float(f) => Some(*f as f64),
-                    _ => None,
-                })
-                .collect();
-
-            if window_data.is_empty() {
-                result_values.push(AttrValue::Null);
-            } else {
-                let result = match operation {
-                    "mean" => window_data.iter().sum::<f64>() / window_data.len() as f64,
-                    "sum" => window_data.iter().sum::<f64>(),
-                    "min" => window_data.iter().cloned().fold(f64::INFINITY, f64::min),
-                    "max" => window_data
-                        .iter()
-                        .cloned()
-                        .fold(f64::NEG_INFINITY, f64::max),
-                    "std" => {
-                        let mean = window_data.iter().sum::<f64>() / window_data.len() as f64;
-                        let variance = window_data.iter().map(|x| (x - mean).powi(2)).sum::<f64>()
-                            / window_data.len() as f64;
-                        variance.sqrt()
-                    }
-                    _ => {
-                        return Err(crate::errors::GraphError::InvalidInput(format!(
-                            "Unsupported expanding operation: {}",
-                            operation
-                        )));
-                    }
-                };
-                result_values.push(AttrValue::Float(result as f32));
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::expanding(self.data(), operation, false)?,
+        ))
     }
 
     /// Cumulative sum operation
@@ -1649,27 +1226,9 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with cumulative sum values
     pub fn cumsum(&self) -> GraphResult<Self> {
-        let mut result_values = Vec::new();
-        let mut running_sum = 0.0;
-
-        for val in self.data() {
-            match val {
-                AttrValue::Int(i) => {
-                    running_sum += *i as f64;
-                    result_values.push(AttrValue::Float(running_sum as f32));
-                }
-                AttrValue::Float(f) => {
-                    running_sum += *f as f64;
-                    result_values.push(AttrValue::Float(running_sum as f32));
-                }
-                _ => {
-                    // For non-numeric values, keep the running sum unchanged
-                    result_values.push(AttrValue::Float(running_sum as f32));
-                }
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::expanding(self.data(), "sum", true)?,
+        ))
     }
 
     /// Cumulative minimum operation
@@ -1677,31 +1236,9 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with cumulative minimum values
     pub fn cummin(&self) -> GraphResult<Self> {
-        let mut result_values = Vec::new();
-        let mut running_min = f64::INFINITY;
-
-        for val in self.data() {
-            match val {
-                AttrValue::Int(i) => {
-                    running_min = running_min.min(*i as f64);
-                    result_values.push(AttrValue::Float(running_min as f32));
-                }
-                AttrValue::Float(f) => {
-                    running_min = running_min.min(*f as f64);
-                    result_values.push(AttrValue::Float(running_min as f32));
-                }
-                _ => {
-                    // For non-numeric values, keep current running minimum
-                    if running_min != f64::INFINITY {
-                        result_values.push(AttrValue::Float(running_min as f32));
-                    } else {
-                        result_values.push(AttrValue::Null);
-                    }
-                }
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::expanding(self.data(), "min", false)?,
+        ))
     }
 
     /// Cumulative maximum operation
@@ -1709,31 +1246,9 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with cumulative maximum values
     pub fn cummax(&self) -> GraphResult<Self> {
-        let mut result_values = Vec::new();
-        let mut running_max = f64::NEG_INFINITY;
-
-        for val in self.data() {
-            match val {
-                AttrValue::Int(i) => {
-                    running_max = running_max.max(*i as f64);
-                    result_values.push(AttrValue::Float(running_max as f32));
-                }
-                AttrValue::Float(f) => {
-                    running_max = running_max.max(*f as f64);
-                    result_values.push(AttrValue::Float(running_max as f32));
-                }
-                _ => {
-                    // For non-numeric values, keep current running maximum
-                    if running_max != f64::NEG_INFINITY {
-                        result_values.push(AttrValue::Float(running_max as f32));
-                    } else {
-                        result_values.push(AttrValue::Null);
-                    }
-                }
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::expanding(self.data(), "max", false)?,
+        ))
     }
 
     /// Shift operation - shift values by specified periods
@@ -1752,14 +1267,16 @@ impl BaseArray<AttrValue> {
             return Ok(BaseArray::from_attr_values(self.data().clone()));
         }
 
+        let shift = periods.unsigned_abs() as usize;
+        if shift >= self.data().len() {
+            return Ok(BaseArray::from_attr_values(result_values));
+        }
         if periods > 0 {
             // Shift right
-            let shift = periods as usize;
             result_values[shift..self.data().len()]
                 .clone_from_slice(&self.data()[..(self.data().len() - shift)]);
         } else {
             // Shift left
-            let shift = (-periods) as usize;
             result_values[..(self.data().len() - shift)].clone_from_slice(&self.data()[shift..]);
         }
 
@@ -1774,41 +1291,12 @@ impl BaseArray<AttrValue> {
     /// # Returns
     /// New BaseArray with percentage change values
     pub fn pct_change(&self, periods: Option<usize>) -> GraphResult<Self> {
-        let periods = periods.unwrap_or(1);
-        let mut result_values = Vec::new();
-
-        for i in 0..self.data().len() {
-            if i < periods {
-                result_values.push(AttrValue::Null);
-            } else {
-                let current = match &self.data()[i] {
-                    AttrValue::Int(val) => *val as f64,
-                    AttrValue::Float(val) => *val as f64,
-                    _ => {
-                        result_values.push(AttrValue::Null);
-                        continue;
-                    }
-                };
-
-                let previous = match &self.data()[i - periods] {
-                    AttrValue::Int(val) => *val as f64,
-                    AttrValue::Float(val) => *val as f64,
-                    _ => {
-                        result_values.push(AttrValue::Null);
-                        continue;
-                    }
-                };
-
-                if previous == 0.0 {
-                    result_values.push(AttrValue::Null);
-                } else {
-                    let pct_change = (current - previous) / previous;
-                    result_values.push(AttrValue::Float(pct_change as f32));
-                }
-            }
-        }
-
-        Ok(BaseArray::from_attr_values(result_values))
+        Ok(BaseArray::from_attr_values(
+            crate::storage::numeric::attribute_windows::pct_change(
+                self.data(),
+                periods.unwrap_or(1),
+            )?,
+        ))
     }
 }
 

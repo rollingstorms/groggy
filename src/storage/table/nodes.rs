@@ -3,10 +3,10 @@
 use super::base::BaseTable;
 use super::base::InteractiveConfig;
 use super::traits::Table;
+use crate::display::render::{ColumnSchema, DataType};
 use crate::errors::{GraphError, GraphResult};
 use crate::storage::array::BaseArray;
 use crate::types::{AttrValue, NodeId};
-use crate::viz::display::{ColumnSchema, DataType};
 use crate::viz::streaming::data_source::{
     DataSchema, DataSource, DataWindow, GraphEdge, GraphMetadata, GraphNode, LayoutAlgorithm,
     NodePosition, Position,
@@ -61,44 +61,33 @@ impl NodesTable {
 
     /// Get the node IDs as a typed array
     pub fn node_ids(&self) -> GraphResult<Vec<NodeId>> {
-        let node_id_column = self.base.column("node_id").ok_or_else(|| {
-            crate::errors::GraphError::InvalidInput("node_id column not found".to_string())
-        })?;
-
-        node_id_column.as_node_ids()
+        super::structural::ids(&self.base, "node_id")
     }
 
-    /// Add node attributes from a HashMap
+    /// Replace a property column by node ID; unspecified rows become null.
     pub fn with_attributes(
-        mut self,
+        self,
         attr_name: String,
         attributes: HashMap<NodeId, AttrValue>,
     ) -> GraphResult<Self> {
-        let node_ids = self.node_ids()?;
-        let mut attr_values = Vec::new();
+        self.with_attribute_entries(attr_name, attributes.into_iter().collect())
+    }
 
-        for node_id in &node_ids {
-            attr_values.push(attributes.get(node_id).cloned().unwrap_or(AttrValue::Null));
-        }
-
-        let attr_column = BaseArray::from_attr_values(attr_values);
-        self.base = self.base.with_column(attr_name, attr_column)?;
-
-        Ok(self)
+    /// ID-mapped attribute input preserving duplicate entries for checked rejection.
+    pub fn with_attribute_entries(
+        &self,
+        attr_name: String,
+        entries: Vec<(NodeId, AttrValue)>,
+    ) -> GraphResult<Self> {
+        Self::from_base_table(
+            self.base
+                .with_identity_attributes("node_id", attr_name, entries)?,
+        )
     }
 
     /// Filter nodes by attribute value
     pub fn filter_by_attr(&self, attr_name: &str, value: &AttrValue) -> GraphResult<Self> {
-        let predicate = match value {
-            AttrValue::Text(s) => format!("{} == \"{}\"", attr_name, s),
-            AttrValue::Int(i) => format!("{} == {}", attr_name, i),
-            AttrValue::Float(f) => format!("{} == {}", attr_name, f),
-            AttrValue::Bool(b) => format!("{} == {}", attr_name, b),
-            _ => format!("{} == null", attr_name),
-        };
-
-        let filtered_base = self.base.filter(&predicate)?;
-        Self::from_base_table(filtered_base)
+        Self::from_base_table(self.base.filter_by_value(attr_name, value)?)
     }
 
     /// Get unique values for an attribute
@@ -131,35 +120,14 @@ impl NodesTable {
 
     /// Validate that all UIDs (node_ids) are unique and not null
     pub fn validate_uids(&self) -> GraphResult<()> {
-        let node_id_column = self
-            .base
-            .column("node_id")
-            .ok_or_else(|| GraphError::InvalidInput("node_id column required".to_string()))?;
-
-        let mut seen_ids = HashSet::new();
-        for i in 0..node_id_column.len() {
-            match node_id_column.get(i) {
-                Some(AttrValue::Int(id)) => {
-                    if !seen_ids.insert((*id) as NodeId) {
-                        return Err(GraphError::InvalidInput(format!(
-                            "Duplicate node_id found: {}",
-                            id
-                        )));
-                    }
-                }
-                Some(AttrValue::Null) => {
-                    return Err(GraphError::InvalidInput(
-                        "Null node_id found - all node IDs must be non-null".to_string(),
-                    ));
-                }
-                _ => {
-                    return Err(GraphError::InvalidInput(
-                        "Invalid node_id type - must be integer".to_string(),
-                    ));
-                }
+        let mut seen = HashSet::new();
+        for id in self.node_ids()? {
+            if !seen.insert(id) {
+                return Err(GraphError::InvalidInput(format!(
+                    "Duplicate node_id found: {id}"
+                )));
             }
         }
-
         Ok(())
     }
 
@@ -207,7 +175,7 @@ impl NodesTable {
         // Find the row with matching node_id
         for i in 0..node_id_column.len() {
             match node_id_column.get(i) {
-                Some(AttrValue::Int(id)) if (*id) as NodeId == uid => {
+                Some(value) if super::structural::id(value, "node_id", i).ok() == Some(uid) => {
                     // Found the row, collect all column values
                     let mut row = HashMap::new();
                     for col_name in self.column_names() {
@@ -232,10 +200,7 @@ impl NodesTable {
 
         (0..self.nrows()).filter_map(move |i| {
             // Get node_id for this row
-            let node_id = match node_id_column?.get(i) {
-                Some(AttrValue::Int(id)) => (*id) as NodeId,
-                _ => return None,
-            };
+            let node_id = super::structural::id(node_id_column?.get(i)?, "node_id", i).ok()?;
 
             // Collect row data
             let mut row = HashMap::new();
@@ -350,6 +315,8 @@ impl Table for NodesTable {
     }
 
     fn select(&self, column_names: &[String]) -> GraphResult<Self> {
+        self.base
+            .key_columns(&column_names.iter().map(String::as_str).collect::<Vec<_>>())?;
         // Ensure node_id is always included
         let mut cols = vec!["node_id".to_string()];
         for col in column_names {
@@ -389,11 +356,11 @@ impl Table for NodesTable {
         values_col: &str,
         agg_func: &str,
     ) -> GraphResult<Self> {
-        Ok(Self {
-            base: self
-                .base
-                .pivot_table(index_cols, columns_col, values_col, agg_func)?,
-        })
+        let base = self
+            .base
+            .pivot_table(index_cols, columns_col, values_col, agg_func)?;
+        super::structural::validate_reshape(&base, &["node_id"])?;
+        Self::from_base_table(base)
     }
 
     fn melt(
@@ -403,9 +370,9 @@ impl Table for NodesTable {
         var_name: Option<String>,
         value_name: Option<String>,
     ) -> GraphResult<Self> {
-        Ok(Self {
-            base: self.base.melt(id_vars, value_vars, var_name, value_name)?,
-        })
+        let base = self.base.melt(id_vars, value_vars, var_name, value_name)?;
+        super::structural::validate_reshape(&base, &["node_id"])?;
+        Self::from_base_table(base)
     }
 }
 
@@ -427,6 +394,10 @@ impl From<Vec<NodeId>> for NodesTable {
 // =============================================================================
 
 impl DataSource for NodesTable {
+    fn validate(&self) -> GraphResult<()> {
+        super::visualization::validate_rows(self.base(), &["node_id"], None).map(|_| ())
+    }
+
     fn total_rows(&self) -> usize {
         self.nrows()
     }
@@ -478,7 +449,7 @@ impl DataSource for NodesTable {
                             data_type = DataType::Integer;
                             break;
                         }
-                        Some(AttrValue::Float(_)) => {
+                        Some(AttrValue::Float(_) | AttrValue::Float64(_)) => {
                             data_type = DataType::Float;
                             break;
                         }
@@ -574,6 +545,7 @@ impl DataSource for NodesTable {
                         AttrValue::Text(s) => s.clone(),
                         AttrValue::Int(i) => i.to_string(),
                         AttrValue::Float(f) => f.to_string(),
+                        AttrValue::Float64(f) => f.to_string(),
                         _ => node_id.to_string(),
                     })
                     .or_else(|| Some(node_id.to_string()));

@@ -138,6 +138,7 @@ impl PyBaseArray {
                     groggy::types::AttrValue::SmallInt(i) => i.to_string(),
                     groggy::types::AttrValue::Int(i) => i.to_string(),
                     groggy::types::AttrValue::Float(f) => format!("{:.2}", f),
+                    groggy::types::AttrValue::Float64(f) => format!("{:.2}", f),
                     groggy::types::AttrValue::Bool(b) => b.to_string(),
                     groggy::types::AttrValue::Null => "None".to_string(),
                     _ => format!("{:?}", v), // Catch-all for other variants
@@ -182,39 +183,20 @@ impl PyBaseArray {
         }
     }
 
-    fn unique(&self) -> Self {
-        let mut unique_values: Vec<RustAttrValue> = Vec::new();
-        let mut seen: std::collections::HashSet<RustAttrValue> = std::collections::HashSet::new();
-
-        for value in self.inner.iter() {
-            if seen.insert(value.clone()) {
-                unique_values.push(value.clone());
-            }
-        }
-
-        PyBaseArray {
-            inner: BaseArray::new(unique_values),
-        }
+    fn unique(&self, py: Python) -> PyResult<Self> {
+        let values = py.allow_threads(|| self.inner.unique_values())
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+        Ok(Self { inner: BaseArray::new(values) })
     }
 
     fn describe(&self, py: Python) -> PyResult<PyObject> {
-        // Basic descriptive statistics
-        let count = self.inner.len();
-        let non_null_count = self
-            .inner
-            .iter()
-            .filter(|v| !matches!(v, RustAttrValue::Null))
-            .count();
-        let null_count = count - non_null_count;
-        let unique_count = self.unique().inner.len();
-
+        let summary = py.allow_threads(|| self.inner.metadata_summary());
         let dict = PyDict::new(py);
-        dict.set_item("count", count)?;
-        dict.set_item("non_null", non_null_count)?;
-        dict.set_item("null", null_count)?;
-        dict.set_item("unique", unique_count)?;
+        dict.set_item("count", summary.count)?;
+        dict.set_item("non_null", summary.non_null)?;
+        dict.set_item("null", summary.null)?;
+        dict.set_item("unique", summary.unique)?;
         dict.set_item("dtype", self.dtype())?;
-
         Ok(dict.into())
     }
 
@@ -468,343 +450,75 @@ impl PyBaseArray {
 
     /// Greater than comparison (>) - returns Vec<bool> for boolean masking
     fn __gt__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        let other_value = crate::ffi::utils::python_value_to_attr_value(other)?;
-        let mut result = Vec::new();
-
-        for value in self.inner.iter() {
-            let comparison_result = match (value, &other_value) {
-                // Integer comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Int(b)) => a > b,
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::SmallInt(b)) => a > b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Float(b)) => a > b,
-
-                // Mixed numeric type comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::SmallInt(b)) => *a > (*b as i64),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Int(b)) => (*a as i64) > *b,
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Float(b)) => (*a as f32) > *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Int(b)) => *a > (*b as f32),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Float(b)) => (*a as f32) > *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::SmallInt(b)) => *a > (*b as f32),
-
-                // String comparisons
-                (groggy::AttrValue::Text(a), groggy::AttrValue::Text(b)) => a.as_str() > b.as_str(),
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() > b.as_str()
-                }
-                (groggy::AttrValue::Text(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() > b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() > b.as_str()
-                }
-
-                // Boolean comparisons (false < true)
-                (groggy::AttrValue::Bool(a), groggy::AttrValue::Bool(b)) => a > b,
-
-                // Handle nulls - null is less than everything
-                (groggy::AttrValue::Null, _) => false,
-                (_, groggy::AttrValue::Null) => true,
-
-                _ => {
-                    return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                        "Comparison not supported between {:?} and {:?}",
-                        value, other_value
-                    )))
-                }
-            };
-            result.push(comparison_result);
-        }
-
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, ">"))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
     /// Less than comparison (<) - returns BoolArray for boolean masking
     fn __lt__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        let other_value = crate::ffi::utils::python_value_to_attr_value(other)?;
-        let mut result = Vec::new();
-
-        for value in self.inner.iter() {
-            let comparison_result = match (value, &other_value) {
-                // Integer comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Int(b)) => a < b,
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::SmallInt(b)) => a < b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Float(b)) => a < b,
-
-                // Mixed numeric type comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::SmallInt(b)) => *a < (*b as i64),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Int(b)) => (*a as i64) < *b,
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Float(b)) => (*a as f32) < *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Int(b)) => *a < (*b as f32),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Float(b)) => (*a as f32) < *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::SmallInt(b)) => *a < (*b as f32),
-
-                // String comparisons
-                (groggy::AttrValue::Text(a), groggy::AttrValue::Text(b)) => a.as_str() < b.as_str(),
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() < b.as_str()
-                }
-                (groggy::AttrValue::Text(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() < b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() < b.as_str()
-                }
-
-                // Boolean comparisons (false < true)
-                (groggy::AttrValue::Bool(a), groggy::AttrValue::Bool(b)) => a < b,
-
-                // Handle nulls - null is less than everything
-                (groggy::AttrValue::Null, _) => true,
-                (_, groggy::AttrValue::Null) => false,
-
-                _ => {
-                    return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                        "Comparison not supported between {:?} and {:?}",
-                        value, other_value
-                    )))
-                }
-            };
-            result.push(comparison_result);
-        }
-
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, "<"))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
     /// Greater than or equal comparison (>=) - returns BoolArray for boolean masking
     fn __ge__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        let other_value = crate::ffi::utils::python_value_to_attr_value(other)?;
-        let mut result = Vec::new();
-
-        for value in self.inner.iter() {
-            let comparison_result = match (value, &other_value) {
-                // Integer comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Int(b)) => a >= b,
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::SmallInt(b)) => a >= b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Float(b)) => a >= b,
-
-                // Mixed numeric type comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::SmallInt(b)) => *a >= (*b as i64),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Int(b)) => (*a as i64) >= *b,
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Float(b)) => (*a as f32) >= *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Int(b)) => *a >= (*b as f32),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Float(b)) => (*a as f32) >= *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::SmallInt(b)) => *a >= (*b as f32),
-
-                // String comparisons
-                (groggy::AttrValue::Text(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() >= b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() >= b.as_str()
-                }
-                (groggy::AttrValue::Text(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() >= b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() >= b.as_str()
-                }
-
-                // Boolean comparisons (false < true)
-                (groggy::AttrValue::Bool(a), groggy::AttrValue::Bool(b)) => a >= b,
-
-                // Handle nulls - null is less than everything
-                (groggy::AttrValue::Null, _) => false,
-                (_, groggy::AttrValue::Null) => true,
-
-                _ => {
-                    return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                        "Comparison not supported between {:?} and {:?}",
-                        value, other_value
-                    )))
-                }
-            };
-            result.push(comparison_result);
-        }
-
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, ">="))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
     /// Less than or equal comparison (<=) - returns BoolArray for boolean masking
     fn __le__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        let other_value = crate::ffi::utils::python_value_to_attr_value(other)?;
-        let mut result = Vec::new();
-
-        for value in self.inner.iter() {
-            let comparison_result = match (value, &other_value) {
-                // Integer comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Int(b)) => a <= b,
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::SmallInt(b)) => a <= b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Float(b)) => a <= b,
-
-                // Mixed numeric type comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::SmallInt(b)) => *a <= (*b as i64),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Int(b)) => (*a as i64) <= *b,
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Float(b)) => (*a as f32) <= *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Int(b)) => *a <= (*b as f32),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Float(b)) => (*a as f32) <= *b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::SmallInt(b)) => *a <= (*b as f32),
-
-                // String comparisons
-                (groggy::AttrValue::Text(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() <= b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() <= b.as_str()
-                }
-                (groggy::AttrValue::Text(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() <= b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() <= b.as_str()
-                }
-
-                // Boolean comparisons (false < true)
-                (groggy::AttrValue::Bool(a), groggy::AttrValue::Bool(b)) => a <= b,
-
-                // Handle nulls - null is less than everything
-                (groggy::AttrValue::Null, _) => true,
-                (_, groggy::AttrValue::Null) => false,
-
-                _ => {
-                    return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(format!(
-                        "Comparison not supported between {:?} and {:?}",
-                        value, other_value
-                    )))
-                }
-            };
-            result.push(comparison_result);
-        }
-
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, "<="))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
     /// Equality comparison (==) - returns BoolArray for boolean masking
     fn __eq__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        let other_value = crate::ffi::utils::python_value_to_attr_value(other)?;
-        let mut result = Vec::new();
-
-        for value in self.inner.iter() {
-            let comparison_result = match (value, &other_value) {
-                // Exact type matches
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Int(b)) => a == b,
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::SmallInt(b)) => a == b,
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Float(b)) => {
-                    (a - b).abs() < f32::EPSILON
-                }
-                (groggy::AttrValue::Bool(a), groggy::AttrValue::Bool(b)) => a == b,
-                (groggy::AttrValue::Text(a), groggy::AttrValue::Text(b)) => a == b,
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() == b.as_str()
-                }
-                (groggy::AttrValue::Null, groggy::AttrValue::Null) => true,
-
-                // Mixed numeric type comparisons
-                (groggy::AttrValue::Int(a), groggy::AttrValue::SmallInt(b)) => *a == (*b as i64),
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Int(b)) => (*a as i64) == *b,
-                (groggy::AttrValue::Int(a), groggy::AttrValue::Float(b)) => {
-                    (*a as f32 - *b).abs() < f32::EPSILON
-                }
-                (groggy::AttrValue::Float(a), groggy::AttrValue::Int(b)) => {
-                    (*a - *b as f32).abs() < f32::EPSILON
-                }
-                (groggy::AttrValue::SmallInt(a), groggy::AttrValue::Float(b)) => {
-                    (*a as f32 - *b).abs() < f32::EPSILON
-                }
-                (groggy::AttrValue::Float(a), groggy::AttrValue::SmallInt(b)) => {
-                    (*a - *b as f32).abs() < f32::EPSILON
-                }
-
-                // Mixed string comparisons
-                (groggy::AttrValue::Text(a), groggy::AttrValue::CompactText(b)) => {
-                    a.as_str() == b.as_str()
-                }
-                (groggy::AttrValue::CompactText(a), groggy::AttrValue::Text(b)) => {
-                    a.as_str() == b.as_str()
-                }
-
-                // Different types are not equal (including nulls with non-nulls)
-                _ => false,
-            };
-            result.push(comparison_result);
-        }
-
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, "=="))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
     /// Not equal comparison (!=) - returns BoolArray for boolean masking
     fn __ne__(&self, py: Python, other: &PyAny) -> PyResult<PyObject> {
-        // Just negate the equality result
-        let eq_result = self.__eq__(py, other)?;
-        let bool_vec: Vec<bool> = eq_result.extract(py)?;
-        let ne_result: Vec<bool> = bool_vec.into_iter().map(|x| !x).collect();
-        // Convert Vec<bool> to unified NumArray with bool dtype
-        let py_bool_array = crate::ffi::storage::num_array::PyNumArray::new_bool(ne_result);
-        Ok(py_bool_array.into_py(py))
+        let other = crate::ffi::utils::python_value_to_attr_value(other)?;
+        let column = &self.inner;
+        let result = py
+            .allow_threads(|| column.compare_scalar(&other, "!="))
+            .map_err(|e| pyo3::exceptions::PyTypeError::new_err(e.to_string()))?;
+        Ok(crate::ffi::storage::num_array::PyNumArray::new_bool(result).into_py(py))
     }
 
-    /// Convert BaseArray to different numeric types when possible
-    fn to_type(&self, py: Python, dtype: &str) -> PyResult<PyObject> {
-        match dtype {
-            "int64" | "i64" => {
-                // Try to convert all elements to i64
-                let mut int_values = Vec::new();
-                for value in self.inner.iter() {
-                    match value {
-                        groggy::AttrValue::Int(i) => int_values.push(*i),
-                        groggy::AttrValue::SmallInt(i) => int_values.push(*i as i64),
-                        groggy::AttrValue::Float(f) => int_values.push(f.round() as i64),
-                        groggy::AttrValue::Bool(b) => int_values.push(if *b { 1 } else { 0 }),
-                        _ => {
-                            return Err(pyo3::exceptions::PyValueError::new_err(format!(
-                                "Cannot convert {:?} to int64",
-                                value
-                            )))
-                        }
-                    }
-                }
-                let int_array = crate::ffi::storage::num_array::PyNumArray::new_int64(int_values);
-                Ok(int_array.into_py(py))
-            }
-            "float64" | "f64" => {
-                // Try to convert all elements to f64
-                let mut float_values = Vec::new();
-                for value in self.inner.iter() {
-                    match value {
-                        groggy::AttrValue::Int(i) => float_values.push(*i as f64),
-                        groggy::AttrValue::SmallInt(i) => float_values.push(*i as f64),
-                        groggy::AttrValue::Float(f) => float_values.push(*f as f64),
-                        groggy::AttrValue::Bool(b) => float_values.push(if *b { 1.0 } else { 0.0 }),
-                        _ => {
-                            return Err(pyo3::exceptions::PyValueError::new_err(format!(
-                                "Cannot convert {:?} to float64",
-                                value
-                            )))
-                        }
-                    }
-                }
-                let num_array =
-                    crate::ffi::storage::num_array::PyNumArray::new_float64(float_values);
-                Ok(num_array.into_py(py))
-            }
-            "basearray" => {
-                // Return a copy of self
-                Ok(self.clone().into_py(py))
-            }
-            _ => Err(pyo3::exceptions::PyValueError::new_err(format!(
-                "Unsupported dtype: {}. Supported: 'int64', 'float64', 'basearray'",
-                dtype
-            ))),
-        }
+    /// Convert numeric attributes with the native checked conversion policy.
+    #[pyo3(signature=(dtype, *, exact=false))]
+    fn to_type(&self, py: Python, dtype: &str, exact: bool) -> PyResult<PyObject> {
+        let dtype = match dtype {
+            "int64" | "i64" => "int64",
+            "float64" | "f64" => "float64",
+            "basearray" => return Ok(self.clone().into_py(py)),
+            _ => return Err(pyo3::exceptions::PyValueError::new_err("Unsupported dtype. Supported: int64, float64, basearray")),
+        };
+        let values: Vec<_> = self.inner.iter().cloned().collect();
+        crate::ffi::storage::num_array::PyNumArray::from_attributes_with_dtype(&values,dtype,exact).map(|array| array.into_py(py))
     }
 
     // === BASEARRAY INTELLIGENCE METHODS (Week 5-6: BaseArray Intelligence) ===
@@ -813,121 +527,15 @@ impl PyBaseArray {
     /// Analyzes all elements to determine the most appropriate NumericType
     /// Returns None if the array contains non-numeric data
     fn infer_numeric_type(&self) -> Option<String> {
-        use groggy::NumericType;
-
-        if self.inner.is_empty() {
-            return None;
-        }
-
-        let mut current_type: Option<NumericType> = None;
-
-        for value in self.inner.iter() {
-            let value_type = match value {
-                groggy::AttrValue::Bool(_) => Some(NumericType::Bool),
-                groggy::AttrValue::SmallInt(_) => Some(NumericType::Int32),
-                groggy::AttrValue::Int(_) => Some(NumericType::Int64),
-                groggy::AttrValue::Float(_) => Some(NumericType::Float32),
-                groggy::AttrValue::Null => continue, // Skip nulls in type inference
-                _ => return None,                    // Non-numeric data found
-            };
-
-            if let Some(vt) = value_type {
-                current_type = Some(match current_type {
-                    None => vt,
-                    Some(ct) => ct.promote_with(vt),
-                });
-            }
-        }
-
-        current_type.map(|t| format!("{:?}", t))
+        self.inner
+            .infer_numeric_type()
+            .map(|dtype| format!("{dtype:?}"))
     }
 
-    /// Convert BaseArray to NumArray if all elements are numeric
-    /// Returns appropriate numeric array type based on inferred type
-    /// OPTIMIZED: Single-pass conversion with pre-allocated vectors
+    /// Convert numeric attributes using native promotion; missing values error.
     fn to_num_array(&self, py: Python) -> PyResult<PyObject> {
-        // OPTIMIZATION: Single-pass type inference and conversion
-        if self.inner.is_empty() {
-            // Return empty NumArray for empty input
-            return Ok(
-                crate::ffi::storage::num_array::PyNumArray::new_float64(Vec::new()).into_py(py),
-            );
-        }
-
-        let len = self.inner.len();
-        let mut current_type: Option<groggy::NumericType> = None;
-
-        // Pre-allocate vectors with known capacity for better performance
-        let mut bool_values = Vec::with_capacity(len);
-        let mut int_values = Vec::with_capacity(len);
-        let mut float_values = Vec::with_capacity(len);
-
-        // Single pass: determine type and convert simultaneously
-        for value in self.inner.iter() {
-            let (value_type, bool_val, int_val, float_val) = match value {
-                groggy::AttrValue::Bool(b) => (
-                    Some(groggy::NumericType::Bool),
-                    *b,
-                    if *b { 1 } else { 0 },
-                    if *b { 1.0 } else { 0.0 },
-                ),
-                groggy::AttrValue::SmallInt(i) => (
-                    Some(groggy::NumericType::Int32),
-                    *i != 0,
-                    *i as i64,
-                    *i as f64,
-                ),
-                groggy::AttrValue::Int(i) => {
-                    (Some(groggy::NumericType::Int64), *i != 0, *i, *i as f64)
-                }
-                groggy::AttrValue::Float(f) => (
-                    Some(groggy::NumericType::Float32),
-                    *f != 0.0,
-                    f.round() as i64,
-                    *f as f64,
-                ),
-                groggy::AttrValue::Null => (None, false, 0, 0.0), // Skip nulls in type inference
-                _ => return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                    "BaseArray contains non-numeric data and cannot be converted to numeric array",
-                )),
-            };
-
-            // Update promoted type
-            if let Some(vt) = value_type {
-                current_type = Some(match current_type {
-                    None => vt,
-                    Some(ct) => ct.promote_with(vt),
-                });
-            }
-
-            // Store converted values (we'll use the appropriate one based on final type)
-            bool_values.push(bool_val);
-            int_values.push(int_val);
-            float_values.push(float_val);
-        }
-
-        // Return appropriate array type based on promoted type
-        match current_type {
-            Some(groggy::NumericType::Bool) => {
-                // Convert to unified NumArray with bool dtype
-                let py_bool = crate::ffi::storage::num_array::PyNumArray::new_bool(bool_values);
-                Ok(py_bool.into_py(py))
-            }
-            Some(groggy::NumericType::Int32) | Some(groggy::NumericType::Int64) => {
-                let int_array = crate::ffi::storage::num_array::PyNumArray::new_int64(int_values);
-                Ok(int_array.into_py(py))
-            }
-            Some(groggy::NumericType::Float32) | Some(groggy::NumericType::Float64) => {
-                let num_array =
-                    crate::ffi::storage::num_array::PyNumArray::new_float64(float_values);
-                Ok(num_array.into_py(py))
-            }
-            None => {
-                // All nulls - default to empty NumArray
-                let num_array = crate::ffi::storage::num_array::PyNumArray::new_float64(Vec::new());
-                Ok(num_array.into_py(py))
-            }
-        }
+        let values: Vec<_> = self.inner.iter().cloned().collect();
+        crate::ffi::storage::num_array::PyNumArray::from_base_attributes(&values).map(|array| array.into_py(py))
     }
 
     /// Check if this BaseArray can be converted to a numeric array
@@ -957,13 +565,15 @@ impl PyBaseArray {
                 groggy::AttrValue::Bool(_)
                 | groggy::AttrValue::SmallInt(_)
                 | groggy::AttrValue::Int(_)
-                | groggy::AttrValue::Float(_) => {
+                | groggy::AttrValue::Float(_)
+                | groggy::AttrValue::Float64(_) => {
                     numeric_count += 1;
                     let type_name = match value {
                         groggy::AttrValue::Bool(_) => "bool",
                         groggy::AttrValue::SmallInt(_) => "int32",
                         groggy::AttrValue::Int(_) => "int64",
                         groggy::AttrValue::Float(_) => "float32",
+                        groggy::AttrValue::Float64(_) => "float64",
                         _ => unreachable!(),
                     };
                     *type_counts.entry(type_name.to_string()).or_insert(0) += 1;
@@ -974,7 +584,11 @@ impl PyBaseArray {
                         groggy::AttrValue::Text(_) => "text",
                         groggy::AttrValue::CompactText(_) => "compact_text",
                         groggy::AttrValue::FloatVec(_) => "float_vec",
+                        groggy::AttrValue::Float64Vec(_) => "float64_vec",
                         groggy::AttrValue::Bytes(_) => "bytes",
+                        groggy::AttrValue::UtcInstant(_) => "utc_instant",
+                        groggy::AttrValue::Date(_) => "date",
+                        groggy::AttrValue::Duration(_) => "duration",
                         _ => "other",
                     };
                     *type_counts.entry(type_name.to_string()).or_insert(0) += 1;
@@ -1370,71 +984,11 @@ impl PyBaseArray {
     /// sorted_desc = array.sort(ascending=False)
     /// ```
     pub fn sort(&self, ascending: Option<bool>) -> PyResult<Self> {
-        let ascending = ascending.unwrap_or(true);
-
-        let mut indexed_values: Vec<(usize, groggy::types::AttrValue)> = self
-            .inner
-            .data()
-            .iter()
-            .enumerate()
-            .map(|(i, v)| (i, v.clone()))
-            .collect();
-
-        // Sort by AttrValue comparison
-        indexed_values.sort_by(|(_, a), (_, b)| {
-            use std::cmp::Ordering;
-            match (a, b) {
-                // Numeric comparisons
-                (groggy::types::AttrValue::Int(a), groggy::types::AttrValue::Int(b)) => {
-                    if ascending {
-                        a.cmp(b)
-                    } else {
-                        b.cmp(a)
-                    }
-                }
-                (groggy::types::AttrValue::Float(a), groggy::types::AttrValue::Float(b)) => {
-                    let ord = a.partial_cmp(b).unwrap_or(Ordering::Equal);
-                    if ascending {
-                        ord
-                    } else {
-                        ord.reverse()
-                    }
-                }
-                (groggy::types::AttrValue::Int(a), groggy::types::AttrValue::Float(b)) => {
-                    let ord = (*a as f32).partial_cmp(b).unwrap_or(Ordering::Equal);
-                    if ascending {
-                        ord
-                    } else {
-                        ord.reverse()
-                    }
-                }
-                (groggy::types::AttrValue::Float(a), groggy::types::AttrValue::Int(b)) => {
-                    let ord = a.partial_cmp(&(*b as f32)).unwrap_or(Ordering::Equal);
-                    if ascending {
-                        ord
-                    } else {
-                        ord.reverse()
-                    }
-                }
-                // String comparisons
-                (groggy::types::AttrValue::Text(a), groggy::types::AttrValue::Text(b)) => {
-                    if ascending {
-                        a.cmp(b)
-                    } else {
-                        b.cmp(a)
-                    }
-                }
-                // Default case - maintain original order
-                _ => Ordering::Equal,
-            }
-        });
-
-        let sorted_values: Vec<groggy::types::AttrValue> =
-            indexed_values.into_iter().map(|(_, v)| v).collect();
-
-        Ok(Self {
-            inner: groggy::storage::array::BaseArray::new(sorted_values),
-        })
+        let indices = self.inner.sort_indices(ascending.unwrap_or(true));
+        self.inner
+            .take_indices(&indices)
+            .map(|inner| Self { inner })
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
     }
 
     /// Reverse the order of elements
@@ -1824,7 +1378,7 @@ impl PyBaseArray {
 }
 
 /// Python wrapper for ArrayIterator<AttrValue> that supports method chaining
-#[pyclass(name = "BaseArrayIterator", unsendable)]
+#[pyclass(name = "BaseArrayIterator")]
 pub struct PyBaseArrayIterator {
     inner: ArrayIterator<RustAttrValue>,
 }
@@ -1917,7 +1471,7 @@ impl PyBaseArrayIterator {
 // =============================================================================
 
 /// Python wrapper for NodesArray - specialized array for NodeId collections
-#[pyclass(name = "NodesArray", unsendable)]
+#[pyclass(name = "NodesArray")]
 pub struct PyNodesArray {
     pub inner: NodesArray,
 }
@@ -2043,7 +1597,7 @@ impl PyNodesArray {
 }
 
 /// Python wrapper for ArrayIterator<NodeId> with node-specific chaining operations
-#[pyclass(name = "NodesArrayIterator", unsendable)]
+#[pyclass(name = "NodesArrayIterator")]
 pub struct PyNodesArrayIterator {
     inner: ArrayIterator<NodeId>,
 }
@@ -2093,7 +1647,7 @@ impl PyNodesArrayIterator {
 }
 
 /// Python wrapper for EdgesArray - specialized array for EdgeId collections
-#[pyclass(name = "EdgesArray", unsendable)]
+#[pyclass(name = "EdgesArray")]
 pub struct PyEdgesArray {
     pub inner: EdgesArray,
 }
@@ -2204,7 +1758,7 @@ impl PyEdgesArray {
 }
 
 /// Python wrapper for ArrayIterator<EdgeId> with edge-specific chaining operations
-#[pyclass(name = "EdgesArrayIterator", unsendable)]
+#[pyclass(name = "EdgesArrayIterator")]
 pub struct PyEdgesArrayIterator {
     inner: ArrayIterator<EdgeId>,
 }
@@ -2243,7 +1797,7 @@ impl PyEdgesArrayIterator {
 }
 
 /// Python wrapper for MetaNodeArray - specialized array for MetaNode collections
-#[pyclass(name = "MetaNodeArray", unsendable)]
+#[pyclass(name = "MetaNodeArray")]
 pub struct PyMetaNodeArray {
     pub inner: MetaNodeArray,
 }
@@ -2271,7 +1825,7 @@ impl PyMetaNodeArray {
 }
 
 /// Python wrapper for ArrayIterator<MetaNode> with meta-node-specific chaining operations
-#[pyclass(name = "MetaNodeArrayIterator", unsendable)]
+#[pyclass(name = "MetaNodeArrayIterator")]
 pub struct PyMetaNodeArrayIterator {
     inner: ArrayIterator<MetaNode>,
 }
@@ -2315,7 +1869,7 @@ impl PyMetaNodeArrayIterator {
 // Supporting iterator types for complex return values
 // =============================================================================
 
-#[pyclass(name = "NeighborsArrayIterator", unsendable)]
+#[pyclass(name = "NeighborsArrayIterator")]
 pub struct PyNeighborsArrayIterator {
     inner: ArrayIterator<Vec<NodeId>>,
 }
@@ -2346,7 +1900,7 @@ impl PyNeighborsArrayIterator {
     }
 }
 
-#[pyclass(name = "SubgraphArrayIterator", unsendable)]
+#[pyclass(name = "SubgraphArrayIterator")]
 pub struct PySubgraphArrayIterator {
     inner: ArrayIterator<groggy::subgraphs::subgraph::Subgraph>,
 }
@@ -2371,7 +1925,7 @@ impl PySubgraphArrayIterator {
     }
 }
 
-#[pyclass(name = "EdgeGroupsIterator", unsendable)]
+#[pyclass(name = "EdgeGroupsIterator")]
 pub struct PyEdgeGroupsIterator {
     inner: ArrayIterator<Vec<EdgeId>>,
 }

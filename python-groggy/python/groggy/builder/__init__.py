@@ -43,7 +43,8 @@ from groggy.builder.algorithm_builder import (
     builder,
 )
 from groggy.builder.decorators import algorithm, compiled, traced
-from groggy.builder.traits.attr import AttrOps
+from groggy.builder.graph_value import GraphValueHandle
+from groggy.builder.traits.attr import AttrOps, GroupByHandle
 from groggy.builder.traits.core import CoreOps
 from groggy.builder.traits.graph import GraphOps
 from groggy.builder.traits.iter import IterOps
@@ -57,15 +58,28 @@ __all__ = [
     "SubgraphHandle",
     "SubgraphArrayHandle",
     "GraphHandle",
+    "GraphValueHandle",
     "LoopContext",
     "CoreOps",
     "GraphOps",
     "AttrOps",
+    "GroupByHandle",
     "IterOps",
     "BuiltAlgorithm",
     "BuiltSampler",
     "builder",
+    "step_pipeline",
     "algorithm",
     "compiled",
     "traced",
 ]
+
+
+def step_pipeline(name: str, steps: list, *, atomic: bool = False) -> BuiltAlgorithm:
+    """Build registered native stages without a second lowering/execution engine.
+
+    Rows are native ``{"id": ..., "params": ...}`` StepSpecs. Controls and value
+    domains are validated by Rust. Set atomic=True to stage certified property
+    effects and publish once; immutable graph/table stages publish no changes.
+    """
+    return BuiltAlgorithm.from_native_steps(name, steps, atomic=atomic)

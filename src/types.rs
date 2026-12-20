@@ -5,6 +5,9 @@
 
 use std::hash::{Hash, Hasher};
 
+pub mod temporal;
+pub use temporal::{CalendarDate, FixedDuration, UtcInstant};
+
 /*
 === FUNDAMENTAL TYPES ===
 These are the core primitives that everything else builds on.
@@ -93,7 +96,8 @@ Fundamental graph properties that affect behavior across the entire system.
 
 /// Graph directionality - determines edge interpretation throughout the system
 /// DESIGN: This affects adjacency caching, traversal algorithms, and matrix operations
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum GraphType {
     /// Directed graph - edges have direction (A→B ≠ B→A)
     /// Compatible with NetworkX DiGraph
@@ -120,7 +124,7 @@ This is the heart of the flexible attribute system. Should support:
 */
 
 /// Efficient storage for attribute values supporting multiple data types
-/// DESIGN: Enum dispatch is fast, Hash implementation handles f32 properly
+/// DESIGN: Enum dispatch is fast; property hashing handles f32/f64 identity explicitly
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum AttrValue {
     /// 32-bit float (embeddings, coordinates, ML features)
@@ -161,93 +165,23 @@ pub enum AttrValue {
     EdgeArray(Vec<EdgeId>),
     /// JSON-serialized complex data (lists, dicts, nested structures)
     Json(String),
+    /// 64-bit floating property; append to preserve legacy serialized variant indices.
+    Float64(f64),
+    /// Lossless 64-bit floating property vector.
+    Float64Vec(Vec<f64>),
+    /// UTC instant with exact microsecond precision.
+    UtcInstant(UtcInstant),
+    /// Calendar date without timezone or time of day.
+    Date(CalendarDate),
+    /// Fixed elapsed duration with exact microsecond precision.
+    Duration(FixedDuration),
 }
 
 /// Custom PartialEq implementation that compares logical content across storage variants
 /// This allows Text("hello") to equal CompactText("hello") and CompressedText("hello")
 impl PartialEq for AttrValue {
     fn eq(&self, other: &Self) -> bool {
-        use AttrValue::*;
-        match (self, other) {
-            // Exact type matches
-            (Float(a), Float(b)) => a == b,
-            (Int(a), Int(b)) => a == b,
-            (Bool(a), Bool(b)) => a == b,
-            (SmallInt(a), SmallInt(b)) => a == b,
-            (FloatVec(a), FloatVec(b)) => a == b,
-            (IntVec(a), IntVec(b)) => a == b,
-            (TextVec(a), TextVec(b)) => a == b,
-            (BoolVec(a), BoolVec(b)) => a == b,
-            (Bytes(a), Bytes(b)) => a == b,
-            (Json(a), Json(b)) => a == b,
-
-            // Cross-type integer comparisons
-            (Int(a), SmallInt(b)) => *a == *b as i64,
-            (SmallInt(a), Int(b)) => *a as i64 == *b,
-
-            // Cross-type string comparisons - compare content, not storage format
-            (Text(a), Text(b)) => a == b,
-            (Text(a), CompactText(b)) => a.as_str() == b.as_str(),
-            (Text(a), CompressedText(b)) => {
-                if let Ok(decompressed) = b.decompress_text() {
-                    a.as_str() == decompressed.as_str()
-                } else {
-                    false
-                }
-            }
-            (CompactText(a), Text(b)) => a.as_str() == b.as_str(),
-            (CompactText(a), CompactText(b)) => a.as_str() == b.as_str(),
-            (CompactText(a), CompressedText(b)) => {
-                if let Ok(decompressed) = b.decompress_text() {
-                    a.as_str() == decompressed.as_str()
-                } else {
-                    false
-                }
-            }
-            (CompressedText(a), Text(b)) => {
-                if let Ok(decompressed) = a.decompress_text() {
-                    decompressed.as_str() == b.as_str()
-                } else {
-                    false
-                }
-            }
-            (CompressedText(a), CompactText(b)) => {
-                if let Ok(decompressed) = a.decompress_text() {
-                    decompressed.as_str() == b.as_str()
-                } else {
-                    false
-                }
-            }
-            (CompressedText(a), CompressedText(b)) => {
-                // For compressed text, try to decompress both and compare
-                match (a.decompress_text(), b.decompress_text()) {
-                    (Ok(a_text), Ok(b_text)) => a_text == b_text,
-                    _ => false,
-                }
-            }
-
-            // Cross-type float vector comparisons
-            (FloatVec(a), CompressedFloatVec(b)) => match b.decompress_float_vec() {
-                Ok(decompressed_b) => a == &decompressed_b,
-                Err(_) => false,
-            },
-            (CompressedFloatVec(a), FloatVec(b)) => match a.decompress_float_vec() {
-                Ok(decompressed_a) => &decompressed_a == b,
-                Err(_) => false,
-            },
-            (CompressedFloatVec(a), CompressedFloatVec(b)) => {
-                match (a.decompress_float_vec(), b.decompress_float_vec()) {
-                    (Ok(decompressed_a), Ok(decompressed_b)) => decompressed_a == decompressed_b,
-                    _ => false,
-                }
-            }
-
-            // Null comparisons - Null only equals Null
-            (Null, Null) => true,
-
-            // All other combinations are not equal
-            _ => false,
-        }
+        self.cmp(other) == std::cmp::Ordering::Equal
     }
 }
 
@@ -302,85 +236,103 @@ impl CompactString {
 // - Sort hash inputs to ensure deterministic ordering
 impl Hash for AttrValue {
     fn hash<H: Hasher>(&self, state: &mut H) {
+        // Storage optimization never changes a logical value's hash.
+        self.type_discriminant().hash(state);
         match self {
-            AttrValue::Float(f) => {
-                0u8.hash(state); // Discriminant for Float variant
-                f.to_bits().hash(state); // Use to_bits() for consistent float hashing
-            }
-            AttrValue::Int(i) => {
-                1u8.hash(state); // Discriminant for Int variant
-                i.hash(state);
-            }
-            AttrValue::Text(s) => {
-                2u8.hash(state); // Discriminant for Text variant
-                s.hash(state);
-            }
-            AttrValue::FloatVec(v) => {
-                3u8.hash(state); // Discriminant for FloatVec variant
-                v.len().hash(state); // Hash length first
-                for f in v {
-                    f.to_bits().hash(state); // Hash each float using to_bits()
+            Self::Float(value) => canonical_float_bits(*value).hash(state),
+            Self::Float64(value) => canonical_float64_bits(*value).hash(state),
+            Self::Float64Vec(values) => {
+                values.len().hash(state);
+                for value in values {
+                    canonical_float64_bits(*value).hash(state);
                 }
             }
-            AttrValue::IntVec(v) => {
-                4u8.hash(state); // Discriminant for IntVec variant
-                v.hash(state);
+            Self::UtcInstant(value) => value.hash(state),
+            Self::Date(value) => value.hash(state),
+            Self::Duration(value) => value.hash(state),
+            Self::Int(value) => value.hash(state),
+            Self::SmallInt(value) => (*value as i64).hash(state),
+            Self::Text(value) => {
+                0u8.hash(state);
+                value.hash(state);
             }
-            AttrValue::TextVec(v) => {
-                5u8.hash(state); // Discriminant for TextVec variant
-                v.hash(state);
+            Self::CompactText(value) => {
+                0u8.hash(state);
+                value.as_str().hash(state);
             }
-            AttrValue::BoolVec(v) => {
-                6u8.hash(state); // Discriminant for BoolVec variant
-                v.hash(state);
+            Self::CompressedText(data) => match data.decompress_text() {
+                Ok(value) => {
+                    0u8.hash(state);
+                    value.hash(state);
+                }
+                Err(_) => {
+                    1u8.hash(state);
+                    data.hash(state);
+                }
+            },
+            Self::FloatVec(values) => {
+                0u8.hash(state);
+                hash_float_values(values, state);
             }
-            AttrValue::Bool(b) => {
-                7u8.hash(state); // Discriminant for Bool variant
-                b.hash(state);
-            }
-            AttrValue::CompactText(cs) => {
-                8u8.hash(state); // Discriminant for CompactText variant
-                cs.as_str().hash(state);
-            }
-            AttrValue::SmallInt(i) => {
-                9u8.hash(state); // Discriminant for SmallInt variant
-                i.hash(state);
-            }
-            AttrValue::Bytes(bytes) => {
-                10u8.hash(state); // Discriminant for Bytes variant
-                bytes.hash(state);
-            }
-            AttrValue::CompressedText(cd) => {
-                11u8.hash(state); // Discriminant for CompressedText variant
-                cd.data.hash(state);
-                cd.original_size.hash(state);
-            }
-            AttrValue::CompressedFloatVec(cd) => {
-                12u8.hash(state); // Discriminant for CompressedFloatVec variant
-                cd.data.hash(state);
-                cd.original_size.hash(state);
-            }
-            AttrValue::Null => {
-                13u8.hash(state); // Discriminant for Null variant
-                                  // No additional data to hash for Null
-            }
-            AttrValue::SubgraphRef(id) => {
-                14u8.hash(state); // Discriminant for SubgraphRef variant
-                id.hash(state);
-            }
-            AttrValue::NodeArray(nodes) => {
-                15u8.hash(state); // Discriminant for NodeArray variant
-                nodes.hash(state);
-            }
-            AttrValue::EdgeArray(edges) => {
-                16u8.hash(state); // Discriminant for EdgeArray variant
-                edges.hash(state);
-            }
-            AttrValue::Json(json_str) => {
-                17u8.hash(state); // Discriminant for Json variant
-                json_str.hash(state);
-            }
+            Self::CompressedFloatVec(data) => match data.decompress_float_vec() {
+                Ok(values) => {
+                    0u8.hash(state);
+                    hash_float_values(&values, state);
+                }
+                Err(_) => {
+                    1u8.hash(state);
+                    data.hash(state);
+                }
+            },
+            Self::IntVec(values) => values.hash(state),
+            Self::TextVec(values) => values.hash(state),
+            Self::BoolVec(values) => values.hash(state),
+            Self::Bool(value) => value.hash(state),
+            Self::Bytes(values) => values.hash(state),
+            Self::Null => {}
+            Self::SubgraphRef(id) => id.hash(state),
+            Self::NodeArray(ids) => ids.hash(state),
+            Self::EdgeArray(ids) => ids.hash(state),
+            Self::Json(value) => value.hash(state),
         }
+    }
+}
+
+// Property identity groups signed zero together and all NaN encodings together.
+// Numerical arithmetic continues to use ordinary IEEE floating-point operations.
+fn canonical_float_bits(value: f32) -> u32 {
+    if value == 0.0 {
+        0
+    } else if value.is_nan() {
+        f32::NAN.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+
+fn canonical_float64_bits(value: f64) -> u64 {
+    if value == 0.0 {
+        0
+    } else if value.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        value.to_bits()
+    }
+}
+fn compare_float64_values(left: f64, right: f64) -> std::cmp::Ordering {
+    f64::from_bits(canonical_float64_bits(left))
+        .total_cmp(&f64::from_bits(canonical_float64_bits(right)))
+}
+
+fn compare_float_values(left: f32, right: f32) -> std::cmp::Ordering {
+    f32::from_bits(canonical_float_bits(left))
+        .total_cmp(&f32::from_bits(canonical_float_bits(right)))
+}
+
+fn hash_float_values<H: Hasher>(values: &[f32], state: &mut H) {
+    values.len().hash(state);
+    for value in values {
+        canonical_float_bits(*value).hash(state);
     }
 }
 
@@ -403,60 +355,65 @@ impl Ord for AttrValue {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         use std::cmp::Ordering;
         use AttrValue::*;
-
+        let kind = self.type_discriminant().cmp(&other.type_discriminant());
+        if kind != Ordering::Equal {
+            return kind;
+        }
         match (self, other) {
-            // Same variant comparisons
-            (Int(a), Int(b)) => a.cmp(b),
-            (SmallInt(a), SmallInt(b)) => a.cmp(b),
-            (Float(a), Float(b)) => a.partial_cmp(b).unwrap_or(Ordering::Equal),
-            (Bool(a), Bool(b)) => a.cmp(b),
-            (Text(a), Text(b)) => AttrValue::cmp_text_content(a, b),
-            (CompactText(a), CompactText(b)) => AttrValue::cmp_text_content(a.as_str(), b.as_str()),
-            (FloatVec(a), FloatVec(b)) => a.len().cmp(&b.len()).then_with(|| {
-                // Compare vectors lexicographically
-                for (va, vb) in a.iter().zip(b.iter()) {
-                    match va.partial_cmp(vb).unwrap_or(Ordering::Equal) {
-                        Ordering::Equal => continue,
-                        other => return other,
-                    }
-                }
-                Ordering::Equal
-            }),
-            (Bytes(a), Bytes(b)) => a.cmp(b),
-            (CompressedText(a), CompressedText(b)) => {
-                match (a.decompress_text(), b.decompress_text()) {
-                    (Ok(lhs), Ok(rhs)) => AttrValue::cmp_text_content(lhs.as_str(), rhs.as_str()),
-                    _ => a.data.cmp(&b.data),
+            (UtcInstant(left), UtcInstant(right)) => left.cmp(right),
+            (Date(left), Date(right)) => left.cmp(right),
+            (Duration(left), Duration(right)) => left.cmp(right),
+            (Int(left), Int(right)) => left.cmp(right),
+            (SmallInt(left), SmallInt(right)) => left.cmp(right),
+            (Int(left), SmallInt(right)) => left.cmp(&(*right as i64)),
+            (SmallInt(left), Int(right)) => (*left as i64).cmp(right),
+            (Float(left), Float(right)) => compare_float_values(*left, *right),
+            (Float64(left), Float64(right)) => compare_float64_values(*left, *right),
+            (Float64Vec(left), Float64Vec(right)) => left
+                .iter()
+                .zip(right)
+                .map(|(&a, &b)| compare_float64_values(a, b))
+                .find(|order| *order != Ordering::Equal)
+                .unwrap_or_else(|| left.len().cmp(&right.len())),
+            (Bool(left), Bool(right)) => left.cmp(right),
+            (IntVec(left), IntVec(right)) => left.cmp(right),
+            (TextVec(left), TextVec(right)) => left.cmp(right),
+            (BoolVec(left), BoolVec(right)) => left.cmp(right),
+            (Bytes(left), Bytes(right)) => left.cmp(right),
+            (SubgraphRef(left), SubgraphRef(right)) => left.cmp(right),
+            (NodeArray(left), NodeArray(right)) => left.cmp(right),
+            (EdgeArray(left), EdgeArray(right)) => left.cmp(right),
+            (Json(left), Json(right)) => left.cmp(right),
+            (Null, Null) => Ordering::Equal,
+            (
+                Text(_) | CompactText(_) | CompressedText(_),
+                Text(_) | CompactText(_) | CompressedText(_),
+            ) => match (self.text_content(), other.text_content()) {
+                (Ok(left), Ok(right)) => Self::cmp_text_content(&left, &right),
+                (Ok(_), Err(_)) => Ordering::Less,
+                (Err(_), Ok(_)) => Ordering::Greater,
+                _ => match (self, other) {
+                    (CompressedText(left), CompressedText(right)) => left.cmp(right),
+                    _ => kind,
+                },
+            },
+            (FloatVec(_) | CompressedFloatVec(_), FloatVec(_) | CompressedFloatVec(_)) => {
+                match (self.float_content(), other.float_content()) {
+                    (Ok(left), Ok(right)) => left
+                        .iter()
+                        .zip(right.iter())
+                        .map(|(left, right)| compare_float_values(*left, *right))
+                        .find(|order| *order != Ordering::Equal)
+                        .unwrap_or_else(|| left.len().cmp(&right.len())),
+                    (Ok(_), Err(_)) => Ordering::Less,
+                    (Err(_), Ok(_)) => Ordering::Greater,
+                    _ => match (self, other) {
+                        (CompressedFloatVec(left), CompressedFloatVec(right)) => left.cmp(right),
+                        _ => kind,
+                    },
                 }
             }
-            (CompressedFloatVec(a), CompressedFloatVec(b)) => a.data.cmp(&b.data),
-
-            // Cross-type comparisons - order by type discriminant first
-            (Int(a), SmallInt(b)) => a.cmp(&(*b as i64)),
-            (SmallInt(a), Int(b)) => (*a as i64).cmp(b),
-
-            // Text comparisons across storage types
-            (Text(a), CompactText(b)) => AttrValue::cmp_text_content(a.as_str(), b.as_str()),
-            (CompactText(a), Text(b)) => AttrValue::cmp_text_content(a.as_str(), b.as_str()),
-            (Text(a), CompressedText(b)) => match b.decompress_text() {
-                Ok(text) => AttrValue::cmp_text_content(a.as_str(), text.as_str()),
-                Err(_) => std::cmp::Ordering::Equal,
-            },
-            (CompressedText(a), Text(b)) => match a.decompress_text() {
-                Ok(text) => AttrValue::cmp_text_content(text.as_str(), b.as_str()),
-                Err(_) => std::cmp::Ordering::Equal,
-            },
-            (CompactText(a), CompressedText(b)) => match b.decompress_text() {
-                Ok(text) => AttrValue::cmp_text_content(a.as_str(), text.as_str()),
-                Err(_) => std::cmp::Ordering::Equal,
-            },
-            (CompressedText(a), CompactText(b)) => match a.decompress_text() {
-                Ok(text) => AttrValue::cmp_text_content(text.as_str(), b.as_str()),
-                Err(_) => std::cmp::Ordering::Equal,
-            },
-
-            // Different types - order by discriminant (type priority)
-            _ => self.type_discriminant().cmp(&other.type_discriminant()),
+            _ => kind,
         }
     }
 }
@@ -479,26 +436,46 @@ impl AttrValue {
             AttrValue::NodeArray(_) => 11,
             AttrValue::EdgeArray(_) => 12,
             AttrValue::Json(_) => 13,
+            AttrValue::Float64(_) => 14,
+            AttrValue::Float64Vec(_) => 15,
+            AttrValue::UtcInstant(_) => 16,
+            AttrValue::Date(_) => 17,
+            AttrValue::Duration(_) => 18,
         }
     }
 }
 
 impl AttrValue {
-    fn cmp_text_content(lhs: &str, rhs: &str) -> std::cmp::Ordering {
-        use std::cmp::Ordering;
-
-        fn parse_numeric(input: &str) -> Option<f64> {
-            let trimmed = input.trim();
-            if trimmed.is_empty() {
-                None
-            } else {
-                trimmed.parse::<f64>().ok()
-            }
+    pub(crate) fn text_content(&self) -> Result<std::borrow::Cow<'_, str>, &'static str> {
+        match self {
+            Self::Text(value) => Ok(std::borrow::Cow::Borrowed(value)),
+            Self::CompactText(value) => Ok(std::borrow::Cow::Borrowed(value.as_str())),
+            Self::CompressedText(value) => value.decompress_text().map(std::borrow::Cow::Owned),
+            _ => Err("Not text"),
         }
+    }
 
-        match (parse_numeric(lhs), parse_numeric(rhs)) {
-            (Some(a), Some(b)) => a.partial_cmp(&b).unwrap_or(Ordering::Equal),
-            _ => lhs.cmp(rhs),
+    fn float_content(&self) -> Result<std::borrow::Cow<'_, [f32]>, &'static str> {
+        match self {
+            Self::FloatVec(value) => Ok(std::borrow::Cow::Borrowed(value)),
+            Self::CompressedFloatVec(value) => {
+                value.decompress_float_vec().map(std::borrow::Cow::Owned)
+            }
+            _ => Err("Not a float vector"),
+        }
+    }
+
+    fn cmp_text_content(left: &str, right: &str) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        // Preserve natural numeric-text ordering, with literal spelling as a tie-break.
+        // Numeric and nonnumeric text occupy distinct groups to keep ordering transitive.
+        match (left.trim().parse::<f64>(), right.trim().parse::<f64>()) {
+            (Ok(left_number), Ok(right_number)) => left_number
+                .total_cmp(&right_number)
+                .then_with(|| left.cmp(right)),
+            (Ok(_), Err(_)) => Ordering::Less,
+            (Err(_), Ok(_)) => Ordering::Greater,
+            _ => left.cmp(right),
         }
     }
 }
@@ -604,6 +581,7 @@ impl AttrValue {
             AttrValue::SmallInt(_) => Some(NumericType::Int32),
             AttrValue::Int(_) => Some(NumericType::Int64),
             AttrValue::Float(_) => Some(NumericType::Float32),
+            AttrValue::Float64(_) => Some(NumericType::Float64),
             _ => None,
         }
     }
@@ -613,7 +591,9 @@ impl AttrValue {
         self.numeric_type().is_some()
     }
 
-    /// Convert this AttrValue to a specific numeric type, if possible
+    /// Explicitly convert a numeric property, returning None on unsupported input
+    /// or range overflow. Float-to-integer conversion rounds halfway away from
+    /// zero and rejects nonfinite values; requested narrower floats may round.
     #[allow(dead_code)]
     pub fn to_numeric_type(&self, target: NumericType) -> Option<AttrValue> {
         match (self, target) {
@@ -629,8 +609,7 @@ impl AttrValue {
                 Some(AttrValue::Float(if *b { 1.0 } else { 0.0 }))
             }
             (AttrValue::Bool(b), NumericType::Float64) => {
-                // Note: We store f32 in AttrValue, so convert to f32
-                Some(AttrValue::Float(if *b { 1.0 } else { 0.0 }))
+                Some(AttrValue::Float64(if *b { 1.0 } else { 0.0 }))
             }
 
             // SmallInt (i32) conversions
@@ -638,7 +617,7 @@ impl AttrValue {
             (AttrValue::SmallInt(i), NumericType::Int32) => Some(AttrValue::SmallInt(*i)),
             (AttrValue::SmallInt(i), NumericType::Int64) => Some(AttrValue::Int(*i as i64)),
             (AttrValue::SmallInt(i), NumericType::Float32) => Some(AttrValue::Float(*i as f32)),
-            (AttrValue::SmallInt(i), NumericType::Float64) => Some(AttrValue::Float(*i as f32)), // Still stored as f32
+            (AttrValue::SmallInt(i), NumericType::Float64) => Some(AttrValue::Float64(*i as f64)),
 
             // Int (i64) conversions
             (AttrValue::Int(i), NumericType::Bool) => Some(AttrValue::Bool(*i != 0)),
@@ -651,28 +630,34 @@ impl AttrValue {
             }
             (AttrValue::Int(i), NumericType::Int64) => Some(AttrValue::Int(*i)),
             (AttrValue::Int(i), NumericType::Float32) => Some(AttrValue::Float(*i as f32)), // May lose precision
-            (AttrValue::Int(i), NumericType::Float64) => Some(AttrValue::Float(*i as f32)), // Still stored as f32
+            (AttrValue::Int(i), NumericType::Float64) => Some(AttrValue::Float64(*i as f64)),
 
             // Float (f32) conversions
             (AttrValue::Float(f), NumericType::Bool) => Some(AttrValue::Bool(*f != 0.0)),
-            (AttrValue::Float(f), NumericType::Int32) => {
-                let rounded = f.round();
-                if rounded >= i32::MIN as f32 && rounded <= i32::MAX as f32 {
-                    Some(AttrValue::SmallInt(rounded as i32))
-                } else {
-                    None // Overflow
-                }
-            }
-            (AttrValue::Float(f), NumericType::Int64) => {
-                let rounded = f.round();
-                if rounded.is_finite() {
-                    Some(AttrValue::Int(rounded as i64))
-                } else {
-                    None // Infinity or NaN
-                }
+            (AttrValue::Float(f), target @ (NumericType::Int32 | NumericType::Int64)) => {
+                // f64 represents every f32 exactly. Reuse its checked bounds:
+                // i32::MAX rounds up in f32, and finite f32 can exceed i64.
+                AttrValue::Float64(f64::from(*f)).to_numeric_type(target)
             }
             (AttrValue::Float(f), NumericType::Float32) => Some(AttrValue::Float(*f)),
-            (AttrValue::Float(f), NumericType::Float64) => Some(AttrValue::Float(*f)), // Still stored as f32
+            (AttrValue::Float(f), NumericType::Float64) => Some(AttrValue::Float64(f64::from(*f))),
+            (AttrValue::Float64(f), NumericType::Float64) => Some(AttrValue::Float64(*f)),
+            (AttrValue::Float64(f), NumericType::Float32)
+                if !f.is_finite() || f.abs() <= f32::MAX as f64 =>
+            {
+                Some(AttrValue::Float(*f as f32))
+            }
+            (AttrValue::Float64(f), NumericType::Bool) => Some(AttrValue::Bool(*f != 0.0)),
+            (AttrValue::Float64(f), NumericType::Int32)
+                if f.round() >= i32::MIN as f64 && f.round() <= i32::MAX as f64 =>
+            {
+                Some(AttrValue::SmallInt(f.round() as i32))
+            }
+            (AttrValue::Float64(f), NumericType::Int64)
+                if f.round() >= i64::MIN as f64 && f.round() < -(i64::MIN as f64) =>
+            {
+                Some(AttrValue::Int(f.round() as i64))
+            }
 
             _ => None, // Non-numeric input
         }
@@ -681,7 +666,9 @@ impl AttrValue {
 
 /// Compressed data storage for large values (Memory Optimization 3)
 /// Uses simple run-length encoding and basic compression
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct CompressedData {
     /// Compressed bytes
     pub data: Vec<u8>,
@@ -691,7 +678,9 @@ pub struct CompressedData {
     algorithm: CompressionAlgorithm,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum CompressionAlgorithm {
     /// No compression (passthrough)
     None,
@@ -736,9 +725,7 @@ impl CompressedData {
 
     /// Compress float vector data
     pub fn compress_float_vec(vec: &[f32]) -> Self {
-        let bytes = unsafe {
-            std::slice::from_raw_parts(vec.as_ptr() as *const u8, std::mem::size_of_val(vec))
-        };
+        let bytes: Vec<u8> = vec.iter().flat_map(|value| value.to_le_bytes()).collect();
 
         // For small vectors, don't compress
         if vec.len() < 25 {
@@ -750,7 +737,7 @@ impl CompressedData {
         }
 
         // Run-length encoding can work well for sparse vectors
-        let compressed = Self::run_length_encode(bytes);
+        let compressed = Self::run_length_encode(&bytes);
 
         if compressed.len() < bytes.len() {
             Self {
@@ -774,6 +761,9 @@ impl CompressedData {
             CompressionAlgorithm::RunLength => Self::run_length_decode(&self.data)?,
             CompressionAlgorithm::Basic => return Err("Basic compression not implemented"),
         };
+        if bytes.len() != self.original_size {
+            return Err("Decompressed size does not match metadata");
+        }
 
         String::from_utf8(bytes).map_err(|_| "Invalid UTF-8")
     }
@@ -785,20 +775,18 @@ impl CompressedData {
             CompressionAlgorithm::RunLength => Self::run_length_decode(&self.data)?,
             CompressionAlgorithm::Basic => return Err("Basic compression not implemented"),
         };
+        if bytes.len() != self.original_size {
+            return Err("Decompressed size does not match metadata");
+        }
 
         if bytes.len() % std::mem::size_of::<f32>() != 0 {
             return Err("Invalid float vector data");
         }
 
-        let float_count = bytes.len() / std::mem::size_of::<f32>();
-        let mut result = Vec::with_capacity(float_count);
-
-        unsafe {
-            let float_ptr = bytes.as_ptr() as *const f32;
-            for i in 0..float_count {
-                result.push(*float_ptr.add(i));
-            }
-        }
+        let result = bytes
+            .chunks_exact(4)
+            .map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+            .collect();
 
         Ok(result)
     }
@@ -892,6 +880,11 @@ pub enum AttrValueType {
     NodeArray,
     EdgeArray,
     Json,
+    Float64,
+    Float64Vec,
+    UtcInstant,
+    Date,
+    Duration,
 }
 
 impl AttrValueType {
@@ -899,7 +892,10 @@ impl AttrValueType {
     pub fn is_numeric(&self) -> bool {
         matches!(
             self,
-            AttrValueType::Float | AttrValueType::Int | AttrValueType::SmallInt
+            AttrValueType::Float
+                | AttrValueType::Float64
+                | AttrValueType::Int
+                | AttrValueType::SmallInt
         )
     }
 }
@@ -914,6 +910,11 @@ impl std::fmt::Display for AttrValue {
                     write!(f, "{}", val)
                 }
             }
+            AttrValue::Float64(val) => write!(f, "{}", val),
+            AttrValue::Float64Vec(val) => write!(f, "{:?}", val),
+            AttrValue::UtcInstant(val) => write!(f, "{}", val),
+            AttrValue::Date(val) => write!(f, "{}", val),
+            AttrValue::Duration(val) => write!(f, "{}", val),
             AttrValue::Int(val) => write!(f, "{}", val),
             AttrValue::Text(val) => write!(f, "{}", val),
             AttrValue::Bool(val) => write!(f, "{}", val),
@@ -942,10 +943,41 @@ impl std::fmt::Display for AttrValue {
 }
 
 impl AttrValue {
+    /// Ordering within a temporal domain; distinct temporal kinds are incomparable.
+    pub fn temporal_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        match (self, other) {
+            (Self::UtcInstant(a), Self::UtcInstant(b)) => Some(a.cmp(b)),
+            (Self::Date(a), Self::Date(b)) => Some(a.cmp(b)),
+            (Self::Duration(a), Self::Duration(b)) => Some(a.cmp(b)),
+            _ => None,
+        }
+    }
+
+    /// Scalar floating value widened to f64 without narrowing.
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Self::Float(v) => Some(f64::from(*v)),
+            Self::Float64(v) => Some(*v),
+            _ => None,
+        }
+    }
+    /// Borrow an explicitly stored f64 vector; the existing f32 getter stays typed.
+    pub fn as_float64_vec(&self) -> Option<&Vec<f64>> {
+        match self {
+            Self::Float64Vec(v) => Some(v),
+            _ => None,
+        }
+    }
+
     /// Get runtime type information as string
     pub fn type_name(&self) -> &'static str {
         match self {
             AttrValue::Float(_) => "Float",
+            AttrValue::Float64(_) => "Float64",
+            AttrValue::Float64Vec(_) => "Float64Vec",
+            AttrValue::UtcInstant(_) => "UtcInstant",
+            AttrValue::Date(_) => "Date",
+            AttrValue::Duration(_) => "Duration",
             AttrValue::Int(_) => "Int",
             AttrValue::Text(_) => "Text",
             AttrValue::FloatVec(_) => "FloatVec",
@@ -970,6 +1002,11 @@ impl AttrValue {
     pub fn dtype(&self) -> AttrValueType {
         match self {
             AttrValue::Float(_) => AttrValueType::Float,
+            AttrValue::Float64(_) => AttrValueType::Float64,
+            AttrValue::Float64Vec(_) => AttrValueType::Float64Vec,
+            AttrValue::UtcInstant(_) => AttrValueType::UtcInstant,
+            AttrValue::Date(_) => AttrValueType::Date,
+            AttrValue::Duration(_) => AttrValueType::Duration,
             AttrValue::Int(_) => AttrValueType::Int,
             AttrValue::Text(_) => AttrValueType::Text,
             AttrValue::FloatVec(_) => AttrValueType::FloatVec,
@@ -994,6 +1031,13 @@ impl AttrValue {
     pub fn memory_size(&self) -> usize {
         match self {
             AttrValue::Float(_) => std::mem::size_of::<f32>(),
+            AttrValue::Float64(_) => std::mem::size_of::<f64>(),
+            AttrValue::Float64Vec(v) => {
+                std::mem::size_of::<Vec<f64>>() + v.capacity() * std::mem::size_of::<f64>()
+            }
+            AttrValue::UtcInstant(_) => std::mem::size_of::<UtcInstant>(),
+            AttrValue::Date(_) => std::mem::size_of::<CalendarDate>(),
+            AttrValue::Duration(_) => std::mem::size_of::<FixedDuration>(),
             AttrValue::Int(_) => std::mem::size_of::<i64>(),
             AttrValue::Text(s) => std::mem::size_of::<String>() + s.capacity(),
             AttrValue::FloatVec(v) => {

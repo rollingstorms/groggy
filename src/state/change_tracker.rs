@@ -7,7 +7,7 @@
 //!
 //! DESIGN PHILOSOPHY:
 //! - Strategy Pattern: Pluggable algorithms for different storage approaches
-//! - Backward Compatibility: Existing APIs continue to work unchanged
+//! - Compatibility: Legacy import paths remain; logical extraction is fallible.
 //! - Performance Transparency: Each strategy optimizes for different workloads
 //! - Configuration Driven: Strategy selection based on requirements
 
@@ -48,7 +48,7 @@ pub struct ChangeTracker {
     strategy: Box<dyn TemporalStorageStrategy>,
 }
 
-use crate::errors::GraphError;
+use crate::errors::{GraphError, GraphResult};
 use crate::state::delta::DeltaObject;
 use crate::storage::pool::GraphPool;
 use crate::types::{AttrName, AttrValue, EdgeId, NodeId};
@@ -114,6 +114,18 @@ impl ChangeTracker {
         }
     }
 
+    /// Whether the installed strategy can retain typed endpoint changes.
+    pub fn supports_endpoint_changes(&self) -> bool {
+        self.strategy.supports_endpoint_changes()
+    }
+    /// Retain the original and final endpoints of one stable edge instance.
+    pub fn record_edge_endpoint_change(
+        &mut self,
+        change: crate::EdgeEndpointChange,
+    ) -> GraphResult<()> {
+        self.strategy.record_edge_endpoint_change(change)
+    }
+
     /// Record that an edge was removed
     pub fn record_edge_removal(&mut self, edge_id: EdgeId) {
         self.strategy.record_edge_removal(edge_id);
@@ -130,27 +142,27 @@ impl ChangeTracker {
     {
         // Convert to appropriate type and delegate to strategy's bulk method
         if is_node {
-            let node_changes: Vec<(NodeId, AttrName, Option<usize>, usize)> = changes
+            let node_changes: Vec<(NodeId, AttrName, Option<usize>, Option<usize>)> = changes
                 .iter()
                 .map(|&(entity_id, ref attr_name, old_index, new_index)| {
                     (
                         entity_id.into() as NodeId,
                         attr_name.clone(),
                         old_index,
-                        new_index,
+                        Some(new_index),
                     )
                 })
                 .collect();
             self.strategy.record_node_attr_changes_bulk(&node_changes);
         } else {
-            let edge_changes: Vec<(EdgeId, AttrName, Option<usize>, usize)> = changes
+            let edge_changes: Vec<(EdgeId, AttrName, Option<usize>, Option<usize>)> = changes
                 .iter()
                 .map(|&(entity_id, ref attr_name, old_index, new_index)| {
                     (
                         entity_id.into() as EdgeId,
                         attr_name.clone(),
                         old_index,
-                        new_index,
+                        Some(new_index),
                     )
                 })
                 .collect();
@@ -170,6 +182,23 @@ impl ChangeTracker {
         T: Into<usize> + Copy,
     {
         self.record_attr_changes(&[(entity_id, attr_name, old_index, new_index)], is_node);
+    }
+
+    /// Record an explicit absence without allocating a sentinel pool value.
+    pub fn record_attr_unset(
+        &mut self,
+        entity: usize,
+        name: AttrName,
+        old: Option<usize>,
+        is_node: bool,
+    ) {
+        if is_node {
+            self.strategy
+                .record_node_attr_changes_bulk(&[(entity, name, old, None)]);
+        } else {
+            self.strategy
+                .record_edge_attr_changes_bulk(&[(entity, name, old, None)]);
+        }
     }
 
     // NOTE: update_change_metadata and current_timestamp are now handled by the strategy
@@ -214,14 +243,14 @@ impl ChangeTracker {
     /// Get all nodes that have been modified (added, removed, or attrs changed)
     pub fn get_modified_nodes(&self) -> HashSet<NodeId> {
         let mut modified = HashSet::new();
-        let changeset = self.strategy.create_change_set();
+        let changeset = self.strategy.indexed_changes();
 
         // Add all nodes that were added or removed
         modified.extend(changeset.nodes_added.iter());
         modified.extend(changeset.nodes_removed.iter());
 
         // Add all nodes that had attribute changes
-        for (node_id, _, _, _) in &changeset.node_attr_changes {
+        for (node_id, _, _, _) in changeset.node_attr_changes {
             modified.insert(*node_id);
         }
 
@@ -231,16 +260,17 @@ impl ChangeTracker {
     /// Get all edges that have been modified
     pub fn get_modified_edges(&self) -> HashSet<EdgeId> {
         let mut modified = HashSet::new();
-        let changeset = self.strategy.create_change_set();
+        let changeset = self.strategy.indexed_changes();
 
         // Add all edges that were added or removed
-        for (edge_id, _, _) in &changeset.edges_added {
+        for (edge_id, _, _) in changeset.edges_added {
             modified.insert(*edge_id);
         }
         modified.extend(changeset.edges_removed.iter());
+        modified.extend(changeset.edge_endpoint_changes.keys());
 
         // Add all edges that had attribute changes
-        for (edge_id, _, _, _) in &changeset.edge_attr_changes {
+        for (edge_id, _, _, _) in changeset.edge_attr_changes {
             modified.insert(*edge_id);
         }
 
@@ -249,7 +279,7 @@ impl ChangeTracker {
 
     /// Check if a specific node has been modified
     pub fn is_node_modified(&self, node_id: NodeId) -> bool {
-        let changeset = self.strategy.create_change_set();
+        let changeset = self.strategy.indexed_changes();
 
         // Check if node was added or removed
         if changeset.nodes_added.contains(&node_id) || changeset.nodes_removed.contains(&node_id) {
@@ -265,7 +295,7 @@ impl ChangeTracker {
 
     /// Check if a specific edge has been modified
     pub fn is_edge_modified(&self, edge_id: EdgeId) -> bool {
-        let changeset = self.strategy.create_change_set();
+        let changeset = self.strategy.indexed_changes();
 
         // Check if edge was added or removed
         if changeset
@@ -273,6 +303,7 @@ impl ChangeTracker {
             .iter()
             .any(|(id, _, _)| *id == edge_id)
             || changeset.edges_removed.contains(&edge_id)
+            || changeset.edge_endpoint_changes.contains_key(&edge_id)
         {
             return true;
         }
@@ -293,20 +324,29 @@ impl ChangeTracker {
     === DELTA CREATION API ===
     */
 
-    /// Create a delta object representing all current changes
-    /// This is used when committing to history
-    pub fn create_delta(&self) -> DeltaObject {
+    /// Borrow actual pending physical references without cloning or synthesizing values.
+    pub fn indexed_changes(&self) -> crate::state::change::IndexChangeView<'_> {
+        self.strategy.indexed_changes()
+    }
+
+    /// Create an explicitly indexed pending delta; portable history requires pool resolution.
+    pub fn create_delta(&self) -> GraphResult<DeltaObject> {
         self.strategy.create_delta()
     }
 
-    /// Create a change set that can be passed to HistoryForest
-    pub fn create_change_set(&self) -> ChangeSet {
+    /// Extract topology-only logical changes; property references require explicit pool resolution.
+    pub fn create_change_set(&self) -> GraphResult<ChangeSet> {
         self.strategy.create_change_set()
     }
 
     /// Alias for create_change_set (backward compatibility)
-    pub fn create_changeset(&self) -> ChangeSet {
+    pub fn create_changeset(&self) -> GraphResult<ChangeSet> {
         self.create_change_set()
+    }
+
+    /// Resolve stable column references into logical values for historical storage.
+    pub fn create_changeset_resolved(&self, pool: &GraphPool) -> GraphResult<ChangeSet> {
+        self.strategy.create_change_set_resolved(pool)
     }
 
     /*
@@ -339,13 +379,14 @@ impl ChangeTracker {
 
     /// Get a summary of what has changed (compatibility method)
     pub fn change_summary(&self) -> ChangeSummary {
-        let changeset = self.strategy.create_change_set();
+        let changeset = self.strategy.indexed_changes();
 
         ChangeSummary {
             nodes_added: changeset.nodes_added.len(),
             nodes_removed: changeset.nodes_removed.len(),
             edges_added: changeset.edges_added.len(),
             edges_removed: changeset.edges_removed.len(),
+            edge_endpoint_changes: changeset.edge_endpoint_changes.len(),
             node_attr_changes: changeset.node_attr_changes.len(),
             edge_attr_changes: changeset.edge_attr_changes.len(),
             total_changes: self.change_count(),
@@ -353,11 +394,15 @@ impl ChangeTracker {
         }
     }
 
-    /// Generate the reverse operations needed to undo all changes
-    /// This is useful for implementing rollback functionality
-    pub fn generate_reverse_operations(&self) -> Vec<ReverseOperation> {
-        // Basic implementation returns empty - full implementation would analyze changes and generate reverses
-        Vec::new()
+    /// Empty trackers need no reversal. Pending changes require an explicit
+    /// retained-state target; a physical tracker cannot infer inverse payloads.
+    pub fn generate_reverse_operations(&self) -> GraphResult<Vec<ReverseOperation>> {
+        if !self.has_changes() {
+            return Ok(Vec::new());
+        }
+        Err(crate::GraphError::InvalidInput(
+            "Reverse operations require an explicit retained state; use Graph::restore_state with Tracked mode".into()
+        ))
     }
 
     /*
@@ -365,25 +410,26 @@ impl ChangeTracker {
     Combine changes from different sources (useful for merging branches)
     */
 
-    /// Merge changes from another change tracker
-    /// This is complex because changes might conflict
-    pub fn merge(&mut self, other: &ChangeTracker) -> Result<(), MergeConflict> {
-        let _ = other; // Silence unused parameter warning
-                       // Basic implementation returns error - merging not yet implemented
-        Err(MergeConflict {
-            conflict_type: ConflictType::NodeAttributeConflict,
-            entity_id: 0,
-            attribute: None,
-            our_change: "not implemented".to_string(),
-            their_change: "not implemented".to_string(),
-        })
+    /// An empty source is a no-op. Nonempty trackers lack retained parent/base
+    /// provenance and cannot authorize merging physical column references.
+    pub fn merge(&mut self, other: &ChangeTracker) -> GraphResult<()> {
+        if !other.has_changes() {
+            return Ok(());
+        }
+        Err(crate::GraphError::InvalidInput(
+            "Tracker merging requires retained parents and a merge base; use Graph::prepare_merge_read".into()
+        ))
     }
 
-    /// Check if merging with another change tracker would cause conflicts
-    pub fn would_conflict_with(&self, other: &ChangeTracker) -> Vec<MergeConflict> {
-        let _ = other; // Silence unused parameter warning
-                       // Basic implementation returns empty - conflict analysis not yet implemented
-        Vec::new()
+    /// Conflict-free empty inputs are trivial; pending trackers require retained
+    /// parent/base provenance rather than a fabricated empty conflict result.
+    pub fn would_conflict_with(&self, other: &ChangeTracker) -> GraphResult<Vec<MergeConflict>> {
+        if !self.has_changes() && !other.has_changes() {
+            return Ok(Vec::new());
+        }
+        Err(crate::GraphError::InvalidInput(
+            "Conflict analysis requires retained parents and a merge base; use Graph::prepare_merge_read".into()
+        ))
     }
 
     /*
@@ -400,119 +446,7 @@ impl ChangeTracker {
 
     /// Estimate the memory usage of the change tracker
     pub fn memory_usage(&self) -> usize {
-        let changeset = self.strategy.create_change_set();
-        let mut total = 0;
-
-        // Size of vectors holding IDs
-        total += changeset.nodes_added.len() * std::mem::size_of::<NodeId>();
-        total += changeset.nodes_removed.len() * std::mem::size_of::<NodeId>();
-        total += changeset.edges_added.len() * std::mem::size_of::<(EdgeId, NodeId, NodeId)>();
-        total += changeset.edges_removed.len() * std::mem::size_of::<EdgeId>();
-
-        // Size of attribute changes
-        for (_, _attr_name, old_val, new_val) in &changeset.node_attr_changes {
-            total += std::mem::size_of::<NodeId>();
-            total += std::mem::size_of::<AttrName>();
-            if let Some(val) = old_val {
-                total += match val {
-                    AttrValue::Text(s) => s.len(),
-                    AttrValue::Int(_) => std::mem::size_of::<i64>(),
-                    AttrValue::Float(_) => std::mem::size_of::<f64>(),
-                    AttrValue::Bool(_) => std::mem::size_of::<bool>(),
-                    AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
-                    AttrValue::CompactText(cs) => cs.memory_size(),
-                    AttrValue::SmallInt(_) => std::mem::size_of::<i32>(),
-                    AttrValue::Bytes(b) => b.len(),
-                    AttrValue::CompressedText(cd) => cd.memory_size(),
-                    AttrValue::CompressedFloatVec(cd) => cd.memory_size(),
-                    AttrValue::Null => 0,
-                    AttrValue::SubgraphRef(_) => std::mem::size_of::<crate::types::SubgraphId>(),
-                    AttrValue::NodeArray(nodes) => {
-                        nodes.len() * std::mem::size_of::<crate::types::NodeId>()
-                    }
-                    AttrValue::EdgeArray(edges) => {
-                        edges.len() * std::mem::size_of::<crate::types::EdgeId>()
-                    }
-                    AttrValue::IntVec(v) => v.len() * std::mem::size_of::<i64>(),
-                    AttrValue::TextVec(v) => v.iter().map(|s| s.len()).sum::<usize>(),
-                    AttrValue::BoolVec(v) => v.len() * std::mem::size_of::<bool>(),
-                    AttrValue::Json(s) => s.len(),
-                };
-            }
-            total += match new_val {
-                AttrValue::Text(s) => s.len(),
-                AttrValue::Int(_) => std::mem::size_of::<i64>(),
-                AttrValue::Float(_) => std::mem::size_of::<f64>(),
-                AttrValue::Bool(_) => std::mem::size_of::<bool>(),
-                AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
-                AttrValue::CompactText(cs) => cs.memory_size(),
-                AttrValue::SmallInt(_) => std::mem::size_of::<i32>(),
-                AttrValue::Bytes(b) => b.len(),
-                AttrValue::CompressedText(cd) => cd.memory_size(),
-                AttrValue::CompressedFloatVec(cd) => cd.memory_size(),
-                AttrValue::Null => 0,
-                AttrValue::SubgraphRef(_) => std::mem::size_of::<crate::types::SubgraphId>(),
-                AttrValue::NodeArray(v) => v.len() * std::mem::size_of::<crate::types::NodeId>(),
-                AttrValue::EdgeArray(v) => v.len() * std::mem::size_of::<crate::types::EdgeId>(),
-                AttrValue::IntVec(v) => v.len() * std::mem::size_of::<i64>(),
-                AttrValue::TextVec(v) => v.iter().map(|s| s.len()).sum::<usize>(),
-                AttrValue::BoolVec(v) => v.len() * std::mem::size_of::<bool>(),
-                AttrValue::Json(s) => s.len(),
-            };
-        }
-
-        for (_, _attr_name, old_val, new_val) in &changeset.edge_attr_changes {
-            total += std::mem::size_of::<EdgeId>();
-            total += std::mem::size_of::<AttrName>();
-            if let Some(val) = old_val {
-                total += match val {
-                    AttrValue::Text(s) => s.len(),
-                    AttrValue::Int(_) => std::mem::size_of::<i64>(),
-                    AttrValue::Float(_) => std::mem::size_of::<f64>(),
-                    AttrValue::Bool(_) => std::mem::size_of::<bool>(),
-                    AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
-                    AttrValue::CompactText(cs) => cs.memory_size(),
-                    AttrValue::SmallInt(_) => std::mem::size_of::<i32>(),
-                    AttrValue::Bytes(b) => b.len(),
-                    AttrValue::CompressedText(cd) => cd.memory_size(),
-                    AttrValue::CompressedFloatVec(cd) => cd.memory_size(),
-                    AttrValue::Null => 0,
-                    AttrValue::SubgraphRef(_) => std::mem::size_of::<crate::types::SubgraphId>(),
-                    AttrValue::NodeArray(nodes) => {
-                        nodes.len() * std::mem::size_of::<crate::types::NodeId>()
-                    }
-                    AttrValue::EdgeArray(edges) => {
-                        edges.len() * std::mem::size_of::<crate::types::EdgeId>()
-                    }
-                    AttrValue::IntVec(v) => v.len() * std::mem::size_of::<i64>(),
-                    AttrValue::TextVec(v) => v.iter().map(|s| s.len()).sum::<usize>(),
-                    AttrValue::BoolVec(v) => v.len() * std::mem::size_of::<bool>(),
-                    AttrValue::Json(s) => s.len(),
-                };
-            }
-            total += match new_val {
-                AttrValue::Text(s) => s.len(),
-                AttrValue::Int(_) => std::mem::size_of::<i64>(),
-                AttrValue::Float(_) => std::mem::size_of::<f64>(),
-                AttrValue::Bool(_) => std::mem::size_of::<bool>(),
-                AttrValue::FloatVec(v) => v.len() * std::mem::size_of::<f32>(),
-                AttrValue::CompactText(cs) => cs.memory_size(),
-                AttrValue::SmallInt(_) => std::mem::size_of::<i32>(),
-                AttrValue::Bytes(b) => b.len(),
-                AttrValue::CompressedText(cd) => cd.memory_size(),
-                AttrValue::CompressedFloatVec(cd) => cd.memory_size(),
-                AttrValue::Null => 0,
-                AttrValue::SubgraphRef(_) => std::mem::size_of::<crate::types::SubgraphId>(),
-                AttrValue::NodeArray(v) => v.len() * std::mem::size_of::<crate::types::NodeId>(),
-                AttrValue::EdgeArray(v) => v.len() * std::mem::size_of::<crate::types::EdgeId>(),
-                AttrValue::IntVec(v) => v.len() * std::mem::size_of::<i64>(),
-                AttrValue::TextVec(v) => v.iter().map(|s| s.len()).sum::<usize>(),
-                AttrValue::BoolVec(v) => v.len() * std::mem::size_of::<bool>(),
-                AttrValue::Json(s) => s.len(),
-            };
-        }
-
-        total
+        self.strategy.indexed_changes().estimated_bytes()
     }
 
     /*
@@ -544,40 +478,8 @@ impl ChangeTracker {
 === SUPPORTING DATA STRUCTURES ===
 */
 
-/// A set of changes that can be committed to history
-#[derive(Debug, Clone)]
-pub struct ChangeSet {
-    pub nodes_added: Vec<NodeId>,
-    pub nodes_removed: Vec<NodeId>,
-    pub edges_added: Vec<(EdgeId, NodeId, NodeId)>,
-    pub edges_removed: Vec<EdgeId>,
-    pub node_attr_changes: Vec<(NodeId, AttrName, Option<AttrValue>, AttrValue)>,
-    pub edge_attr_changes: Vec<(EdgeId, AttrName, Option<AttrValue>, AttrValue)>,
-}
-
-impl ChangeSet {
-    /// Create an empty change set
-    pub fn new() -> Self {
-        Self {
-            nodes_added: Vec::new(),
-            nodes_removed: Vec::new(),
-            edges_added: Vec::new(),
-            edges_removed: Vec::new(),
-            node_attr_changes: Vec::new(),
-            edge_attr_changes: Vec::new(),
-        }
-    }
-
-    /// Check if the change set is empty
-    pub fn is_empty(&self) -> bool {
-        self.nodes_added.is_empty()
-            && self.nodes_removed.is_empty()
-            && self.edges_added.is_empty()
-            && self.edges_removed.is_empty()
-            && self.node_attr_changes.is_empty()
-            && self.edge_attr_changes.is_empty()
-    }
-}
+/// Compatibility export of the canonical logical mutation payload.
+pub use super::change::ChangeSet;
 
 /// Summary of all changes in the tracker
 #[derive(Debug, Clone)]
@@ -586,6 +488,7 @@ pub struct ChangeSummary {
     pub nodes_removed: usize,
     pub edges_added: usize,
     pub edges_removed: usize,
+    pub edge_endpoint_changes: usize,
     pub node_attr_changes: usize,
     pub edge_attr_changes: usize,
     pub total_changes: usize,
@@ -608,7 +511,11 @@ impl ChangeSummary {
             self.edges_removed,
             self.node_attr_changes,
             self.edge_attr_changes
-        )
+        ) + &if self.edge_endpoint_changes > 0 {
+            format!(", {} endpoint changes", self.edge_endpoint_changes)
+        } else {
+            String::new()
+        }
     }
 }
 
@@ -734,13 +641,13 @@ STRATEGY SELECTION:
 
 INTEGRATION POINTS:
 - Space: Calls index-specific methods for IndexDeltaStrategy
-- History: Uses create_delta() output regardless of strategy
+- History: Resolves create_changeset_resolved(pool) into typed logical deltas.
 - Graph: Same API regardless of underlying strategy
 - Config: Strategy selection happens at ChangeTracker creation
 
 BACKWARD COMPATIBILITY:
-- All existing APIs work unchanged
+- No-pool extraction returns GraphResult and rejects unresolved properties.
 - Performance characteristics preserved for default strategy
 - New strategy-specific methods available for optimization
-- Migration path: zero code changes required
+- Use indexed_changes() for borrowed diagnostics and pool resolution for logical values.
 */

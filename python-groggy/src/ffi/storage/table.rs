@@ -54,6 +54,79 @@ impl Default for PyBaseTable {
 
 #[pymethods]
 impl PyBaseTable {
+    #[getter]
+    fn source_state_id(&self) -> Option<groggy::StateId> {
+        self.table.source_state_id()
+    }
+    #[getter]
+    fn source_entity_ids(&self) -> Option<Vec<usize>> {
+        self.table.source_entity_ids().map(|ids| ids.to_vec())
+    }
+    #[getter]
+    fn source_entity_kind(&self) -> Option<&'static str> {
+        self.table.source_entity_kind()
+    }
+    fn source_views(&self) -> Vec<crate::ffi::subgraphs::view::PyGraphView> {
+        self.table
+            .source_views()
+            .into_iter()
+            .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+            .collect()
+    }
+    /// Publish selected columns through the retained source pin; graph may be Graph or DurableGraph.
+    #[pyo3(signature=(graph,columns,*,effective_at=None,schema=None))]
+    fn update_source_graph(
+        &self,
+        py: Python,
+        graph: &PyAny,
+        columns: Vec<String>,
+        effective_at: Option<groggy::TimestampMicros>,
+        schema: Option<&PyDict>,
+    ) -> PyResult<PyObject> {
+        let schema = schema
+            .map(crate::ffi::api::graph::parse_schema)
+            .transpose()?;
+        let result = if let Ok(graph) = graph.extract::<PyRef<crate::ffi::api::graph::PyGraph>>() {
+            self.table.update_source_graph(
+                &mut graph.inner.borrow_mut(),
+                &columns,
+                effective_at,
+                schema.as_ref(),
+            )
+        } else if let Ok(mut graph) =
+            graph.extract::<PyRefMut<crate::ffi::api::durable::PyDurableGraph>>()
+        {
+            self.table.update_source_durable(
+                graph.core_mut()?,
+                &columns,
+                effective_at,
+                schema.as_ref(),
+            )
+        } else {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "Expected Graph or DurableGraph",
+            ));
+        }
+        .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        crate::ffi::api::graph_batch::view_result_to_python(py, result)
+    }
+    /// Convert owned table columns to a checked node table; creates no graph.
+    #[pyo3(signature = (uid_key = "node_id"))]
+    pub fn to_nodes(&self, py: Python<'_>, uid_key: &str) -> PyResult<PyNodesTable> {
+        let table = &self.table;
+        py.allow_threads(|| table.clone().to_nodes(uid_key))
+            .map(|table| PyNodesTable { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    /// Convert owned table columns to a checked edge table; creates no graph.
+    pub fn to_edges(&self, py: Python<'_>) -> PyResult<PyEdgesTable> {
+        let table = &self.table;
+        py.allow_threads(|| table.clone().to_edges())
+            .map(|table| PyEdgesTable { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
     /// Create a new empty BaseTable
     #[new]
     pub fn new() -> Self {
@@ -101,10 +174,15 @@ impl PyBaseTable {
                     AttrValue::Int(_) => AttrValueType::Int,
                     AttrValue::SmallInt(_) => AttrValueType::SmallInt,
                     AttrValue::Float(_) => AttrValueType::Float,
+                    AttrValue::Float64(_) => AttrValueType::Float64,
+                    AttrValue::UtcInstant(_) => AttrValueType::UtcInstant,
+                    AttrValue::Date(_) => AttrValueType::Date,
+                    AttrValue::Duration(_) => AttrValueType::Duration,
                     AttrValue::Text(_) => AttrValueType::Text,
                     AttrValue::CompactText(_) => AttrValueType::CompactText,
                     AttrValue::Bool(_) => AttrValueType::Bool,
                     AttrValue::FloatVec(_) => AttrValueType::FloatVec,
+                    AttrValue::Float64Vec(_) => AttrValueType::Float64Vec,
                     AttrValue::Bytes(_) => AttrValueType::Bytes,
                     AttrValue::Null => AttrValueType::Null,
                     _ => AttrValueType::Text, // fallback for other types
@@ -560,7 +638,7 @@ impl PyBaseTable {
     ///
     /// Returns:
     ///     PyTableArray: Array-like container holding the grouped tables
-    pub fn group_by(&self, columns: PyObject) -> PyResult<PyTableArray> {
+    pub fn group_by(&self, columns: PyObject, py: Python<'_>) -> PyResult<PyTableArray> {
         // Convert PyObject to Vec<String> - handle both single string and list of strings
         let column_vec: Vec<String> = Python::with_gil(|py| {
             if let Ok(single_str) = columns.extract::<String>(py) {
@@ -576,9 +654,9 @@ impl PyBaseTable {
             }
         })?;
 
-        let grouped_tables = self
-            .table
-            .group_by(&column_vec)
+        let table = &self.table;
+        let grouped_tables = py
+            .allow_threads(|| table.group_by(&column_vec))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         // Convert to PyBaseTable objects
@@ -589,6 +667,7 @@ impl PyBaseTable {
 
         Ok(PyTableArray {
             tables: py_tables,
+            origin: Some(self.table.head(0)),
             group_columns: column_vec,
         })
     }
@@ -651,11 +730,8 @@ impl PyBaseTable {
                 let attr_values = column.data();
                 let py_objects: Vec<_> = attr_values
                     .iter()
-                    .map(|attr| {
-                        let py_attr = crate::ffi::types::PyAttrValue::new(attr.clone());
-                        py_attr.to_object(py)
-                    })
-                    .collect();
+                    .map(|attr| crate::ffi::utils::attr_value_to_python_value(py, attr))
+                    .collect::<PyResult<Vec<_>>>()?;
                 data_dict.insert(col_name, py_objects);
             }
         }
@@ -718,7 +794,7 @@ impl PyBaseTable {
                     let py_attr_value = crate::ffi::types::PyAttrValue {
                         inner: attr_values[0].clone(),
                     };
-                    return Ok(py_attr_value.to_python_value(py));
+                    return py_attr_value.to_python_value(py);
                 }
 
                 // For multi-row tables, prefer StatsArray for numeric columns; fallback to BaseArray
@@ -877,16 +953,17 @@ impl PyBaseTable {
     }
 
     /// Export BaseTable to CSV file
-    pub fn to_csv(&self, path: &str) -> PyResult<()> {
-        self.table
-            .to_csv(path)
+    pub fn to_csv(&self, path: &str, py: Python<'_>) -> PyResult<()> {
+        let table = &self.table;
+        py.allow_threads(|| table.to_csv(path))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))
     }
 
     /// Import BaseTable from CSV file
     #[staticmethod]
-    pub fn from_csv(path: &str) -> PyResult<PyBaseTable> {
-        let table = groggy::storage::table::BaseTable::from_csv(path)
+    pub fn from_csv(path: &str, py: Python<'_>) -> PyResult<PyBaseTable> {
+        let table = py
+            .allow_threads(|| groggy::storage::table::BaseTable::from_csv(path))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
         Ok(PyBaseTable::from_table(table))
     }
@@ -907,16 +984,17 @@ impl PyBaseTable {
     }
 
     /// Export BaseTable to JSON file
-    pub fn to_json(&self, path: &str) -> PyResult<()> {
-        self.table
-            .to_json(path)
+    pub fn to_json(&self, path: &str, py: Python<'_>) -> PyResult<()> {
+        let table = &self.table;
+        py.allow_threads(|| table.to_json(path))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))
     }
 
     /// Import BaseTable from JSON file
     #[staticmethod]
-    pub fn from_json(path: &str) -> PyResult<PyBaseTable> {
-        let table = groggy::storage::table::BaseTable::from_json(path)
+    pub fn from_json(path: &str, py: Python<'_>) -> PyResult<PyBaseTable> {
+        let table = py
+            .allow_threads(|| groggy::storage::table::BaseTable::from_json(path))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
         Ok(PyBaseTable::from_table(table))
     }
@@ -1144,9 +1222,12 @@ impl PyBaseTable {
         let column_refs: Vec<&str> = column_names.iter().map(|s| s.as_str()).collect();
 
         // Call core groupby method
-        let result = self.table.groupby(&column_refs).map_err(|e| {
-            pyo3::exceptions::PyValueError::new_err(format!("Groupby failed: {}", e))
-        })?;
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.groupby(&column_refs))
+            .map_err(|e| {
+                pyo3::exceptions::PyValueError::new_err(format!("Groupby failed: {}", e))
+            })?;
 
         Ok(crate::ffi::storage::table_array_core::PyTableArrayCore { inner: result })
     }
@@ -1155,10 +1236,14 @@ impl PyBaseTable {
     pub fn groupby_single(
         &self,
         column: String,
+        py: Python<'_>,
     ) -> PyResult<crate::ffi::storage::table_array_core::PyTableArrayCore> {
-        let result = self.table.groupby_single(&column).map_err(|e| {
-            pyo3::exceptions::PyValueError::new_err(format!("Groupby failed: {}", e))
-        })?;
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.groupby_single(&column))
+            .map_err(|e| {
+                pyo3::exceptions::PyValueError::new_err(format!("Groupby failed: {}", e))
+            })?;
 
         Ok(crate::ffi::storage::table_array_core::PyTableArrayCore { inner: result })
     }
@@ -1241,67 +1326,28 @@ impl PyBaseTable {
     /// # Multi-column join
     /// result = table1.join(table2, on=["key1", "key2"], how="outer")
     /// ```
-    pub fn join(&self, other: &Self, on: &PyAny, how: Option<&str>) -> PyResult<Self> {
-        // Parse the 'on' parameter
-        let (left_cols, right_cols) = self.parse_join_on(on)?;
-
-        // Use default join type if not specified
-        let how = how.unwrap_or("inner");
-
-        // Validate join type
-        let join_result = match how.to_lowercase().as_str() {
-            "inner" => {
-                if left_cols.len() == 1 {
-                    self.table
-                        .inner_join(&other.table, &left_cols[0], &right_cols[0])
-                } else {
-                    return Err(pyo3::exceptions::PyNotImplementedError::new_err(
-                        "Multi-column joins not yet implemented",
-                    ));
-                }
-            }
-            "left" => {
-                if left_cols.len() == 1 {
-                    self.table
-                        .left_join(&other.table, &left_cols[0], &right_cols[0])
-                } else {
-                    return Err(pyo3::exceptions::PyNotImplementedError::new_err(
-                        "Multi-column joins not yet implemented",
-                    ));
-                }
-            }
-            "right" => {
-                if left_cols.len() == 1 {
-                    self.table
-                        .right_join(&other.table, &left_cols[0], &right_cols[0])
-                } else {
-                    return Err(pyo3::exceptions::PyNotImplementedError::new_err(
-                        "Multi-column joins not yet implemented",
-                    ));
-                }
-            }
-            "outer" => {
-                if left_cols.len() == 1 {
-                    self.table
-                        .outer_join(&other.table, &left_cols[0], &right_cols[0])
-                } else {
-                    return Err(pyo3::exceptions::PyNotImplementedError::new_err(
-                        "Multi-column joins not yet implemented",
-                    ));
-                }
-            }
-            "cross" => self.table.cross_join(&other.table),
-            _ => {
-                return Err(pyo3::exceptions::PyValueError::new_err(
-                    format!("Invalid join type '{}'. Must be one of: 'inner', 'left', 'right', 'outer', 'cross'", how)
-                ));
-            }
-        };
-
-        let result = join_result.map_err(|e| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!("Join failed: {}", e))
-        })?;
-
+    pub fn join(
+        &self,
+        py: Python<'_>,
+        other: &Self,
+        on: &PyAny,
+        how: Option<&str>,
+    ) -> PyResult<Self> {
+        let (left, right) = self.parse_join_on(on)?;
+        let left: Vec<&str> = left.iter().map(String::as_str).collect();
+        let right: Vec<&str> = right.iter().map(String::as_str).collect();
+        // Parse the public family argument, preserving its ValueError contract.
+        let how = how.unwrap_or("inner").to_ascii_lowercase();
+        if !matches!(how.as_str(), "inner" | "left" | "right" | "outer" | "cross") {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "Invalid join type '{how}'. Must be one of: 'inner', 'left', 'right', 'outer', 'cross'"
+            )));
+        }
+        let table = &self.table;
+        let other = &other.table;
+        let result = py
+            .allow_threads(|| table.join_on(other, &left, &right, &how))
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(format!("Join failed: {e}")))?;
         Ok(Self::from_table(result))
     }
 
@@ -1315,8 +1361,10 @@ impl PyBaseTable {
     /// # Combine two tables with same schema
     /// combined = table1.union(table2)
     /// ```
-    pub fn union(&self, other: &Self) -> PyResult<Self> {
-        let result = self.table.union(&other.table).map_err(|e| {
+    pub fn union(&self, other: &Self, py: Python<'_>) -> PyResult<Self> {
+        let table = &self.table;
+        let other = &other.table;
+        let result = py.allow_threads(|| table.union(other)).map_err(|e| {
             pyo3::exceptions::PyRuntimeError::new_err(format!("Union failed: {}", e))
         })?;
 
@@ -1333,12 +1381,32 @@ impl PyBaseTable {
     /// # Find common rows between tables
     /// common = table1.intersect(table2)
     /// ```
-    pub fn intersect(&self, other: &Self) -> PyResult<Self> {
-        let result = self.table.intersect(&other.table).map_err(|e| {
+    pub fn intersect(&self, other: &Self, py: Python<'_>) -> PyResult<Self> {
+        let table = &self.table;
+        let other = &other.table;
+        let result = py.allow_threads(|| table.intersect(other)).map_err(|e| {
             pyo3::exceptions::PyRuntimeError::new_err(format!("Intersect failed: {}", e))
         })?;
 
         Ok(Self::from_table(result))
+    }
+
+    /// Append rows with identical ordered columns, retaining read-only sources.
+    pub fn stack(&self, other: &Self, py: Python<'_>) -> PyResult<Self> {
+        let table = &self.table;
+        let other = &other.table;
+        py.allow_threads(|| table.stack(other))
+            .map(Self::from_table)
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(format!("Stack failed: {e}")))
+    }
+
+    /// Combine columns by row position, padding with nulls and rejecting name collisions.
+    pub fn concat(&self, other: &Self, py: Python<'_>) -> PyResult<Self> {
+        let table = &self.table;
+        let other = &other.table;
+        py.allow_threads(|| table.concat(other))
+            .map(Self::from_table)
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(format!("Concat failed: {e}")))
     }
 
     // === SMART ACCESS METHODS (Week 3-4: Smart Table Access) ===
@@ -1394,6 +1462,26 @@ impl PyBaseTable {
                                     Some(numeric_type.unwrap().promote_with(NumericType::Int64));
                             }
                             "int64"
+                        }
+                        AttrValue::Float64(_) => {
+                            numeric_type = Some(NumericType::Float64);
+                            "float64"
+                        }
+                        AttrValue::UtcInstant(_) => {
+                            is_all_numeric = false;
+                            "utc_instant"
+                        }
+                        AttrValue::Date(_) => {
+                            is_all_numeric = false;
+                            "date"
+                        }
+                        AttrValue::Duration(_) => {
+                            is_all_numeric = false;
+                            "duration"
+                        }
+                        AttrValue::Float64Vec(_) => {
+                            is_all_numeric = false;
+                            "float64_vec"
                         }
                         AttrValue::Float(_) => {
                             if numeric_type.is_none() {
@@ -1551,10 +1639,11 @@ impl PyBaseTable {
         &self,
         group_cols: Vec<String>,
         agg_specs: HashMap<String, String>,
+        py: Python<'_>,
     ) -> PyResult<Self> {
-        let result = self
-            .table
-            .group_by_agg(&group_cols, agg_specs)
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.group_by_agg(&group_cols, agg_specs))
             .map_err(|e| {
                 pyo3::exceptions::PyRuntimeError::new_err(format!(
                     "Group by aggregation failed: {}",
@@ -1791,11 +1880,14 @@ impl PyBaseTable {
     /// # Drop duplicates based only on 'name' and 'age' columns
     /// new_table = table.drop_duplicates(["name", "age"])
     /// ```
-    pub fn drop_duplicates(&self, subset: Option<Vec<String>>) -> PyResult<Self> {
+    pub fn drop_duplicates(&self, subset: Option<Vec<String>>, py: Python<'_>) -> PyResult<Self> {
         let subset_slice = subset.as_deref();
-        let result = self.table.drop_duplicates(subset_slice).map_err(|e| {
-            pyo3::exceptions::PyValueError::new_err(format!("Drop duplicates failed: {}", e))
-        })?;
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.drop_duplicates(subset_slice))
+            .map_err(|e| {
+                pyo3::exceptions::PyValueError::new_err(format!("Drop duplicates failed: {}", e))
+            })?;
 
         Ok(Self::from_table(result))
     }
@@ -1970,6 +2062,7 @@ impl PyBaseTable {
     /// ```
     pub fn pivot_table(
         &self,
+        py: Python<'_>,
         index: PyObject,
         columns: &str,
         values: &str,
@@ -1990,9 +2083,9 @@ impl PyBaseTable {
             }
         })?;
 
-        let result = self
-            .table
-            .pivot_table(&index_cols, columns, values, aggfunc)
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.pivot_table(&index_cols, columns, values, aggfunc))
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
 
         Ok(Self::from_table(result))
@@ -2012,16 +2105,19 @@ impl PyBaseTable {
     /// # Examples
     /// ```python
     /// # Basic melt
-    /// melted = table.melt(["id"], ["col1", "col2"])
+    /// melted = table.melt(["col1", "col2"], id_vars=["id"])
     ///
     /// # Custom column names
-    /// melted = table.melt(["id"], ["col1", "col2"], "metric", "score")
+    /// melted = table.melt(["col1", "col2"], "metric", "score", id_vars=["id"])
     /// ```
+    #[pyo3(signature=(value_vars,var_name=None,value_name=None,*,id_vars=None))]
     pub fn melt(
         &self,
+        py: Python<'_>,
         value_vars: PyObject,
         var_name: Option<&str>,
         value_name: Option<&str>,
+        id_vars: Option<Vec<String>>,
     ) -> PyResult<Self> {
         // Convert value_vars - handle both single string and list of strings
         let value_vars: Vec<String> = Python::with_gil(|py| {
@@ -2041,14 +2137,16 @@ impl PyBaseTable {
         let var_name = var_name.unwrap_or("variable");
         let value_name = value_name.unwrap_or("value");
 
-        let result = self
-            .table
-            .melt(
-                None, // id_vars - let all other columns be identifiers
-                Some(&value_vars),
-                Some(var_name.to_string()),
-                Some(value_name.to_string()),
-            )
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| {
+                table.melt(
+                    id_vars.as_deref(),
+                    Some(&value_vars),
+                    Some(var_name.to_string()),
+                    Some(value_name.to_string()),
+                )
+            })
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
 
         Ok(Self::from_table(result))
@@ -2759,10 +2857,10 @@ impl PyBaseTable {
     ///
     /// # Returns
     /// BaseTable containing detailed statistics and quality metrics for each column
-    pub fn profile(&self) -> PyResult<Self> {
-        let result = self
-            .table
-            .profile()
+    pub fn profile(&self, py: Python<'_>) -> PyResult<Self> {
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.profile())
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
 
         Ok(PyBaseTable {
@@ -2783,10 +2881,11 @@ impl PyBaseTable {
         &self,
         column: &str,
         factor: Option<f64>,
+        py: Python<'_>,
     ) -> PyResult<crate::ffi::storage::array::PyBaseArray> {
-        let result = self
-            .table
-            .check_outliers(column, factor)
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.check_outliers(column, factor))
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
 
         Ok(crate::ffi::storage::array::PyBaseArray { inner: result })
@@ -2841,7 +2940,7 @@ impl PyBaseTable {
                 let dtype = match column.data().first() {
                     Some(groggy::AttrValue::Int(_)) => "int64",
                     Some(groggy::AttrValue::SmallInt(_)) => "int32",
-                    Some(groggy::AttrValue::Float(_)) => "float64",
+                    Some(groggy::AttrValue::Float(_) | groggy::AttrValue::Float64(_)) => "float64",
                     Some(groggy::AttrValue::Text(_)) => "string",
                     Some(groggy::AttrValue::CompactText(_)) => "string",
                     Some(groggy::AttrValue::Bool(_)) => "bool",
@@ -2869,6 +2968,21 @@ impl PyBaseTable {
                             groggy::AttrValue::SmallInt(i) => {
                                 Value::Number(serde_json::Number::from(*i as i64))
                             }
+                            groggy::AttrValue::UtcInstant(v) => Value::String(v.to_string()),
+                            groggy::AttrValue::Date(v) => Value::String(v.to_string()),
+                            groggy::AttrValue::Duration(v) => Value::String(v.to_string()),
+                            groggy::AttrValue::Float64(f) => serde_json::Number::from_f64(*f)
+                                .map(Value::Number)
+                                .unwrap_or(Value::Null),
+                            groggy::AttrValue::Float64Vec(v) => Value::Array(
+                                v.iter()
+                                    .map(|&f| {
+                                        serde_json::Number::from_f64(f)
+                                            .map(Value::Number)
+                                            .unwrap_or(Value::Null)
+                                    })
+                                    .collect(),
+                            ),
                             groggy::AttrValue::Float(f) => Value::Number(
                                 serde_json::Number::from_f64((*f).into())
                                     .unwrap_or(serde_json::Number::from(0)),
@@ -3171,7 +3285,7 @@ impl PyBaseTable {
                 if let Some(column) = self.table.column(col_name) {
                     if let Some(value) = column.get(i) {
                         let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                        row_dict.set_item(col_name, py_attr.to_object(py))?;
+                        row_dict.set_item(col_name, py_attr.to_python_value(py)?)?;
                     } else {
                         row_dict.set_item(col_name, py.None())?;
                     }
@@ -3225,7 +3339,7 @@ impl PyBaseTableRowIterator {
                 let attr_values = column.data();
                 if let Some(value) = attr_values.get(self.current_row) {
                     let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                    dict.set_item(col_name, py_attr.to_object(py))?;
+                    dict.set_item(col_name, py_attr.to_python_value(py)?)?;
                 } else {
                     dict.set_item(col_name, py.None())?;
                 }
@@ -3250,6 +3364,13 @@ pub struct PyNodesTable {
 
 #[pymethods]
 impl PyNodesTable {
+    /// Convert an existing BaseTable, preserving retained source identity and pins.
+    #[staticmethod]
+    fn from_base_table(table: &PyBaseTable) -> PyResult<Self> {
+        NodesTable::from_base_table(table.table.clone())
+            .map(|table| Self { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
     /// Create new NodesTable from node IDs
     #[new]
     pub fn new(node_ids: Vec<NodeId>) -> Self {
@@ -3284,9 +3405,7 @@ impl PyNodesTable {
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
 
         // Return as IntArray to preserve integer type
-        Ok(crate::ffi::storage::num_array::PyIntArray::from_node_ids(
-            node_ids,
-        ))
+        crate::ffi::storage::num_array::PyIntArray::from_node_ids(node_ids)
     }
 
     /// Add node attributes - flexible input format
@@ -3300,29 +3419,25 @@ impl PyNodesTable {
     ///
     /// Returns:
     ///     PyNodesTable: A new table with the attributes added
-    pub fn with_attributes(&self, attr_name: &PyAny, attributes: &PyAny) -> PyResult<Self> {
-        // Handle attr_name (can be string or other types)
-        let attr_name_str = if let Ok(name) = attr_name.extract::<String>() {
-            name
-        } else {
-            return Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
-                "Attribute name must be a string",
-            ));
-        };
-
-        // TODO: Implement attribute conversion (temporarily disabled to fix compilation)
-        Err(PyErr::new::<pyo3::exceptions::PyNotImplementedError, _>(
-            "with_attributes method temporarily disabled - under development",
-        ))
+    pub fn with_attributes(
+        &self,
+        py: Python<'_>,
+        attr_name: &str,
+        attributes: &PyAny,
+    ) -> PyResult<Self> {
+        let entries = identity_attribute_entries(attributes)?;
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.with_attribute_entries(attr_name.to_string(), entries))
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(Self { table: result })
     }
 
     /// Filter nodes by attribute value
-    pub fn filter_by_attr(&self, attr_name: &str, value: &PyAny) -> PyResult<Self> {
-        // Convert PyAny to PyAttrValue for compatibility
-        let py_attr_value = crate::ffi::types::PyAttrValue::from_py_value(value)?;
-        let result = self
-            .table
-            .filter_by_attr(attr_name, &py_attr_value.inner)
+    pub fn filter_by_attr(&self, py: Python<'_>, attr_name: &str, value: &PyAny) -> PyResult<Self> {
+        let value = crate::ffi::types::PyAttrValue::from_py_value(value)?.inner;
+        let result = py
+            .allow_threads(|| self.table.filter_by_attr(attr_name, &value))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(Self { table: result })
@@ -3512,26 +3627,12 @@ impl PyNodesTable {
     ///
     /// Returns:
     ///     PyNodesTable: A new table with only the selected columns
-    pub fn select(&self, columns: Vec<String>) -> PyResult<Self> {
-        // For NodesTable, ensure node_id column is always included
-        let mut all_columns = vec!["node_id".to_string()];
-        for col_name in columns {
-            if col_name != "node_id" {
-                all_columns.push(col_name);
-            }
-        }
-
-        let selected_base = self
-            .table
-            .base_table()
-            .select(&all_columns)
+    pub fn select(&self, py: Python<'_>, columns: Vec<String>) -> PyResult<Self> {
+        let table = &self.table;
+        let table = py
+            .allow_threads(|| table.select(&columns))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-        let selected_nodes = groggy::storage::table::NodesTable::from_base_table(selected_base)
-            .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-
-        Ok(Self {
-            table: selected_nodes,
-        })
+        Ok(Self { table })
     }
 
     /// Drop columns from the table (cannot drop node_id)
@@ -3621,6 +3722,7 @@ impl PyNodesTable {
 
         Ok(PyNodesTableArray {
             tables: py_tables,
+            origin: Some(self.table.base_table().head(0)),
             group_columns: column_vec,
         })
     }
@@ -3654,7 +3756,7 @@ impl PyNodesTable {
                     let py_attr_value = crate::ffi::types::PyAttrValue {
                         inner: attr_values[0].clone(),
                     };
-                    return Ok(py_attr_value.to_python_value(py));
+                    return py_attr_value.to_python_value(py);
                 }
 
                 // For multi-row tables, prefer StatsArray for numeric columns; fallback to BaseArray
@@ -3848,7 +3950,7 @@ impl PyNodesTable {
                 let dtype = match column.data().first() {
                     Some(groggy::AttrValue::Int(_)) => "int64",
                     Some(groggy::AttrValue::SmallInt(_)) => "int32",
-                    Some(groggy::AttrValue::Float(_)) => "float64",
+                    Some(groggy::AttrValue::Float(_) | groggy::AttrValue::Float64(_)) => "float64",
                     Some(groggy::AttrValue::Text(_)) => "string",
                     Some(groggy::AttrValue::CompactText(_)) => "string",
                     Some(groggy::AttrValue::Bool(_)) => "bool",
@@ -3870,7 +3972,7 @@ impl PyNodesTable {
                     let attr_values = column.data();
                     if let Some(value) = attr_values.get(row_idx) {
                         let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                        row_list.append(py_attr.to_object(py))?;
+                        row_list.append(py_attr.to_python_value(py)?)?;
                     } else {
                         row_list.append(py.None())?;
                     }
@@ -4107,43 +4209,16 @@ impl PyNodesTable {
     /// Get viz accessor for visualization operations (no graph tab)
     #[getter]
     fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        use groggy::viz::streaming::GraphDataSource;
-
-        // Create a graph with only nodes from the NodesTable
-        let mut viz_graph = groggy::api::graph::Graph::new();
-
-        if let Some(node_id_col) = self.table.column("node_id") {
-            let node_ids = node_id_col.data();
-            for (row_idx, attr_value) in node_ids.iter().enumerate() {
-                if let groggy::types::AttrValue::Int(node_id_int) = attr_value {
-                    let node_id = *node_id_int as groggy::types::NodeId;
-                    viz_graph.add_node();
-
-                    // Add all node attributes from the table
-                    for col_name in self.table.column_names() {
-                        if col_name != "node_id" {
-                            if let Some(column) = self.table.column(col_name) {
-                                if let Some(value) = column.data().get(row_idx) {
-                                    let _ = viz_graph.set_node_attr(
-                                        node_id,
-                                        col_name.to_string(),
-                                        value.clone(),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "NodesTable".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+        let data_source = py
+            .allow_threads(|| self.table.to_viz_data_source())
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(
+                data_source,
+                "NodesTable".to_string(),
+            ),
+        )
     }
 }
 
@@ -4177,7 +4252,7 @@ impl PyNodesTableRowIterator {
                 let attr_values = column.data();
                 if let Some(value) = attr_values.get(self.current_row) {
                     let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                    dict.set_item(col_name, py_attr.to_object(py))?;
+                    dict.set_item(col_name, py_attr.to_python_value(py)?)?;
                 } else {
                     dict.set_item(col_name, py.None())?;
                 }
@@ -4205,6 +4280,13 @@ pub struct PyEdgesTable {
 
 #[pymethods]
 impl PyEdgesTable {
+    /// Convert an existing BaseTable, preserving retained source identity and pins.
+    #[staticmethod]
+    fn from_base_table(table: &PyBaseTable) -> PyResult<Self> {
+        EdgesTable::from_base_table(table.table.clone())
+            .map(|table| Self { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
     /// Create new EdgesTable from edge tuples
     #[new]
     pub fn new(edges: Vec<(EdgeId, NodeId, NodeId)>) -> Self {
@@ -4230,78 +4312,82 @@ impl PyEdgesTable {
     }
 
     /// Get edge IDs
-    pub fn edge_ids(&self) -> PyResult<PyNumArray> {
-        let edge_ids = self
-            .table
-            .edge_ids()
+    pub fn edge_ids(&self, py: Python<'_>) -> PyResult<PyNumArray> {
+        let table = &self.table;
+        let edge_ids = py
+            .allow_threads(|| table.edge_ids())
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
 
-        // Convert to NumArray for numerical operations on IDs
-        let values: Vec<f64> = edge_ids.into_iter().map(|id| id as f64).collect();
-
-        Ok(PyNumArray::new(values))
+        PyNumArray::from_node_ids(edge_ids)
     }
 
     /// Get source node IDs
-    pub fn sources(&self) -> PyResult<PyNumArray> {
-        let sources = self
-            .table
-            .sources()
+    pub fn sources(&self, py: Python<'_>) -> PyResult<PyNumArray> {
+        let table = &self.table;
+        let sources = py
+            .allow_threads(|| table.sources())
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
 
-        // Convert to NumArray for numerical operations on source IDs
-        let values: Vec<f64> = sources.into_iter().map(|id| id as f64).collect();
-
-        Ok(PyNumArray::new(values))
+        PyNumArray::from_node_ids(sources)
     }
 
     /// Get target node IDs  
-    pub fn targets(&self) -> PyResult<PyNumArray> {
-        let targets = self
-            .table
-            .targets()
+    pub fn targets(&self, py: Python<'_>) -> PyResult<PyNumArray> {
+        let table = &self.table;
+        let targets = py
+            .allow_threads(|| table.targets())
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))?;
 
-        // Convert to NumArray for numerical operations on target IDs
-        let values: Vec<f64> = targets.into_iter().map(|id| id as f64).collect();
-
-        Ok(PyNumArray::new(values))
+        PyNumArray::from_node_ids(targets)
     }
 
     /// Get edges as tuples (edge_id, source, target)
-    pub fn as_tuples(&self) -> PyResult<Vec<(EdgeId, NodeId, NodeId)>> {
-        self.table
-            .as_tuples()
+    pub fn as_tuples(&self, py: Python<'_>) -> PyResult<Vec<(EdgeId, NodeId, NodeId)>> {
+        let table = &self.table;
+        py.allow_threads(|| table.as_tuples())
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyValueError, _>(e.to_string()))
     }
 
     /// Filter edges by source nodes
-    pub fn filter_by_sources(&self, source_nodes: Vec<NodeId>) -> PyResult<Self> {
-        let result = self
-            .table
-            .filter_by_sources(&source_nodes)
+    pub fn filter_by_sources(&self, py: Python<'_>, source_nodes: Vec<NodeId>) -> PyResult<Self> {
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.filter_by_sources(&source_nodes))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(Self { table: result })
     }
 
     /// Filter edges by target nodes
-    pub fn filter_by_targets(&self, target_nodes: Vec<NodeId>) -> PyResult<Self> {
-        let result = self
-            .table
-            .filter_by_targets(&target_nodes)
+    pub fn filter_by_targets(&self, py: Python<'_>, target_nodes: Vec<NodeId>) -> PyResult<Self> {
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.filter_by_targets(&target_nodes))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(Self { table: result })
     }
 
+    /// Replace an edge property column from an ID mapping or id/value records.
+    pub fn with_attributes(
+        &self,
+        py: Python<'_>,
+        attr_name: &str,
+        attributes: &PyAny,
+    ) -> PyResult<Self> {
+        let entries = identity_attribute_entries(attributes)?;
+        let table = &self.table;
+        let result = py
+            .allow_threads(|| table.with_attribute_entries(attr_name.to_string(), entries))
+            .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        Ok(Self { table: result })
+    }
+
     /// Filter edges by attribute value
-    pub fn filter_by_attr(&self, attr_name: &str, value: &PyAny) -> PyResult<Self> {
-        // Convert PyAny to PyAttrValue for compatibility
-        let py_attr_value = crate::ffi::types::PyAttrValue::from_py_value(value)?;
-        let result = self
-            .table
-            .filter_by_attr(attr_name, &py_attr_value.inner)
+    pub fn filter_by_attr(&self, py: Python<'_>, attr_name: &str, value: &PyAny) -> PyResult<Self> {
+        let value = crate::ffi::types::PyAttrValue::from_py_value(value)?.inner;
+        let result = py
+            .allow_threads(|| self.table.filter_by_attr(attr_name, &value))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(Self { table: result })
@@ -4496,30 +4582,12 @@ impl PyEdgesTable {
     ///
     /// Returns:
     ///     PyEdgesTable: A new table with only the selected columns
-    pub fn select(&self, columns: Vec<String>) -> PyResult<Self> {
-        // For EdgesTable, ensure required columns are always included
-        let mut all_columns = vec![
-            "edge_id".to_string(),
-            "source".to_string(),
-            "target".to_string(),
-        ];
-        for col_name in columns {
-            if !all_columns.contains(&col_name) {
-                all_columns.push(col_name);
-            }
-        }
-
-        let selected_base = self
-            .table
-            .base_table()
-            .select(&all_columns)
+    pub fn select(&self, py: Python<'_>, columns: Vec<String>) -> PyResult<Self> {
+        let table = &self.table;
+        let table = py
+            .allow_threads(|| table.select(&columns))
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-        let selected_edges = groggy::storage::table::EdgesTable::from_base_table(selected_base)
-            .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-
-        Ok(Self {
-            table: selected_edges,
-        })
+        Ok(Self { table })
     }
 
     /// Drop columns from the table (cannot drop edge_id, source, or target)
@@ -4611,7 +4679,11 @@ impl PyEdgesTable {
             })
             .collect::<PyResult<Vec<_>>>()?;
 
-        Ok(PyEdgesTableArray { tables: py_tables })
+        Ok(PyEdgesTableArray {
+            tables: py_tables,
+            origin: Some(self.table.base_table().head(0)),
+            group_columns: column_vec,
+        })
     }
 
     /// Get a slice of rows [start, end)
@@ -4643,7 +4715,7 @@ impl PyEdgesTable {
                     let py_attr_value = crate::ffi::types::PyAttrValue {
                         inner: attr_values[0].clone(),
                     };
-                    return Ok(py_attr_value.to_python_value(py));
+                    return py_attr_value.to_python_value(py);
                 }
 
                 // For multi-row tables, prefer NumArray for numeric columns; fallback to BaseArray
@@ -4834,7 +4906,7 @@ impl PyEdgesTable {
                 let dtype = match column.data().first() {
                     Some(groggy::AttrValue::Int(_)) => "int64",
                     Some(groggy::AttrValue::SmallInt(_)) => "int32",
-                    Some(groggy::AttrValue::Float(_)) => "float64",
+                    Some(groggy::AttrValue::Float(_) | groggy::AttrValue::Float64(_)) => "float64",
                     Some(groggy::AttrValue::Text(_)) => "string",
                     Some(groggy::AttrValue::CompactText(_)) => "string",
                     Some(groggy::AttrValue::Bool(_)) => "bool",
@@ -4856,7 +4928,7 @@ impl PyEdgesTable {
                     let attr_values = column.data();
                     if let Some(value) = attr_values.get(row_idx) {
                         let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                        row_list.append(py_attr.to_object(py))?;
+                        row_list.append(py_attr.to_python_value(py)?)?;
                     } else {
                         row_list.append(py.None())?;
                     }
@@ -5093,70 +5165,16 @@ impl PyEdgesTable {
     /// Get viz accessor for visualization operations (no graph tab)
     #[getter]
     fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        use groggy::viz::streaming::GraphDataSource;
-
-        // Create a graph from the EdgesTable's edges and their nodes
-        let mut viz_graph = groggy::api::graph::Graph::new();
-        let mut added_nodes = std::collections::HashSet::new();
-
-        if let Some(edge_id_col) = self.table.column("edge_id") {
-            let edge_ids = edge_id_col.data();
-            for (row_idx, _) in edge_ids.iter().enumerate() {
-                if let (Some(source_col), Some(target_col)) =
-                    (self.table.column("source"), self.table.column("target"))
-                {
-                    if let (Some(source_val), Some(target_val)) = (
-                        source_col.data().get(row_idx),
-                        target_col.data().get(row_idx),
-                    ) {
-                        if let (
-                            groggy::types::AttrValue::Int(source_int),
-                            groggy::types::AttrValue::Int(target_int),
-                        ) = (source_val, target_val)
-                        {
-                            let source = *source_int as groggy::types::NodeId;
-                            let target = *target_int as groggy::types::NodeId;
-
-                            // Add nodes if they haven't been added yet
-                            if !added_nodes.contains(&source) {
-                                viz_graph.add_node();
-                                added_nodes.insert(source);
-                            }
-                            if !added_nodes.contains(&target) {
-                                viz_graph.add_node();
-                                added_nodes.insert(target);
-                            }
-
-                            // Add edge with its attributes
-                            if let Ok(new_edge_id) = viz_graph.add_edge(source, target) {
-                                for col_name in self.table.column_names() {
-                                    if !["edge_id", "source", "target"].contains(&col_name.as_str())
-                                    {
-                                        if let Some(column) = self.table.column(col_name) {
-                                            if let Some(value) = column.data().get(row_idx) {
-                                                let _ = viz_graph.set_edge_attr(
-                                                    new_edge_id,
-                                                    col_name.to_string(),
-                                                    value.clone(),
-                                                );
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "EdgesTable".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+        let data_source = py
+            .allow_threads(|| self.table.to_viz_data_source(false))
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(
+                data_source,
+                "EdgesTable".to_string(),
+            ),
+        )
     }
 }
 
@@ -5190,7 +5208,7 @@ impl PyEdgesTableRowIterator {
                 let attr_values = column.data();
                 if let Some(value) = attr_values.get(self.current_row) {
                     let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                    dict.set_item(col_name, py_attr.to_object(py))?;
+                    dict.set_item(col_name, py_attr.to_python_value(py)?)?;
                 } else {
                     dict.set_item(col_name, py.None())?;
                 }
@@ -5227,14 +5245,22 @@ impl PyGraphTable {
         self.table.nrows()
     }
 
-    /// Get number of columns (max of nodes and edges)
+    /// Count distinct column names across both components; not a rectangle width.
     pub fn ncols(&self) -> usize {
         self.table.ncols()
     }
 
-    /// Get shape as (rows, cols)
-    pub fn shape(&self) -> (usize, usize) {
-        self.table.shape()
+    /// Independent component shapes; the bundle is not one rectangle.
+    pub fn shape(&self) -> HashMap<&'static str, (usize, usize)> {
+        let shape = self.table.shape();
+        HashMap::from([("nodes", shape.nodes), ("edges", shape.edges)])
+    }
+
+    /// Independent node/edge column names.
+    #[getter]
+    pub fn columns(&self) -> HashMap<&'static str, Vec<String>> {
+        let (nodes, edges) = self.table.column_names();
+        HashMap::from([("nodes", nodes.to_vec()), ("edges", edges.to_vec())])
     }
 
     /// Check whether both node and edge tables are empty
@@ -5274,17 +5300,90 @@ impl PyGraphTable {
         Ok(Self { table: fixed_table })
     }
 
-    /// Convert back to Graph
-    pub fn to_graph(&self) -> PyResult<crate::ffi::api::graph::PyGraph> {
+    /// Publish node/edge columns from one shared source capture in one checked batch.
+    #[pyo3(signature=(graph,*,node_columns,edge_columns,effective_at=None,schema=None))]
+    fn update_source_graph(
+        &self,
+        py: Python,
+        graph: &PyAny,
+        node_columns: Vec<String>,
+        edge_columns: Vec<String>,
+        effective_at: Option<groggy::TimestampMicros>,
+        schema: Option<&PyDict>,
+    ) -> PyResult<PyObject> {
+        let schema = schema
+            .map(crate::ffi::api::graph::parse_schema)
+            .transpose()?;
+        let result = if let Ok(graph) = graph.extract::<PyRef<crate::ffi::api::graph::PyGraph>>() {
+            self.table.update_source_graph(
+                &mut graph.inner.borrow_mut(),
+                &node_columns,
+                &edge_columns,
+                effective_at,
+                schema.as_ref(),
+            )
+        } else if let Ok(mut graph) =
+            graph.extract::<PyRefMut<crate::ffi::api::durable::PyDurableGraph>>()
+        {
+            self.table.update_source_durable(
+                graph.core_mut()?,
+                &node_columns,
+                &edge_columns,
+                effective_at,
+                schema.as_ref(),
+            )
+        } else {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "Expected Graph or DurableGraph",
+            ));
+        }
+        .map_err(crate::ffi::utils::graph_error_to_py_err)?;
+        crate::ffi::api::graph_batch::view_result_to_python(py, result)
+    }
+
+    /// Write explicitly mapped property columns to existing graph entities in one batch.
+    #[pyo3(signature = (graph, expected_state, *, node_mapping, edge_mapping, node_columns, edge_columns, effective_at=None))]
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_graph(
+        &self,
+        graph: &crate::ffi::api::graph::PyGraph,
+        expected_state: groggy::StateId,
+        node_mapping: HashMap<NodeId, NodeId>,
+        edge_mapping: HashMap<EdgeId, EdgeId>,
+        node_columns: Vec<String>,
+        edge_columns: Vec<String>,
+        effective_at: Option<groggy::TimestampMicros>,
+    ) -> PyResult<groggy::StateId> {
+        let update = groggy::storage::table::TableWriteback {
+            node_mapping,
+            edge_mapping,
+            node_columns,
+            edge_columns,
+            effective_at,
+        };
+        self.table
+            .update_graph(&mut graph.inner.borrow_mut(), expected_state, &update)
+            .map(|result| result.state_id)
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    /// Materialize a checked graph with fresh IDs in table row order.
+    #[pyo3(signature = (*, directed=false))]
+    pub fn to_graph(&self, directed: bool) -> PyResult<crate::ffi::api::graph::PyGraph> {
+        let mut config = groggy::GraphConfig::new();
+        config.graph_type = if directed {
+            groggy::types::GraphType::Directed
+        } else {
+            groggy::types::GraphType::Undirected
+        };
         let graph = self
             .table
-            .clone()
-            .to_graph()
+            .to_graph_with_config(config)
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
-
         Ok(crate::ffi::api::graph::PyGraph {
-            inner: std::rc::Rc::new(std::cell::RefCell::new(graph)),
-            cached_view: std::cell::RefCell::new(None),
+            inner: graph.into_shared(),
+            cached_view: groggy::ownership::OwnerCell::new(None),
+            cached_live_view: groggy::ownership::OwnerCell::new(None),
         })
     }
 
@@ -5313,24 +5412,42 @@ impl PyGraphTable {
 
     /// Get first n rows (primarily from nodes table, default 5)
     #[pyo3(signature = (n = 5))]
-    pub fn head(&self, n: usize) -> PyGraphTable {
-        PyGraphTable {
-            table: self.table.head(n),
-        }
+    pub fn head(&self, py: Python<'_>, n: usize) -> PyResult<PyGraphTable> {
+        py.allow_threads(|| self.table.head(n))
+            .map(|table| Self { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     /// Get last n rows (primarily from nodes table, default 5)
     #[pyo3(signature = (n = 5))]
-    pub fn tail(&self, n: usize) -> PyGraphTable {
-        PyGraphTable {
-            table: self.table.tail(n),
-        }
+    pub fn tail(&self, py: Python<'_>, n: usize) -> PyResult<PyGraphTable> {
+        py.allow_threads(|| self.table.tail(n))
+            .map(|table| Self { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    /// Select a clamped node row range and its internal edges.
+    pub fn slice(&self, py: Python<'_>, start: usize, end: usize) -> PyResult<Self> {
+        py.allow_threads(|| self.table.slice(start, end))
+            .map(|table| Self { table })
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
+    }
+
+    /// Partition nodes by explicit columns and retain internal edges per group.
+    pub fn group_by(&self, py: Python<'_>, columns: Vec<String>) -> PyResult<Vec<Self>> {
+        py.allow_threads(|| self.table.group_by(&columns))
+            .map(|groups| groups.into_iter().map(|table| Self { table }).collect())
+            .map_err(crate::ffi::utils::graph_error_to_py_err)
     }
 
     /// Merge multiple GraphTables into one using the specified strategy
     #[staticmethod]
     #[pyo3(signature = (tables, strategy = "domain_prefix"))]
-    pub fn merge(tables: Vec<PyGraphTable>, strategy: &str) -> PyResult<PyGraphTable> {
+    pub fn merge(
+        tables: Vec<PyGraphTable>,
+        strategy: &str,
+        py: Python<'_>,
+    ) -> PyResult<PyGraphTable> {
         use groggy::storage::graph_table::MergeOptions;
         use groggy::storage::table::ConflictResolution;
 
@@ -5352,11 +5469,14 @@ impl PyGraphTable {
         let rust_tables: Vec<groggy::storage::table::GraphTable> =
             tables.into_iter().map(|t| t.table).collect();
 
-        let merged = groggy::storage::table::GraphTable::merge(
-            rust_tables,
-            MergeOptions::new(conflict_strategy),
-        )
-        .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
+        let merged = py
+            .allow_threads(|| {
+                groggy::storage::table::GraphTable::merge(
+                    rust_tables,
+                    MergeOptions::new(conflict_strategy),
+                )
+            })
+            .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(PyGraphTable { table: merged })
     }
@@ -5366,12 +5486,16 @@ impl PyGraphTable {
     pub fn from_federated_bundles(
         bundle_paths: Vec<&str>,
         domain_names: Option<Vec<String>>,
+        py: Python<'_>,
     ) -> PyResult<PyGraphTable> {
         use std::path::Path;
 
         let paths: Vec<&Path> = bundle_paths.iter().map(Path::new).collect();
 
-        let table = groggy::storage::table::GraphTable::from_federated_bundles(paths, domain_names)
+        let table = py
+            .allow_threads(|| {
+                groggy::storage::table::GraphTable::from_federated_bundles(paths, domain_names)
+            })
             .map_err(|e| PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(e.to_string()))?;
 
         Ok(PyGraphTable { table })
@@ -5396,19 +5520,7 @@ impl PyGraphTable {
                 ) {
                     Ok(stats.into_py(py))
                 } else {
-                    let py_objects: Vec<_> = attr_values
-                        .iter()
-                        .map(|attr| {
-                            let py_attr = crate::ffi::types::PyAttrValue::new(attr.clone());
-                            py_attr.to_object(py)
-                        })
-                        .collect();
-                    // Convert PyObjects to AttrValues for BaseArray
-                    let attr_values: Result<Vec<AttrValue>, PyErr> = py_objects
-                        .into_iter()
-                        .map(|obj| crate::ffi::utils::python_value_to_attr_value(obj.as_ref(py)))
-                        .collect();
-                    let base_array = BaseArray::from_attr_values(attr_values?);
+                    let base_array = BaseArray::from_attr_values(attr_values.clone());
                     let py_array = PyBaseArray { inner: base_array };
                     Ok(py_array.into_py(py))
                 }
@@ -5472,7 +5584,7 @@ impl PyGraphTable {
                 let dtype = match column.data().first() {
                     Some(groggy::AttrValue::Int(_)) => "int64",
                     Some(groggy::AttrValue::SmallInt(_)) => "int32",
-                    Some(groggy::AttrValue::Float(_)) => "float64",
+                    Some(groggy::AttrValue::Float(_) | groggy::AttrValue::Float64(_)) => "float64",
                     Some(groggy::AttrValue::Text(_)) => "string",
                     Some(groggy::AttrValue::CompactText(_)) => "string",
                     Some(groggy::AttrValue::Bool(_)) => "bool",
@@ -5494,7 +5606,7 @@ impl PyGraphTable {
                     let attr_values = column.data();
                     if let Some(value) = attr_values.get(row_idx) {
                         let py_attr = crate::ffi::types::PyAttrValue::new(value.clone());
-                        row_list.append(py_attr.to_object(py))?;
+                        row_list.append(py_attr.to_python_value(py)?)?;
                     } else {
                         row_list.append(py.None())?;
                     }
@@ -5519,192 +5631,53 @@ impl PyGraphTable {
     // Phase 2 Features: Enhanced Bundle System
     // =============================================================================
 
-    /// Save GraphTable as a v2.0 bundle with comprehensive metadata and checksums
-    ///
-    /// # Arguments
-    /// * `bundle_path` - Directory path to save the bundle
-    ///
-    /// # Examples
-    /// ```python
-    /// # Save with comprehensive metadata and validation
-    /// graph_table.save_bundle("./graph_data_bundle")
-    ///
-    /// # Bundle will contain:
-    /// # - metadata.json: Comprehensive metadata with checksums
-    /// # - MANIFEST.json: File integrity manifest
-    /// # - validation_report.json: Structured validation results
-    /// # - nodes.csv: Node data
-    /// # - edges.csv: Edge data
-    /// ```
-    pub fn save_bundle(&self, bundle_path: &str) -> PyResult<()> {
-        self.table.save_bundle(bundle_path).map_err(|e| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to save bundle: {}", e))
-        })
+    /// Save a typed v3 bundle with atomic file replacement and checksum validation.
+    /// The authoritative bundle.cbor file contains metadata and both tables.
+    pub fn save_bundle(&self, py: Python<'_>, bundle_path: &str) -> PyResult<()> {
+        let table = &self.table;
+        py.allow_threads(|| table.save_bundle(bundle_path))
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))
     }
 
-    /// Load GraphTable from a bundle directory (supports both v1.0 and v2.0 formats)
-    ///
-    /// # Arguments
-    /// * `bundle_path` - Directory path containing the bundle
-    ///
-    /// # Returns
-    /// * `PyGraphTable` - Loaded graph table with validation policy restored
-    ///
-    /// # Examples
-    /// ```python
-    /// # Load from v2.0 bundle (with integrity verification)
-    /// graph_table = GraphTable.load_bundle("./graph_data_bundle")
-    ///
-    /// # Also supports legacy v1.0 bundles
-    /// graph_table = GraphTable.load_bundle("./old_bundle")
-    /// ```
+    /// Load a checksum-verified v3 binary or legacy v2 CSV bundle.
     #[staticmethod]
-    pub fn load_bundle(bundle_path: &str) -> PyResult<Self> {
-        let table = groggy::storage::table::GraphTable::load_bundle(bundle_path).map_err(|e| {
-            pyo3::exceptions::PyRuntimeError::new_err(format!("Failed to load bundle: {}", e))
-        })?;
-
+    pub fn load_bundle(py: Python<'_>, bundle_path: &str) -> PyResult<Self> {
+        let table = py
+            .allow_threads(|| groggy::storage::table::GraphTable::load_bundle(bundle_path))
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
         Ok(Self { table })
     }
 
-    /// Get bundle metadata information without loading the full bundle
-    ///
-    /// # Arguments
-    /// * `bundle_path` - Directory path containing the bundle
-    ///
-    /// # Returns
-    /// * `dict` - Bundle metadata information
-    ///
-    /// # Examples
-    /// ```python
-    /// # Inspect bundle metadata
-    /// metadata = GraphTable.get_bundle_info("./graph_data_bundle")
-    /// print(f"Bundle version: {metadata['version']}")
-    /// print(f"Nodes: {metadata['node_count']}, Edges: {metadata['edge_count']}")
-    /// print(f"Created: {metadata['created_at']}")
-    /// ```
+    /// Return verified metadata, preserving integer counts and nested policy/schema.
     #[staticmethod]
-    pub fn get_bundle_info(py: Python, bundle_path: &str) -> PyResult<PyObject> {
-        use std::path::Path;
-
-        let bundle_path = Path::new(bundle_path);
-
-        // Try v2.0 format first (JSON metadata)
-        let metadata_json_path = bundle_path.join("metadata.json");
-        if metadata_json_path.exists() {
-            let metadata_json = std::fs::read_to_string(&metadata_json_path).map_err(|e| {
-                pyo3::exceptions::PyIOError::new_err(format!("Failed to read metadata: {}", e))
-            })?;
-
-            // Parse JSON to Python dict
-            let metadata: serde_json::Value =
-                serde_json::from_str(&metadata_json).map_err(|e| {
-                    pyo3::exceptions::PyValueError::new_err(format!(
-                        "Failed to parse metadata JSON: {}",
-                        e
-                    ))
-                })?;
-
-            // Convert to Python object
-            let py_dict = pyo3::types::PyDict::new(py);
-            json_value_to_py_dict(py, &metadata, py_dict)?;
-            return Ok(py_dict.to_object(py));
-        }
-
-        // Fall back to v1.0 format (text metadata)
-        let metadata_txt_path = bundle_path.join("metadata.txt");
-        if metadata_txt_path.exists() {
-            let metadata_text = std::fs::read_to_string(&metadata_txt_path).map_err(|e| {
-                pyo3::exceptions::PyIOError::new_err(format!("Failed to read metadata: {}", e))
-            })?;
-
-            // Parse simple key-value format
-            let py_dict = pyo3::types::PyDict::new(py);
-            py_dict.set_item("format_version", "1.0")?;
-
-            for line in metadata_text.lines() {
-                if let Some((key, value)) = line.split_once(": ") {
-                    py_dict.set_item(key.trim(), value.trim())?;
-                }
-            }
-
-            return Ok(py_dict.to_object(py));
-        }
-
-        Err(pyo3::exceptions::PyFileNotFoundError::new_err(format!(
-            "Bundle metadata not found at: {}",
-            bundle_path.display()
-        )))
+    pub fn get_bundle_info(py: Python<'_>, bundle_path: &str) -> PyResult<PyObject> {
+        let value = py
+            .allow_threads(|| {
+                groggy::storage::table::GraphTable::bundle_metadata_value(bundle_path)
+            })
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
+        let result = PyDict::new(py);
+        json_value_to_py_dict(py, &value, result)?;
+        Ok(result.to_object(py))
     }
 
-    /// Verify bundle integrity without loading the full data
-    ///
-    /// # Arguments
-    /// * `bundle_path` - Directory path containing the bundle
-    ///
-    /// # Returns
-    /// * `dict` - Verification results with checksums and validation status
-    ///
-    /// # Examples
-    /// ```python
-    /// # Verify bundle integrity
-    /// verification = GraphTable.verify_bundle("./graph_data_bundle")
-    /// if verification['is_valid']:
-    ///     print("Bundle integrity verified!")
-    /// else:
-    ///     print(f"Issues found: {verification['errors']}")
-    /// ```
+    /// Verify encoded integrity/schema; is_valid here describes the bundle, not topology.
     #[staticmethod]
-    pub fn verify_bundle(py: Python, bundle_path: &str) -> PyResult<PyObject> {
-        use std::path::Path;
-
-        let bundle_path = Path::new(bundle_path);
-        let py_dict = pyo3::types::PyDict::new(py);
-
-        // Check if bundle directory exists
-        if !bundle_path.exists() {
-            py_dict.set_item("is_valid", false)?;
-            py_dict.set_item("errors", vec!["Bundle directory does not exist"])?;
-            return Ok(py_dict.to_object(py));
-        }
-
-        // For v2.0 bundles, verify checksums
-        let metadata_json_path = bundle_path.join("metadata.json");
-        let manifest_path = bundle_path.join("MANIFEST.json");
-
-        if metadata_json_path.exists() && manifest_path.exists() {
-            // This would implement full checksum verification
-            // For now, just check file existence
-            let required_files = vec!["metadata.json", "MANIFEST.json", "nodes.csv", "edges.csv"];
-            let mut missing_files = Vec::new();
-
-            for file_name in &required_files {
-                if !bundle_path.join(file_name).exists() {
-                    missing_files.push(file_name.to_string());
-                }
+    pub fn verify_bundle(py: Python<'_>, bundle_path: &str) -> PyResult<PyObject> {
+        let verified =
+            py.allow_threads(|| groggy::storage::table::GraphTable::validate_bundle(bundle_path));
+        let result = PyDict::new(py);
+        result.set_item("is_valid", verified.is_ok())?;
+        result.set_item("checksum_verified", verified.is_ok())?;
+        result.set_item("missing_files", Vec::<String>::new())?;
+        match verified {
+            Ok(metadata) => {
+                result.set_item("format_version", metadata.version)?;
+                result.set_item("errors", Vec::<String>::new())?;
             }
-
-            py_dict.set_item("format_version", "2.0")?;
-            py_dict.set_item("is_valid", missing_files.is_empty())?;
-            py_dict.set_item("missing_files", missing_files)?;
-            py_dict.set_item("checksum_verified", false)?; // TODO: Implement full verification
-        } else {
-            // v1.0 bundle format
-            let required_files = vec!["metadata.txt", "nodes.csv", "edges.csv"];
-            let mut missing_files = Vec::new();
-
-            for file_name in &required_files {
-                if !bundle_path.join(file_name).exists() {
-                    missing_files.push(file_name.to_string());
-                }
-            }
-
-            py_dict.set_item("format_version", "1.0")?;
-            py_dict.set_item("is_valid", missing_files.is_empty())?;
-            py_dict.set_item("missing_files", missing_files)?;
+            Err(error) => result.set_item("errors", vec![error.to_string()])?,
         }
-
-        Ok(py_dict.to_object(py))
+        Ok(result.to_object(py))
     }
 
     // =============================================================================
@@ -5715,117 +5688,56 @@ impl PyGraphTable {
     // Cross-Type Conversions for Phase 3 Delegation Architecture
     // =============================================================================
 
-    /// Convert table to NodesAccessor by extracting node IDs from the table
-    pub fn to_nodes(&self) -> PyResult<crate::ffi::storage::accessors::PyNodesAccessor> {
-        // TODO: Implement proper conversion from GraphTable to NodesAccessor
-        // This requires understanding the graph context and creating appropriate accessors
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "GraphTable to NodesAccessor conversion not yet implemented. Use .nodes() property instead."
-        ))
+    /// Return the immutable node-table snapshot as an independent wrapper.
+    pub fn to_nodes(&self) -> PyNodesTable {
+        PyNodesTable {
+            table: self.table.to_nodes(),
+        }
     }
 
-    /// Convert table to EdgesAccessor by extracting edge IDs from the table
-    pub fn to_edges(&self) -> PyResult<crate::ffi::storage::accessors::PyEdgesAccessor> {
-        // TODO: Implement proper conversion from GraphTable to EdgesAccessor
-        // This requires understanding the graph context and creating appropriate accessors
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "GraphTable to EdgesAccessor conversion not yet implemented. Use .edges() property instead."
-        ))
+    /// Return the immutable edge-table snapshot as an independent wrapper.
+    pub fn to_edges(&self) -> PyEdgesTable {
+        PyEdgesTable {
+            table: self.table.to_edges(),
+        }
     }
 
-    /// Convert table to SubgraphArray by creating subgraphs from table rows
-    pub fn to_subgraphs(&self) -> PyResult<crate::ffi::storage::subgraph_array::PySubgraphArray> {
-        // TODO: Implement proper conversion from GraphTable to SubgraphArray
-        // This requires understanding the graph context and creating appropriate subgraphs
-        Err(pyo3::exceptions::PyNotImplementedError::new_err(
-            "GraphTable to SubgraphArray conversion not yet implemented.",
-        ))
+    /// Group an explicit node column into immutable views of the table's values.
+    #[pyo3(signature = (by, *, directed=false))]
+    pub fn to_subgraphs(
+        &self,
+        py: Python<'_>,
+        by: &str,
+        directed: bool,
+    ) -> PyResult<Vec<crate::ffi::subgraphs::view::PyGraphView>> {
+        let graph_type = if directed {
+            groggy::types::GraphType::Directed
+        } else {
+            groggy::types::GraphType::Undirected
+        };
+        py.allow_threads(|| self.table.to_subgraphs(by, graph_type))
+            .map(|views| {
+                views
+                    .into_iter()
+                    .map(|inner| crate::ffi::subgraphs::view::PyGraphView { inner })
+                    .collect()
+            })
+            .map_err(|error| pyo3::exceptions::PyValueError::new_err(error.to_string()))
     }
 
     /// Get viz accessor for visualization operations
     #[getter]
     fn viz(&self, py: Python) -> PyResult<Py<crate::ffi::viz_accessor::VizAccessor>> {
-        use groggy::viz::streaming::GraphDataSource;
-
-        // Create a graph from the GraphTable's nodes and edges
-        let mut viz_graph = groggy::api::graph::Graph::new();
-
-        // Add nodes from nodes table
-        let nodes_table = self.table.nodes();
-        if let Some(node_id_col) = nodes_table.column("node_id") {
-            let node_ids = node_id_col.data();
-            for (row_idx, attr_value) in node_ids.iter().enumerate() {
-                if let groggy::types::AttrValue::Int(node_id_int) = attr_value {
-                    let node_id = *node_id_int as groggy::types::NodeId;
-                    viz_graph.add_node();
-
-                    // Add all node attributes from the table
-                    for col_name in nodes_table.column_names() {
-                        if col_name != "node_id" {
-                            if let Some(column) = nodes_table.column(col_name) {
-                                if let Some(value) = column.data().get(row_idx) {
-                                    let _ = viz_graph.set_node_attr(
-                                        node_id,
-                                        col_name.to_string(),
-                                        value.clone(),
-                                    );
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Add edges from edges table
-        let edges_table = self.table.edges();
-        if let Some(edge_id_col) = edges_table.column("edge_id") {
-            let edge_ids = edge_id_col.data();
-            for (row_idx, _) in edge_ids.iter().enumerate() {
-                if let (Some(source_col), Some(target_col)) =
-                    (edges_table.column("source"), edges_table.column("target"))
-                {
-                    if let (Some(source_val), Some(target_val)) = (
-                        source_col.data().get(row_idx),
-                        target_col.data().get(row_idx),
-                    ) {
-                        if let (
-                            groggy::types::AttrValue::Int(source_int),
-                            groggy::types::AttrValue::Int(target_int),
-                        ) = (source_val, target_val)
-                        {
-                            let source = *source_int as groggy::types::NodeId;
-                            let target = *target_int as groggy::types::NodeId;
-                            if let Ok(new_edge_id) = viz_graph.add_edge(source, target) {
-                                // Add all edge attributes from the table
-                                for col_name in edges_table.column_names() {
-                                    if !["edge_id", "source", "target"].contains(&col_name.as_str())
-                                    {
-                                        if let Some(column) = edges_table.column(col_name) {
-                                            if let Some(value) = column.data().get(row_idx) {
-                                                let _ = viz_graph.set_edge_attr(
-                                                    new_edge_id,
-                                                    col_name.to_string(),
-                                                    value.clone(),
-                                                );
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        let graph_data_source = GraphDataSource::new(&viz_graph);
-        let viz_accessor = crate::ffi::viz_accessor::VizAccessor::with_data_source(
-            graph_data_source,
-            "GraphTable".to_string(),
-        );
-
-        Py::new(py, viz_accessor)
+        let data_source = py
+            .allow_threads(|| self.table.to_viz_data_source(false))
+            .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e.to_string()))?;
+        Py::new(
+            py,
+            crate::ffi::viz_accessor::VizAccessor::with_data_source(
+                data_source,
+                "GraphTable".to_string(),
+            ),
+        )
     }
 }
 
@@ -5916,6 +5828,7 @@ impl PyGraphTable {
 #[derive(Clone)]
 pub struct PyTableArray {
     tables: Vec<PyBaseTable>,
+    origin: Option<BaseTable>,
     /// Column names that were used for grouping (used for aggregation column selection)
     group_columns: Vec<String>,
 }
@@ -5959,7 +5872,8 @@ impl PyTableArray {
 
         Ok(Self {
             tables: processed_tables,
-            group_columns: columns.unwrap_or_default(),
+            origin: None,
+            group_columns: Vec::new(),
         })
     }
 
@@ -6006,414 +5920,73 @@ impl PyTableArray {
         self.tables.clone()
     }
 
-    /// Calculate mean of numeric columns for each group
-    pub fn mean(&self) -> PyResult<PyBaseTable> {
-        self.aggregate_groups(AggregationKind::Mean)
+    /// Calculate mean using the shared native collection reducer.
+    pub fn mean(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "mean", None)
     }
-
-    /// Calculate maximum of numeric columns for each group
-    pub fn max(&self) -> PyResult<PyBaseTable> {
-        self.aggregate_groups(AggregationKind::Max)
+    /// Sum numeric columns, excluding grouping keys.
+    pub fn sum(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "sum", None)
     }
-
-    /// Logical ALL across boolean columns for each group
-    pub fn all(&self) -> PyResult<PyBaseTable> {
-        self.aggregate_groups(AggregationKind::All)
+    /// Minimum numeric values, excluding grouping keys.
+    pub fn min(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "min", None)
     }
-
-    /// Aggregate across all tables in the array
-    ///
-    /// Args:
-    ///     agg_specs: Dictionary mapping column names to aggregation functions
-    ///                Supported functions: "count", "sum", "avg", "mean", "min", "max"
-    ///
-    /// Returns:
-    ///     PyBaseTable: A single table with aggregated results
-    ///
-    /// Examples:
-    /// ```python
-    /// # Group by department, then aggregate salary and count users
-    /// grouped = table.group_by(['department'])
-    /// result = grouped.agg({'salary': 'avg', 'user_id': 'count'})
-    /// ```
-    pub fn agg(&self, agg_specs: HashMap<String, String>) -> PyResult<PyBaseTable> {
-        if self.tables.is_empty() {
-            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                "Cannot aggregate empty table array",
-            ));
-        }
-
-        use groggy::types::AttrValue;
-        use std::collections::HashMap;
-
-        let group_columns = &self.group_columns;
-        let agg_column_names: Vec<String> = agg_specs.keys().cloned().collect();
-
-        // Prepare result columns: group columns + aggregated columns
-        let mut result_columns: HashMap<String, Vec<AttrValue>> = HashMap::new();
-
-        // Initialize columns
-        for col_name in group_columns {
-            result_columns.insert(col_name.clone(), Vec::new());
-        }
-        for col_name in &agg_column_names {
-            result_columns.insert(col_name.clone(), Vec::new());
-        }
-
-        // Process each group (table)
-        for group_table in &self.tables {
-            if group_table.table.nrows() == 0 {
-                continue; // Skip empty groups
-            }
-
-            // Get group key values (first row of the group for group-by columns)
-            for col_name in group_columns {
-                if let Some(column) = group_table.table.column(col_name) {
-                    let group_value = column.get(0).cloned().unwrap_or(AttrValue::Null);
-                    if let Some(col_vec) = result_columns.get_mut(col_name) {
-                        col_vec.push(group_value);
-                    }
-                }
-            }
-
-            // Calculate aggregated values for this group
-            for (col_name, agg_func) in &agg_specs {
-                let agg_value = if let Some(column) = group_table.table.column(col_name) {
-                    self.calculate_aggregation(column.data(), agg_func)?
-                } else {
-                    AttrValue::Null
-                };
-
-                if let Some(col_vec) = result_columns.get_mut(col_name) {
-                    col_vec.push(agg_value);
-                }
-            }
-        }
-
-        // Convert to BaseArray columns and create table
-        let mut final_columns = HashMap::new();
-        for (col_name, values) in result_columns {
-            final_columns.insert(
-                col_name.clone(),
-                groggy::storage::array::BaseArray::from_attr_values(values),
-            );
-        }
-
-        let mut column_order = self.group_columns.clone();
-        column_order.extend(agg_column_names);
-
-        let result_table =
-            groggy::storage::table::BaseTable::with_column_order(final_columns, column_order)
-                .map_err(|e| {
-                    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!(
-                        "Failed to create aggregated table: {}",
-                        e
-                    ))
-                })?;
-
-        Ok(PyBaseTable::from_table(result_table))
+    /// Maximum numeric values, excluding grouping keys.
+    pub fn max(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "max", None)
     }
-
-    /// Iterator-style aggregation - applies aggregation functions as if iterating
-    ///
-    /// This is equivalent to calling .iter().agg(), providing a more functional approach
-    pub fn iter_agg(&self, agg_specs: HashMap<String, String>) -> PyResult<PyBaseTable> {
-        // For now, delegate to the regular agg method
-        // In the future, this could have different semantics (e.g., streaming)
-        self.agg(agg_specs)
+    /// Count non-null values, excluding grouping keys.
+    pub fn count(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "count", None)
+    }
+    /// Logical all over boolean columns with complete native validation.
+    pub fn all(&self, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "all", None)
+    }
+    /// Explicit shared native reductions by column name.
+    pub fn agg(&self, agg_specs: HashMap<String, String>, py: Python<'_>) -> PyResult<PyBaseTable> {
+        self.reduce_native(py, "agg", Some(agg_specs))
+    }
+    /// Alias for agg using the same eager native implementation.
+    pub fn iter_agg(
+        &self,
+        agg_specs: HashMap<String, String>,
+        py: Python<'_>,
+    ) -> PyResult<PyBaseTable> {
+        self.agg(agg_specs, py)
     }
 }
-
-// Implementation block for non-Python methods
 impl PyTableArray {
-    /// Helper method to calculate aggregation on a column's data
-    /// Note: This method is not exposed to Python (no #[pyo3] annotation)
-    fn calculate_aggregation(&self, data: &[AttrValue], agg_func: &str) -> PyResult<AttrValue> {
-        match agg_func.to_lowercase().as_str() {
-            "count" => {
-                // Count non-null values
-                let count = data
-                    .iter()
-                    .filter(|v| !matches!(v, AttrValue::Null))
-                    .count() as i64;
-                Ok(AttrValue::Int(count))
+    fn reduce_native(
+        &self,
+        py: Python<'_>,
+        operation: &str,
+        specs: Option<HashMap<String, String>>,
+    ) -> PyResult<PyBaseTable> {
+        let tables = self.tables.iter().map(|t| t.table.clone()).collect();
+        let keys = self.group_columns.clone();
+        let origin = self.origin.clone();
+        py.allow_threads(move || {
+            let collection = groggy::storage::table::TableArray::from_group_columns(tables, &keys)?;
+            let collection = if let Some(origin) = origin {
+                collection.with_empty_source(&origin)?
+            } else {
+                collection
+            };
+            match operation {
+                "sum" => collection.sum(),
+                "mean" => collection.mean(),
+                "min" => collection.min(),
+                "max" => collection.max(),
+                "count" => collection.count(),
+                "all" => collection.all(),
+                _ => collection.agg(specs.unwrap_or_default()),
             }
-            "sum" => {
-                let mut sum = 0.0;
-                let mut found_numeric = false;
-                for value in data {
-                    match value {
-                        AttrValue::Int(i) => {
-                            sum += *i as f64;
-                            found_numeric = true;
-                        }
-                        AttrValue::SmallInt(i) => {
-                            sum += *i as f64;
-                            found_numeric = true;
-                        }
-                        AttrValue::Float(f) => {
-                            sum += *f as f64;
-                            found_numeric = true;
-                        }
-                        AttrValue::Null => {} // Skip nulls
-                        _ => {}               // Skip non-numeric
-                    }
-                }
-                if found_numeric {
-                    Ok(AttrValue::Float(sum as f32))
-                } else {
-                    Ok(AttrValue::Null)
-                }
-            }
-            "avg" | "mean" => {
-                let mut sum = 0.0;
-                let mut count = 0;
-                for value in data {
-                    match value {
-                        AttrValue::Int(i) => {
-                            sum += *i as f64;
-                            count += 1;
-                        }
-                        AttrValue::SmallInt(i) => {
-                            sum += *i as f64;
-                            count += 1;
-                        }
-                        AttrValue::Float(f) => {
-                            sum += *f as f64;
-                            count += 1;
-                        }
-                        AttrValue::Null => {} // Skip nulls
-                        _ => {}               // Skip non-numeric
-                    }
-                }
-                if count > 0 {
-                    Ok(AttrValue::Float((sum / count as f64) as f32))
-                } else {
-                    Ok(AttrValue::Null)
-                }
-            }
-            "min" => {
-                let mut min_val: Option<f64> = None;
-                for value in data {
-                    let numeric_val = match value {
-                        AttrValue::Int(i) => Some(*i as f64),
-                        AttrValue::SmallInt(i) => Some(*i as f64),
-                        AttrValue::Float(f) => Some(*f as f64),
-                        _ => None,
-                    };
-                    if let Some(val) = numeric_val {
-                        min_val = Some(min_val.map_or(val, |current| current.min(val)));
-                    }
-                }
-                Ok(min_val
-                    .map(|v| AttrValue::Float(v as f32))
-                    .unwrap_or(AttrValue::Null))
-            }
-            "max" => {
-                let mut max_val: Option<f64> = None;
-                for value in data {
-                    let numeric_val = match value {
-                        AttrValue::Int(i) => Some(*i as f64),
-                        AttrValue::SmallInt(i) => Some(*i as f64),
-                        AttrValue::Float(f) => Some(*f as f64),
-                        _ => None,
-                    };
-                    if let Some(val) = numeric_val {
-                        max_val = Some(max_val.map_or(val, |current| current.max(val)));
-                    }
-                }
-                Ok(max_val
-                    .map(|v| AttrValue::Float(v as f32))
-                    .unwrap_or(AttrValue::Null))
-            }
-            "all" => {
-                let mut encountered_bool = false;
-                for value in data {
-                    match value {
-                        AttrValue::Bool(false) => return Ok(AttrValue::Bool(false)),
-                        AttrValue::Bool(true) => encountered_bool = true,
-                        AttrValue::Null => {}
-                        _ => {
-                            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                                "'all' aggregation only supports boolean columns",
-                            ))
-                        }
-                    }
-                }
-                if encountered_bool {
-                    Ok(AttrValue::Bool(true))
-                } else {
-                    Ok(AttrValue::Null)
-                }
-            }
-            _ => Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "Unsupported aggregation function: {}",
-                agg_func
-            ))),
-        }
+        })
+        .map(PyBaseTable::from_table)
+        .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))
     }
-}
-
-// Helpers for PyTableArray aggregations
-impl PyTableArray {
-    fn aggregate_groups(&self, kind: AggregationKind) -> PyResult<PyBaseTable> {
-        use groggy::storage::array::BaseArray;
-        use groggy::types::AttrValue;
-
-        if self.tables.is_empty() {
-            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                "Cannot aggregate empty table array",
-            ));
-        }
-
-        // Identify columns eligible for aggregation
-        let mut agg_columns = Vec::new();
-        if let Some(sample) = self.tables.iter().find(|table| table.table.nrows() > 0) {
-            for column_name in sample.table.column_names() {
-                if self.group_columns.contains(column_name) {
-                    continue;
-                }
-
-                if self.is_column_eligible(column_name, kind) {
-                    agg_columns.push(column_name.clone());
-                }
-            }
-        }
-
-        if agg_columns.is_empty() {
-            return Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(format!(
-                "No columns eligible for {:?} aggregation",
-                kind
-            )));
-        }
-
-        let mut result_columns: std::collections::HashMap<String, Vec<AttrValue>> =
-            std::collections::HashMap::new();
-
-        for key in &self.group_columns {
-            result_columns.insert(key.clone(), Vec::new());
-        }
-        for col in &agg_columns {
-            result_columns.insert(col.clone(), Vec::new());
-        }
-
-        for group_table in &self.tables {
-            if group_table.table.nrows() == 0 {
-                continue;
-            }
-
-            // Capture group key values (first row of each grouping column)
-            for key in &self.group_columns {
-                if let Some(column) = group_table.table.column(key) {
-                    let value = column.get(0).cloned().unwrap_or(AttrValue::Null);
-                    result_columns
-                        .get_mut(key)
-                        .expect("group key column should exist")
-                        .push(value);
-                }
-            }
-
-            // Apply aggregation per eligible column
-            for col in &agg_columns {
-                let aggregated = if let Some(column) = group_table.table.column(col) {
-                    match Self::apply_aggregation(column, kind) {
-                        Ok(value) => value,
-                        Err(_) => AttrValue::Null,
-                    }
-                } else {
-                    AttrValue::Null
-                };
-
-                result_columns
-                    .get_mut(col)
-                    .expect("aggregated column should exist")
-                    .push(aggregated);
-            }
-        }
-
-        // Convert to BaseTable preserving column order (group keys first)
-        let mut base_columns = std::collections::HashMap::new();
-        for (name, values) in result_columns {
-            base_columns.insert(name.clone(), BaseArray::from_attr_values(values));
-        }
-
-        let mut column_order = self.group_columns.clone();
-        column_order.extend(agg_columns.clone());
-
-        let base_table =
-            groggy::storage::table::BaseTable::with_column_order(base_columns, column_order)
-                .map_err(|e| {
-                    PyErr::new::<pyo3::exceptions::PyRuntimeError, _>(format!(
-                        "Failed to build aggregation table: {}",
-                        e
-                    ))
-                })?;
-
-        Ok(PyBaseTable::from_table(base_table))
-    }
-
-    fn is_column_eligible(&self, column_name: &str, kind: AggregationKind) -> bool {
-        for table in &self.tables {
-            if let Some(column) = table.table.column(column_name) {
-                if let Some(value) = column.data().iter().find(|v| !matches!(v, AttrValue::Null)) {
-                    return match kind {
-                        AggregationKind::Mean
-                        | AggregationKind::Max
-                        | AggregationKind::Min
-                        | AggregationKind::Sum => value.is_numeric(),
-                        AggregationKind::All => matches!(value, AttrValue::Bool(_)),
-                    };
-                }
-            }
-        }
-        false
-    }
-
-    fn apply_aggregation(
-        column: &groggy::storage::array::BaseArray<AttrValue>,
-        kind: AggregationKind,
-    ) -> groggy::errors::GraphResult<AttrValue> {
-        use groggy::errors::GraphError;
-
-        match kind {
-            AggregationKind::Mean => column.mean().map(|m| AttrValue::Float(m as f32)),
-            AggregationKind::Max => column.max(),
-            AggregationKind::Min => column.min(),
-            AggregationKind::Sum => column.sum(),
-            AggregationKind::All => {
-                let mut encountered_bool = false;
-                for value in column.data() {
-                    match value {
-                        AttrValue::Bool(false) => return Ok(AttrValue::Bool(false)),
-                        AttrValue::Bool(true) => encountered_bool = true,
-                        AttrValue::Null => {}
-                        _ => {
-                            return Err(GraphError::InvalidInput(
-                                "'all' aggregation only supports boolean columns".to_string(),
-                            ))
-                        }
-                    }
-                }
-
-                if encountered_bool {
-                    Ok(AttrValue::Bool(true))
-                } else {
-                    Ok(AttrValue::Null)
-                }
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum AggregationKind {
-    Mean,
-    Max,
-    #[allow(dead_code)]
-    Min,
-    #[allow(dead_code)]
-    Sum,
-    All,
 }
 
 /// Iterator for PyTableArray
@@ -6449,6 +6022,7 @@ impl PyTableArrayIterator {
 #[derive(Clone)]
 pub struct PyNodesTableArray {
     tables: Vec<PyNodesTable>,
+    origin: Option<BaseTable>,
     group_columns: Vec<String>,
 }
 
@@ -6596,6 +6170,7 @@ impl PyNodesTableArray {
 
         let table_array = PyTableArray {
             tables: base_tables,
+            origin: self.origin.clone(),
             group_columns: self.group_columns.clone(), // Pass group columns through delegation
         };
         let array_obj = table_array.into_py(py);
@@ -6636,6 +6211,8 @@ impl PyNodesTableArrayIterator {
 #[derive(Clone)]
 pub struct PyEdgesTableArray {
     tables: Vec<PyEdgesTable>,
+    origin: Option<BaseTable>,
+    group_columns: Vec<String>,
 }
 
 #[pymethods]
@@ -6694,7 +6271,8 @@ impl PyEdgesTableArray {
 
         let table_array = PyTableArray {
             tables: base_tables,
-            group_columns: Vec::new(), // Empty group columns for delegation
+            origin: self.origin.clone(),
+            group_columns: self.group_columns.clone(),
         };
         let array_obj = table_array.into_py(py);
         array_obj.getattr(py, name)
@@ -6723,4 +6301,39 @@ impl PyEdgesTableArrayIterator {
             None
         }
     }
+}
+
+fn identity_attribute_entries(attributes: &PyAny) -> PyResult<Vec<(usize, AttrValue)>> {
+    fn entry(id: &PyAny, value: &PyAny) -> PyResult<(usize, AttrValue)> {
+        if id.is_instance_of::<pyo3::types::PyBool>() {
+            return Err(pyo3::exceptions::PyTypeError::new_err(
+                "Entity IDs must be integers, not bool",
+            ));
+        }
+        Ok((
+            id.extract::<usize>()?,
+            crate::ffi::types::PyAttrValue::from_py_value(value)?.inner,
+        ))
+    }
+    if let Ok(mapping) = attributes.downcast::<PyDict>() {
+        return mapping.iter().map(|(id, value)| entry(id, value)).collect();
+    }
+    if let Ok(records) = attributes.downcast::<PyList>() {
+        return records
+            .iter()
+            .map(|record| {
+                let record = record.downcast::<PyDict>()?;
+                let id = record.get_item("id")?.ok_or_else(|| {
+                    pyo3::exceptions::PyValueError::new_err("Attribute record requires id")
+                })?;
+                let value = record.get_item("value")?.ok_or_else(|| {
+                    pyo3::exceptions::PyValueError::new_err("Attribute record requires value")
+                })?;
+                entry(id, value)
+            })
+            .collect();
+    }
+    Err(pyo3::exceptions::PyTypeError::new_err(
+        "Attributes must be an ID mapping or a list of id/value records",
+    ))
 }

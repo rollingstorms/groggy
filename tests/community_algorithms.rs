@@ -1,6 +1,6 @@
-use std::cell::RefCell;
+use groggy::ownership::OwnerCell;
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use groggy::algorithms::{ensure_algorithms_registered, PipelineBuilder};
 use groggy::api::graph::Graph;
@@ -9,11 +9,11 @@ use groggy::traits::SubgraphOperations;
 use groggy::types::NodeId;
 
 fn sample_graph() -> Subgraph {
-    let mut graph = Graph::new();
-    let a = graph.add_node();
-    let b = graph.add_node();
-    let c = graph.add_node();
-    let d = graph.add_node();
+    let mut graph = Graph::new_manual();
+    let a = graph.add_node().unwrap();
+    let b = graph.add_node().unwrap();
+    let c = graph.add_node().unwrap();
+    let d = graph.add_node().unwrap();
 
     graph.add_edge(a, b).unwrap();
     graph.add_edge(b, a).unwrap();
@@ -23,7 +23,7 @@ fn sample_graph() -> Subgraph {
     graph.add_edge(c, b).unwrap();
 
     let nodes: HashSet<NodeId> = [a, b, c, d].into_iter().collect();
-    Subgraph::from_nodes(Rc::new(RefCell::new(graph)), nodes, "test".into()).unwrap()
+    Subgraph::from_nodes(Arc::new(OwnerCell::new(graph)), nodes, "test".into()).unwrap()
 }
 
 #[test]

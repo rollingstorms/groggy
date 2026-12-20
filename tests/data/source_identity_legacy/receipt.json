@@ -1,0 +1,9 @@
+{
+  "source": "e43cb8fb5e32384a370d5c310f1b6a107f3a0e2c",
+  "wheel_sha256": "0f6d717021484d7b646086a84eafa930cbc99539d9e8ad09a84f666798cceb9c",
+  "purpose": "True prior-source archive and bare-Init journal without persistent source namespace; one node, self-loop and retained evidence meta-node. Synthetic data only.",
+  "files": {
+    "archive.gga": "f124993ff09c4c6643b08ac88c0547fa04d64dec6e0e5aab0b1c57b149a7a894",
+    "journal.ggj": "50ab6e24a0e645b4a9ab0e5f8083cc8d68a05f8ddf18dc9c7fc6d5c6b9791834"
+  }
+}

@@ -3,9 +3,11 @@
 //! This module contains both the trait definition and all concrete implementations
 //! of different temporal storage strategies.
 
+use crate::errors::{GraphError, GraphResult};
 use crate::state::change_tracker::ChangeSet;
 use crate::state::delta::DeltaObject;
-use crate::types::{AttrName, AttrValue, EdgeId, NodeId};
+use crate::storage::pool::GraphPool;
+use crate::types::{AttrName, EdgeId, NodeId};
 use std::collections::HashMap;
 
 /*
@@ -36,7 +38,7 @@ The strategy pattern allows runtime selection based on workload characteristics.
 /// DESIGN: Each strategy implements a different approach to storing and reconstructing
 /// temporal graph states. The trait provides a common interface that ChangeTracker
 /// and History systems can work with regardless of the underlying storage strategy.
-pub trait TemporalStorageStrategy: std::fmt::Debug {
+pub trait TemporalStorageStrategy: std::fmt::Debug + Send + Sync {
     /*
     === CHANGE RECORDING ===
     How this strategy tracks modifications
@@ -51,6 +53,20 @@ pub trait TemporalStorageStrategy: std::fmt::Debug {
     /// Record that an edge was added to the graph
     fn record_edge_addition(&mut self, edge_id: EdgeId, source: NodeId, target: NodeId);
 
+    /// Existing external strategies explicitly opt into the new typed change kind.
+    fn supports_endpoint_changes(&self) -> bool {
+        false
+    }
+    /// Reject unsupported endpoint tracking instead of losing historical topology.
+    fn record_edge_endpoint_change(
+        &mut self,
+        _change: crate::EdgeEndpointChange,
+    ) -> GraphResult<()> {
+        Err(GraphError::InvalidInput(
+            "Temporal strategy does not support endpoint changes".into(),
+        ))
+    }
+
     /// Record that an edge was removed from the graph
     fn record_edge_removal(&mut self, edge_id: EdgeId);
 
@@ -61,14 +77,14 @@ pub trait TemporalStorageStrategy: std::fmt::Debug {
         node_id: NodeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     );
 
     /// Record multiple node attribute changes efficiently (bulk operation)
     /// Default implementation delegates to individual calls, but strategies can optimize
     fn record_node_attr_changes_bulk(
         &mut self,
-        changes: &[(NodeId, AttrName, Option<usize>, usize)],
+        changes: &[(NodeId, AttrName, Option<usize>, Option<usize>)],
     ) {
         for &(node_id, ref attr_name, old_index, new_index) in changes {
             self.record_node_attr_change(node_id, attr_name.clone(), old_index, new_index);
@@ -81,14 +97,14 @@ pub trait TemporalStorageStrategy: std::fmt::Debug {
         edge_id: EdgeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     );
 
     /// Record multiple edge attribute changes efficiently (bulk operation)
     /// Default implementation delegates to individual calls, but strategies can optimize
     fn record_edge_attr_changes_bulk(
         &mut self,
-        changes: &[(EdgeId, AttrName, Option<usize>, usize)],
+        changes: &[(EdgeId, AttrName, Option<usize>, Option<usize>)],
     ) {
         for &(edge_id, ref attr_name, old_index, new_index) in changes {
             self.record_edge_attr_change(edge_id, attr_name.clone(), old_index, new_index);
@@ -100,12 +116,21 @@ pub trait TemporalStorageStrategy: std::fmt::Debug {
     Convert tracked changes into committable deltas
     */
 
-    /// Create a delta object representing all current changes
-    /// This is used when committing to history
-    fn create_delta(&self) -> DeltaObject;
+    /// Borrow canonical pending physical records without fabricating logical values.
+    fn indexed_changes(&self) -> crate::state::change::IndexChangeView<'_>;
 
-    /// Create a change set that can be passed to HistoryForest
-    fn create_change_set(&self) -> ChangeSet;
+    /// Create a complete explicitly indexed delta; no raw reference becomes a value.
+    fn create_delta(&self) -> GraphResult<DeltaObject> {
+        self.indexed_changes().to_index_delta()
+    }
+    /// Topology-only logical extraction. Property records require explicit pool resolution.
+    fn create_change_set(&self) -> GraphResult<ChangeSet> {
+        self.indexed_changes().without_values()
+    }
+    /// Resolve retained column references before publishing logical history.
+    fn create_change_set_resolved(&self, pool: &GraphPool) -> GraphResult<ChangeSet> {
+        self.indexed_changes().resolve(pool)
+    }
 
     /*
     === CHANGE MANAGEMENT ===
@@ -166,7 +191,8 @@ pub struct StorageCharacteristics {
 ///
 /// DESIGN: This enum allows configuration-driven strategy selection
 /// and provides a type-safe way to specify which strategy to use.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StorageStrategyType {
     /// Index-based deltas (current implementation)
     /// Stores attribute changes as column index mappings
@@ -220,8 +246,6 @@ pub fn create_strategy(strategy_type: StorageStrategyType) -> Box<dyn TemporalSt
 === INDEX DELTA STRATEGY IMPLEMENTATION ===
 */
 
-use crate::state::delta::ColumnIndexDelta;
-
 /// Index-based delta storage strategy
 ///
 /// DESIGN: This strategy tracks attribute changes using column indices instead of values.
@@ -248,15 +272,16 @@ pub struct IndexDeltaStrategy {
 
     /// Edges that have been removed since last commit
     edges_removed: Vec<EdgeId>,
+    edge_endpoint_changes: HashMap<EdgeId, crate::EdgeEndpointChange>,
 
     /// Node attribute changes since last commit
     /// Format: (node_id, attr_name, old_index, new_index)
     /// old_index = None means attribute was newly set
-    node_attr_index_changes: Vec<(NodeId, AttrName, Option<usize>, usize)>,
+    node_attr_index_changes: Vec<(NodeId, AttrName, Option<usize>, Option<usize>)>,
 
     /// Edge attribute changes since last commit
     /// Same format as node_attr_index_changes
-    edge_attr_index_changes: Vec<(EdgeId, AttrName, Option<usize>, usize)>,
+    edge_attr_index_changes: Vec<(EdgeId, AttrName, Option<usize>, Option<usize>)>,
 
     /// When the first change was made (for timing statistics)
     first_change_timestamp: Option<u64>,
@@ -273,6 +298,7 @@ impl IndexDeltaStrategy {
             nodes_removed: Vec::new(),
             edges_added: Vec::new(),
             edges_removed: Vec::new(),
+            edge_endpoint_changes: HashMap::new(),
             node_attr_index_changes: Vec::new(),
             edge_attr_index_changes: Vec::new(),
             first_change_timestamp: None,
@@ -287,21 +313,12 @@ impl IndexDeltaStrategy {
         node_id: NodeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     ) {
-        // Look for existing change for this node/attribute
-        if let Some(existing) = self
-            .node_attr_index_changes
-            .iter_mut()
-            .find(|(id, name, _, _)| *id == node_id && name == &attr_name)
-        {
-            // Update the new index, keep the original old index
-            existing.3 = new_index;
-        } else {
-            // New change
-            self.node_attr_index_changes
-                .push((node_id, attr_name, old_index, new_index));
-        }
+        // Append in operation order. Resolution coalesces all scalar/bulk
+        // records together, keeping the first old value and final new value.
+        self.node_attr_index_changes
+            .push((node_id, attr_name, old_index, new_index));
 
         self.update_change_metadata();
     }
@@ -312,19 +329,12 @@ impl IndexDeltaStrategy {
         edge_id: EdgeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     ) {
-        // Same pattern as node attributes but for edges
-        if let Some(existing) = self
-            .edge_attr_index_changes
-            .iter_mut()
-            .find(|(id, name, _, _)| *id == edge_id && name == &attr_name)
-        {
-            existing.3 = new_index;
-        } else {
-            self.edge_attr_index_changes
-                .push((edge_id, attr_name, old_index, new_index));
-        }
+        // Append in operation order. Resolution coalesces all scalar/bulk
+        // records together, keeping the first old value and final new value.
+        self.edge_attr_index_changes
+            .push((edge_id, attr_name, old_index, new_index));
 
         self.update_change_metadata();
     }
@@ -347,6 +357,21 @@ impl IndexDeltaStrategy {
 }
 
 impl TemporalStorageStrategy for IndexDeltaStrategy {
+    fn supports_endpoint_changes(&self) -> bool {
+        true
+    }
+    fn record_edge_endpoint_change(
+        &mut self,
+        change: crate::EdgeEndpointChange,
+    ) -> GraphResult<()> {
+        self.edge_endpoint_changes
+            .entry(change.edge_id)
+            .and_modify(|old| old.new_endpoints = change.new_endpoints)
+            .or_insert(change);
+        self.update_change_metadata();
+        Ok(())
+    }
+
     fn record_node_addition(&mut self, node_id: NodeId) {
         self.nodes_added.push(node_id);
         self.update_change_metadata();
@@ -367,6 +392,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
 
     fn record_edge_removal(&mut self, edge_id: EdgeId) {
         self.edges_removed.push(edge_id);
+        self.edge_endpoint_changes.remove(&edge_id);
         // Remove any attribute changes for this edge since it's being deleted
         self.edge_attr_index_changes
             .retain(|(id, _, _, _)| *id != edge_id);
@@ -378,7 +404,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         node_id: NodeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     ) {
         // Now the trait method directly receives indices - much cleaner!
         self.record_node_attr_index_change(node_id, attr_name, old_index, new_index);
@@ -387,7 +413,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
     // Optimized bulk recording for node attributes
     fn record_node_attr_changes_bulk(
         &mut self,
-        changes: &[(NodeId, AttrName, Option<usize>, usize)],
+        changes: &[(NodeId, AttrName, Option<usize>, Option<usize>)],
     ) {
         // Reserve capacity upfront to avoid reallocations
         self.node_attr_index_changes.reserve(changes.len());
@@ -410,7 +436,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         edge_id: EdgeId,
         attr_name: AttrName,
         old_index: Option<usize>,
-        new_index: usize,
+        new_index: Option<usize>,
     ) {
         // Same clean delegation to index-specific method
         self.record_edge_attr_index_change(edge_id, attr_name, old_index, new_index);
@@ -419,7 +445,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
     // Optimized bulk recording for edge attributes
     fn record_edge_attr_changes_bulk(
         &mut self,
-        changes: &[(EdgeId, AttrName, Option<usize>, usize)],
+        changes: &[(EdgeId, AttrName, Option<usize>, Option<usize>)],
     ) {
         // Reserve capacity upfront to avoid reallocations
         self.edge_attr_index_changes.reserve(changes.len());
@@ -437,70 +463,15 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         }
     }
 
-    fn create_delta(&self) -> DeltaObject {
-        let mut node_attr_indices = HashMap::new();
-
-        // Group node attribute index changes by attribute name
-        for (node_id, attr_name, old_index, new_index) in &self.node_attr_index_changes {
-            let column_delta = node_attr_indices
-                .entry(attr_name.clone())
-                .or_insert_with(ColumnIndexDelta::new);
-
-            column_delta.add_index_change(*node_id as usize, *old_index, *new_index);
-        }
-
-        // Similar for edge attributes
-        let mut edge_attr_indices = HashMap::new();
-        for (edge_id, attr_name, old_index, new_index) in &self.edge_attr_index_changes {
-            let column_delta = edge_attr_indices
-                .entry(attr_name.clone())
-                .or_insert_with(ColumnIndexDelta::new);
-
-            column_delta.add_index_change(*edge_id as usize, *old_index, *new_index);
-        }
-
-        // Create delta with index-based changes
-        DeltaObject::new_with_indices(
-            node_attr_indices,
-            edge_attr_indices,
-            self.nodes_added.clone(),
-            self.nodes_removed.clone(),
-            self.edges_added.clone(),
-            self.edges_removed.clone(),
-        )
-    }
-
-    fn create_change_set(&self) -> ChangeSet {
-        // Convert index-based changes to ChangeSet format for HistoryForest
-        let mut node_attr_changes = Vec::new();
-        for (node_id, attr_name, _old_index, _new_index) in &self.node_attr_index_changes {
-            // For now, we don't have the actual values, so we use placeholder values
-            // In a full implementation, we would resolve the indices to actual values
-            node_attr_changes.push((
-                *node_id,
-                attr_name.clone(),
-                None, // old_value - would need to resolve from old_index
-                AttrValue::Text(format!("index_{}", _new_index)), // placeholder new value
-            ));
-        }
-
-        let mut edge_attr_changes = Vec::new();
-        for (edge_id, attr_name, _old_index, _new_index) in &self.edge_attr_index_changes {
-            edge_attr_changes.push((
-                *edge_id,
-                attr_name.clone(),
-                None,                                             // old_value
-                AttrValue::Text(format!("index_{}", _new_index)), // placeholder new value
-            ));
-        }
-
-        ChangeSet {
-            nodes_added: self.nodes_added.clone(),
-            nodes_removed: self.nodes_removed.clone(),
-            edges_added: self.edges_added.clone(),
-            edges_removed: self.edges_removed.clone(),
-            node_attr_changes,
-            edge_attr_changes,
+    fn indexed_changes(&self) -> crate::state::change::IndexChangeView<'_> {
+        crate::state::change::IndexChangeView {
+            nodes_added: &self.nodes_added,
+            nodes_removed: &self.nodes_removed,
+            edges_added: &self.edges_added,
+            edges_removed: &self.edges_removed,
+            edge_endpoint_changes: &self.edge_endpoint_changes,
+            node_attr_changes: &self.node_attr_index_changes,
+            edge_attr_changes: &self.edge_attr_index_changes,
         }
     }
 
@@ -509,6 +480,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
             || !self.nodes_removed.is_empty()
             || !self.edges_added.is_empty()
             || !self.edges_removed.is_empty()
+            || !self.edge_endpoint_changes.is_empty()
             || !self.node_attr_index_changes.is_empty()
             || !self.edge_attr_index_changes.is_empty()
     }
@@ -522,6 +494,7 @@ impl TemporalStorageStrategy for IndexDeltaStrategy {
         self.nodes_removed.clear();
         self.edges_added.clear();
         self.edges_removed.clear();
+        self.edge_endpoint_changes.clear();
         self.node_attr_index_changes.clear();
         self.edge_attr_index_changes.clear();
         self.first_change_timestamp = None;

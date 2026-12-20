@@ -8,10 +8,67 @@ monolithic builder implementation while the trait-based package is the public AP
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple
 
 from groggy import _groggy
 from groggy.algorithms.base import AlgorithmHandle
+
+
+def _loop_definitions(step: Dict[str, Any]) -> set:
+    """Named loop bindings; zero-count loops expose only initialized carries."""
+    # Explicit loop-carried bindings initialize even for a zero-count loop.
+    definitions = set()
+    for binding in step.get("loop_vars") or []:
+        name = binding[1] if isinstance(binding, list) else binding
+        if isinstance(name, str):
+            definitions.add(name)
+    iterations = step.get("iterations", 1)
+    if not isinstance(iterations, int) or iterations <= 0:
+        return definitions
+    plan = step.get("batch_plan")
+    if isinstance(plan, dict):
+        return definitions | {
+            row["var_name"] for row in plan.get("instructions", [])
+            if row.get("type") in {"store_value", "store_node_prop", "store_edge_prop"}
+            and isinstance(row.get("var_name"), str)
+        }
+    for row in step.get("body", []):
+        if row.get("type") == "iter.loop":
+            definitions.update(_loop_definitions(row))
+        else:
+            if isinstance(row.get("output"), str):
+                definitions.add(row["output"])
+            if row.get("type") == "alias" and isinstance(row.get("target"), str):
+                definitions.add(row["target"])
+    return definitions
+
+
+def _has_histogram_output(rows: List[Dict[str, Any]]) -> bool:
+    """Whether an ordered program contains observable owned histogram output."""
+    return any(
+        row.get("type") in {"core.histogram", "histogram"}
+        or (isinstance(row.get("body"), list) and _has_histogram_output(row["body"]))
+        for row in rows
+    )
+
+
+def _has_graph_output(rows: List[Dict[str, Any]]) -> bool:
+    """Graph emissions are observable outputs, including inside native loops."""
+    return any(
+        row.get("type") == "graph.emit"
+        or (isinstance(row.get("body"), list) and _has_graph_output(row["body"]))
+        for row in rows
+    )
+
+
+def _has_property_attachment(rows: List[Dict[str, Any]]) -> bool:
+    """Recognize property outputs nested in loops and per-selector bodies."""
+    return any(
+        row.get("type") in {"attach_attr", "core.attach_attr", "attr.save", "attr.attach", "core.attach_node_attr", "core.attach_edge_attr", "attach_edge_attr", "attr.save_edge"}
+        or (isinstance(row.get("body"), list) and _has_property_attachment(row["body"]))
+        for row in rows
+    )
 
 
 class LoopContext:
@@ -63,7 +120,7 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
             if isinstance(target, str):
                 vars_defined.add(target)
         for key, value in step.items():
-            if key == "type" or key == "output":
+            if key in {"type", "output", "stage_id", "stage_label"}:
                 continue
             if step_type == "alias" and key == "target":
                 continue
@@ -122,7 +179,10 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
             if isinstance(value, list):
                 return [remap_values(item) for item in value]
             if isinstance(value, dict):
-                return {k: remap_values(v) for k, v in value.items()}
+                return {
+                    k: v if k in {"stage_id", "stage_label"} else remap_values(v)
+                    for k, v in value.items()
+                }
             return value
 
         for step in body_copy:
@@ -130,7 +190,7 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
                 continue
             step_type = step.get("type")
             for key, value in list(step.items()):
-                if key == "type" or key == "output":
+                if key in {"type", "output", "stage_id", "stage_label"}:
                     continue
                 if step_type == "alias" and key == "target":
                     continue
@@ -183,18 +243,36 @@ def finalize_legacy_loop_steps(builder: Any, start_step: int, iterations: int, l
 class BuiltAlgorithm(AlgorithmHandle):
     """Algorithm built from composed steps."""
 
-    def __init__(self, name: str, steps: list):
+    def __init__(self, name: str, steps: list, atomic: bool = False):
         """
         Create a built algorithm.
 
         Args:
             name: Algorithm name
             steps: List of step specifications
+            atomic: Request native property-only atomic execution.
         """
+        self._atomic = atomic
         self._id = f"custom.{name}"
         self._name = name
         self._steps = steps
         self._validated = False
+        self._native_steps = False
+
+    @classmethod
+    def from_native_steps(
+        cls, name: str, steps: list, *, atomic: bool = False
+    ) -> "BuiltAlgorithm":
+        """Use registered native StepSpecs through the existing interpreter.
+
+        Each row contains ``id`` and ``params`` (optionally inputs/outputs).
+        Rust validates controls and runtime value types. Statement order and
+        native aliases are preserved; legacy encoding/IR optimization is skipped.
+        The caller's list is copied before being retained by the handle.
+        """
+        result = cls(name, deepcopy(steps), atomic=atomic)
+        result._native_steps = True
+        return result
 
     @property
     def id(self) -> str:
@@ -208,7 +286,7 @@ class BuiltAlgorithm(AlgorithmHandle):
 
     @property
     def steps(self) -> list:
-        """Expose legacy step list for inspection/testing."""
+        """Expose the ordered legacy or native step program for inspection."""
         return self._steps
 
     def to_spec(self) -> Dict[str, Any]:
@@ -217,23 +295,21 @@ class BuiltAlgorithm(AlgorithmHandle):
         alias_map: Dict[str, str] = {}
         encoded_steps: list[Dict[str, Any]] = []
 
-        for step in self._steps:
-            if step.get("type") == "alias":
-                source = step.get("source")
-                target = step.get("target")
-                if source and target:
-                    resolved_source = self._resolve_with_alias(source, alias_map)
-                    alias_map[target] = resolved_source
-                continue
-
-            encoded = self._encode_step(step, alias_map)
-            if encoded is not None:
-                encoded_steps.append(encoded)
+        if self._native_steps:
+            encoded_steps = self._steps
+        else:
+            for step in self._steps:
+                encoded = self._encode_step(step, alias_map)
+                if encoded is not None:
+                    encoded_steps.append(encoded)
 
         pipeline_definition = {
             "name": self._name,
             "steps": encoded_steps,
         }
+
+        if self._atomic:
+            pipeline_definition["atomic"] = True
 
         # Serialize pipeline_definition to JSON string for AttrValue
         pipeline_json = json.dumps(pipeline_definition)
@@ -268,12 +344,34 @@ class BuiltAlgorithm(AlgorithmHandle):
         """Resolve operands that reference aliased variables."""
         return self._resolve_with_alias(value, alias_map)
 
+    def _encode_body_steps(self, body_steps, alias_map):
+        """Preserve ordered native bindings in both loop and foreach bodies."""
+        body_alias_map = dict(alias_map)
+        specs = []
+        for body_step in body_steps:
+            encoded = self._encode_step(body_step, body_alias_map)
+            if encoded is not None:
+                specs.append(encoded)
+            if body_step.get("type") == "alias":
+                # A newly bound logical name shadows any compatibility mapping.
+                body_alias_map.pop(body_step.get("target"), None)
+        return specs
+
     def _encode_step(
         self,
         step: Dict[str, Any],
         alias_map: Dict[str, str],
     ) -> Dict[str, Any]:
         step_type = step.get("type")
+
+        if step_type == "alias":
+            return {
+                "id": "alias",
+                "params": {
+                    "source": self._resolve_with_alias(step.get("source"), alias_map),
+                    "target": step.get("target"),
+                },
+            }
 
         if step_type in ["init_nodes", "core.init_nodes"]:
             params: Dict[str, Any] = {"target": step["output"]}
@@ -282,6 +380,12 @@ class BuiltAlgorithm(AlgorithmHandle):
                 # Resolve VarHandle to its name
                 params["value"] = self._resolve_operand(default, alias_map)
             return {"id": "core.init_nodes", "params": params}
+
+        if step_type in ["init_edges", "core.init_edges"]:
+            return {
+                "id": "core.init_edges",
+                "params": {"target": step["output"], "value": step.get("default")},
+            }
 
         if step_type in ["init_nodes_with_index", "core.init_nodes_with_index"]:
             return {
@@ -321,6 +425,35 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "params": params,
             }
 
+        if step_type == "graph.mask_shortest_paths":
+            params = {
+                "sources": self._resolve_operand(step["source"], alias_map),
+                "target": step["output"],
+            }
+            if "weights" in step:
+                params["weights"] = self._resolve_operand(step["weights"], alias_map)
+            return {"id": "graph.mask_shortest_paths", "params": params}
+
+        if step_type == "graph.component_labels":
+            return {
+                "id": "graph.component_labels",
+                "params": {
+                    "target": step["output"],
+                    "mode": step.get("mode", "undirected"),
+                },
+            }
+
+        if step_type == "graph.neighbor_ids":
+            return {
+                "id": "graph.neighbor_ids",
+                "params": {
+                    "source": self._resolve_operand(step["source"], alias_map),
+                    "target": step["output"],
+                    "direction": step.get("direction", "out"),
+                    "unique": step.get("unique", False),
+                },
+            }
+
         if step_type == "normalize":
             params = {
                 "source": self._resolve_operand(step["input"], alias_map),
@@ -337,7 +470,19 @@ class BuiltAlgorithm(AlgorithmHandle):
             resolved_input = self._resolve_with_alias(source, alias_map)
             return {
                 "id": "core.attach_node_attr",
-                "params": {"source": resolved_input, "attr": step["attr_name"]},
+                "params": {"source": resolved_input, "attr": step["attr_name"],
+                           **({"effective_at": step["effective_at"]} if "effective_at" in step else {})},
+            }
+
+        if step_type in ["attach_edge_attr", "core.attach_edge_attr", "attr.save_edge"]:
+            source = step.get("source", step.get("input"))
+            return {
+                "id": "core.attach_edge_attr",
+                "params": {
+                    "source": self._resolve_with_alias(source, alias_map),
+                    "attr": step["attr_name"],
+                    **({"effective_at": step["effective_at"]} if "effective_at" in step else {}),
+                },
             }
 
         # Handle both prefixed and unprefixed versions for new DSL compatibility
@@ -389,6 +534,33 @@ class BuiltAlgorithm(AlgorithmHandle):
                     "target": step["output"],
                 },
             }
+
+        if step_type in ["core.pow", "pow"]:
+            left = step.get("left", step.get("a", step.get("base")))
+            right = step.get("right", step.get("b", step.get("exponent")))
+            return {
+                "id": "core.pow",
+                "params": {
+                    "left": self._resolve_operand(left, alias_map),
+                    "right": self._resolve_operand(right, alias_map),
+                    "target": step["output"],
+                },
+            }
+
+        if step_type in {"core.min", "core.max"}:
+            return {"id": step_type, "params": {
+                "left": self._resolve_operand(step.get("left", step.get("a")), alias_map),
+                "right": self._resolve_operand(step.get("right", step.get("b")), alias_map),
+                "target": step["output"],
+            }}
+
+        if step_type in {"core.abs", "core.sqrt", "core.exp", "core.log"}:
+            source = step.get("source", step.get("input"))
+            params = {"source": self._resolve_operand(source, alias_map),
+                      "target": step["output"]}
+            if "base" in step:
+                params["base"] = step["base"]
+            return {"id": step_type, "params": params}
 
         if step_type in ["core.recip", "recip"]:
             source = step.get("source", step.get("input"))
@@ -461,6 +633,8 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "agg": step.get("agg", "sum"),
                 "target": step["output"],
             }
+            if "direction" in step:
+                params["direction"] = step["direction"]
             if "weights" in step:
                 params["weights"] = self._resolve_operand(step["weights"], alias_map)
             return {"id": "core.neighbor_agg", "params": params}
@@ -510,30 +684,7 @@ class BuiltAlgorithm(AlgorithmHandle):
         if step_type == "iter.loop":
             iterations = step.get("iterations", 1)
             loop_vars = step.get("loop_vars")
-            body_specs = []
-
-            body_alias_map = alias_map.copy()
-            for body_step in step.get("body", []):
-                if body_step.get("type") == "alias":
-                    source = body_step.get("source")
-                    target = body_step.get("target")
-                    if source and target:
-                        resolved_source = self._resolve_with_alias(
-                            source, body_alias_map
-                        )
-                        body_specs.append(
-                            {
-                                "id": "alias",
-                                "params": {"source": resolved_source, "target": target},
-                            }
-                        )
-                        # After executing the alias, future references should use the logical name.
-                        body_alias_map.pop(target, None)
-                    continue
-
-                encoded_body = self._encode_step(body_step, body_alias_map)
-                if encoded_body is not None:
-                    body_specs.append(encoded_body)
+            body_specs = self._encode_body_steps(step.get("body", []), alias_map)
 
             # After the loop, variables that were aliased inside should be treated as canonical
             # Remove any backward aliases for loop variables so they're not resolved to old sources
@@ -548,6 +699,9 @@ class BuiltAlgorithm(AlgorithmHandle):
             }
             if loop_vars:
                 params["loop_vars"] = loop_vars
+            for control in ("watched", "tolerance"):
+                if control in step:
+                    params[control] = step[control]
 
             # Forward batch_plan if compiled (Tier 1 batch execution)
             import os
@@ -607,15 +761,12 @@ class BuiltAlgorithm(AlgorithmHandle):
                         if var_name in resolved_inputs:
                             # Replace with actual variable name
                             expr_node["name"] = resolved_inputs[var_name]
-                    # Recursively process args
-                    if "args" in expr_node:
-                        for arg in expr_node["args"]:
-                            rewrite_vars(arg)
-                    # Recursively process left/right
-                    if "left" in expr_node:
-                        rewrite_vars(expr_node["left"])
-                    if "right" in expr_node:
-                        rewrite_vars(expr_node["right"])
+                    for child in expr_node.values():
+                        if isinstance(child, dict):
+                            rewrite_vars(child)
+                        elif isinstance(child, list):
+                            for item in child:
+                                rewrite_vars(item)
                 return expr_node
 
             rewrite_vars(expr_json)
@@ -628,11 +779,6 @@ class BuiltAlgorithm(AlgorithmHandle):
 
             return {"id": "core.map_nodes", "params": params}
 
-        if step_type == "alias":
-            # Alias is just variable tracking, no Rust step needed
-            # But we'll skip it in step generation
-            return None
-
         if step_type in ["load_attr", "core.load_attr"]:
             params: Dict[str, Any] = {
                 "attr": step["attr_name"],
@@ -643,7 +789,7 @@ class BuiltAlgorithm(AlgorithmHandle):
                 params["default"] = default
             return {"id": "core.load_node_attr", "params": params}
 
-        if step_type in ["load_edge_attr", "graph.load_edge_attr"]:
+        if step_type in ["load_edge_attr", "core.load_edge_attr", "graph.load_edge_attr"]:
             params: Dict[str, Any] = {
                 "attr": step["attr_name"],
                 "target": step["output"],
@@ -705,22 +851,7 @@ class BuiltAlgorithm(AlgorithmHandle):
             return {"id": "sample.emit_subgraphs", "params": params}
 
         if step_type in ["sample.for_each", "for_each", "core.for_each"]:
-            body_steps = step.get("body", [])
-            body_alias_map = dict(alias_map)
-            body_specs: list[Dict[str, Any]] = []
-
-            for body_step in body_steps:
-                if body_step.get("type") == "alias":
-                    source = body_step.get("source")
-                    target = body_step.get("target")
-                    if source and target:
-                        resolved_source = self._resolve_with_alias(source, body_alias_map)
-                        body_alias_map[target] = resolved_source
-                    continue
-
-                encoded_body = self._encode_step(body_step, body_alias_map)
-                if encoded_body is not None:
-                    body_specs.append(encoded_body)
+            body_specs = self._encode_body_steps(step.get("body", []), alias_map)
 
             params = {
                 "source": self._resolve_operand(
@@ -730,6 +861,21 @@ class BuiltAlgorithm(AlgorithmHandle):
                 "body": body_specs,
             }
             return {"id": "sample.for_each", "params": params}
+
+        if step_type in {
+            "std", "core.std", "median", "core.median", "quantile", "core.quantile",
+            "mode_values", "core.mode_values", "core.mode", "entropy", "core.entropy",
+            "reduce_nodes", "core.reduce_nodes",
+        }:
+            native = step_type.split(".")[-1]
+            params = {
+                "source": self._resolve_operand(step.get("source", step.get("left")), alias_map),
+                "target": step["output"],
+            }
+            for name in ("q", "reducer"):
+                if name in step:
+                    params[name] = step[name]
+            return {"id": "core.mode" if native == "mode_values" else f"core.{native}", "params": params}
 
         if step_type == "core.histogram":
             # Handle both 'source' and 'input' field names (IR may change them)
@@ -826,6 +972,21 @@ class BuiltAlgorithm(AlgorithmHandle):
                 },
             }
 
+        if step_type == "attr.group_transform":
+            return {"id": step_type, "params": {
+                "labels": self._resolve_operand(step["labels"], alias_map),
+                "values": self._resolve_operand(step["values"], alias_map),
+                "output": step["output"], "operation": step["operation"],
+            }}
+
+        if step_type in {"graph.capture", "graph.capture_staged", "graph.select_mask", "graph.emit"}:
+            params = {key: value for key, value in step.items()
+                      if key not in {"type", "stage_id", "stage_label"}}
+            for key in ("source", "mask"):
+                if key in params:
+                    params[key] = self._resolve_operand(params[key], alias_map)
+            return {"id": step_type, "params": params}
+
         raise ValueError(f"Unsupported builder step type: {step_type}")
 
     def _validate(self) -> Tuple[List[str], List[str]]:
@@ -880,14 +1041,12 @@ class BuiltAlgorithm(AlgorithmHandle):
             #  - update_in_place / neighbor_mode_update intentionally redefine (in-place semantics)
             #  - alias steps generated by loop unrolling intentionally redefine to track iteration state
             in_place_steps = {"core.update_in_place", "core.neighbor_mode_update"}
+            if step_type == "map_nodes" and step.get("async_update", False):
+                in_place_steps.add("map_nodes")
             if step_type == "iter.loop":
-                loop_vars = step.get("loop_vars") or []
-                for loop_var in loop_vars:
-                    # loop_var can be a string or a [initial, logical] pair
-                    if isinstance(loop_var, list):
-                        defined_vars.add(loop_var[1])  # Add the logical name
-                    else:
-                        defined_vars.add(loop_var)
+                # Ordinary bodies retain their actual named bindings. Compiled
+                # bodies export only explicit stores; zero iterations export none.
+                defined_vars.update(_loop_definitions(step))
 
             if "output" in step:
                 output_var = step["output"]
@@ -934,8 +1093,8 @@ class BuiltAlgorithm(AlgorithmHandle):
             warnings.append("Pipeline has no steps")
 
         # Check if anything is attached
-        has_attach = any(s.get("type") == "attach_attr" for s in self._steps)
-        if not has_attach:
+        has_attach = _has_property_attachment(self._steps)
+        if not has_attach and not _has_histogram_output(self._steps) and not _has_graph_output(self._steps):
             warnings.append("Pipeline doesn't attach any output attributes")
 
         return errors, warnings
@@ -950,11 +1109,43 @@ class BuiltAlgorithm(AlgorithmHandle):
 class BuiltSampler(BuiltAlgorithm):
     """Sampler pipeline built from composed steps."""
 
-    def __init__(self, name: str, steps: list):
-        super().__init__(name, steps)
+    def __init__(self, name: str, steps: list, *, atomic: bool = False):
+        super().__init__(name, steps, atomic=atomic)
         self._id = f"custom.sample.{name}"
 
+    def run_durable(self, store, selected=None, *, return_profile=False, schema=None):
+        """Run an atomic sampler and return a list of immutable GraphViews.
+
+        Supported native computation releases the GIL; journal acceptance stays
+        on the store's creator thread. Each sample retains its capture point.
+        Missing/invalid output rejects before publication. ``schema`` adds a
+        stricter per-call policy. Build with ``atomic=True`` explicitly.
+        """
+        handle = _groggy.pipeline.build_sample_pipeline(self.to_spec())
+        try:
+            samples, profile = _groggy.pipeline.run_durable_sample_pipeline(
+                handle, store, selected, schema=schema
+            )
+        finally:
+            _groggy.pipeline.drop_sample_pipeline(handle)
+        return (samples, profile) if return_profile else samples
+
+    def _validate(self) -> Tuple[List[str], List[str]]:
+        errors, warnings = super()._validate()
+        if any(
+            step.get("type") in {"sample.emit_subgraphs", "emit_subgraphs", "core.emit_subgraphs"}
+            and step.get("output", step.get("target")) == "__sample_output__"
+            for step in self._steps
+        ):
+            warnings = [warning for warning in warnings if warning != "Pipeline doesn't attach any output attributes"]
+        return errors, warnings
+
     def to_spec(self) -> Dict[str, Any]:
+        if self._native_steps:
+            spec = super().to_spec()
+            spec["id"] = "builder.sample_pipeline"
+            return spec
+
         alias_map: Dict[str, str] = {}
         encoded_steps: list[Dict[str, Any]] = []
         prev_output: Optional[str] = None
@@ -973,11 +1164,9 @@ class BuiltSampler(BuiltAlgorithm):
 
         for step in self._steps:
             if step.get("type") == "alias":
-                source = step.get("source")
-                target = step.get("target")
-                if source and target:
-                    resolved_source = self._resolve_with_alias(source, alias_map)
-                    alias_map[target] = resolved_source
+                # Preserve the current value through the native immutable alias.
+                # This does not change the sampler's implicit-output chaining.
+                encoded_steps.append(self._encode_step(step, alias_map))
                 continue
 
             step_to_encode = step
@@ -1033,6 +1222,9 @@ class BuiltSampler(BuiltAlgorithm):
             "name": self._name,
             "steps": encoded_steps,
         }
+
+        if self._atomic:
+            pipeline_definition["atomic"] = True
 
         pipeline_json = json.dumps(pipeline_definition)
 
