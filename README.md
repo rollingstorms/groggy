@@ -20,14 +20,22 @@ writes, temporal queries, and native graph and numerical algorithms.
 
 ## Quickstart
 
+This example uses the 0.6 API. Check the [installation guide](docs/install.md)
+for supported Python versions and platform wheels. Once 0.6.0 is available on
+PyPI, install it with:
+
 ```sh
-pip install groggy
+python -m pip install "groggy==0.6.0"
 ```
 
-See the [installation guide](docs/install.md) for platform support and building
-from source.
+To try an unpublished candidate, build the reviewed checkout instead. A bare
+`pip install groggy` installs the latest published version, which may be older
+than the API shown here.
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import groggy as gr
 
 # Build a small dependency graph.
@@ -49,8 +57,11 @@ assert unfinished.node_attr(analysis, "done") is False
 assert g.query().node_attr(analysis, "done") is True
 
 # Save the graph, including its retained history, and reopen it later.
-g.save_archive("tasks.gga")  # choose a new file path
-restored = gr.Graph.load_archive("tasks.gga")
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "tasks.gga"
+    g.save_archive(path)
+    restored = gr.Graph.load_archive(path)
+    assert restored.get_node_attr(analysis, "done") is True
 ```
 
 Node and edge attributes hold your data; edges hold the relationships. Views let

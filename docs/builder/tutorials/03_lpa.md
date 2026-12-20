@@ -79,6 +79,10 @@ def build_lpa(builder, iterations=10):
         )
     builder.attach_as("community", labels)
     return builder
+
+repeat = build_lpa(gr.builder("lpa_factory"), iterations=10).build()
+second_result = graph.view().apply(repeat)
+assert {node.community for node in second_result.nodes} == {labels[left]}
 ```
 
 ## Performance Note

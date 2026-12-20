@@ -176,12 +176,20 @@ ages = [29, 35]             # Column
 
 ### Decision
 
-Return immutable **views** (lightweight references) rather than copying data:
+Use immutable selections for stable reads. A selection is not a guarantee
+that later table or array conversion will avoid allocation:
 
 ```python
-subgraph = g.nodes[g.nodes["age"] < 30]  # View, not copy
-table = g.table()                         # View, not copy
-array = g["attribute"]                    # View, not copy
+from groggy import Graph
+
+g = Graph()
+alice = g.add_node(age=29)
+subgraph = g.query().filter_nodes("age < 30")
+table = subgraph.nodes_table()
+g.set_node_attr(alice, "age", 30)
+assert table.base_table().column("age").to_list() == [29]
+assert subgraph.nodes["age"].to_list() == [29]
+assert g.nodes["age"].to_list() == [30]
 ```
 
 ### Rationale
@@ -227,11 +235,9 @@ array = g["attribute"]                    # View, not copy
 Objects delegate methods to their natural transformations, enabling chaining:
 
 ```python
-result = (g.connected_components()    # → SubgraphArray
-          .sample(5)                  # → SubgraphArray
-          .neighborhood(depth=2)      # → SubgraphArray
-          .table()                    # → GraphTable
-          .agg({"weight": "mean"}))   # → AggregationResult
+# Continue with the graph from ADR-004.
+mean_age = g.query().filter_nodes("age <= 30").nodes_table().base_table().column("age").mean()
+assert mean_age == 30
 ```
 
 ### Rationale
@@ -380,11 +386,12 @@ Implement git-like version control system for graphs:
 Optimize for attribute-based queries:
 
 ```python
-# This should be fast:
-young = g.nodes[g.nodes["age"] < 30]
+# Continue with the graph from ADR-004.
+young = g.query().filter_nodes("age <= 30")
+assert young.nodes.ids.to_list() == [alice]
 
-# Not just this:
-neighbors = g.neighbors(node_id)
+# Topology reads remain available when the application needs them.
+assert list(g.neighbors(alice)) == []
 ```
 
 ### Rationale
@@ -480,15 +487,9 @@ Python is the primary interface, Rust is the implementation:
 Use explicit, descriptive method names:
 
 ```python
-# Preferred:
-g.connected_components()
-g.to_pandas()
-g.laplacian_matrix()
-
-# Not:
-g.cc()           # Abbreviation unclear
-g.df()           # What kind of dataframe?
-g.laplacian()    # Laplacian what?
+# Continue with the graph from ADR-004.
+assert len(g.connected_components()) == 1
+assert g.laplacian_matrix().shape == (1, 1)
 ```
 
 ### Rationale
@@ -531,19 +532,21 @@ g.laplacian()    # Laplacian what?
 
 ### Decision
 
-Builder/constructor functions use lowercase:
+Builder and factory functions use lowercase where provided; graph construction
+uses the `Graph` class in the current Python API:
 
 ```python
 import groggy as gr
 
-# Builders (lowercase):
-g = gr.graph()
+# Factories and builders (lowercase):
 arr = gr.array([1, 2, 3])
 mat = gr.matrix([[1, 0], [0, 1]])
+plan = gr.builder("example")
+assert arr.to_list() == [1, 2, 3]
+assert mat.shape == (2, 2)
 
 # Classes (TitleCase):
-from groggy import Graph
-g = Graph()  # Also valid
+g = gr.Graph()
 ```
 
 ### Rationale

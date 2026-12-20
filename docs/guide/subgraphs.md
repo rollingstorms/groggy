@@ -6,19 +6,23 @@ A default `Subgraph` selects nodes and edges from a **captured graph state**. La
 
 ## What is a Subgraph?
 
-Think of a Subgraph as a **window** into your graph:
+Think of a Subgraph as a **window onto a captured graph state**:
 
 ```python
 import groggy as gr
 
-# Full graph
-g = gr.generators.karate_club()
-print(f"Full graph: {g.node_count()} nodes")
+# Examples below use this four-node graph unless noted.
+g = gr.Graph()
+alice = g.add_node(name="Alice", age=29, role="Engineer", active=True)
+bob = g.add_node(name="Bob", age=55, role="Manager", active=True)
+carol = g.add_node(name="Carol", age=31, role="Engineer", active=False)
+dave = g.add_node(name="Dave", age=41, role="Manager", active=False)
+ab = g.add_edge(alice, bob, weight=1.25)
+bc = g.add_edge(bob, carol, weight=2.5)
 
-# Capture a selection
-sub = g.nodes[:10]  # First 10 nodes
-print(f"Subgraph: {sub.node_count()} nodes")
-
+sub = g.nodes[[alice, bob]]
+assert sub.node_count() == 2
+assert sub.edge_count() == 1
 ```
 
 **Key characteristics:**
@@ -32,22 +36,19 @@ print(f"Subgraph: {sub.node_count()} nodes")
 
 ### Via Slicing
 
-Use Python slice notation on nodes or edges:
+Use Python slice notation for positions in the accessor, not as a substitute for explicit IDs. The following slice example uses a larger built-in graph.
 
 ```python
-g = gr.generators.karate_club()
+karate = gr.generators.karate_club()
 
-# First 10 nodes
-first_ten = g.nodes[:10]
+first_ten = karate.nodes[:10]
+middle = karate.nodes[5:15]  # Positions 5 through 14
+every_other = karate.nodes[::2]
+first_edges = karate.edges[:5]
 
-# Nodes 5 through 15
-middle = g.nodes[5:15]
-
-# Every other node
-every_other = g.nodes[::2]
-
-# First 5 edges
-first_edges = g.edges[:5]
+assert first_ten.node_count() == middle.node_count() == 10
+assert every_other.node_count() == 17
+assert first_edges.edge_count() == 5
 ```
 
 ### Via Filtering
@@ -55,24 +56,17 @@ first_edges = g.edges[:5]
 Filter by attribute conditions:
 
 ```python
-g = gr.Graph()
-alice = g.add_node(name="Alice", age=29, role="Engineer")
-bob = g.add_node(name="Bob", age=55, role="Manager")
-carol = g.add_node(name="Carol", age=31, role="Engineer")
-
-# Engineers only
 engineers = g.nodes[g.nodes["role"] == "Engineer"]
-print(f"Engineers: {engineers.node_count()}")  # 2
-
-# People over 30
 older = g.nodes[g.nodes["age"] > 30]
-print(f"Over 30: {older.node_count()}")  # 2
+assert engineers.node_count() == 2
+assert older.node_count() == 3
 ```
 
 **Multiple conditions:** Use the query expression for Boolean combinations.
 
 ```python
 young_engineers = g.query().filter_nodes('role == "Engineer" AND age < 30')
+assert young_engineers.node_ids == [alice]
 ```
 
 ### Via Specific IDs
@@ -80,23 +74,22 @@ young_engineers = g.query().filter_nodes('role == "Engineer" AND age < 30')
 Select nodes or edges by their IDs:
 
 ```python
-# Specific node IDs
-sub = g.nodes[[0, 5, 10, 15]]
+by_nodes = g.nodes[[alice, carol, dave]]
+by_edges = g.edges[[ab, bc]]
 
-# Specific edge IDs
-edge_sub = g.edges[[0, 1, 2]]
+assert set(by_nodes.node_ids.to_list()) == {alice, carol, dave}
+assert set(by_edges.edge_ids.to_list()) == {ab, bc}
 ```
 
 ### Via Explicit Subgraph Method
 
-Use the `subgraph()` method for full control:
+Use `read_view().select_nodes(...)` or `select_edges(...)` to make a restriction explicit. Selecting edges also selects their endpoints; it does not keep unrelated nodes from the parent scope.
 
 ```python
-# Specify both nodes and edges
-sub = g.subgraph(
-    nodes=[0, 1, 2, 3],
-    edges=[0, 1]  # Only include specific edges
-)
+scope = g.read_view().select_nodes([alice, bob, carol])
+selected_edge = scope.select_edges([ab])
+assert selected_edge.edge_ids == [ab]
+assert selected_edge.node_ids == [alice, bob]
 ```
 
 **Induced subgraphs (default):**
@@ -104,10 +97,8 @@ sub = g.subgraph(
 By default, selecting nodes automatically includes all edges between those nodes:
 
 ```python
-# Selects nodes 0, 1, 2 and ALL edges between them
-sub = g.nodes[[0, 1, 2]]
-
-# This is an "induced" subgraph
+induced = g.nodes[[alice, bob, carol]]
+assert set(induced.edge_ids.to_list()) == {ab, bc}
 ```
 
 ---
@@ -119,41 +110,29 @@ sub = g.nodes[[0, 1, 2]]
 Get basic information:
 
 ```python
-sub = g.nodes[:100]
+sub = g.nodes[[alice, bob, carol]]
 
-# Counts
-print(f"Nodes: {sub.node_count()}")
-print(f"Edges: {sub.edge_count()}")
-
-# IDs
-node_ids = sub.node_ids()  # NumArray
-edge_ids = sub.edge_ids()  # NumArray
-
-# Check if empty
-if sub.is_empty():
-    print("No nodes in subgraph")
-
-# Check connectivity
-if sub.is_connected():
-    print("Subgraph is connected")
+assert sub.node_count() == 3
+assert sub.edge_count() == 2
+assert set(sub.node_ids.to_list()) == {alice, bob, carol}
+assert set(sub.edge_ids.to_list()) == {ab, bc}
+assert not sub.is_empty()
+assert sub.is_connected()
 ```
 
 ### Accessing Attributes
 
-Access attributes just like on a Graph:
+Read captured columns via the selection or its entity accessors:
 
 ```python
-# Via attribute name
-names = sub["name"]  # BaseArray
-ages = sub["age"]    # NumArray (if numeric)
-
-# Via accessors
-names = sub.nodes["name"]
+names = sub["name"]
+ages = sub["age"]
 weights = sub.edges["weight"]
 
-# Statistical operations on numeric attributes
-mean_age = sub.nodes["age"].mean()
-max_weight = sub.edges["weight"].max()
+assert set(names.to_list()) == {"Alice", "Bob", "Carol"}
+assert sorted(ages.to_list()) == [29, 31, 55]
+assert weights.max() == 2.5
+assert sub.nodes["age"].mean() == (29 + 31 + 55) / 3
 ```
 
 ### Graph Properties
@@ -161,18 +140,13 @@ max_weight = sub.edges["weight"].max()
 Subgraphs support many graph analysis methods:
 
 ```python
-# Degree
-degrees = sub.degree()      # NumArray
-in_deg = sub.in_degree()
-out_deg = sub.out_degree()
-
-# Density
+degrees = sub.degree()
 density = sub.density()
-print(f"Edge density: {density:.3f}")
+adjacency = sub.adjacency_matrix()
 
-# Adjacency
-adj_matrix = sub.adjacency_matrix()  # GraphMatrix
-adj_list = sub.adjacency_list()      # dict
+assert adjacency.shape == (3, 3)
+assert density > 0
+assert set(sub.adjacency_list()[bob]) == {alice, carol}
 ```
 
 ---
@@ -184,14 +158,11 @@ adj_list = sub.adjacency_list()      # dict
 Materialize the view as an independent graph:
 
 ```python
-sub = g.nodes[:100]
-
-# Convert to full Graph (copies data)
+original_count = g.node_count()
 new_graph = sub.to_graph()
-
-# Now you can modify it
 new_graph.add_node(name="NewPerson")
 assert new_graph.node_count() == sub.node_count() + 1
+assert g.node_count() == original_count
 ```
 
 **When to materialize:**
@@ -204,17 +175,12 @@ assert new_graph.node_count() == sub.node_count() + 1
 Convert to tabular representation:
 
 ```python
-sub = g.nodes[g.nodes["active"] == True]
+active = g.nodes[g.nodes["active"] == True]
+table = active.table()
+nodes_table = active.nodes.table()
 
-# Get as table
-table = sub.table()  # GraphTable
-
-# Access node/edge tables
-nodes_df = table.nodes.to_pandas()
-edges_df = table.edges.to_pandas()
-
-# Or directly
-nodes_table = sub.nodes.table()  # NodesTable
+assert table.nodes.nrows() == nodes_table.nrows() == 2
+assert table.edges.nrows() == 1
 ```
 
 **When to use tables:**
@@ -224,17 +190,15 @@ nodes_table = sub.nodes.table()  # NodesTable
 
 ### Subgraph → Matrix
 
-Get matrix representations:
+Choose between the selected topology (adjacency) and numeric node attributes (features).
 
 ```python
-# Adjacency matrix
-A = sub.adjacency_matrix()
-# or
-A = sub.to_matrix()
+adjacency = sub.adjacency_matrix()
+features = sub.pin_view().to_matrix()
 
-# Adjacency list
-adj = sub.adjacency_list()
-print(adj[0])  # Neighbors of node 0
+assert adjacency.shape == (3, 3)
+assert "age" in features.columns
+assert features.shape[0] == 3
 ```
 
 ### Subgraph → Arrays
@@ -242,17 +206,13 @@ print(adj[0])  # Neighbors of node 0
 Extract specific data as arrays:
 
 ```python
-# Node/edge IDs
-node_ids = sub.node_ids()  # NumArray
-edge_ids = sub.edge_ids()  # NumArray
+node_ids = sub.node_ids
+edge_ids = sub.edge_ids
+ages = sub.nodes["age"]
+names = sub.nodes["name"]
 
-# Attributes
-ages = sub.nodes["age"]    # NumArray
-names = sub.nodes["name"]  # BaseArray
-
-# Accessors
-nodes_accessor = sub.nodes  # NodesAccessor
-edges_accessor = sub.edges  # EdgesAccessor
+assert len(node_ids) == len(ages) == len(names) == 3
+assert len(edge_ids) == 2
 ```
 
 ---
@@ -264,33 +224,26 @@ Subgraphs support graph algorithms:
 ### Connected Components
 
 ```python
-# Find components within the subgraph
-components = sub.connected_components()  # SubgraphArray
-
-# Check if connected
-if sub.is_connected():
-    print("Subgraph is a single component")
-else:
-    print(f"Found {len(components)} components")
+components = sub.connected_components()
+assert len(components) == 1
+assert components[0].node_count() == 3
 ```
 
 ### Sampling
 
 ```python
-# Random sample of nodes
-sample = sub.sample(n=50)  # Returns Subgraph
-
-# Sample gives you another subgraph view
-print(f"Sampled {sample.node_count()} nodes")
+sample = sub.sample(2, seed=42)
+assert sample.node_count() == 2
 ```
 
 ### Neighborhood Expansion
 
-```python
-# Expand to k-hop neighborhood
-expanded = sub.neighborhood(depth=2)  # SubgraphArray
+Expand through the selected topology. A seed must be in the capture, and a traversal cannot cross an edge excluded from that scope.
 
-# This returns an array of neighborhoods around each node
+```python
+expanded = sub.neighborhood([alice], hops=2)
+assert len(expanded) == 1
+assert set(expanded[0].node_ids.to_list()) == {alice, bob, carol}
 ```
 
 ---
@@ -300,68 +253,52 @@ expanded = sub.neighborhood(depth=2)  # SubgraphArray
 ### Pattern 1: Filter → Analyze → Export
 
 ```python
-# Filter to subset
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 active_users = g.nodes[g.nodes["active"] == True]
+assert active_users.nodes["age"].mean() == (29 + 55) / 2
 
-# Analyze
-mean_age = active_users["age"].mean()
-num_users = active_users.node_count()
-print(f"Active users: {num_users}, mean age: {mean_age:.1f}")
-
-# Export
-active_users.table().to_csv("active_users.csv")
+with TemporaryDirectory() as folder:
+    output = Path(folder) / "active_nodes.csv"
+    active_users.nodes.table().to_csv(str(output))
+    assert output.is_file()
 ```
 
 ### Pattern 2: Slice → Check → Expand
 
 ```python
-# Start with specific nodes
-seed_nodes = g.nodes[[0, 1, 2]]
-
-# Check properties
-if seed_nodes.is_connected():
-    print("Seeds are connected")
-
-# Expand to neighborhood
-expanded = seed_nodes.neighborhood(depth=2)
+scope = g.nodes[[alice, bob, carol]]
+assert scope.is_connected()
+expanded = scope.neighborhood([alice], hops=1)
+assert set(expanded[0].node_ids.to_list()) == {alice, bob}
 ```
 
 ### Pattern 3: Chain Multiple Filters
 
 ```python
-# Apply both filters to the same captured source.
 active = g.query().filter_nodes("active == true")
 result = active.filter_nodes('age > 25 AND role == "Engineer"')
+assert result.node_ids == [alice]
 ```
 
 ### Pattern 4: Compare Subgraphs
 
 ```python
-# Create two views
 engineers = g.nodes[g.nodes["role"] == "Engineer"]
 senior = g.nodes[g.nodes["age"] > 40]
 
-# Compare sizes
-print(f"Engineers: {engineers.node_count()}")
-print(f"Senior: {senior.node_count()}")
-
-# Get stats
-print(f"Engineers mean age: {engineers['age'].mean():.1f}")
-print(f"Senior mean age: {senior['age'].mean():.1f}")
+assert engineers.node_count() == senior.node_count() == 2
+assert engineers["age"].mean() == 30
+assert senior["age"].mean() == 48
 ```
 
 ### Pattern 5: Temporary Working Set
 
 ```python
-# Create temporary view for analysis
-temp = g.nodes[:1000]  # First 1000 nodes
-
-# Do expensive computation on subset
-components = temp.connected_components()
-density = temp.density()
-
-# Discard when done (temp is just a view)
-# No cleanup needed!
+working_set = g.nodes[[alice, bob]]
+assert len(working_set.connected_components()) == 1
+assert working_set.density() == 1
 ```
 
 ---

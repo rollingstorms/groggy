@@ -7,6 +7,10 @@ already visible to a fresh read; in manual mode, a working capture may also see
 unpublished edits. For the distinction between working, accepted and captured
 state, see [Views and ownership](concepts/views-and-ownership.md).
 
+Run the Python blocks in page order. The matrix example defines the `view`
+reused by the table, filter, and path examples below. No optional Python
+packages are required.
+
 ```python
 import groggy as gr
 
@@ -105,9 +109,9 @@ graph.set_edge_attr(edge, "weight", 99)
 adjacency = view.adjacency_matrix(weight_attr="weight")
 features = view.to_matrix()
 assert adjacency.shape == (2, 2)
-assert adjacency.to_numpy()[0, 1] == 2
+assert adjacency.get(0, 1) == 2
 assert features.columns == ["score"]
-assert features.to_numpy()[0, 0] == 7
+assert features.get(0, 0) == 7
 ```
 
 Exports do not capture the graph again, create a checkpoint or record a delta.

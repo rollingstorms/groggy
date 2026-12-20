@@ -14,4 +14,3 @@ This dated note records an early Builder integration. For the current model, see
 - New guides: `docs/guide/pipeline.md` and `docs/guide/builder.md`.
 - Updated homepage quick links, navigation, and algorithm guide to surface the three execution paths (`apply`, list, pipeline).
 - Concept and roadmap documents refreshed to mark Phase 5.1 and related Phase 6 tasks as complete.
-

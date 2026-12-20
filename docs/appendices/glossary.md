@@ -4,6 +4,9 @@ A vocabulary guide for the public graph model, analysis tools and retained histo
 
 ---
 
+The short Python fragments use an existing graph named `g` with the indicated
+attributes. For runnable setup, start with the [quickstart](../quickstart.md).
+
 ## Core Concepts
 
 ### Graph
@@ -69,8 +72,7 @@ A subgraph containing a specified set of nodes and all edges between those nodes
 
 **Example:**
 ```python
-nodes_to_keep = [0, 1]
-induced = g.nodes[nodes_to_keep]  # Existing node IDs, with their internal edges
+induced = g.nodes[[alice_id, bob_id]]  # Existing IDs, with their internal edges
 ```
 
 ### View
@@ -239,7 +241,7 @@ Maximal subgraphs where every node is reachable from every other node. For direc
 **Example:**
 ```python
 components = g.connected_components()
-# Returns SubgraphArray
+# Returns a ComponentsArray
 ```
 
 **See:** [Algorithms Guide](../guide/algorithms.md)
@@ -365,7 +367,7 @@ An explicit operation option that publishes supported effects to the working gra
 
 **Example:**
 ```python
-g.set_node_attr(0, "reviewed", True)  # Updates the working graph
+g.set_node_attr(alice_id, "reviewed", True)  # Updates the working graph
 ```
 
 ---
@@ -377,9 +379,15 @@ A serialized graph-table interchange format for node and edge rows. It does not 
 
 **Example:**
 ```python
-table = gr.GraphTable(nodes=g.nodes.table(), edges=g.edges.table())
-table.save_bundle("graph.bundle")
-loaded = gr.GraphTable.load_bundle("graph.bundle")
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from groggy import GraphTable
+
+with TemporaryDirectory() as folder:
+    bundle = str(Path(folder) / "rows")
+    g.table().save_bundle(bundle)
+    loaded = GraphTable.load_bundle(bundle)
 ```
 
 **See:** [Table interchange](../api/topics/tables.md) and [storage formats](../api/topics/storage.md).
@@ -387,7 +395,7 @@ loaded = gr.GraphTable.load_bundle("graph.bundle")
 ### Parquet
 Apache Parquet format for efficient columnar storage. Used for table export/import.
 
-**Example:**
+**Example (requires PyArrow; choose an output path that does not exist):**
 ```python
 g.nodes.table().to_parquet("nodes.parquet")
 ```
@@ -473,9 +481,8 @@ Graph → Subgraph → SubgraphArray → GraphTable → NodesTable/EdgesTable
 
 ```python
 g.nodes[g.nodes["age"] > 30]      # Node filter → Subgraph
-g.nodes["attribute"]        # Column → BaseArray
+g.nodes["age"]              # Column → BaseArray
 g.edges[g.edges["weight"] > 5.0]  # Edge filter → Subgraph
-g["attribute"]              # Alias for g.nodes["attribute"]
 g.table()                   # Graph → GraphTable
 g.adjacency_matrix()        # Graph → GraphMatrix
 ```

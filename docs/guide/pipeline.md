@@ -35,7 +35,9 @@ result = pipe(original, atomic=True)
 
 assert len(pipe) == 2
 assert g.current_state_id == before + 1
-assert result.nodes["distance"].to_list() == [0, 1, 2]
+distances = result.pin_view()
+assert [distances.node_attr(node, "distance") for node in (a, b, c)] == [0, 1, 2]
+assert distances.node_attr(c, "rank") > distances.node_attr(a, "rank")
 assert g.get_node_attr(c, "distance") == 2
 assert original.pin_view().node_attr(c, "distance") is None
 ```

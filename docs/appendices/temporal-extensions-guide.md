@@ -1,5 +1,7 @@
 # Temporal Extensions Guide
 
+Run the Python examples in order: the later patterns reuse the graph from Pattern 1.
+
 ## Overview
 
 Start with the question you need to answer. “What did accepted state 7 contain?”

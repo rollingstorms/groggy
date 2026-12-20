@@ -5,6 +5,8 @@ end-to-end baseline and check its output before changing the implementation.
 The [performance guide](../guide/performance.md) and
 [benchmarks](../benchmarks/index.md) explain where existing measurements apply.
 
+Run the Python recipes in order: the filtering example reuses the graph from Recipe 1.
+
 ## Understanding Groggy's Performance Model
 
 Separate graph capture, selection or traversal, computation, and output
