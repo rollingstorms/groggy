@@ -9,10 +9,12 @@ from __future__ import annotations
 import argparse
 import ast
 import builtins
+import difflib
 import hashlib
 import inspect
 import json
 import re
+import sys
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -69,7 +71,13 @@ def short_doc(doc: str) -> str:
 
 
 def summary(value: object) -> str:
-    doc = inspect.getdoc(value) or ""
+    # getdoc() can inherit object-method prose for generated methods on some
+    # Python versions. Describe the member's own documentation consistently.
+    doc = getattr(value, "__doc__", None)
+    doc = inspect.cleandoc(doc) if isinstance(doc, str) else ""
+    # CPython changed this default slot description without changing its API.
+    if doc == "Return bool(key in self).":
+        doc = "Return key in self."
     return short_doc(doc) if doc else "No short description supplied; see source."
 
 
@@ -493,6 +501,12 @@ def main():
                     result, count=1,
                 )
         if not OUTPUT.exists() or OUTPUT.read_text() != result:
+            if OUTPUT.exists():
+                print("".join(difflib.unified_diff(
+                    OUTPUT.read_text().splitlines(keepends=True),
+                    result.splitlines(keepends=True),
+                    fromfile="recorded inventory", tofile="generated inventory",
+                )), file=sys.stderr)
             raise SystemExit("Public API inventory is stale; rerun its generator")
         print("Public API inventory matches the runtime and repository sources")
     else:

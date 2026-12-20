@@ -52,3 +52,23 @@ def test_rebuild_metadata_does_not_hide_missing_api_content(inventory_copy, monk
 def test_regeneration_records_the_current_binary(inventory_copy):
     generated = INVENTORY.generate("2026-12-18")
     assert f"Extension fingerprint (SHA-256): `{'0' * 64}`" in generated
+
+
+def test_generated_method_does_not_inherit_version_specific_object_prose(monkeypatch):
+    def generated_eq(self, other):
+        return self is other
+
+    monkeypatch.setattr(INVENTORY.inspect, "getdoc", lambda value: "Return self==value.")
+    assert INVENTORY.summary(generated_eq) == "No short description supplied; see source."
+
+
+@pytest.mark.parametrize("doc", ["Return key in self.", "Return bool(key in self)."])
+def test_equivalent_cpython_contains_descriptions_have_one_rendering(doc):
+    assert INVENTORY.summary(SimpleNamespace(__doc__=doc)) == "Return key in self."
+
+
+def test_library_specific_descriptions_are_preserved():
+    def documented():
+        """Check keys in the captured graph state."""
+
+    assert INVENTORY.summary(documented) == "Check keys in the captured graph state."
