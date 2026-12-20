@@ -4,13 +4,12 @@
 
 **An embedded graph engine for Python, built in Rust.**
 
-Groggy lets you store connected data, query it, and work with it as graphs,
-tables, or matrices. Start with a few nodes and edges in memory. Add persistent
-storage, history, and analytical workflows as you need them, in the same Python
-process.
+**Query the graph as it was, even while it changes.** Capture a view, keep
+editing the graph, and compare the old answer with the new one. Save an archive
+when you need to reopen the graph and its history later.
 
-Behind that small API is a graph engine with columnar storage, transactional
-writes, temporal queries, and native graph and numerical algorithms.
+Traverse relationships, work with the results as tables or matrices, and run
+graph algorithms in the same Python process.
 
 [Walkthrough & examples](docs/reviews/groggy-language-atlas.ipynb) ·
 [API reference](docs/api/index.md) ·
@@ -46,26 +45,33 @@ report = g.add_node(name="Write report", done=False)
 g.add_edge(data, analysis)
 g.add_edge(analysis, report)
 
-# Capture a view and select the unfinished work.
-view = g.query()
-unfinished = view.filter_nodes("done == false")
-print(unfinished.nodes_table())
-
-# The graph can change while the earlier view stays consistent.
+# Capture the unfinished work, then mark one task done.
+before_state = g.current_state_id
+before = g.query().filter_nodes("done == false")
 g.set_node_attr(analysis, "done", True)
-assert unfinished.node_attr(analysis, "done") is False
-assert g.query().node_attr(analysis, "done") is True
+now = g.query().filter_nodes("done == false")
 
-# Save the graph, including its retained history, and reopen it later.
+print("At capture:", ", ".join(before.nodes["name"].to_list()))
+print("Now:", ", ".join(now.nodes["name"].to_list()))
+
+# Reopen the archive and check both versions of the edited task.
 with TemporaryDirectory() as folder:
     path = Path(folder) / "tasks.gga"
     g.save_archive(path)
     restored = gr.Graph.load_archive(path)
     assert restored.get_node_attr(analysis, "done") is True
+    previous = restored.snapshot_at_commit(before_state)
+    assert previous.node_attr(analysis, "done").value is False
 ```
 
-Node and edge attributes hold your data; edges hold the relationships. Views let
-you select and explore a consistent state while you continue editing the graph.
+```text
+At capture: Run analysis, Write report
+Now: Write report
+```
+
+The old selection still includes `Run analysis`; the fresh one does not.
+The archive preserves the accepted history so you can inspect the old state
+after reopening, not just while the original view is in memory.
 
 The [walkthrough](docs/reviews/groggy-language-atlas.ipynb) follows these ideas
 through queries, traversal, tables, algorithms, and storage in small executable
