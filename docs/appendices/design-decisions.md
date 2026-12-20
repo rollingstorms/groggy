@@ -2,7 +2,7 @@
 
 **Architectural Decision Records for Groggy**
 
-This document captures key architectural decisions made during Groggy's development, including the rationale, alternatives considered, and consequences.
+This document captures key architectural decisions made during Groggy's development, including the rationale, alternatives considered, and consequences. These are historical records, not a current API contract. See [Architecture](../concepts/architecture.md) and [Views and ownership](../concepts/views-and-ownership.md) for the current model.
 
 ---
 
