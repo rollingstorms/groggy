@@ -3,13 +3,13 @@
 The registered algorithms retain their Rust constructors and Python signatures:
 
 ```python
-from groggy import algorithms
+import groggy.algorithms as algos
 from groggy.pipeline import apply
 
 result, profile = apply(
     selection,
-    [algorithms.pathfinding.bfs("start", "distance"),
-     algorithms.pathfinding.dfs("start", "discovery_time")],
+    [algos.pathfinding.bfs("start", "distance"),
+     algos.pathfinding.dfs("start", "discovery_time")],
     persist=False,
     return_profile=True,
 )

@@ -20,50 +20,53 @@ Tabular view of node data with columns for node attributes.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `NodesTable` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `base_table()` | `BaseTable` | ✓ |
-| `drop_columns()` | `NodesTable` | ✓ |
-| `filter()` | `?` | ✗ |
-| `filter_by_attr()` | `?` | ✗ |
-| `from_csv()` | `?` | ✗ |
-| `from_dict()` | `?` | ✗ |
-| `from_json()` | `?` | ✗ |
-| `from_parquet()` | `?` | ✗ |
-| `group_by()` | `NodesTableArray` | ✓ |
-| `head()` | `NodesTable` | ✓ |
-| `interactive()` | `str` | ✓ |
-| `interactive_embed()` | `str` | ✓ |
-| `interactive_viz()` | `VizAccessor` | ✓ |
-| `into_base_table()` | `BaseTable` | ✓ |
-| `is_empty()` | `bool` | ✓ |
-| `iter()` | `NodesTableRowIterator` | ✓ |
-| `ncols()` | `int` | ✓ |
-| `node_ids()` | `NumArray` | ✓ |
-| `nrows()` | `int` | ✓ |
-| `rich_display()` | `str` | ✓ |
-| `select()` | `NodesTable` | ✓ |
-| `shape()` | `tuple` | ✓ |
-| `slice()` | `?` | ✗ |
-| `sort_by()` | `NodesTable` | ✓ |
-| `sort_values()` | `NodesTable` | ✓ |
-| `tail()` | `NodesTable` | ✓ |
-| `to_csv()` | `?` | ✗ |
-| `to_json()` | `?` | ✗ |
-| `to_pandas()` | `DataFrame` | ✓ |
-| `to_parquet()` | `?` | ✗ |
-| `unique_attr_values()` | `?` | ✗ |
-| `viz()` | `VizAccessor` | ✓ |
-| `with_attributes()` | `?` | ✗ |
+**Behavior and limits:** [Frozen graph-table source pins](table-source-pins.md) · [Explicit graph-table property writeback](table-writeback.md) · [Grouping and table row operations](table-row-operations.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `base_table(self, /)` | Method | Exposed |
+| `drop_columns(self, /, columns)` | Method | Exposed |
+| `filter(self, /, predicate)` | Method | Exposed |
+| `filter_by_attr(self, /, attr_name, value)` | Method | Exposed |
+| `from_base_table(table)` | Static method | Exposed |
+| `from_csv(path)` | Static method | Exposed |
+| `from_dict(data)` | Class method | Exposed |
+| `from_json(path)` | Static method | Exposed |
+| `from_parquet(path)` | Static method | Exposed |
+| `group_by(self, /, columns)` | Method | Exposed |
+| `head(self, /, n=5)` | Method | Exposed |
+| `interactive(self, /)` | Method | Exposed |
+| `interactive_embed(self, /)` | Method | Exposed |
+| `interactive_viz(self, /, port=None, layout=None, theme=None, width=None, height=None)` | Method | Exposed |
+| `into_base_table(self, /)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `iter(self, /)` | Method | Exposed |
+| `ncols(self, /)` | Method | Exposed |
+| `node_ids(self, /)` | Method | Exposed |
+| `nrows(self, /)` | Method | Exposed |
+| `rich_display(self, /, config=None)` | Method | Exposed |
+| `select(self, /, columns)` | Method | Exposed |
+| `shape(self, /)` | Method | Exposed |
+| `slice(self, /, start, end)` | Method | Exposed |
+| `sort_by(self, /, column, ascending=True)` | Method | Exposed |
+| `sort_values(self, /, columns, ascending=None)` | Method | Exposed |
+| `tail(self, /, n=5)` | Method | Exposed |
+| `to_csv(self, /, path)` | Method | Exposed |
+| `to_json(self, /, path)` | Method | Exposed |
+| `to_pandas(self, /)` | Method | Exposed |
+| `to_parquet(self, /, path)` | Method | Exposed |
+| `unique_attr_values(self, /, attr_name)` | Method | Exposed |
+| `viz` | Property | Exposed |
+| `with_attributes(self, /, attr_name, attributes)` | Method | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

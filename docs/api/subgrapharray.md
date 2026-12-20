@@ -20,31 +20,33 @@ A collection of Subgraph objects, typically from algorithms like connected_compo
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `SubgraphArray` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `collapse()` | `?` | ✗ |
-| `collect()` | `list` | ✓ |
-| `edges_table()` | `TableArray` | ✓ |
-| `extract_node_attribute()` | `?` | ✗ |
-| `group_by()` | `?` | ✗ |
-| `is_empty()` | `bool` | ✓ |
-| `map()` | `?` | ✗ |
-| `merge()` | `Graph` | ✓ |
-| `nodes_table()` | `TableArray` | ✓ |
-| `sample()` | `SubgraphArray` | ✓ |
-| `summary()` | `BaseTable` | ✓ |
-| `table()` | `TableArray` | ✓ |
-| `to_list()` | `list` | ✓ |
-| `viz()` | `VizAccessor` | ✓ |
+**Behavior and limits:** [Specialized graph selections](specialized-selections.md) · [Retained subgraph membership](retained-subgraphs.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `collapse(self, /, node_aggs=None, edge_aggs=None, edge_strategy=None, node_strategy='extract', preset=None, include_edge_count=None, mark_entity_type=None, entity_type=None, allow_missing_attributes=True, meta_targets=None)` | Method | Exposed |
+| `collect(self, /)` | Method | Exposed |
+| `edges_table(self, /)` | Method | Exposed |
+| `extract_node_attribute(self, /, attr_name)` | Method | Exposed |
+| `group_by(self, /, attr_name, element_type)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `map(self, /, func)` | Method | Exposed |
+| `merge(self, /)` | Method | Exposed |
+| `nodes_table(self, /)` | Method | Exposed |
+| `sample(self, /, k)` | Method | Exposed |
+| `summary(self, /)` | Method | Exposed |
+| `table(self, /)` | Method | Exposed |
+| `to_list(self, /)` | Method | Exposed |
+| `viz` | Property | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

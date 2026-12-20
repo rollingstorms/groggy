@@ -100,7 +100,7 @@ and durable pipeline dispatch remain open. Owner-thread graph assembly holds the
 ## Classic algorithm composition
 
 ```python
-from groggy.algorithms import centrality
+import groggy.algorithms as algos
 
 graph = Graph()
 graph.add_nodes(3)
@@ -109,7 +109,7 @@ graph.add_edge(1, 2)
 copy = AlgorithmBuilder("copy rank")
 copy.attach_as("rank_copy", copy.load_attr("rank"))
 before = graph.current_state_id
-Pipeline([centrality.pagerank(output_attr="rank"), copy.build(atomic=True)])(
+Pipeline([algos.centrality.pagerank(output_attr="rank"), copy.build(atomic=True)])(
     graph.view(), atomic=True
 )
 assert graph.current_state_id == before + 1

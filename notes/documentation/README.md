@@ -26,6 +26,12 @@ The check validates full top-level API contract coverage, unique assignments, st
 
 Keep documentation maintenance instructions here and settled behavior in `docs/`. Superseded completion/build reports are retained in Git history, rather than another checked-in archive.
 
+Current class-reference tables are maintained by
+`notes/scripts/build_class_api_reference.py` and its `--check` mode. Regeneration
+preserves manual explanations and distinguishes properties, exposed callables and
+explicit unsupported entry points. It replaces the old test-probe check/cross
+snapshots; behavior claims remain in the capability matrix and method contracts.
+
 The current [flat API reference](../../docs/appendices/current-public-api-inventory.md) is maintained alongside the topic reference:
 
 ```sh

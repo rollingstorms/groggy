@@ -1,11 +1,17 @@
 # Groggy 0.6.0 release qualification
 
-## Ready for human review — 2026-12-18
+## Merged into main; publication pending
 
-Steps **1–3 are complete**: both documentation drafts are resolved, the finite
-0.6.0 release review is recorded, and the identified metadata/documentation
-contradictions are corrected. No known blocker remains in the reviewed supported
-paths. [Human-review packet](notes/planning/release-060-human-review-2026-12-18.md).
+[PR #1](https://github.com/rollingstorms/groggy/pull/1) was merged at
+**1b0bb3ebdc8714275bb1be1918ec7ed65254827c**. Its tree matches the reviewed PR
+head. The post-merge [release qualification](https://github.com/rollingstorms/groggy/actions/runs/50573317593)
+passes all 21 native/wheel/source jobs, and the [documentation build and deployment](https://github.com/rollingstorms/groggy/actions/runs/50573317516)
+passes. Package publication was skipped on the main-push event.
+
+The [human-review packet](notes/planning/release-060-human-review-2026-12-18.md)
+retains the pre-merge review and its evidence boundaries. The following receipts
+qualify their recorded sources; final publication must build the exact tagged
+commit after its own gates pass.
 
 Fresh packaging candidate **c95e3a97dd078c6c362009625b180c82289be33c** passes **1,972 native / 53 ignored**,
 **5,463 packaged Python / one skip / 347 API examples**, alternate-entry **36**,
@@ -22,8 +28,8 @@ fixture check are separate from general legacy JSON/meta/history guarantees.
 
 Inventory remains **228 checked / 40 open / 268 stable rows**, allocation
 **22 / 6 / 1 / 11**. Earlier source/manifest-specific receipts remain historical.
-**Stopped before merge, tag, site deployment, package upload or publication.**
-Human review is next; final publication must build the reviewed merged/tagged head.
+**Main is merged and the documentation is deployed. Tagging and package
+publication remain separate release actions.**
 
 ## Earlier qualification records
 

@@ -113,6 +113,7 @@ heavy_edges = g.edges[g.edges["weight"] > 2]
 Groggy includes common graph algorithms:
 
 ```python
+import groggy.algorithms as algos
 # Connected components (modifies graph)
 g.connected_components(inplace=True, label="component")
 
@@ -130,8 +131,8 @@ g.nodes.set_attrs({alice: {"is_start": True}})
 multi = gr.apply(
     g.view(),
     [
-        gr.algorithms.centrality.pagerank(output_attr="pr"),
-        gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
+        algos.centrality.pagerank(output_attr="pr"),
+        algos.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
     ],
 )
 

@@ -7,12 +7,12 @@ source explicitly, supports traversal cancellation, and returns nonpersistent f6
 results.
 
 ```python
-from groggy import algorithms
+import groggy.algorithms as algos
 from groggy.pipeline import apply
 
 result, profile = apply(
     selection,
-    algorithms.pathfinding.dijkstra("source", "length", "distance"),
+    algos.pathfinding.dijkstra("source", "length", "distance"),
     persist=False, return_profile=True,
 )
 rows = profile["outputs"]["pathfinding.dijkstra.distances"]

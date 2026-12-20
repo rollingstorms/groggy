@@ -21,39 +21,46 @@ Tabular representation of graph data with separate nodes and edges tables.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `GraphTable` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `auto_assign_edge_ids()` | `GraphTable` | ✓ |
-| `edges()` | `EdgesTable` | ✓ |
-| `from_federated_bundles()` | `?` | ✗ |
-| `get_bundle_info()` | `?` | ✗ |
-| `head()` | `GraphTable` | ✓ |
-| `is_empty()` | `bool` | ✓ |
-| `load_bundle()` | `?` | ✗ |
-| `merge()` | `?` | ✗ |
-| `ncols()` | `int` | ✓ |
-| `nodes()` | `NodesTable` | ✓ |
-| `nrows()` | `int` | ✓ |
-| `save_bundle()` | `?` | ✗ |
-| `shape()` | `tuple` | ✓ |
-| `stats()` | `dict` | ✓ |
-| `tail()` | `GraphTable` | ✓ |
-| `to_edges()` | `?` | ✗ |
-| `to_graph()` | `Graph` | ✓ |
-| `to_nodes()` | `?` | ✗ |
-| `to_subgraphs()` | `?` | ✗ |
-| `validate()` | `str` | ✓ |
-| `verify_bundle()` | `?` | ✗ |
-| `viz()` | `VizAccessor` | ✓ |
+**Behavior and limits:** [Composite graph-table routing and component ownership](graph-table-components.md) · [Typed graph-table bundles](graph-table-bundles.md) · [Specialized graph-table merges](graph-table-merge.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `auto_assign_edge_ids(self, /)` | Method | Exposed |
+| `columns` | Property | Exposed |
+| `edges` | Property | Exposed |
+| `from_federated_bundles(bundle_paths, domain_names=None)` | Static method | Exposed |
+| `get_bundle_info(bundle_path)` | Static method | Exposed |
+| `group_by(self, /, columns)` | Method | Exposed |
+| `head(self, /, n=5)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `load_bundle(bundle_path)` | Static method | Exposed |
+| `merge(tables, strategy='domain_prefix')` | Static method | Exposed |
+| `ncols(self, /)` | Method | Exposed |
+| `nodes` | Property | Exposed |
+| `nrows(self, /)` | Method | Exposed |
+| `save_bundle(self, /, bundle_path)` | Method | Exposed |
+| `shape(self, /)` | Method | Exposed |
+| `slice(self, /, start, end)` | Method | Exposed |
+| `stats(self, /)` | Method | Exposed |
+| `tail(self, /, n=5)` | Method | Exposed |
+| `to_edges(self, /)` | Method | Exposed |
+| `to_graph(self, /, *, directed=False)` | Method | Exposed |
+| `to_nodes(self, /)` | Method | Exposed |
+| `to_subgraphs(self, /, by, *, directed=False)` | Method | Exposed |
+| `update_graph(self, /, graph, expected_state, *, node_mapping, edge_mapping, node_columns, edge_columns, effective_at=None)` | Method | Exposed |
+| `update_source_graph(self, /, graph, *, node_columns, edge_columns, effective_at=None, schema=None)` | Method | Exposed |
+| `validate(self, /)` | Method | Exposed |
+| `verify_bundle(bundle_path)` | Static method | Exposed |
+| `viz` | Property | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

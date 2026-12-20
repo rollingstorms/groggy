@@ -19,32 +19,34 @@ Array of edge IDs with edge-specific operations.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `EdgesArray` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `contains()` | `?` | ✗ |
-| `filter()` | `?` | ✗ |
-| `filter_by_size()` | `EdgesArray` | ✓ |
-| `filter_by_weight()` | `EdgesArray` | ✓ |
-| `first()` | `EdgesAccessor` | ✓ |
-| `interactive()` | `?` | ✗ |
-| `is_empty()` | `bool` | ✓ |
-| `iter()` | `EdgesArrayIterator` | ✓ |
-| `last()` | `EdgesAccessor` | ✓ |
-| `nodes()` | `NodesArray` | ✓ |
-| `stats()` | `dict` | ✓ |
-| `table()` | `TableArray` | ✓ |
-| `to_list()` | `list` | ✓ |
-| `total_edge_count()` | `int` | ✓ |
-| `union()` | `EdgesAccessor` | ✓ |
+**Behavior and limits:** [Canonical arrays and shared numeric primitives](array-numeric-foundation.md) · [Property numeric predicates](property-numeric-predicates.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `contains(self, /, item)` | Method | Exposed |
+| `filter(self, /, predicate)` | Method | Exposed |
+| `filter_by_size(self, /, min_size)` | Method | Exposed |
+| `filter_by_weight(self, /, _min_weight)` | Method | Exposed |
+| `first(self, /)` | Method | Exposed |
+| `interactive(self, /, _port=None, _layout=None, _theme=None, _width=None, _height=None)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `iter(self, /)` | Method | Exposed |
+| `last(self, /)` | Method | Exposed |
+| `nodes(self, /)` | Method | Exposed |
+| `stats(self, /)` | Method | Exposed |
+| `table(self, /)` | Method | Exposed |
+| `to_list(self, /)` | Method | Exposed |
+| `total_edge_count(self, /)` | Method | Exposed |
+| `union(self, /)` | Method | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

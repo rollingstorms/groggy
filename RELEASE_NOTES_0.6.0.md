@@ -1,6 +1,6 @@
 # Groggy 0.6.0 — release preparation
 
-**Current candidate; awaiting human review.** Start with the scope and migration
+**Merged into main; package publication pending.** Start with the scope and migration
 changes below. [Qualification status](RELEASE_STATUS.md) and the
 [human-review packet](notes/planning/release-060-human-review-2026-12-18.md)
 record what has passed and what remains before publication.

@@ -19,110 +19,146 @@ Matrix representation of graph data (adjacency, Laplacian, embeddings).
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `GraphMatrix` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `abs()` | `GraphMatrix` | ✓ |
-| `apply()` | `GraphMatrix` | ✓ |
-| `backward()` | `?` | ✗ |
-| `cholesky_decomposition()` | `?` | ✗ |
-| `columns()` | `list` | ✓ |
-| `concatenate()` | `?` | ✗ |
-| `data()` | `list` | ✓ |
-| `dense()` | `GraphMatrix` | ✓ |
-| `dense_html_repr()` | `str` | ✓ |
-| `determinant()` | `?` | ✗ |
-| `dropout()` | `?` | ✗ |
-| `dtype()` | `str` | ✓ |
-| `eigenvalue_decomposition()` | `?` | ✗ |
-| `elementwise_multiply()` | `?` | ✗ |
-| `elu()` | `GraphMatrix` | ✓ |
-| `exp()` | `GraphMatrix` | ✓ |
-| `filter()` | `?` | ✗ |
-| `flatten()` | `NumArray` | ✓ |
-| `from_base_array()` | `?` | ✗ |
-| `from_data()` | `?` | ✗ |
-| `from_flattened()` | `?` | ✗ |
-| `from_graph_attributes()` | `?` | ✗ |
-| `gelu()` | `GraphMatrix` | ✓ |
-| `get()` | `?` | ✗ |
-| `get_cell()` | `?` | ✗ |
-| `get_column()` | `?` | ✗ |
-| `get_column_by_name()` | `?` | ✗ |
-| `get_row()` | `?` | ✗ |
-| `grad()` | `?` | ✓ |
-| `identity()` | `GraphMatrix` | ✓ |
-| `inverse()` | `?` | ✗ |
-| `is_empty()` | `bool` | ✓ |
-| `is_numeric()` | `bool` | ✓ |
-| `is_sparse()` | `bool` | ✓ |
-| `is_square()` | `bool` | ✓ |
-| `is_symmetric()` | `bool` | ✓ |
-| `iter_columns()` | `list` | ✓ |
-| `iter_rows()` | `list` | ✓ |
-| `leaky_relu()` | `GraphMatrix` | ✓ |
-| `log()` | `GraphMatrix` | ✓ |
-| `lu_decomposition()` | `?` | ✗ |
-| `map()` | `GraphMatrix` | ✓ |
-| `max()` | `float` | ✓ |
-| `max_axis()` | `?` | ✗ |
-| `mean()` | `float` | ✓ |
-| `mean_axis()` | `?` | ✗ |
-| `min()` | `float` | ✓ |
-| `min_axis()` | `?` | ✗ |
-| `multiply()` | `?` | ✗ |
-| `norm()` | `float` | ✓ |
-| `norm_inf()` | `float` | ✓ |
-| `norm_l1()` | `float` | ✓ |
-| `ones()` | `?` | ✗ |
-| `power()` | `?` | ✗ |
-| `preview()` | `list` | ✓ |
-| `qr_decomposition()` | `tuple` | ✓ |
-| `rank()` | `int` | ✓ |
-| `relu()` | `GraphMatrix` | ✓ |
-| `repeat()` | `?` | ✗ |
-| `requires_grad()` | `bool` | ✓ |
-| `requires_grad_()` | `?` | ✗ |
-| `reshape()` | `?` | ✗ |
-| `rich_display()` | `str` | ✓ |
-| `scalar_multiply()` | `?` | ✗ |
-| `set()` | `?` | ✗ |
-| `shape()` | `tuple` | ✓ |
-| `sigmoid()` | `GraphMatrix` | ✓ |
-| `softmax()` | `GraphMatrix` | ✓ |
-| `solve()` | `?` | ✗ |
-| `split()` | `?` | ✗ |
-| `sqrt()` | `GraphMatrix` | ✓ |
-| `stack()` | `?` | ✗ |
-| `std_axis()` | `?` | ✗ |
-| `sum()` | `float` | ✓ |
-| `sum_axis()` | `?` | ✗ |
-| `summary()` | `str` | ✓ |
-| `svd()` | `tuple` | ✓ |
-| `tanh()` | `GraphMatrix` | ✓ |
-| `tile()` | `?` | ✗ |
-| `to_base_array()` | `BaseArray` | ✓ |
-| `to_degree_matrix()` | `?` | ✗ |
-| `to_dict()` | `dict` | ✓ |
-| `to_laplacian()` | `?` | ✗ |
-| `to_list()` | `list` | ✓ |
-| `to_normalized_laplacian()` | `?` | ✗ |
-| `to_numpy()` | `ndarray` | ✓ |
-| `to_pandas()` | `DataFrame` | ✓ |
-| `to_table_for_streaming()` | `BaseTable` | ✓ |
-| `trace()` | `?` | ✗ |
-| `transpose()` | `GraphMatrix` | ✓ |
-| `var_axis()` | `?` | ✗ |
-| `zero_grad()` | `?` | ✗ |
-| `zeros()` | `?` | ✗ |
+**Behavior and limits:** [Checked matrix arithmetic](matrix-arithmetic.md) · [Current factor and derivative contracts](matrix-decomposition-contracts.md) · [Sparse numerical operations](matrix-sparse-operations.md) · [Feature matrices and attribute conversion](matrix-feature-conversion.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `abs(self, /)` | Method | Exposed |
+| `apply(self, /, func)` | Method | Exposed |
+| `backward(self, /)` | Method | Exposed |
+| `backward_with_gradient(self, /, gradient)` | Method | Exposed |
+| `cholesky_decomposition(self, /)` | Method | Exposed |
+| `cholesky_jvp(self, /, tangent)` | Method | Exposed |
+| `cholesky_vjp(self, /, cotangent)` | Method | Exposed |
+| `columns` | Property | Exposed |
+| `complex_eigenvalue_decomposition(self, /)` | Method | Exposed |
+| `concatenate(self, /, other, axis)` | Method | Exposed |
+| `condition_number(self, /)` | Method | Exposed |
+| `data` | Property | Exposed |
+| `dense(self, /)` | Method | Exposed |
+| `dense_html_repr(self, /)` | Method | Exposed |
+| `determinant(self, /)` | Method | Exposed |
+| `dropout(self, /, p, training=None, seed=None)` | Method | Exposed |
+| `dtype` | Property | Exposed |
+| `eigen_jvp(self, /, tangent)` | Method | Exposed |
+| `eigen_tracked(self, /)` | Method | Exposed |
+| `eigen_vjp(self, /, values, vectors)` | Method | Exposed |
+| `eigenvalue_decomposition(self, /)` | Method | Exposed |
+| `elementwise_multiply(self, /, other)` | Method | Exposed |
+| `elu(self, /, alpha=None)` | Method | Exposed |
+| `exp(self, /)` | Method | Exposed |
+| `filter(self, /, condition)` | Method | Exposed |
+| `flatten(self, /)` | Method | Exposed |
+| `from_base_array(base_array, rows, cols)` | Static method | Exposed |
+| `from_csr(rows, cols, values, col_indices, row_pointers)` | Class method | Exposed |
+| `from_data(data)` | Class method | Exposed |
+| `from_flattened(num_array, rows, cols)` | Static method | Exposed |
+| `from_graph_attributes(_graph, _attrs, _entities)` | Class method | **Unsupported** |
+| `gelu(self, /)` | Method | Exposed |
+| `get(self, /, row, col)` | Method | Exposed |
+| `get_cell(self, /, row, col)` | Method | Exposed |
+| `get_column(self, /, col)` | Method | Exposed |
+| `get_column_by_name(self, /, name)` | Method | Exposed |
+| `get_row(self, /, row)` | Method | Exposed |
+| `grad` | Property | Exposed |
+| `identity(size)` | Class method | Exposed |
+| `inverse(self, /)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `is_numeric` | Property | Exposed |
+| `is_sparse` | Property | Exposed |
+| `is_square` | Property | Exposed |
+| `is_symmetric` | Property | Exposed |
+| `iter_columns(self, /)` | Method | Exposed |
+| `iter_rows(self, /)` | Method | Exposed |
+| `leaky_relu(self, /, alpha=None)` | Method | Exposed |
+| `least_squares(self, /, b, rcond=None)` | Method | Exposed |
+| `log(self, /)` | Method | Exposed |
+| `lu_decomposition(self, /)` | Method | Exposed |
+| `lu_jvp(self, /, tangent)` | Method | Exposed |
+| `lu_vjp(self, /, l, u)` | Method | Exposed |
+| `map(self, /, func)` | Method | Exposed |
+| `max(self, /)` | Method | Exposed |
+| `max_axis(self, /, axis)` | Method | Exposed |
+| `mean(self, /)` | Method | Exposed |
+| `mean_axis(self, /, axis)` | Method | Exposed |
+| `min(self, /)` | Method | Exposed |
+| `min_axis(self, /, axis)` | Method | Exposed |
+| `multiply(self, /, operand)` | Method | Exposed |
+| `norm(self, /)` | Method | Exposed |
+| `norm_inf(self, /)` | Method | Exposed |
+| `norm_l1(self, /)` | Method | Exposed |
+| `normalized_adjacency(self, /, eps=Ellipsis, k=1)` | Method | Exposed |
+| `normalized_laplacian(self, /)` | Method | Exposed |
+| `ones(rows, cols, dtype=None)` | Class method | Exposed |
+| `pca_projection(self, /, center=True, standardize=False)` | Method | Exposed |
+| `power(self, /, n)` | Method | Exposed |
+| `power_jvp(self, /, n, tangent)` | Method | Exposed |
+| `power_vjp(self, /, n, cotangent)` | Method | Exposed |
+| `preview(self, /, row_limit=None, col_limit=None)` | Method | Exposed |
+| `qr_decomposition(self, /)` | Method | Exposed |
+| `qr_jvp(self, /, tangent)` | Method | Exposed |
+| `qr_vjp(self, /, q, r)` | Method | Exposed |
+| `rank(self, /)` | Method | Exposed |
+| `rank_with_tolerance(self, /, relative)` | Method | Exposed |
+| `relu(self, /)` | Method | Exposed |
+| `repeat(self, /, repeats, axis)` | Method | Exposed |
+| `requires_grad` | Property | Exposed |
+| `requires_grad_(self, /, requires_grad)` | Method | Exposed |
+| `reshape(self, /, new_rows, new_cols)` | Method | Exposed |
+| `rich_display(self, /, config=None)` | Method | Exposed |
+| `row_labels` | Property | Exposed |
+| `scalar_multiply(self, /, scalar)` | Method | Exposed |
+| `set(self, /, row, col, value)` | Method | Exposed |
+| `shape` | Property | Exposed |
+| `sigmoid(self, /)` | Method | Exposed |
+| `slogdet(self, /)` | Method | Exposed |
+| `softmax(self, /, dim=1)` | Method | Exposed |
+| `solve(self, /, b)` | Method | Exposed |
+| `solve_refined(self, /, b, max_refinements=2)` | Method | Exposed |
+| `split(self, /, split_points, axis)` | Method | Exposed |
+| `sqrt(self, /)` | Method | Exposed |
+| `stack(self, /, other, axis)` | Method | Exposed |
+| `std_axis(self, /, axis)` | Method | Exposed |
+| `sum(self, /)` | Method | Exposed |
+| `sum_axis(self, /, axis)` | Method | Exposed |
+| `summary(self, /)` | Method | Exposed |
+| `svd(self, /)` | Method | Exposed |
+| `svd_jvp(self, /, tangent)` | Method | Exposed |
+| `svd_thin(self, /)` | Method | Exposed |
+| `svd_tracked(self, /)` | Method | Exposed |
+| `svd_vjp(self, /, u, s, vt)` | Method | Exposed |
+| `tanh(self, /)` | Method | Exposed |
+| `tile(self, /, reps)` | Method | Exposed |
+| `to_base_array(self, /, *, exact=False)` | Method | Exposed |
+| `to_csr(self, /)` | Method | Exposed |
+| `to_degree_matrix(self, /)` | Method | Exposed |
+| `to_dense(self, /)` | Method | Exposed |
+| `to_dict(self, /)` | Method | Exposed |
+| `to_laplacian(self, /)` | Method | Exposed |
+| `to_list(self, /)` | Method | Exposed |
+| `to_normalized_laplacian(self, /, eps=None, k=None)` | Method | Exposed |
+| `to_numpy(self, /)` | Method | Exposed |
+| `to_pandas(self, /)` | Method | Exposed |
+| `to_table_for_streaming(self, /)` | Method | Exposed |
+| `trace(self, /)` | Method | Exposed |
+| `transition_matrix(self, /)` | Method | Exposed |
+| `transpose(self, /)` | Method | Exposed |
+| `var_axis(self, /, axis)` | Method | Exposed |
+| `zero_grad(self, /)` | Method | Exposed |
+| `zeros(rows, cols, dtype=None)` | Class method | Exposed |
+
+**Explicit unsupported entry points:**
+
+- `from_graph_attributes()`: Always raises NotImplementedError; use the linked graph feature-export contract.
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 
@@ -154,7 +190,7 @@ I = gr.GraphMatrix.identity(5)  # 5x5 identity
 
 ### Properties
 
-#### `shape()`
+#### `shape`
 
 Get matrix dimensions.
 
@@ -164,7 +200,7 @@ Get matrix dimensions.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-rows, cols = A.shape()
+rows, cols = A.shape
 print(f"Matrix is {rows}x{cols}")
 ```
 
@@ -172,7 +208,7 @@ print(f"Matrix is {rows}x{cols}")
 
 ---
 
-#### `dtype()`
+#### `dtype`
 
 Get data type.
 
@@ -182,12 +218,12 @@ Get data type.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-print(A.dtype())  # "float" or "int"
+print(A.dtype)  # "float" or "int"
 ```
 
 ---
 
-#### `is_sparse()`
+#### `is_sparse`
 
 Check if stored as sparse matrix.
 
@@ -197,7 +233,7 @@ Check if stored as sparse matrix.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-if A.is_sparse():
+if A.is_sparse:
     print("Sparse representation (efficient for large graphs)")
 else:
     print("Dense representation")
@@ -209,7 +245,7 @@ else:
 
 ---
 
-#### `is_square()`
+#### `is_square`
 
 Check if matrix is square.
 
@@ -219,12 +255,12 @@ Check if matrix is square.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-print(A.is_square())  # True (adjacency always square)
+print(A.is_square)  # True (adjacency always square)
 ```
 
 ---
 
-#### `is_symmetric()`
+#### `is_symmetric`
 
 Check if matrix is symmetric.
 
@@ -234,7 +270,7 @@ Check if matrix is symmetric.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-if A.is_symmetric():
+if A.is_symmetric:
     print("Undirected graph")
 else:
     print("Directed graph")
@@ -242,7 +278,7 @@ else:
 
 ---
 
-#### `is_numeric()`
+#### `is_numeric`
 
 Check if contains numeric values.
 
@@ -252,7 +288,7 @@ Check if contains numeric values.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-print(A.is_numeric())  # True
+print(A.is_numeric)  # True
 ```
 
 ---
@@ -604,7 +640,7 @@ print(f"Matrix rank: {r}")
 
 ### Data Access
 
-#### `data()`
+#### `data`
 
 Get raw data as list of lists.
 
@@ -614,7 +650,7 @@ Get raw data as list of lists.
 **Example:**
 ```python
 A = g.adjacency_matrix()
-data = A.data()
+data = A.data
 print(data[0])  # First row
 ```
 
@@ -641,7 +677,7 @@ print(len(flat))  # rows * cols
 Convert to nested list.
 
 **Returns:**
-- `list`: Same as `data()`
+- `list`: Same as `data`
 
 **Example:**
 ```python
@@ -682,7 +718,7 @@ for col in A.iter_columns():
 
 ---
 
-#### `columns()`
+#### `columns`
 
 Get column names (if applicable).
 
@@ -691,7 +727,7 @@ Get column names (if applicable).
 
 **Example:**
 ```python
-cols = A.columns()
+cols = A.columns
 ```
 
 ---
@@ -707,7 +743,7 @@ Convert to dense representation.
 
 **Example:**
 ```python
-if A.is_sparse():
+if A.is_sparse:
     A_dense = A.dense()
 ```
 
@@ -779,7 +815,7 @@ A = g.adjacency_matrix()
 AT = A.transpose()
 
 # Check symmetry
-if (A.data() == AT.data()):
+if (A.data == AT.data):
     print("Symmetric (undirected graph)")
 ```
 
@@ -820,7 +856,7 @@ A.preview(10)
 
 ### Automatic Differentiation
 
-#### `requires_grad()`
+#### `requires_grad`
 
 Check if gradients are tracked.
 
@@ -829,13 +865,13 @@ Check if gradients are tracked.
 
 **Example:**
 ```python
-if A.requires_grad():
+if A.requires_grad:
     print("Gradients will be computed")
 ```
 
 ---
 
-#### `grad()`
+#### `grad`
 
 Get gradient (after backward pass).
 
@@ -845,7 +881,7 @@ Get gradient (after backward pass).
 **Example:**
 ```python
 # After loss.backward()
-dL_dA = A.grad()
+dL_dA = A.grad
 ```
 
 ---
@@ -890,8 +926,8 @@ H_activated = gr.matrix(H.tolist()).relu()  # Activation
 ```python
 A = g.adjacency_matrix()
 
-if A.is_sparse():
-    print(f"Sparse: {A.shape()} with {A.sum()} nonzeros")
+if A.is_sparse:
+    print(f"Sparse: {A.shape} with {A.sum()} nonzeros")
 
     # Efficient operations on sparse
     stats = {
@@ -937,11 +973,11 @@ attention = A.softmax()
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `shape()` | `tuple` | (rows, cols) |
-| `dtype()` | `str` | Data type |
-| `is_sparse()` | `bool` | Sparse storage? |
-| `is_square()` | `bool` | n×n matrix? |
-| `is_symmetric()` | `bool` | A = A^T? |
+| `shape` | `tuple` | (rows, cols) |
+| `dtype` | `str` | Data type |
+| `is_sparse` | `bool` | Sparse storage? |
+| `is_square` | `bool` | n×n matrix? |
+| `is_symmetric` | `bool` | A = A^T? |
 
 ### Statistics
 
@@ -990,7 +1026,7 @@ attention = A.softmax()
 |--------|---------|-------------|
 | `to_numpy()` | `ndarray` | NumPy array |
 | `to_pandas()` | `DataFrame` | Pandas DataFrame |
-| `data()` | `list` | List of lists |
+| `data` | `list` | List of lists |
 | `flatten()` | `NumArray` | 1D array |
 
 ---
@@ -1015,7 +1051,7 @@ attention = A.softmax()
 **Best Practices:**
 ```python
 # ✅ Good: check sparsity first
-if A.is_sparse():
+if A.is_sparse:
     # Work with sparse methods
     nnz = A.sum()
 else:

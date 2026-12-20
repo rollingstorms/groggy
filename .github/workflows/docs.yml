@@ -41,6 +41,7 @@ jobs:
           python notes/scripts/build_capability_matrix.py --check --verify-runtime
           python notes/scripts/build_documentation_reference.py --check
           python notes/scripts/build_public_api_inventory.py --check
+          python notes/scripts/build_class_api_reference.py --check
           python notes/scripts/mkdocs_mirrors.py --check
       - name: Validate documentation links and release tooling
         run: |

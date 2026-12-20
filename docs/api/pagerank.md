@@ -5,12 +5,12 @@ constructor/Python signature. It now honors undirected reverse adjacency,
 validates personalization and selected state, and returns nonpersistent scores.
 
 ```python
-from groggy import algorithms
+import groggy.algorithms as algos
 from groggy.pipeline import apply
 
 result, profile = apply(
     selection,
-    algorithms.centrality.pagerank(
+    algos.centrality.pagerank(
         damping=0.85, max_iter=1000, tolerance=1e-12,
         personalization_attr="reset_weight",
     ),

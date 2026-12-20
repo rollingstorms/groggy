@@ -1,6 +1,6 @@
 # EdgesAccessor API Reference
 
-**Type**: `groggy.EdgesAccessor`
+**Type**: `EdgesAccessor`, returned by `graph.edges`
 
 ---
 
@@ -21,33 +21,38 @@ Accessor for edge-level operations and filtering on graphs and subgraphs.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `EdgesAccessor` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `all()` | `Subgraph` | ✓ |
-| `array()` | `EdgesArray` | ✓ |
-| `attribute_names()` | `list` | ✓ |
-| `attributes()` | `list` | ✓ |
-| `base()` | `EdgesAccessor` | ✓ |
-| `filter()` | `?` | ✗ |
-| `group_by()` | `SubgraphArray` | ✓ |
-| `ids()` | `NumArray` | ✓ |
-| `matrix()` | `GraphMatrix` | ✓ |
-| `meta()` | `EdgesAccessor` | ✓ |
-| `set_attrs()` | `?` | ✗ |
-| `sources()` | `NumArray` | ✓ |
-| `table()` | `EdgesTable` | ✓ |
-| `targets()` | `NumArray` | ✓ |
-| `viz()` | `VizAccessor` | ✓ |
-| `weight_matrix()` | `GraphMatrix` | ✓ |
+**Behavior and limits:** [Accessor column assignment](accessor-column-writes.md) · [Stable edge endpoint revisions](endpoint-revisions.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `all(self, /)` | Method | Exposed |
+| `array(self, /)` | Method | Exposed |
+| `attribute_names(self, /)` | Method | Exposed |
+| `attributes` | Property | Exposed |
+| `base` | Property | Exposed |
+| `filter(self, /, filter)` | Method | Exposed |
+| `group_by(self, /, attr_names)` | Method | Exposed |
+| `ids(self, /)` | Method | Exposed |
+| `matrix(self, /)` | Method | Exposed |
+| `meta` | Property | Exposed |
+| `set_attrs(self, /, attrs_dict)` | Method | Exposed |
+| `sources` | Property | Exposed |
+| `table(self, /)` | Method | Exposed |
+| `targets` | Property | Exposed |
+| `viz` | Property | Exposed |
+| `weight_matrix(self, /, attr_name=None)` | Method | Exposed |
+
+Obtain this accessor through `graph.edges`. `EdgesAccessor` is not a root `groggy` export.
+
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

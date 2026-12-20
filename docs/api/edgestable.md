@@ -20,54 +20,58 @@ Tabular view of edge data with columns for edge attributes.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `EdgesTable` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `as_tuples()` | `list` | ✓ |
-| `auto_assign_edge_ids()` | `EdgesTable` | ✓ |
-| `base_table()` | `BaseTable` | ✓ |
-| `drop_columns()` | `EdgesTable` | ✓ |
-| `edge_ids()` | `NumArray` | ✓ |
-| `filter()` | `?` | ✗ |
-| `filter_by_attr()` | `?` | ✗ |
-| `filter_by_sources()` | `?` | ✗ |
-| `filter_by_targets()` | `?` | ✗ |
-| `from_csv()` | `?` | ✗ |
-| `from_dict()` | `?` | ✗ |
-| `from_json()` | `?` | ✗ |
-| `from_parquet()` | `?` | ✗ |
-| `group_by()` | `EdgesTableArray` | ✓ |
-| `head()` | `EdgesTable` | ✓ |
-| `interactive()` | `str` | ✓ |
-| `interactive_embed()` | `str` | ✓ |
-| `interactive_viz()` | `VizAccessor` | ✓ |
-| `into_base_table()` | `BaseTable` | ✓ |
-| `iter()` | `EdgesTableRowIterator` | ✓ |
-| `ncols()` | `int` | ✓ |
-| `nrows()` | `int` | ✓ |
-| `rich_display()` | `str` | ✓ |
-| `select()` | `EdgesTable` | ✓ |
-| `shape()` | `tuple` | ✓ |
-| `slice()` | `?` | ✗ |
-| `sort_by()` | `EdgesTable` | ✓ |
-| `sort_values()` | `EdgesTable` | ✓ |
-| `sources()` | `NumArray` | ✓ |
-| `tail()` | `EdgesTable` | ✓ |
-| `targets()` | `NumArray` | ✓ |
-| `to_csv()` | `?` | ✗ |
-| `to_json()` | `?` | ✗ |
-| `to_pandas()` | `DataFrame` | ✓ |
-| `to_parquet()` | `?` | ✗ |
-| `unique_attr_values()` | `?` | ✗ |
-| `viz()` | `VizAccessor` | ✓ |
+**Behavior and limits:** [Frozen graph-table source pins](table-source-pins.md) · [Explicit graph-table property writeback](table-writeback.md) · [Grouping and table row operations](table-row-operations.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `as_tuples(self, /)` | Method | Exposed |
+| `auto_assign_edge_ids(self, /)` | Method | Exposed |
+| `base_table(self, /)` | Method | Exposed |
+| `drop_columns(self, /, columns)` | Method | Exposed |
+| `edge_ids(self, /)` | Method | Exposed |
+| `filter(self, /, predicate)` | Method | Exposed |
+| `filter_by_attr(self, /, attr_name, value)` | Method | Exposed |
+| `filter_by_sources(self, /, source_nodes)` | Method | Exposed |
+| `filter_by_targets(self, /, target_nodes)` | Method | Exposed |
+| `from_base_table(table)` | Static method | Exposed |
+| `from_csv(path)` | Static method | Exposed |
+| `from_dict(data)` | Class method | Exposed |
+| `from_json(path)` | Static method | Exposed |
+| `from_parquet(path)` | Static method | Exposed |
+| `group_by(self, /, columns)` | Method | Exposed |
+| `head(self, /, n=5)` | Method | Exposed |
+| `interactive(self, /)` | Method | Exposed |
+| `interactive_embed(self, /)` | Method | Exposed |
+| `interactive_viz(self, /, port=None, layout=None, theme=None, width=None, height=None)` | Method | Exposed |
+| `into_base_table(self, /)` | Method | Exposed |
+| `iter(self, /)` | Method | Exposed |
+| `ncols(self, /)` | Method | Exposed |
+| `nrows(self, /)` | Method | Exposed |
+| `rich_display(self, /, config=None)` | Method | Exposed |
+| `select(self, /, columns)` | Method | Exposed |
+| `shape(self, /)` | Method | Exposed |
+| `slice(self, /, start, end)` | Method | Exposed |
+| `sort_by(self, /, column, ascending=True)` | Method | Exposed |
+| `sort_values(self, /, columns, ascending=None)` | Method | Exposed |
+| `sources(self, /)` | Method | Exposed |
+| `tail(self, /, n=5)` | Method | Exposed |
+| `targets(self, /)` | Method | Exposed |
+| `to_csv(self, /, path)` | Method | Exposed |
+| `to_json(self, /, path)` | Method | Exposed |
+| `to_pandas(self, /)` | Method | Exposed |
+| `to_parquet(self, /, path)` | Method | Exposed |
+| `unique_attr_values(self, /, attr_name)` | Method | Exposed |
+| `viz` | Property | Exposed |
+| `with_attributes(self, /, attr_name, attributes)` | Method | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 
