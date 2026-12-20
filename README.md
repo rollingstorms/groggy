@@ -9,6 +9,9 @@ tables, or matrices. Start with a few nodes and edges in memory. Add persistent
 storage, history, and analytical workflows as you need them, in the same Python
 process.
 
+Groggy is designed to grow with your data, from a few nodes to graphs with
+millions of nodes or more.
+
 Behind that small API is a graph engine with columnar storage, transactional
 writes, temporal queries, and native graph and numerical algorithms.
 
