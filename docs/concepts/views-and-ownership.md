@@ -2,6 +2,18 @@
 
 Groggy separates the graph that accepts writes from the captured state used by a read. A filter, table, matrix or algorithm can keep reading that capture while the graph owner changes.
 
+It helps to name three boundaries:
+
+- **Working state** is what a fresh owner read sees. In default mode a supported
+  ordinary write is checked and published when it succeeds. In manual mode the
+  working graph can also contain edits that have not been accepted into history.
+- **Accepted state** is a state recorded in the graph’s history. A checkpoint
+  can identify an accepted state; it is not a second write needed to make a
+  default-mode edit visible.
+- **Captured state** is what a view observes from a particular source. A capture
+  of the working graph can include unpublished manual edits. A captured view
+  does not by itself grant write authority or persist data to disk.
+
 | What you hold | What it reads | How changes happen |
 | --- | --- | --- |
 | `Graph` | The owner's working state | Supported direct methods and checked batches publish through the owner. Manual mode has a separate publication contract. |
