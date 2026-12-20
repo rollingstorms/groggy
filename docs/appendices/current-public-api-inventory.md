@@ -10253,4 +10253,4 @@ PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/bui
 PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py --check
 ```
 
-This generator refreshes only this reference. It does not modify or execute notebooks. `--check` retains the recorded review date and fails if the runtime/source inventory has changed.
+This generator refreshes only this reference. It does not modify or execute notebooks. `--check` retains the recorded review date and inspected-binary fingerprint, and fails if the runtime/source inventory has changed. A rebuild on another platform does not by itself change the API inventory.

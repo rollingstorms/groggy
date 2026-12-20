@@ -460,7 +460,9 @@ def generate(reviewed: str) -> str:
               "```sh", "PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py",
               "PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/build_public_api_inventory.py --check",
               "```", "", "This generator refreshes only this reference. It does not modify or execute notebooks. "
-              "`--check` retains the recorded review date and fails if the runtime/source inventory has changed."]
+              "`--check` retains the recorded review date and inspected-binary fingerprint, "
+              "and fails if the runtime/source inventory has changed. A rebuild on another "
+              "platform does not by itself change the API inventory."]
     return "\n".join(line.rstrip() for line in header + python_lines + module_lines + rust_lines + footer).rstrip() + "\n"
 
 
@@ -477,6 +479,19 @@ def main():
     date.fromisoformat(reviewed)
     result = generate(reviewed)
     if args.check:
+        # The fingerprint identifies the binary used for the recorded review,
+        # not every equivalent rebuild used to check this API inventory.
+        if OUTPUT.exists():
+            fingerprint = re.search(
+                r"^Extension fingerprint \(SHA-256\): `([0-9a-f]{64})`",
+                OUTPUT.read_text(), re.M,
+            )
+            if fingerprint:
+                result = re.sub(
+                    r"(?m)^(Extension fingerprint \(SHA-256\): `)[0-9a-f]{64}`",
+                    lambda match: match.group(1) + fingerprint.group(1) + "`",
+                    result, count=1,
+                )
         if not OUTPUT.exists() or OUTPUT.read_text() != result:
             raise SystemExit("Public API inventory is stale; rerun its generator")
         print("Public API inventory matches the runtime and repository sources")

@@ -42,7 +42,7 @@ jobs:
       - name: Validate documentation links and release tooling
         run: |
           python -m unittest discover -s notes/scripts -p test_mkdocs_mirrors.py
-          python -m pytest tests/tooling/test_release_ci_summary.py -q
+          python -m pytest tests/tooling -q
       - name: Build the documentation site
         run: python -m mkdocs build --strict --site-dir site
       - uses: actions/upload-artifact@v4
