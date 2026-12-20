@@ -1,6 +1,6 @@
 # Accessors: NodesAccessor and EdgesAccessor
 
-Accessors provide a unified interface for working with nodes and edges in Groggy. When you write `g.nodes` or `g.edges`, you're using accessors.
+`g.nodes` and `g.edges` are accessors for the working graph. When you filter them, the returned selection uses captured entity adapters instead. Read from a held selection for stable values; use the owner for current values.
 
 ---
 
@@ -28,6 +28,27 @@ print(type(edges))  # <class 'groggy.EdgesAccessor'>
 - **Collection-like objects** that support indexing and slicing
 
 ---
+
+## Working and captured access
+
+```python
+from groggy import Graph
+
+g = Graph()
+node = g.add_node(status="queued")
+working = g.nodes
+selected = working[[node]]
+
+g.set_node_attr(node, "status", "complete")
+assert working["status"].to_list() == ["complete"]
+assert selected.nodes["status"].to_list() == ["queued"]
+assert selected.nodes.ids.to_list() == [node]  # Captured adapter property.
+assert working.ids().to_list() == [node]       # Working accessor method.
+```
+
+Use explicit IDs for entity identity, rather than assuming they match
+table positions or slice offsets. See [captured readers](../api/default-immutable-views.md)
+and [checked accessor writes](../api/accessor-column-writes.md).
 
 ## NodesAccessor: Working with Nodes
 
@@ -57,7 +78,7 @@ Access attributes for all nodes:
 ```python
 # Get entire column
 names = g.nodes["name"]  # BaseArray
-ages = g.nodes["age"]    # NumArray (numeric)
+ages = g.nodes["age"]    # BaseArray with numeric values
 
 # Check what's available
 attr_names = g.nodes.attribute_names()
@@ -79,10 +100,7 @@ young = g.nodes[g.nodes["age"] < 40]
 print(f"Young nodes: {young.node_count()}")
 
 # Multiple conditions
-active_young = g.nodes[
-    (g.nodes["age"] < 40) &
-    (g.nodes["active"] == True)
-]
+active_young = g.query().filter_nodes("age < 40 AND active == true")
 print(f"Active young: {active_young.node_count()}")
 ```
 
@@ -225,10 +243,7 @@ friendships = g.edges[g.edges["type"] == "friend"]
 print(f"Friendships: {friendships.edge_count()}")
 
 # Combined
-heavy_friendships = g.edges[
-    (g.edges["weight"] > 2) &
-    (g.edges["type"] == "friend")
-]
+heavy_friendships = g.query().filter_edges('weight > 2 AND type == "friend"')
 ```
 
 **Returns a Subgraph:**
@@ -532,19 +547,11 @@ mean = ages.mean()
 
 ### Filter Once
 
-Combine conditions instead of chaining:
+Use a single predicate when you need multiple conditions. This does not combine
+independently materialized Python masks or require matching their row orders:
 
 ```python
-# Less efficient
-result = (
-    g.nodes[g.nodes["active"] == True]
-     .nodes[g.nodes["age"] > 30]
-)
-
-# More efficient
-result = g.nodes[
-    (g.nodes["active"] == True) & (g.nodes["age"] > 30)
-]
+result = g.query().filter_nodes("active == true AND age > 30")
 ```
 
 ---

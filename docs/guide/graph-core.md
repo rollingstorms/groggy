@@ -231,10 +231,7 @@ Use Pandas-style boolean indexing:
 young_nodes = g.nodes[g.nodes["age"] < 30]
 
 # Multiple conditions
-active_engineers = g.nodes[
-    (g.nodes["active"] == True) &
-    (g.nodes["role"] == "Engineer")
-]
+active_engineers = g.query().filter_nodes('active == true AND role == "Engineer"')
 
 # Check result
 print(len(young_nodes))  # Number of matches
@@ -273,42 +270,22 @@ evens = g.nodes[::2]
 
 ### Connected Components
 
-Find connected components:
+Connected components are returned as captured selections. To label the working
+graph, use the separate connected-components algorithm handle and choose a
+property name; asking for components alone does not publish labels.
 
 ```python
-# Modify graph in place
-g.connected_components(inplace=True, label="component")
-
-# Check component assignments
-components = g.nodes["component"]
-print(components.unique())  # [0, 1, 2, ...]
-
-# Count components
-num_components = len(components.unique())
-```
-
-Or get components as subgraphs:
-
-```python
-# Returns SubgraphArray
 components = g.connected_components()
-
-# Work with individual components
-largest = components.sorted_by_size().first()
-print(f"Largest component: {len(largest.nodes)} nodes")
+print(f"Components: {len(components)}")
 ```
 
 ### Other Algorithms
 
 ```python
-# Shortest paths (example - check API for actual implementation)
-paths = g.shortest_paths(source=alice, weight="weight")
+from groggy.algorithms import centrality
 
-# PageRank
-ranks = g.pagerank(damping=0.85)
-
-# Centrality measures
-betweenness = g.betweenness_centrality()
+ranked = g.view().apply(centrality.pagerank(output_attr="rank"))
+ranks = ranked.nodes["rank"]
 ```
 
 See [Algorithms Guide](algorithms.md) for comprehensive coverage.
@@ -319,22 +296,23 @@ See [Algorithms Guide](algorithms.md) for comprehensive coverage.
 
 ### Committing Changes
 
-Groggy has Git-like version control:
+Ordinary checked writes on `Graph()` publish automatically. A checkpoint
+labels an accepted state; it does not publish another mutation.
 
 ```python
-# Make changes
-g.add_node(name="Alice")
-g.add_node(name="Bob")
+from groggy import Graph
 
-# Commit the state
-commit_id = g.commit("Added Alice and Bob")
-
-# Make more changes
-g.add_edge(0, 1)
-
-# Commit again
-g.commit("Connected Alice and Bob")
+g = Graph()
+alice = g.add_node(name="Alice")
+accepted = g.current_state_id
+assert g.checkpoint("Added Alice", "example") == accepted
+assert g.current_state_id == accepted
+assert g.read_view().node_attr(alice, "name") == "Alice"
 ```
+
+`Graph(manual=True)` is the compatibility mode for code that intentionally
+stages ordinary edits and then commits them. See
+[explicit checkpoints](../api/explicit-checkpoints.md).
 
 ### Branching
 
@@ -358,16 +336,10 @@ g.checkout_branch("main")
 
 ### Viewing History
 
-```python
-# List branches
-branches = g.branches()
-print(branches)
-
-# Get commit history
-commits = g.history()
-for commit in commits:
-    print(f"{commit.id}: {commit.message}")
-```
+Use `commit_history()` for mutation versions and `checkpoints()` for labels.
+They are separate lists: multiple checkpoints can refer to one state. See the
+[history guide](../api/topics/history.md) for effective-time reads, branches and
+restoration.
 
 ---
 
@@ -409,28 +381,37 @@ D = g.degree()
 
 ### Save and Load
 
-```python
-# Save entire graph (structure + attributes)
-g.save_bundle("my_graph.bundle")
-
-# Load
-loaded = gr.GraphTable.load_bundle("my_graph.bundle")
-g2 = loaded.to_graph()
-```
-
-Export to files:
+Choose the format based on what you need to recover. An archive preserves
+retained graph state and history; a table bundle exchanges node and edge rows.
+A journal-backed `DurableGraph` is the option for ongoing checked writes with
+recovery rather than a point-in-time archive.
 
 ```python
-# Parquet (efficient)
-g.nodes.table().to_parquet("nodes.parquet")
-g.edges.table().to_parquet("edges.parquet")
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from groggy import Graph, GraphTable
 
-# CSV (human-readable)
-g.nodes.table().to_csv("nodes.csv")
+g = Graph(directed=True)
+node = g.add_node(name="Alice")
+g.set_node_attr(node, "name", "Alicia")
 
-# Pandas
-df = g.nodes.table().to_pandas()
+with TemporaryDirectory() as directory:
+    archive = Path(directory) / "graph.gga"
+    g.save_archive(archive)
+    restored = Graph.load_archive(archive)
+    assert restored.is_directed
+    assert restored.current_state_id == g.current_state_id
+    assert restored.get_node_attr(node, "name") == "Alicia"
+
+    bundle = Path(directory) / "rows"
+    g.table().save_bundle(str(bundle))
+    imported = GraphTable.load_bundle(str(bundle)).to_graph(directed=True)
+    assert imported.node_count() == 1
 ```
+
+See [persistence](../api/topics/storage.md) and
+[typed table bundles](../api/graph-table-bundles.md) for their distinct guarantees.
+For CSV, Parquet, or pandas exports, start with the [table guide](tables.md).
 
 ---
 
@@ -462,22 +443,18 @@ active = g.nodes[g.nodes["active"] == True]
 print(f"Active users: {len(active)}")
 
 print("\n=== Young Engineers ===")
-young_eng = g.nodes[
-    (g.nodes["age"] < 35) &
-    (g.nodes["role"] == "Engineer")
-]
-print(f"Young engineers: {len(young_eng)}")
+young_eng = g.query().filter_nodes('age < 35 AND role == "Engineer"')
+print(f"Young engineers: {young_eng.node_count()}")
 
 # 5. Analyze
 print("\n=== Graph Statistics ===")
-g.connected_components(inplace=True, label="component")
-print(f"Components: {len(g.nodes['component'].unique())}")
+print(f"Components: {len(g.connected_components())}")
 print(f"Mean age: {g.nodes['age'].mean():.1f}")
 
 # 6. Export
 print("\n=== Export ===")
 g.nodes.table().to_csv("nodes.csv")
-g.save_bundle("social_network.bundle")
+g.save_archive("social_network.gga")
 print("✓ Saved to files")
 ```
 
@@ -487,7 +464,7 @@ print("✓ Saved to files")
 
 ### Bulk Operations
 
-Always prefer bulk operations:
+Use a bulk operation when the updates belong in one acceptance:
 
 ```python
 # ❌ Slow: N add_node calls
@@ -500,7 +477,7 @@ g.add_nodes(node_data)
 
 ### Attribute Access
 
-Columnar access is faster:
+For a column reduction, prefer the native reduction to a Python loop:
 
 ```python
 # ❌ Slower: iterate nodes
@@ -515,15 +492,11 @@ total = ages.sum()
 
 ### Memory
 
-Views are cheap, copies are expensive:
-
-```python
-# Cheap: creates a view
-sub = g.nodes[:1000]
-
-# Expensive: copies data
-new_graph = sub.to_graph()
-```
+A captured selection keeps its read state alive. Holding many selections from
+different states can retain more data than the selected rows alone suggest.
+Reuse a capture for repeated reads, and materialize an independent graph with
+`to_graph()` only when you need independent ownership. See
+[current read sharing](../api/current-read-sharing.md).
 
 ---
 
@@ -540,23 +513,26 @@ g = gr.Graph()
 active = g.nodes[g.nodes["active"] == True]
 
 # Analyze
-g.connected_components(inplace=True)
+components = active.connected_components()
 ```
 
 ### Pattern 2: Import → Transform → Export
 
 ```python
 # Import
-g = gr.from_pandas(nodes_df, edges_df)
+g = gr.GraphTable(
+    gr.NodesTable.from_base_table(gr.BaseTable.from_dict(nodes_df.to_dict("list"))),
+    gr.EdgesTable.from_base_table(gr.BaseTable.from_dict(edges_df.to_dict("list"))),
+).to_graph()
 
 # Transform
 g.nodes.set_attrs({
     node: {"processed": True}
-    for node in g.nodes.node_ids()
+    for node in g.nodes.ids().to_list()
 })
 
 # Export
-g.save_bundle("processed.bundle")
+g.table().save_bundle("processed.bundle")
 ```
 
 ### Pattern 3: Experiment with Branches
