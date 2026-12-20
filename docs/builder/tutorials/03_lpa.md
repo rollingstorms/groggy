@@ -1,6 +1,6 @@
 # Tutorial 3: Label Propagation — Async Updates with `map_nodes`
 
-Implement LPA using the builder’s async neighbor updates. We’ll lean on `builder.iterate()` and `map_nodes(..., async_update=True)` so the Batch Executor can optimize the loop.
+Use label propagation to see what an asynchronous update means in a recorded loop. With `async_update=True`, a node can see labels changed earlier in the same pass. This is an update rule, not a promise of convergence or acceleration.
 
 ## What You’ll Learn
 
@@ -52,11 +52,12 @@ lpa_algo = b.build()
 ## Step 5: Run on a Graph
 
 ```python
-G = gr.generators.karate_club()
-result = G.view().apply(lpa_algo)
-
-communities = result.nodes["community"]
-print(communities[:10])
+graph = gr.Graph()
+left, right = graph.add_nodes(2)
+graph.add_edge(left, right)
+result = graph.view().apply(lpa_algo)
+labels = {node.id: node.community for node in result.nodes}
+assert labels[left] == labels[right]
 ```
 
 ## Variations
@@ -82,12 +83,12 @@ def build_lpa(builder, iterations=10):
 
 ## Performance Note
 
-Because this uses `builder.iterate()` with supported steps, the **Batch Executor** will batch iterations when possible, giving substantial speedups on larger graphs.
+Compatible native loop bodies can use the Batch Executor. A fixed iteration budget is not a convergence test; node order and tie handling can also affect community labels. For built-in options, see the [algorithms guide](../../guide/algorithms.md).
 
 ## Recap
 
 - Use `init_nodes(unique=True)` for seed labels.
-- `map_nodes(..., async_update=True)` delivers async semantics and Batch Executor acceleration when compatible.
+- `map_nodes(..., async_update=True)` allows later nodes in a pass to see earlier updates.
 - Attach with `attach_as` and run with `subgraph.apply`.
 
 Next: [Tutorial 4: Custom Metrics](04_custom_metrics.md) to compose multi-step pipelines and wrap them in reusable factories.
