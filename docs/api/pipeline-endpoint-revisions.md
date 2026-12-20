@@ -103,4 +103,4 @@ assert before.edge_endpoints(0) == (0, 1)
 
 New edge IDs allocated in this same atomic batch are valid targets too. Birth
 endpoints and the later endpoint edit remain separate retained events; equal times
-apply birth before revision. See [qualified scope and limits](../../notes/planning/history/2026-12/provisional-edge-revisions-2026-12-03.md).
+apply birth before revision. See [qualified scope and limits](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/provisional-edge-revisions-2026-12-03.md).

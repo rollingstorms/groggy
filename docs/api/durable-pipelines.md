@@ -123,7 +123,7 @@ graph/history/pool; selected-only memory scaling is not promised.
 Evidence: [native workflow tests](../../tests/durable_pipeline_execution.rs),
 [Python workflow and GIL tests](../../tests/test_durable_pipeline_execution.py),
 [journal failure injection](../../src/storage/journal.rs), and
-[completion record](../../notes/planning/history/2026-11/durable-pipeline-execution-2026-11-24.md).
+[completion record](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/durable-pipeline-execution-2026-11-24.md).
 
 ## Ordinary nested bodies
 

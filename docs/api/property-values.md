@@ -119,7 +119,7 @@ assert checked.current_state_id == state + 1
 ```
 
 The twelve native entry points and their corruption/liveness/null/absence tests
-are recorded in [the reader consolidation note](../../notes/planning/history/2026-10/current-property-reads-2026-10-25.md).
+are recorded in [the reader consolidation note](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/current-property-reads-2026-10-25.md).
 
 ### JSON syntax is checked before mutation
 

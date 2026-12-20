@@ -1,33 +1,22 @@
-# Planning
+# Current planning and decisions
 
-## Authoritative roadmap and release review
+## Roadmap and release
 
-- [Flat checklist](graph-engine-flat-checklist.md) — stable row IDs and completion states.
-- [Implementation roadmap](graph-engine-implementation-roadmap.md) — full intended engine.
-- [0.6.0 / 0.6.1 split](release-split-2026-12-15.md) — agreed release allocation.
-- [0.6.0 human-review packet](release-060-human-review-2026-12-18.md).
-- Release inventories: [reads](release-read-inventory-2026-12-16.md), [mutations and execution](release-mutation-inventory-2026-12-16.md), [storage and workflows](release-storage-inventory-2026-12-16.md).
+- [Flat checklist](graph-engine-flat-checklist.md): authoritative row IDs and completion states.
+- [Roadmap overview](graph-engine-implementation-roadmap.md): the intended system and remaining work areas.
+- [0.6.0 / 0.6.1 split](release-split-2026-12-15.md): agreed release allocation.
+- [Human-review packet](release-060-human-review-2026-12-18.md): current candidate and sign-off boundary.
+- Release inventories: [reads](release-read-inventory-2026-12-16.md), [mutations/execution](release-mutation-inventory-2026-12-16.md), [storage/workflows](release-storage-inventory-2026-12-16.md).
+- [Algorithm regression investigation](algorithm-regression-investigation-2026-12-13.md): measured findings and remaining follow-up.
 
-## Decisions and workbook
+## Accepted decisions and unresolved questions
 
 - [Workbook answers](workbook-answers-2026-10-22.md).
-- [Open-question appendix](open-questions-appendix-2026-10-20.md).
+- [Question appendix](open-questions-appendix-2026-10-20.md).
 - [GraphTable decisions](graph-table-decisions-2026-10-25.md).
-- [Release-scope decisions](release-scope-decisions-2026-12-08.md), superseded where stated by the release split above.
-- [Accumulated priority ledger](roadmap-finish-priorities-2026-10-22.md) — chronological evidence, not a separate task list.
-- [Algorithm regression investigation](algorithm-regression-investigation-2026-12-13.md) — retained follow-up.
+- [Release-scope decisions](release-scope-decisions-2026-12-08.md), with release allocation superseded by the split above.
 
-## Historical implementation reports
-
-Completed slice reports and earlier candidate qualifications are preserved by
-month: [October](history/2026-10/), [November](history/2026-11/),
-[December](history/2026-12/). Their open-item counts and proposed next steps are
-capture-time observations; use the current checklist and split above.
-
-Older undated design plans, algorithm proposals, visualization plans and prototype
-scripts remain for reference. They do not independently redefine the current
-contract. Link implementation evidence from its checklist row instead of adding
-another top-level progress report. New dated reports belong in `history/YYYY-MM/`.
-
-See the [relocation map](../history/relocated-paths.json) for paths embedded in
-unchanged historical receipts.
+An earlier proposal or unanswered workbook prompt does not override an accepted
+decision. Checklist states and the current release split take precedence over
+capture-time counts in historical evidence. Completed progress reports and
+superseded plans remain in Git history, not in a second local work queue.

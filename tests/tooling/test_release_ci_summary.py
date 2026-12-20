@@ -15,12 +15,12 @@ SUMMARY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SUMMARY)
 PRIOR = json.loads(
     (
-        ROOT / "notes/benchmarks/history/2026-11/portable-flow-ci-qualification-2026-11-25.json"
+        ROOT / "tests/data/release-ci/portable-flow-ci-qualification-2026-11-25.json"
     ).read_text()
 )
 LOCAL = json.loads(
     (
-        ROOT / "notes/benchmarks/history/2026-11/portable-flow-local-qualification-2026-11-25.json"
+        ROOT / "tests/data/release-ci/portable-flow-local-qualification-2026-11-25.json"
     ).read_text()
 )
 

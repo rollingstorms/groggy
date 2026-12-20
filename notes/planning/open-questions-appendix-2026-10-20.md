@@ -6,7 +6,7 @@ The owner selected zero-based path order by default, with cumulative weight
 available explicitly for the same chosen path. Implemented by 4d5bffe5 through
 native same-state preparation and one bulk attachment; see
 [recorded decision](workbook-answers-2026-10-22.md#owner-answer--shortest-path-output-2026-12-05)
-and [qualification](history/2026-12/path-output-scalar-closeout-2026-12-05.md). A14.1 naming is confirmed below;
+and [qualification](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/path-output-scalar-closeout-2026-12-05.md). A14.1 naming is confirmed below;
 A15 workload/service targets remain open.
 
 
@@ -17,13 +17,13 @@ members plus its own newly created entities; sibling creations stay outside it.
 Earlier returned views remain immutable. If an earlier child removes an entity
 required by a later child, fail the whole atomic operation. This settles the
 selection policy for 09.4b.2 / 30.1 / AR7.8. Its supported canonical
-implementation is now complete in [working child topology](history/2026-12/working-child-topology-2026-12-03.md);
+implementation is now complete in [working child topology](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/working-child-topology-2026-12-03.md);
 remaining alternate/custom routes retain their explicit guards.
-See [the recorded answer](history/2026-12/standalone-durable-sampler-2026-12-02.md#owner-decision-for-the-next-topology-slice).
+See [the recorded answer](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/standalone-durable-sampler-2026-12-02.md#owner-decision-for-the-next-topology-slice).
 
 
 **Priority block — 2026-12-02:**
-[Four completed core slices and policy closeout](history/2026-12/priority-execution-block-2026-12-02.md):
+[Four completed core slices and policy closeout](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/priority-execution-block-2026-12-02.md):
 seven retained-history producers, all 38 checked register forms with typed edge
 results, retirement of the duplicate batch interpreter/private cache, and shared
 atomic standalone sampler execution. Policy 30.2 is closed from the recorded A14.2 answer. Local gates pass **1,730 Rust /
@@ -31,7 +31,7 @@ atomic standalone sampler execution. Policy 30.2 is closed from the recorded A14
 (41 expanded-release rows, nine deferred); no stable row was added.
 
 **Retained-history follow-up — 2026-12-02:**
-[All seven history producers](history/2026-12/portable-retained-history-2026-12-02.md) now use
+[All seven history producers](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/portable-retained-history-2026-12-02.md) now use
 immutable accepted records on durable workers, including nested loops/foreach.
 Pending membership remains separate from retained values, Context heads and
 snapshot/index provenance remain explicit, and computation alone adds no version.
@@ -41,7 +41,7 @@ provisional topology. Local gates pass **1,722 Rust / 3,881 Python / 307 example
 qualification and costs are recorded in the component note.
 
 **Priority block — 2026-11-27:**
-[Seven completed slices](history/2026-11/priority-execution-block-2026-11-27.md) add thirteen more
+[Seven completed slices](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/priority-execution-block-2026-11-27.md) add thirteen more
 portable native step implementations, checked min/mean normalization and reusable
 CI evidence validation. Latest source passes **1,716 Rust / 3,753 Python / 306
 examples**. Membership sharing improves measured readonly paths; raw write/RSS
@@ -49,41 +49,41 @@ trade-offs are retained. Stable counts remain **217 checked / 51 open** (42 core
 nine deferred); broad parents stay open for their listed remaining scope.
 
 **Path primitive follow-up — 2026-11-27:**
-[Selected shortest/Yen/walk steps](history/2026-11/portable-path-primitives-2026-11-27.md) now share
+[Selected shortest/Yen/walk steps](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/portable-path-primitives-2026-11-27.md) now share
 immutable worker kernels, preserving native definitions. Six component checks
 complete; **1,714 Rust / 3,706 Python / 306 examples** pass. Stable counts remain
 **217 checked / 51 open**; seven owner-history producers remain explicit.
 
 **Collection/foreach follow-up — 2026-11-27:**
-[Portable immutable collections](history/2026-11/portable-read-collections-2026-11-27.md) completes
+[Portable immutable collections](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/portable-read-collections-2026-11-27.md) completes
 four collection producers and recursively certified fixed foreach bodies on
 workers. Six component checks complete; **1,712 Rust / 3,686 Python / 305 examples**
 pass. Memory payload identity is preserved; child topology remains rejected.
 Stable counts remain **217 checked / 51 open**.
 
 **Checked normalization follow-up — 2026-11-27:**
-[Signed minimum/mean normalization](history/2026-11/checked-normalize-minmean-2026-11-27.md)
+[Signed minimum/mean normalization](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-normalize-minmean-2026-11-27.md)
 closes the two remaining normalization options in register-plan lowering. Six
 component checks complete; gates pass **1,707 native / 3,657 Python / 304 examples**.
 Stable counts remain **217 checked / 51 open**; edge registers remain open.
 
 **Community/decay follow-up — 2026-11-27:**
-[Portable community helpers and decay](history/2026-11/portable-community-and-decay-2026-11-27.md)
+[Portable community helpers and decay](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/portable-community-and-decay-2026-11-27.md)
 completes four more selected read kernels, including ordered column producers.
 Worker results match independent objectives/votes and memory/recovery. Local
 gates pass **1,706 native / 3,641 Python tests / 304 examples**; six component
 checks are complete and stable counts remain **217 checked / 51 open**.
 
 **Edge-transform follow-up — 2026-11-27:**
-[Portable edge-weight scaling](history/2026-11/portable-edge-weight-scale-2026-11-27.md) completes
+[Portable edge-weight scaling](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/portable-edge-weight-scale-2026-11-27.md) completes
 the attribute module's shared read inventory, with explicit factor/overflow
 errors and preserved legacy value behavior. Six component checks are complete;
 local gates pass **1,700 native / 3,612 Python tests / 303 examples**. Stable counts
-remain **217 checked / 51 open**. Earlier [candidate CI](history/2026-11/release-ci-evidence-2026-11-27.md)
+remain **217 checked / 51 open**. Earlier [candidate CI](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/release-ci-evidence-2026-11-27.md)
 is now fully recorded; its source boundary remains explicit.
 
 **Priority block — 2026-11-25:**
-[Seven completed slices](history/2026-11/priority-execution-block-2026-11-25.md) cover aggregation,
+[Seven completed slices](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/priority-execution-block-2026-11-25.md) cover aggregation,
 message blocks, flow/immutable aliases, declarative expressions, filtering/order,
 sampling masks and normalization safety. Their notes contain 42 completed
 component checks; 19 additional step implementations now share memory/durable
@@ -93,7 +93,7 @@ no new roadmap row was added. Qualification, measured costs and the remaining
 execution priorities are summarized in the block note.
 
 **Structural step follow-up — 2026-11-24:**
-[Portable structural steps](history/2026-11/portable-structural-steps-2026-11-24.md) completes the
+[Portable structural steps](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/portable-structural-steps-2026-11-24.md) completes the
 five-step structural module's native-read inventory: weighted degree, incident
 weight sums, triangle counts and k-core marking now join degree on the shared
 memory/durable execution boundary. Existing semantics and rejection domains are
@@ -103,7 +103,7 @@ examples**; qualification and remaining scope are recorded in the component note
 
 
 **Ordinary loop follow-up — 2026-11-24:**
-[Ordinary loop portability](history/2026-11/ordinary-loop-portability-2026-11-24.md) completes
+[Ordinary loop portability](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/ordinary-loop-portability-2026-11-24.md) completes
 recursive preparation and detached execution of certified step bodies, including
 nested ordinary/register loops, pending updates, immutable captures and one
 publication. Its six finite component checks are complete. Unported children,
@@ -116,7 +116,7 @@ recorded in the component note.
 
 
 **Topology execution follow-up — 2026-11-24:**
-[checked topology plans](history/2026-11/checked-topology-plans-2026-11-24.md) completes nine more
+[checked topology plans](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-topology-plans-2026-11-24.md) completes nine more
 instruction families: selected degree, neighbor collection/aggregation/mode,
 in-place/async label updates and fused operations. Shared read authority now
 covers 35/36 opcode forms, with explicit option/type boundaries. The Python
@@ -129,14 +129,14 @@ recorded in the completion note. Global counts remain **217 checked / 51 open**;
 its finite component checks are complete. A14/A15 remain unanswered.
 
 **Binding performance follow-up — 2026-11-24:**
-[shared immutable bindings and copy-on-write access](history/2026-11/shared-numeric-bindings-2026-11-24.md)
+[shared immutable bindings and copy-on-write access](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/shared-numeric-bindings-2026-11-24.md)
 reduce the measured register-copy cost while preserving public value kinds and
 independent mutation. The same-workload samples and residual costs are recorded;
 production budgets in A15 remain unanswered. This completes a bounded component
 of existing 32.2/AR7.8, with no new roadmap row or policy decision.
 
 **Numeric execution follow-up — 2026-11-24:**
-[checked numeric plan lowering](history/2026-11/checked-batch-lowering-2026-11-24.md) completes the
+[checked numeric plan lowering](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-batch-lowering-2026-11-24.md) completes the
 bounded numeric frontend migration and shares graph-independent kernels with
 durable execution. The neighbor/in-place/fused follow-up is recorded above; portable ordinary
 composition remains in the existing execution rows. A14 naming/cache and A15
@@ -144,14 +144,14 @@ production budgets are still unanswered; this implementation makes no new policy
 choice for either.
 
 **Implementation follow-up — 2026-11-24:**
-[computed writeback and accepted topology edits](history/2026-11/durable-pipeline-writeback-2026-11-24.md)
+[computed writeback and accepted topology edits](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/durable-pipeline-writeback-2026-11-24.md)
 now use the same checked durable boundary. Existing schema, time, identity and
 cascade rules are preserved; no unanswered owner policy is resolved here.
 
 **Implementation checkpoint — 2026-11-24:** supported durable step-builder
 execution is complete with shared sealed kernels, detached preparation, one
 journal acceptance and exact recovery. See
-[finished component checks](history/2026-11/durable-pipeline-execution-2026-11-24.md). Broader
+[finished component checks](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/durable-pipeline-execution-2026-11-24.md). Broader
 execution/retention/service rows and unanswered A14/A15 policies remain open.
 This implementation does not add an owner decision or change the fixed checklist
 inventory.
@@ -166,7 +166,7 @@ A01-A06 cover storage/history dependencies; A07-A11 cover schema, merge, retenti
 
 ### Implementation priority while this workbook is being completed
 
-See [the finish plan](roadmap-finish-priorities-2026-10-22.md) for per-task gates.
+See [the finish plan](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/roadmap-finish-priorities-2026-10-22.md) for per-task gates.
 Prioritize **A01 and A03–A06** for upcoming state/history/temporal decisions,
 then **A02 and A07–A11** for durable lifecycle, merge, retention, table and index
 policies. A12–A13/A16 accompany relevant compatibility/verification work;
@@ -356,7 +356,7 @@ Suggested: UTC instant, calendar date and duration first; add local/timezone typ
 
 Decision (2026-10-22): Confirmed suggestion: UTC instant, calendar date and duration first; distinct typed/versioned representations.
 
-Implementation (2026-10-23): 07.3b complete with exact microseconds, UTC normalization, distinct native types, typed schemas and lossless history/export/journal round trips. See [implementation record](history/2026-10/temporal-properties-2026-10-23.md) for domains and verification.
+Implementation (2026-10-23): 07.3b complete with exact microseconds, UTC normalization, distinct native types, typed schemas and lossless history/export/journal round trips. See [implementation record](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/temporal-properties-2026-10-23.md) for domains and verification.
 
 ### A06.2 - Should ordinary Python floats continue mapping to f32 for compatibility, with an explicit f64 constructor, or change default in a major release?
 
@@ -612,7 +612,7 @@ Suggested: generated stable stage IDs with optional readable names and typed out
 
 Decision (2026-12-05): Confirmed by the owner. Generated stable stage IDs, optional
 readable names and typed outputs; naming every intermediate is not required.
-Bounded implementation: [stage identity and edge insertion](history/2026-12/stage-identity-edge-insertion-2026-12-05.md). This answer does not choose persistent
+Bounded implementation: [stage identity and edge insertion](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/stage-identity-edge-insertion-2026-12-05.md). This answer does not choose persistent
 caching or require matching IDs across independently rebuilt plans.
 
 Implementation: generated IDs use a shared monotonic allocator and survive IR
@@ -688,7 +688,7 @@ Suggested: optional graph-scoped request key with payload checking and replay of
 
 Decision (2026-12-08): Confirmed: optional graph-scoped request IDs; identical retries return the original result and reuse with different contents rejects. Implementation, payload identity and retention/recovery details remain work under 09.4 / 10.4; this answer does not claim availability.
 
-Implementation (2026-12-13): available on durable mixed `apply_batch` and its writer at `0a0ca70f`. Canonical versioned typed payloads, same-frame result recovery, conflicting reuse rejection, checkpoint/compaction/backup retention and explicit `forget_request` are qualified. Graph-only exports and other mutation entry points have distinct boundaries. [API](../../docs/api/durable-request-receipts.md) / [finite exit and receipts](history/2026-12/durable-request-receipts-2026-12-13.md). The broader 10.4 parent remains partial; the owner decision itself is unchanged.
+Implementation (2026-12-13): available on durable mixed `apply_batch` and its writer at `0a0ca70f`. Canonical versioned typed payloads, same-frame result recovery, conflicting reuse rejection, checkpoint/compaction/backup retention and explicit `forget_request` are qualified. Graph-only exports and other mutation entry points have distinct boundaries. [API](../../docs/api/durable-request-receipts.md) / [finite exit and receipts](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/durable-request-receipts-2026-12-13.md). The broader 10.4 parent remains partial; the owner decision itself is unchanged.
 
 Notes / conditions: ____________________
 
@@ -732,7 +732,7 @@ Code / record context:
 
 - [Implementation roadmap](graph-engine-implementation-roadmap.md)
 
-- [Owner answers and accepted recommendations](history/2026-10/graph-engine-design-responses-2026-10-20.md)
+- [Owner answers and accepted recommendations](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/graph-engine-design-responses-2026-10-20.md)
 
 - [Durable-storage guarantees and limits](../../docs/api/durable-storage.md)
 
@@ -773,7 +773,7 @@ and explicit checkpoints are unchanged. Details: `docs/api/state-restoration.md`
 the exact pinned fact version supported by that source. Later edits do not retarget
 old evidence. This answers the core link question; it does not choose an external
 adapter contract or close 17.1/17.2. See the
-[finite provenance exit](history/2026-12/provenance-exit-inventory-2026-12-08.md). Implementation
+[finite provenance exit](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/provenance-exit-inventory-2026-12-08.md). Implementation
 must preserve identity through explicit renames and distinguish independent owner
 namespaces. Reserved identity aliases, frozen property names and source revision
 IDs have different roles. No automatic recorded_by, read publication, permanent

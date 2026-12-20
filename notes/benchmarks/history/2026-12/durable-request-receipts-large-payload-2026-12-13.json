@@ -1,6 +1,0 @@
-{
-  "payload_bytes": 9437184,
-  "checkpoint_bytes": 28313719,
-  "reopen_and_original_result": "passed",
-  "scope": "Functional smoke of a receipt large enough for chunked baseline framing; not a timing/peak-memory report."
-}

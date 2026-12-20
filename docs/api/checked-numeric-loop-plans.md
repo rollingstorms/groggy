@@ -244,13 +244,13 @@ share one zero map; a zero-slot plan allocates no unused zero map.
 Copy on write can copy an entire large map or column on its first aliased
 mutation. New arithmetic results still allocate their own maps, and membership/
 numeric validation still scans input rows. See the
-[measured binding follow-up](../../notes/planning/history/2026-11/shared-numeric-bindings-2026-11-24.md)
+[measured binding follow-up](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/shared-numeric-bindings-2026-11-24.md)
 for the benchmark and remaining costs. Selected topology construction is still
 linear in selected nodes/edges; the checked neighbor path builds sorted adjacency
 per invocation. Migrated collection therefore no longer uses its separate
 unordered CSR cache. The integer list-mode kernel counts signed labels directly, and selected ID
 indexing uses the same integer hasher as the immutable reader. The
-[matched neighbor measurements](../../notes/planning/history/2026-11/checked-topology-plans-2026-11-24.md)
+[matched neighbor measurements](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-topology-plans-2026-11-24.md)
 show native workflow medians 5–9% below the prior baseline on the measured fixture,
 while checked register execution remains 36–107% slower than the narrower legacy
 float path. Topology cache sharing remains in the existing performance scope;
@@ -259,8 +259,8 @@ these measurements are not a general throughput or production budget guarantee. 
 
 Evidence: [native parity tests](../../tests/checked_batch_lowering.rs),
 [Python regressions](../../tests/test_checked_batch_lowering.py), and
-[numeric completion record](../../notes/planning/history/2026-11/checked-batch-lowering-2026-11-24.md), and
-[topology completion record](../../notes/planning/history/2026-11/checked-topology-plans-2026-11-24.md).
+[numeric completion record](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-batch-lowering-2026-11-24.md), and
+[topology completion record](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-11/checked-topology-plans-2026-11-24.md).
 
 ## Explicit edge-register output
 

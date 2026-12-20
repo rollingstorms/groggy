@@ -57,4 +57,4 @@ wrapper uses pinned contents when present and live neighbors otherwise. Absent
 groups permit fallback; failed expansion or contained-entity conversion rejects
 the complete result. Both legacy integer representations identify a group rather
 than treating SmallInt as absence. Large legacy IDs retain their existing mapping.
-[Composite evidence](../../notes/planning/history/2026-12/composite-entity-reads-2026-12-15.md).
+[Composite evidence](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/composite-entity-reads-2026-12-15.md).

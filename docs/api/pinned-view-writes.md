@@ -131,7 +131,7 @@ FFI only translates batches, schemas and results. Current Graph/DurableGraph wri
 owners require the GIL; frozen read kernels retain their existing GIL release.
 Legacy connected Subgraph/table reads, table source-pin propagation and arbitrary
 effective-time reconstruction remain separate roadmap work. This API operates on
-accepted-state pins. See [verification and bounded release costs](../../notes/planning/history/2026-10/pinned-view-writes-2026-10-25.md).
+accepted-state pins. See [verification and bounded release costs](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/pinned-view-writes-2026-10-25.md).
 
 ## Complete batch operations
 
@@ -195,6 +195,6 @@ write still copies the full snapshot and builds its immutable topology indexes.
 It is not an O(1) view-write guarantee, even for a small selection.
 
 Paired release evidence and limits are recorded in
-[the performance receipt](../../notes/planning/history/2026-10/view-write-payload-reuse-2026-10-29.md)
+[the performance receipt](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/view-write-payload-reuse-2026-10-29.md)
 and its matching benchmark data. These in-memory timings do not include durable fsync or certify Python
 GIL/FFI latency.

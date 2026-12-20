@@ -45,13 +45,9 @@
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/endpoint-revisions.md",
-          "notes/planning/history/2026-12/direct-traversal-closeout-2026-12-04.md",
-          "notes/planning/history/2026-12/component-path-options-closeout-2026-12-04.md",
           "docs/api/native-mutation-defaults.md",
           "docs/api/entity-traversal-reads.md",
-          "notes/planning/history/2026-12/neighborhood-sampler-reads-2026-12-15.md",
           "docs/api/related-entity-reads.md",
-          "notes/planning/history/2026-12/composite-entity-reads-2026-12-15.md",
           "docs/api/native-entity-conversions.md",
           "notes/planning/release-read-inventory-2026-12-16.md"
         ],
@@ -127,10 +123,8 @@
           "docs/api/write-coordinates.md",
           "docs/api/automatic-publication.md",
           "docs/api/accessor-column-writes.md",
-          "notes/planning/history/2026-12/ordinary-mutation-slice-2026-12-09.md",
           "docs/api/subgraph-writes.md",
-          "docs/api/meta-reaggregation.md",
-          "notes/planning/history/2026-12/ordinary-mutation-closeout-2026-12-13.md"
+          "docs/api/meta-reaggregation.md"
         ],
         "native_tests": [
           "tests/atomic_batches.rs",
@@ -227,9 +221,7 @@
           "docs/api/property-values.md",
           "docs/api/float64-defaults.md",
           "docs/api/graph-archives.md",
-          "docs/api/property-history.md",
-          "notes/planning/history/2026-12/value-change-semantics-exit-2026-12-08.md",
-          "notes/planning/history/2026-12/property-types-exit-2026-12-08.md"
+          "docs/api/property-history.md"
         ],
         "native_tests": [
           "tests/property_values.rs",
@@ -273,7 +265,7 @@
         ]
       },
       "persistence": "Microsecond-resolution portable values through checked properties, snapshots and versioned storage.",
-      "limits": "Years 1\u20139999, UTC normalization; naive instants/leap seconds reject. Original timezone names and arbitrary temporal types are not retained.",
+      "limits": "Years 1–9999, UTC normalization; naive instants/leap seconds reject. Original timezone names and arbitrary temporal types are not retained.",
       "evidence": {
         "contracts": [
           "docs/api/temporal-properties.md"
@@ -314,8 +306,7 @@
       "evidence": {
         "contracts": [
           "docs/api/kinds-schema.md",
-          "docs/api/schema-migration.md",
-          "notes/planning/history/2026-12/schema-evolution-exit-2026-12-08.md"
+          "docs/api/schema-migration.md"
         ],
         "native_tests": [
           "tests/kinds_schema.rs",
@@ -366,13 +357,9 @@
         "contracts": [
           "docs/api/meta-composition.md",
           "docs/api/retained-subgraphs.md",
-          "notes/planning/history/2026-12/meta-creation-properties-2026-12-08.md",
-          "notes/planning/history/2026-12/provenance-exit-inventory-2026-12-08.md",
           "docs/api/source-identity.md",
           "docs/api/atomic-evidence.md",
-          "notes/planning/history/2026-12/atomic-evidence-exit-2026-12-09.md",
-          "docs/api/evidence-lifecycle.md",
-          "notes/planning/history/2026-12/evidence-lifecycle-exit-2026-12-09.md"
+          "docs/api/evidence-lifecycle.md"
         ],
         "native_tests": [
           "src/api/graph/storage_boundary_tests/retained_subgraphs.rs",
@@ -477,8 +464,7 @@
         "contracts": [
           "docs/api/default-immutable-views.md",
           "docs/api/owned-snapshots.md",
-          "docs/api/graph-copy.md",
-          "notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md"
+          "docs/api/graph-copy.md"
         ],
         "native_tests": [
           "tests/immutable_graph_view.rs",
@@ -661,9 +647,7 @@
       "evidence": {
         "contracts": [
           "docs/api/graph-archives.md",
-          "docs/api/property-values.md",
-          "notes/planning/history/2026-12/source-identity-streaming-2026-12-18.md",
-          "notes/planning/history/2026-12/shared-source-walk-2026-12-18.md"
+          "docs/api/property-values.md"
         ],
         "native_tests": [
           "tests/property_persistence.rs",
@@ -1039,37 +1023,17 @@
           "docs/api/durable-pipelines.md",
           "docs/api/durable-pipeline-writeback.md",
           "docs/api/checked-numeric-loop-plans.md",
-          "notes/planning/history/2026-12/portable-retained-history-2026-12-02.md",
-          "notes/planning/history/2026-12/checked-edge-registers-2026-12-02.md",
-          "notes/planning/history/2026-12/batch-executor-consolidation-2026-12-02.md",
-          "notes/planning/history/2026-12/pipeline-history-policy-closeout-2026-12-02.md",
-          "notes/planning/history/2026-12/atomic-standalone-sampler-2026-12-02.md",
           "docs/api/builder-subgraph-sampling.md",
-          "notes/planning/history/2026-12/working-child-topology-2026-12-03.md",
-          "notes/planning/history/2026-12/append-geometry-2026-12-03.md",
           "docs/api/builder-elementary-math.md",
-          "notes/planning/history/2026-12/stage-identity-edge-insertion-2026-12-05.md",
-          "notes/planning/history/2026-12/public-builder-edge-facade-2026-12-05.md",
           "docs/api/builder-neighbor-ids.md",
           "docs/api/builder-component-labels.md",
           "docs/api/builder-multi-source-paths.md",
           "docs/api/builder-message-apply.md",
-          "notes/planning/history/2026-12/builder-topology-closeout-2026-12-06.md",
           "docs/api/builder-mask-subgraphs.md",
           "docs/api/builder-convergence.md",
-          "notes/planning/history/2026-12/builder-mask-graphs-2026-12-07.md",
-          "notes/planning/history/2026-12/builder-convergence-2026-12-07.md",
           "docs/api/builder-grouped-values.md",
           "docs/api/builder-update-strategy.md",
-          "notes/planning/history/2026-12/builder-grouped-values-2026-12-07.md",
-          "notes/planning/history/2026-12/builder-update-strategy-2026-12-07.md",
-          "docs/api/builder-attachment-times.md",
-          "notes/planning/history/2026-12/builder-timed-setters-2026-12-07.md",
-          "notes/planning/history/2026-12/builder-literal-fidelity-2026-12-07.md",
-          "notes/planning/history/2026-12/builder-compiled-contract-2026-12-07.md",
-          "notes/planning/history/2026-12/register-plan-convergence-2026-12-08.md",
-          "notes/planning/history/2026-12/ir-planning-reanalysis-2026-12-08.md",
-          "notes/planning/history/2026-12/ir-binding-dependencies-2026-12-08.md"
+          "docs/api/builder-attachment-times.md"
         ],
         "native_tests": [
           "tests/pipeline_endpoint_revisions.rs",
@@ -1476,8 +1440,7 @@
       "evidence": {
         "contracts": [
           "docs/api/connected-components.md",
-          "docs/api/pending-classic-communities.md",
-          "notes/planning/history/2026-12/component-path-options-closeout-2026-12-04.md"
+          "docs/api/pending-classic-communities.md"
         ],
         "native_tests": [
           "tests/components_validation.rs",
@@ -1781,9 +1744,7 @@
           "docs/api/numarray-arithmetic.md",
           "docs/api/numarray-reductions.md",
           "docs/api/array-reductions.md",
-          "docs/api/meta-reaggregation.md",
-          "notes/planning/history/2026-12/array-operator-exit-inventory-2026-12-14.md",
-          "notes/planning/history/2026-12/array-summary-exit-2026-12-14.md"
+          "docs/api/meta-reaggregation.md"
         ],
         "native_tests": [
           "tests/numarray_reductions.rs",
@@ -1854,11 +1815,7 @@
           "docs/api/matrix-csr.md",
           "docs/api/matrix-sparse-operations.md",
           "docs/api/matrix-collections.md",
-          "notes/planning/history/2026-12/matrix-collections-closeout-2026-12-14.md",
-          "docs/api/matrix-functional.md",
-          "notes/planning/history/2026-12/matrix-direct-closeout-2026-12-14.md",
-          "notes/planning/history/2026-12/matrix-direct-exit-inventory-2026-12-14.md",
-          "notes/planning/history/2026-12/matrix-callback-wire-2026-12-14.md"
+          "docs/api/matrix-functional.md"
         ],
         "native_tests": [
           "tests/matrix_arithmetic.rs",
@@ -2004,9 +1961,7 @@
           "docs/api/matrix-factor-autodiff.md",
           "docs/api/matrix-spectral-derivatives.md",
           "docs/api/matrix-triangular-derivatives.md",
-          "docs/api/matrix-decomposition-contracts.md",
-          "notes/planning/history/2026-12/matrix-decomposition-closeout-2026-12-14.md",
-          "notes/planning/history/2026-12/matrix-decomposition-exit-inventory-2026-12-14.md"
+          "docs/api/matrix-decomposition-contracts.md"
         ],
         "native_tests": [
           "tests/matrix_arithmetic_autodiff.rs",
@@ -2130,8 +2085,7 @@
       "evidence": {
         "contracts": [
           "docs/api/matrix-memory-ownership.md",
-          "docs/api/matrix-numerical-threads.md",
-          "notes/planning/history/2026-12/matrix-pool-contract-2026-12-14.md"
+          "docs/api/matrix-numerical-threads.md"
         ],
         "native_tests": [
           "src/storage/matrix/memory.rs",
@@ -2222,8 +2176,7 @@
         "contracts": [
           "docs/api/core-release-workflow.md",
           "docs/api/release-qualification.md",
-          "notes/planning/algorithm-regression-investigation-2026-12-13.md",
-          "notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md"
+          "notes/planning/algorithm-regression-investigation-2026-12-13.md"
         ],
         "native_tests": [
           "tests/engine_contract.rs",

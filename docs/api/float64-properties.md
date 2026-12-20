@@ -73,4 +73,4 @@ storage where applicable) and f32/f64 floating scalars and supported vectors.
 Ordinary Python floating inputs default to f64; explicit f32 remains supported.
 Additional unsigned/other numeric property widths are deferred to a future release.
 This property contract does not redefine numerical matrix dtype or broadcasting
-support. See the [property-type exit](../../notes/planning/history/2026-12/property-types-exit-2026-12-08.md).
+support. See the [property-type exit](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/property-types-exit-2026-12-08.md).

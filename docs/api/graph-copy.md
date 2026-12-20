@@ -66,4 +66,4 @@ retained inactive entities or immutable source provenance. Source capture/stagin
 linear in active values/topology plus scanning current attribute-index bindings,
 with sorting for deterministic ID assignment. Values are owned by the destination;
 large buffers must be copied once. See the [bounded release receipt and verification
-notes](../../notes/planning/history/2026-10/graph-copy-2026-10-25.md).
+notes](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-10/graph-copy-2026-10-25.md).

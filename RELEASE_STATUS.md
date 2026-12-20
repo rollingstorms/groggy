@@ -27,7 +27,7 @@ Human review is next; final publication must build the reviewed merged/tagged he
 
 ## Earlier qualification records
 
-The [historical qualification log](notes/releases/history/0.6.0-qualification-log.md)
+The [historical qualification log](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/releases/history/0.6.0-qualification-log.md)
 retains earlier candidate-specific results. The current disposition above and the
 human-review packet supersede those snapshots; earlier results do not qualify
 later runtime changes.

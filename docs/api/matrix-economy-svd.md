@@ -27,4 +27,4 @@ shapes and a 10,000×2 rank/condition/least-squares/tracked case.
 `tests/test_matrix_economy_svd.py` adds independent NumPy references, wide/tall
 10,000-dimension cases and orthogonality. Existing spectral derivative references
 continue to pass. Release allocation/time receipts are in
-[the economy benchmark notes](../../notes/benchmarks/history/2026-10/matrix-economy-svd-2026-10-22.md).
+[the economy benchmark notes](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/benchmarks/history/2026-10/matrix-economy-svd-2026-10-22.md).

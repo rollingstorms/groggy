@@ -1,7 +1,7 @@
 # Algorithm execution regression — bounded investigation
 
 Status: **bounded investigation completed**, Remember todo **130** complete.
-The subsequent [captured-index/corpus closeout](history/2026-12/captured-read-indexes-2026-12-13.md)
+The subsequent [captured-index/corpus closeout](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/captured-read-indexes-2026-12-13.md)
 now completes the finite **32.3** analytics baseline. Remaining-work statements below
 record the earlier a68d0aad checkpoint, not a reopening of the completed milestone.
 This records the known December 9 finding; it adds no master row, release policy
@@ -157,7 +157,7 @@ budgets or universal speed guarantees.
 Pooled medians in **milliseconds**, ten raw samples per cell (five in each
 order); graph construction excluded, complete result materialization included.
 The two round medians and all raw samples remain in the
-[comparison/provenance receipt](../benchmarks/history/2026-12/algorithm-regression-comparison-2026-12-13.json).
+[comparison/provenance receipt](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/benchmarks/history/2026-12/algorithm-regression-comparison-2026-12-13.json).
 The 100k fixture is an extension of the same seeded generator, not an October
 fixture. Both rounds' exact hashes match across artifacts. No statistical
 confidence or broad library ranking is inferred.
@@ -189,13 +189,13 @@ pre-existing FFI warnings remain. All **506 production sources / 63 packaged Pyt
 sources** match the declared revision; Python 3.8 syntax and scoped Black/isort pass.
 Production fingerprint:
 `1daf05fb5d70b37798f9a3149bd96739fa54312218e1bc09aba057cd61c4981a`.
-[Local receipt](../benchmarks/history/2026-12/algorithm-regression-local-qualification-2026-12-13.json),
-[wheel receipt](../benchmarks/history/2026-12/algorithm-regression-wheel-qualification-2026-12-13.json).
+[Local receipt](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/benchmarks/history/2026-12/algorithm-regression-local-qualification-2026-12-13.json),
+[wheel receipt](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/benchmarks/history/2026-12/algorithm-regression-wheel-qualification-2026-12-13.json).
 
 Fresh [platform matrix 49166383931](https://github.com/rollingstorms/groggy/actions/runs/49166383931)
 targets production-equivalent **a464813e** and passes all **21 required jobs /
 19 wheels**, including native gates and source rebuilding; publication is skipped.
-The [downloaded/validated receipt](../benchmarks/history/2026-12/algorithm-regression-ci-qualification-2026-12-13.json)
+The [downloaded/validated receipt](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/benchmarks/history/2026-12/algorithm-regression-ci-qualification-2026-12-13.json)
 compares all 506 production sources with local qualification. The downloaded source
 distribution also matches all 506 files. Linux CPython 3.12 runs the full maintained
 Python/docs gate; other wheels run ownership/application checks, and source rebuilding

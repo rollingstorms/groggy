@@ -24,7 +24,7 @@ python-groggy/.venv/bin/python notes/scripts/build_documentation_reference.py --
 
 The check validates full top-level API contract coverage, unique assignments, starting-page membership, generated link destinations and reproducible output. Capability support and evidence remain owned by `docs/api/capabilities.json` and its separate generator.
 
-Historical documentation completion/build reports belong in `archive/`, with dates. They are development records, not current user reference or correctness evidence.
+Keep documentation maintenance instructions here and settled behavior in `docs/`. Superseded completion/build reports are retained in Git history, rather than another checked-in archive.
 
 The current [flat API reference](../../docs/appendices/current-public-api-inventory.md) is maintained alongside the topic reference:
 

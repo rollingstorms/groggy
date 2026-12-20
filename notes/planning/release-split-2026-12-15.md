@@ -1,66 +1,14 @@
 # Owner-approved release split — 2026-12-15
 
-## Shared archive dependency collection — 2026-12-18
+The owner approved a dependable implemented core in **0.6.0**, followed by
+compatible hardening in **0.6.1**. The original vision and checklist states remain
+unchanged. The [current status](../../RELEASE_STATUS.md) and
+[human-review packet](release-060-human-review-2026-12-18.md) record the completed
+bounded gates; the candidate remains unpublished pending human review.
 
-[Shared source dependency collection](history/2026-12/shared-source-walk-2026-12-18.md) is complete
-at d6959170: one document per unique source across sorted roots, preserving
-legacy dependency/first-occurrence order and full restore validation. The overlap/
-diamond regression, old/new readers, 24 matched nested-source processes and fresh
-native/Python/platform qualification pass. Native 1,972 / Python 5,463 / examples
-347 and 21 required jobs / 19 wheels qualify this exact source. This resolves the
-previous repeated-root traversal boundary, not the broader snapshot/buffer/scale
-parents. Stable 268 IDs/titles/states and 228/40 inventory, allocation 22/6/1/11,
-remain unchanged. No new API, format, gate, row or feature deferral.
-
-## Streamed source identity — 2026-12-18
-
-[The whole-group identity-buffer component](history/2026-12/source-identity-streaming-2026-12-18.md)
-is complete at ba425a26, with exact legacy bytes, old/new reader controls,
-matched 1k/10k memory observations and current corpus/nested/journal baselines.
-Full native, packaged local and all 21 required platform jobs / 19 wheels pass;
-downloaded source matches all 510 production files.
-Owned snapshots, per-property JSON and archive buffers, wider nested workloads
-and budgets remain in existing 32.1 / 32.2 / AR6 / AR7 scope. All 268 stable
-IDs/titles/states and 228/40 inventory, allocation 22/6/1/11, remain unchanged.
-This completes a finite component, not the broader parent rows; no new release
-gate, master row, deferral, API or storage version is introduced.
-
-The owner approved separating a dependable implemented core in **0.6.0** from
-further hardening in **0.6.1**. This supersedes the earlier requirement to finish
-all 29 then-in-scope broad rows before 0.6.0. The original vision, stable checklist
-IDs, existing implementation and previously approved deferrals remain intact.
-This decision changes release allocation; it completes no implementation row.
-
-## Retained source/corpus hardening — 2026-12-18
-
-[Current qualification](history/2026-12/frozen-source-typed-values-2026-12-18.md) completes bounded
-retained workload/source components at b6742b0f, preserving old IDs/readers and
-the same finite release gates/allocation. Both gains and small-call variation are
-retained. No broader parent closure, new feature deferral or budget is implied.
-
-## Typed archive hardening — 2026-12-17
-
-[Typed pool/history payloads](history/2026-12/archive-typed-values-2026-12-17.md) are qualified
-at bf8cff6a with lower measured requested peaks and scoped process-RSS results.
-The same finite 0.6.0 gates, complete original vision and approved allocation
-remain. No new gate, feature deferral or broad parent closure is implied.
-
-## Subsequent compatible hardening — 2026-12-17
-
-[Two archive-validation copy removals](history/2026-12/archive-validation-memory-2026-12-17.md)
-are qualified at 8f971e98 within the same four finite gates. The paired results
-retain mixed peak-RSS outcomes and larger-scale limits. This does not add a
-release gate, alter the approved allocation, retire a feature or close a broader
-parent. The original decision and initial estimate below remain historical.
-
-## Implementation checkpoint — 2026-12-16
-
-The [current release status](../../RELEASE_STATUS.md) records bounded exits for
-all four implemented-core gates at qualified source dc5447d5. This is subsequent
-implementation/qualification evidence; the original owner decision, row allocation
-and initial planning estimate below remain unchanged historical records. Broad
-original-vision parents stay open. The candidate is unreleased; final review and
-publication remain explicit actions, and new runtime changes need requalification.
+The tables below preserve the agreed allocation. Historical progress updates and
+initial time estimates are available in Git history, rather than a competing
+current work queue.
 
 ## Release rule and supported surface
 
@@ -105,12 +53,12 @@ NeighborhoodSubgraph.related_entities, ComponentSubgraph.related_entities and
 FilteredSubgraph.related_entities**. The empty Subgraph placeholder is not a
 valid implementation for a nonempty selection. Preserve neighborhood central-only
 semantics and explicit live behavior while reconciling frozen sources. The
-[four-adapter inventory](history/2026-12/neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
+[four-adapter inventory](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/neighborhood-sampler-reads-2026-12-15.md#concrete-next-adapter-inventory)
 records the starting behavior; it is not proof that this work is finished.
 
-Implementation update: the [four-adapter component](history/2026-12/related-entity-reads-2026-12-15.md),
-[composite readers](history/2026-12/composite-entity-reads-2026-12-15.md) and
-[native conversions](history/2026-12/entity-conversion-reads-2026-12-16.md) now have their own
+Implementation update: the [four-adapter component](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/related-entity-reads-2026-12-15.md),
+[composite readers](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/composite-entity-reads-2026-12-15.md) and
+[native conversions](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/entity-conversion-reads-2026-12-16.md) now have their own
 exact-source qualification. The [finite read inventory](release-read-inventory-2026-12-16.md)
 records the subsequent bounded gate exit. The target above remains the original
 specification; no broad original-vision parent is closed by these gate exits.
@@ -170,38 +118,11 @@ automatically 0.6.1 commitments. Existing deferrals for additional numeric width
 branch-specific schemas, broader broadcasting, machine-code JIT and automatic
 checkpoint scheduling remain as recorded; none is silently accelerated or retired.
 
-## Planning estimate and execution order
-
-| Remaining 0.6.0 work | Agent-hours |
-| --- | ---: |
-| Related-entity adapters and supported public read consistency | 4–7 |
-| Supported mutation/pipeline correctness and ownership gaps | 6–10 |
-| Storage/recovery checks and representative performance verification | 5–9 |
-| Release documentation, packaging and final gates | 3–5 |
-| Contingency | 2–4 |
-| **Total** | **20–35** |
-
-Use **about 28 agent-hours** for planning 0.6.0, then **another 30–50 agent-hours**
-for 0.6.1 hardening/coverage. Confidence is moderate to low. These are agent
-planning estimates, not task-completion evidence, fixed delivery dates or a bound
-on the full original vision. CI queues/waiting can extend elapsed time. The old
-80–140-hour broad-scope estimate is superseded by completed work and this narrower
-release boundary; it should not be added to these numbers.
-
-Work in gate order: finish the four adapters; close the finite supported
-mutation/execution inventory; verify supported storage/workflow behavior; then
-qualify and document one release candidate. Reuse existing benchmark scripts and
-receipts. Do not require every broad parent to close or open an unbounded audit
-of unrelated future capabilities. New supported-path blockers are recorded under
-their existing row with a reproducer and impact; re-estimate transparently rather
-than silently expanding the release scope. Keep improvements that are not
-blockers in the follow-up allocation.
-
 ## Evidence boundary
 
 This is a planning/owner-decision update. It changes no runtime implementation,
 test result, supported-platform guarantee or release publication state. The latest
-sampler [implementation and qualification](history/2026-12/neighborhood-sampler-reads-2026-12-15.md)
+sampler [implementation and qualification](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/neighborhood-sampler-reads-2026-12-15.md)
 remain pinned to runtime 243c9f0c: 1,936 native tests, 5,463 packaged Python tests,
 347 examples and 21 required platform jobs/19 wheels. That evidence is not proof
 that the remaining release gates are closed.
