@@ -1,16 +1,16 @@
 # Builder DSL Tutorials
 
-Hands-on walkthroughs for Groggy’s Builder DSL. You’ll build real algorithms using the current builder API (`gr.builder(...)`, `builder.iterate`, `map_nodes`, `attach_as`) and run them with `subgraph.apply(algo)`. Every tutorial uses the same Rust-backed execution path and the Batch Executor where applicable.
+Hands-on walkthroughs for Groggy’s Builder DSL. You’ll build real algorithms using the current builder API (`gr.builder(...)`, `builder.iterate`, `map_nodes`, `attach_as`) and run them with `subgraph.apply(algo)`. Examples use Rust-backed steps. Compatible loops can lower to native register execution; sampler APIs return selections rather than scores.
 
 ## Tutorial Series
 
 ### [1. Hello World - Your First Algorithm](01_hello_world.md)
 **Time:** 15 minutes · **Difficulty:** Beginner  
-Build a normalized degree score using `init_nodes`, `node_degrees`, `normalize`, and `attach_as`.
+Build a normalized degree score using `init_nodes`, `node_degrees`, checked arithmetic, and `attach_as`.
 
 ### [2. PageRank - Iterative Algorithms](02_pagerank.md)
 **Time:** 30 minutes · **Difficulty:** Intermediate  
-Use `builder.iterate()` plus neighbor aggregation to express iterative PageRank and let the Batch Executor accelerate it.
+Use `builder.iterate()` plus neighbor aggregation to express iterative PageRank with an explicit carried rank and reset term.
 
 ### [3. Label Propagation - Asynchronous Updates](03_lpa.md)
 **Time:** 25 minutes · **Difficulty:** Intermediate  
@@ -41,7 +41,7 @@ Start → Hello World
 - Neighbor map: `sums = b.map_nodes("sum(ranks[neighbors(node)])", inputs={"ranks": ranks})`
 - Async map: `labels = b.map_nodes("mode(labels[neighbors(node)])", inputs={"labels": labels}, async_update=True)`
 - Arithmetic: `b.core.add/mul/sub/div(vals, scalar_or_var)`
-- Normalize: `b.normalize(vals, method="sum"|"max"|"minmax")`
+- Reduce: `denominator = b.core.reduce_scalar(vals, op="max")`
 - Attach: `b.attach_as("attr_name", vals)`
 - Loops: `with b.iterate(k): ...` (enables Batch Executor when compatible)
 - Run: `algo = b.build(); result = graph.view().apply(algo)`
@@ -49,15 +49,14 @@ Start → Hello World
 
 ## Prerequisites
 
-- Python 3.8+
-- Groggy installed (`maturin develop --release` locally)
+- A supported interpreter and Groggy 0.6; see [installation](../../install.md).
 - Basic graph concepts and Python familiarity
 
 ## Getting Help
 
-- Builder guide: `docs/guide/builder.md`
-- Algorithms guide: `docs/guide/algorithms.md`
-- API reference: `docs/builder/api/`
-- Issues: GitHub tracker
+- [Builder guide](../../guide/builder.md)
+- [Algorithms guide](../../guide/algorithms.md)
+- [Execution reference](../../api/topics/execution.md)
+- [GitHub issue tracker](https://github.com/rollingstorms/groggy/issues)
 
 Ready? Start with [Tutorial 1: Hello World](01_hello_world.md).

@@ -1,321 +1,71 @@
 # Algorithm Builder DSL
 
-The Groggy Algorithm Builder is a powerful Domain-Specific Language (DSL) for composing custom graph algorithms. It provides:
-
-- **Natural mathematical syntax** with operator overloading
-- **Trait-based organization** (Core, Graph, Attribute, Iteration)
-- **Native execution** for supported recorded operations
-- **Decorator-based definitions** for clean, readable code
+The Builder lets you describe a graph computation in Python and run its supported
+steps in Rust. Reach for it when a built-in algorithm is only one part of the job:
+for example, load an attribute, combine it with node degree, then save a score.
+If you only need PageRank, use the [native implementation](../api/pagerank.md).
 
 ## Quick Start
 
-```python
-import groggy as gr
-
-b = gr.builder("pagerank_builder")
-ranks = b.init_nodes(default=1.0)
-degrees = b.node_degrees(ranks)
-inv_deg = b.core.recip(degrees, epsilon=1e-9)
-
-with b.iterate(20):
-    contrib = b.core.mul(ranks, inv_deg)
-    neighbor_sum = b.map_nodes(
-        "sum(contrib[neighbors(node)])",
-        inputs={"contrib": contrib},
-    )
-    ranks = b.core.add(b.core.mul(neighbor_sum, 0.85), 0.15)
-    ranks = b.normalize(ranks, method="sum")
-
-b.attach_as("pagerank", ranks)
-pr_algo = b.build()
-result = graph.view().apply(pr_algo)
-```
+Start with the [Builder Quick Start](QUICKSTART.md) for a complete example.
+For a shorter walkthrough of the same approach, see
+[Hello World](tutorials/01_hello_world.md).
 
 ## Key Concepts
 
 ### Subgraph-First Philosophy
 
-All algorithms operate on **subgraph views**, not full graphs. This means:
-
-- Use `sG` (not `G`) as the parameter name to emphasize subgraph semantics
-- `sG.N` is the node count in the subgraph view
-- Operations are scoped to the provided view
-- Create views with `graph.view()` or `graph.view().filter(...)`
+A builder plan runs against a selection. On a subgraph, degree and neighbor
+calculations use that selection's topology, not edges outside it. Start with
+`graph.view()` if the plan should see the whole graph. Apply a writing plan to
+a fresh working-graph selection, not an old capture.
 
 ### VarHandle: The Core Abstraction
 
-`VarHandle` represents a variable in the algorithm IR. It supports:
-
-- **Arithmetic operators**: `+`, `-`, `*`, `/`
-- **Comparison operators**: `==`, `<`, `>`, `<=`, `>=`, `!=`
-- **Fluent methods**: `.normalize()`, `.reduce()`, `.where()`, `.degrees()`
-- **Matrix notation**: `sG @ values` for neighbor aggregation
+Builder calls such as `b.init_nodes(default=0)` return handles to values the
+plan will produce. A handle is not a Python list or a computed value. Compose
+it with builder operations such as `b.core.mul(...)`; read the values from
+the result after applying the plan.
 
 ### Trait-Based Operations
 
-Operations are organized into semantic domains:
-
-| Trait | Purpose | Example |
-|-------|---------|---------|
-| **CoreOps** | Value operations | `x + y`, `x.reduce("sum")` |
-| **GraphOps** | Topology operations | `sG @ values`, `sG.builder.graph_ops.degree()` |
-| **AttrOps** | Attribute I/O | `sG.builder.attr.load("weight")` |
-| **IterOps** | Control flow | `sG.iterate(100)` |
+A plan may combine graph, arithmetic, selection, and attachment operations.
+Whether a step accepts a particular value, or can run atomically or durably,
+depends on its documented contract. A name appearing in the API reference is
+not a guarantee that every combination is supported.
 
 ## Architecture
 
-```
-Algorithm Definition (Python)
-         ↓
-    @algorithm decorator
-         ↓
-    AlgorithmBuilder
-         ↓
-    IR (steps: list of dicts)
-         ↓
-    Rust Execution Engine
-         ↓
-    Result (Subgraph with attributes)
-```
+1. Define steps with `gr.builder(name)`.
+2. Use `build()` for an algorithm or `build_sampler()` for a sampler.
+3. Apply the resulting handle to a selection. Read the returned result, not
+   the older capture, for newly attached properties.
+
+`attach_as()` requests a graph write; it is not a temporary variable assignment.
+An ordinary held selection keeps reading captured values after the owner changes.
+Use a fresh selection for the next write. Request `build(atomic=True)` when
+supported steps must be accepted together, or not at all. See [atomic
+pipelines](../api/atomic-pipelines.md) and [durable pipelines](../api/durable-pipelines.md)
+for the allowed effects and entry points.
 
 ## Documentation Structure
 
-- **API Reference** - Detailed trait and class documentation
-  - [VarHandle](api/varhandle.md) - Variable handles and operators
-  - [CoreOps](api/core.md) - Arithmetic and value operations
-  - [GraphOps](api/graph.md) - Topology and neighbor operations
-  - [AttrOps](api/attr.md) - Attribute loading and saving
-  - [IterOps](api/iter.md) - Control flow and iteration
-
-- **[Tutorials](tutorials/README.md)** - Step-by-step guides
-  - [Hello World](tutorials/01_hello_world.md) - Your first algorithm
-  - [PageRank](tutorials/02_pagerank.md) - Iterative algorithm
-  - [Label Propagation](tutorials/03_lpa.md) - Asynchronous updates
-  - [Custom Metrics](tutorials/04_custom_metrics.md) - Building custom centrality
-
-## Design Principles
-
-### 1. Natural Syntax
-
-Algorithm definitions should read like mathematical notation:
-
-```python
-# Before (verbose)
-result = builder.core.add(builder.core.mul(x, 2.0), 1.0)
-
-# After (natural)
-result = x * 2.0 + 1.0
-```
-
-### 2. Semantic Organization
-
-Operations grouped by conceptual domain:
-
-- **Core**: Pure value operations (math, logic, aggregation)
-- **Graph**: Topology-dependent operations (neighbors, degrees)
-- **Attr**: Data I/O operations (load, save, attach)
-- **Iter**: Control flow operations (loops, convergence)
-
-### 3. Zero Overhead
-
-The DSL compiles to efficient Rust execution:
-
-- All operators build IR, not immediate execution
-- Single FFI call per algorithm application
-- Future: JIT compilation and fusion optimization
-
-### 4. Composability
-
-Algorithms are functions that return `VarHandle`:
-
-```python
-@algorithm
-def weighted_pagerank(sG, weight_attr="weight", damping=0.85):
-    weights = sG.builder.attr.load_edge(weight_attr, default=1.0)
-    ranks = sG.nodes(1.0 / sG.N)
-    # ... use weights in computation
-    return ranks
-```
-
-## Comparison to Other DSLs
-
-| Library | Syntax Style | Domain | Compilation |
-|---------|-------------|--------|-------------|
-| **Groggy Builder** | Mathematical + fluent | Graphs | IR → Rust |
-| JAX | NumPy-like | Tensors | JIT (XLA) |
-| PyTorch | Imperative + autograd | Tensors | Eager + JIT |
-| NetworkX | Imperative | Graphs | Pure Python |
-| GraphBLAS | Matrix algebra | Graphs | Native C |
+- [Quick Start](QUICKSTART.md) for a first plan.
+- [Tutorials](tutorials/README.md) for iteration, async updates, custom scores, and sampling.
+- [Builder DSL and Batch Executor](../guide/builder.md) for execution and compatibility.
+- [Execution reference](../api/topics/execution.md) for supported steps, clocks, and results.
 
 ## Performance Characteristics
 
-- **Setup overhead**: ~100-500µs (IR construction)
-- **Execution**: Native Rust speed (~1-10µs per operation)
-- **FFI overhead**: Single call per algorithm (~100ns)
-- **Memory**: Columnar storage, minimal copies
+Supported loops can lower to native register plans. Other supported ordinary
+bodies can run as native steps. That is distinct from machine-code JIT, which
+is deferred. Plan construction, graph shape, attribute effects, and iteration
+count all matter; measure your workload before drawing performance conclusions.
 
 ## Migration from Old Syntax
 
-The builder supports both old and new syntax for backward compatibility:
-
-```python
-# Old style (still works)
-builder = AlgorithmBuilder("my_algo")
-nodes = builder.init_nodes(1.0)
-result = builder.core.add(nodes, 1.0)
-builder.attach_as("output", result)
-algo = builder.build()
-
-# New style (recommended)
-@algorithm
-def my_algo(sG):
-    nodes = sG.nodes(1.0)
-    return nodes + 1.0
-```
-
-See the tutorials and guides for migration patterns.
-
-## Advanced Features
-
-### Custom Initialization
-
-```python
-# Uniform values
-nodes = sG.nodes(1.0)
-
-# Unique IDs
-labels = sG.nodes(unique=True)
-
-# Proportional to node count
-ranks = sG.nodes(1.0 / sG.N)
-```
-
-### Conditional Operations
-
-```python
-# Mask-based selection
-is_sink = (degrees == 0.0)
-contrib = is_sink.where(0.0, ranks * inv_deg)
-
-# Equivalent to:
-# if is_sink: contrib = 0.0
-# else:       contrib = ranks * inv_deg
-```
-
-### Reductions
-
-```python
-# Sum all values
-total = values.reduce("sum")
-
-# Mean, min, max
-avg = values.reduce("mean")
-min_val = values.reduce("min")
-max_val = values.reduce("max")
-```
-
-### Neighbor Aggregation
-
-```python
-# Sum neighbor values
-neighbor_sum = sG @ values
-
-# Or explicitly:
-neighbor_sum = sG.builder.graph_ops.neighbor_agg(values, agg="sum")
-
-# With weights:
-weighted_sum = sG.builder.graph_ops.neighbor_agg(
-    values, agg="sum", weights=edge_weights
-)
-```
-
-## Examples Gallery
-
-### Degree Centrality
-
-```python
-@algorithm
-def degree_centrality(sG, normalized=True):
-    degrees = sG.builder.graph_ops.degree()
-    if normalized:
-        return degrees / (sG.N - 1)
-    return degrees
-```
-
-### Label Propagation
-
-```python
-@algorithm
-def lpa(sG, max_iter=10):
-    labels = sG.nodes(unique=True)
-    with sG.iterate(max_iter):
-        labels = sG.builder.graph_ops.neighbor_mode_update(
-            labels, include_self=True, ordered=True
-        )
-    return labels
-```
-
-### Betweenness Approximation
-
-```python
-@algorithm
-def betweenness_approx(sG, samples=100):
-    # Simplified example - real implementation more complex
-    centrality = sG.nodes(0.0)
-    # ... sampling and path computation
-    return centrality.normalize()
-```
-
-## Debugging
-
-### Print IR
-
-```python
-builder = AlgorithmBuilder("debug")
-# ... define algorithm ...
-algo = builder.build()
-print(algo.to_json())  # See generated IR
-```
-
-### Trace Execution
-
-```python
-@traced  # Future: print execution trace
-@algorithm
-def debug_pagerank(sG):
-    # Will log each operation
-    ...
-```
-
-## Roadmap
-
-**Current (Week 3)**: Documentation and optimization foundation
-
-**Near-term**:
-- [ ] JIT compilation (`@compiled` decorator)
-- [ ] Convergence detection (`sG.builder.iter.until_converged()`)
-- [ ] Automatic fusion optimization
-- [ ] GPU acceleration
-
-**Long-term**:
-- [ ] Matrix views with autograd
-- [ ] Distributed execution
-- [ ] Visual algorithm builder (Groggy Studio)
-- [ ] Domain-specific optimizations
-
-## Contributing
-
-See the repository contributing guidelines for details.
-
-When adding new operations:
-1. Add to appropriate trait (core/graph/attr/iter)
-2. Update FFI bindings in Rust
-3. Add tests and documentation
-4. Update examples
-
-## Further Reading
-
-- [VarHandle API](api/varhandle.md) - Operator overloading and fluent methods
-- [CoreOps API](api/core.md) - Arithmetic and value operations
-- [GraphOps API](api/graph.md) - Topology operations
-- Additional historical docs available in the repository for deeper context
+Some older tutorials define algorithms with a decorator and fluent subgraph
+expressions. The reader-facing examples here use `gr.builder(...)` directly
+so you can see which steps the plan records, which results it attaches, and
+when it runs. When porting an older example, verify the result on a small
+graph rather than assuming a similarly named helper has identical behavior.
