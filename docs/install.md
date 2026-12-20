@@ -2,14 +2,17 @@
 
 ## Release status
 
-The 0.6.0 candidate is not published yet. `pip install groggy` installs the latest
-**published** version, which may not have the APIs shown in the 0.6.0 documentation.
-Use the reviewed source checkout to try this candidate. See [release status](releases/status.md)
-and [release notes](releases/0.6.0.md) before choosing a version.
+These docs describe Groggy 0.6.0. Check [release status](releases/status.md)
+before choosing an install path:
 
-```sh
-python -m pip install groggy
-```
+| What you want | Install path |
+| --- | --- |
+| Latest package already on PyPI | `python -m pip install groggy`; verify the version before following the examples here. |
+| The published 0.6.0 release, once available | `python -m pip install "groggy==0.6.0"`. |
+| An unpublished candidate | Build the reviewed checkout as shown below. A bare `pip install groggy` cannot install it. |
+
+If you have code written for 0.5.2, see the [upgrade guide](releases/upgrade-0.6.0.md)
+before switching environments.
 
 ## Qualified interpreters and wheel targets
 
@@ -33,12 +36,13 @@ Use a virtual environment with a qualified interpreter. Release qualification us
 **Rust 1.96.1** and **Maturin 1.9.0**; this is the tested toolchain, not a claim that
 all other compiler/backend versions are incompatible.
 
-From the repository root:
+Clone the repository and switch to the reviewed branch, tag or commit before
+building. In the shell commands below, set `GROGGY_REF` to that Git ref first.
 
 ```sh
 git clone https://github.com/rollingstorms/groggy.git
 cd groggy
-git switch <reviewed-branch-or-tag>
+git switch --detach "$GROGGY_REF"
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install maturin==1.9.0
@@ -46,8 +50,9 @@ maturin develop --release
 ```
 
 On Windows activate the environment with `.venv\Scripts\Activate.ps1` in PowerShell.
-Select the reviewed branch or tag rather than assuming `main` contains an
-unpublished candidate. Rust and the platform linker must be available.
+On a fresh clone, use a name such as `origin/BRANCH_NAME` for a remote branch,
+or the reviewed commit SHA. Do not assume `main` contains an unpublished
+candidate. Rust and the platform linker must be available.
 
 Both the root and `python-groggy/` packaging entry points build `groggy._groggy`.
 Run local workflows against the in-tree build. Rebuild with `maturin develop

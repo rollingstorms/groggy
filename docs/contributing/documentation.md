@@ -17,6 +17,25 @@ Groggy's documentation has four entry points: [learning guides](../NAVIGATION.md
 
 Existing contract URLs stay stable. The topic catalogue supplies their hierarchy without changing their addresses or making copies of their contents.
 
+## Update a guide or example
+
+Start from a task the reader can finish. State what it takes to run the example,
+which release or checkout it describes, and what result to expect. Show one
+complete path before introducing alternatives. Link to the API contract for
+parameters and edge cases instead of repeating it in the guide.
+
+When the distinction matters, say whether an example reads the working graph or
+a captured selection, whether it changes the graph, and whether the result
+survives reopening. Use measured results for performance claims and state the
+workload and platform. Keep older reports as dated evidence, not current
+instructions.
+
+Run changed examples against the intended Groggy build in a fresh directory.
+Check the result, not just whether the snippet exits successfully. Label
+continuation snippets and expected failures so readers know what they are
+running. A strict site build checks rendering and links; it does not execute
+Python snippets.
+
 ## Add or update a contract
 
 Write the contract in `docs/api/` and add its path to the appropriate topic in `notes/documentation/reference-topics.json`. Each page belongs to one primary topic; link to related contracts within its text. The `start` list selects the first pages a reader should visit.
@@ -91,3 +110,8 @@ PYTHONPATH=python-groggy/python mkdocs build --strict
 Use the interpreter matching the in-tree extension when building with API
 inspection. Install site tools from `docs/requirements.txt` into a documentation
 environment if they are not available; this does not require reinstalling Groggy.
+
+Pull requests to `main` run the Documentation workflow. It builds the in-tree
+extension, checks the generated reference and publication inputs, runs mirror
+and tooling tests, and builds the site with `mkdocs build --strict`. The workflow
+publishes the validated site from `main` only; a PR build is not a deployment.

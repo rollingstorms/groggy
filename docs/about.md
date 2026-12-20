@@ -2,170 +2,81 @@
 
 ## What is Groggy?
 
-Groggy is a **high-performance graph analytics library** that bridges the gap between graph theory and practical data science. It combines:
+Groggy is an embedded graph engine: the graph and its data live in the Python
+process that uses them. It combines graph traversal with attribute columns,
+tables, numerical operations, and retained history. You can start with an
+in-memory graph without running a database server, then choose an archive or an
+embedded single-writer journal when work needs to survive a restart.
 
-- **Graph topology**: Nodes, edges, and the relationships between them
-- **Tabular data**: Columnar attribute storage for efficient bulk operations
-- **Rust performance**: Memory-safe, high-speed core implementation
-- **Python ergonomics**: Intuitive, chainable API that feels natural
+## Who is Groggy for?
 
-## Who is Groggy For?
+- **Application developers** can model relationships and retain the state that
+  was used to make a decision, even after the live data changes.
+- **Data scientists and analysts** can select nodes and edges using attributes,
+  traverse the selection, and work with the result in a table or matrix.
+- **Researchers** can study how a graph changes over time or compare analyses
+  against the same captured inputs. Groggy supplies numerical and graph
+  primitives; it is not a general deep-learning framework.
 
-### Data Scientists
-- Work with graph data using familiar pandas-like operations
-- Query, filter, and aggregate without leaving your comfort zone
-- Seamless integration with NumPy, pandas, and the PyData ecosystem
+## What makes Groggy different?
 
-### ML Engineers
-- Build graph neural networks with automatic differentiation
-- Efficient feature engineering on graph-structured data
-- High-performance embeddings and spectral analysis
+### One graph, several representations
 
-### Network Analysts
-- Analyze social networks, knowledge graphs, and complex systems
-- Run classic graph algorithms (connected components, centrality, etc.)
-- Visualize and explore graph structure interactively
+A graph selection keeps the topology and property values it was captured from.
+You can turn a selection into a table to inspect its properties or into a matrix
+to compute with its structure. Tables and matrices have their own ownership and
+conversion rules. Editing one is not a graph write; where writeback is
+supported, request it explicitly.
 
-### Researchers
-- Git-like version control for reproducible graph experiments
-- Time-travel queries to analyze graph evolution
-- Extensible architecture for custom algorithms
+See [views and ownership](concepts/views-and-ownership.md) and the
+[table guide](guide/tables.md).
 
-## What Makes Groggy Different?
+### History and persistence are explicit
 
-### 1. Everything is a View
+An ordinary accepted write updates the working graph; a held read view
+continues to see what it captured. Retained graph history lets you inspect
+earlier accepted states. If the graph uses effective timestamps, you can also
+ask what was effective at a given time. Holding a view in memory does not, by
+itself, make it durable.
 
-In Groggy, when you work with a graph, you're typically working with **immutable views**:
-- Subgraphs are views into the main graph
-- Tables are snapshots of graph state
-- Arrays are columnar views of attributes
-- Matrices represent graph structure or embeddings
+Choose a [graph archive](api/graph-archives.md) to save a graph and its retained
+history, an [embedded journal](api/durable-storage.md) for recoverable writes,
+or a tabular export when you only need interchange. These formats serve
+different purposes.
 
-This design enables powerful composition without unnecessary copying.
+### Bulk operations over attribute columns
 
-### 2. Delegation Chains
+The Rust engine stores properties in columns alongside separate graph topology.
+That lets operations work over groups of values without issuing a Python call
+for every node. Selection, copying, storage, and computation have different
+costs; the [benchmark reports](benchmarks/index.md) describe what was measured
+and on which workloads.
 
-Groggy's signature feature: objects know how to transform into other objects.
+### Three-tier architecture
 
-```python
-result = (
-    g.connected_components()    # → SubgraphArray
-     .sample(5)                 # → SubgraphArray (filtered)
-     .neighborhood(depth=2)     # → SubgraphArray (expanded)
-     .table()                   # → GraphTable
-     .agg({"weight": "mean"})   # → AggregationResult
-)
-```
+| Layer | Responsibility |
+| --- | --- |
+| Python interface | Graph, selection, table, array, and matrix operations |
+| PyO3 bindings | Translate between Rust and Python values, handles, and errors |
+| Rust core | Storage, graph state, and computation |
 
-Once you learn the transformation patterns, the entire API becomes intuitive.
+Read more in [architecture](concepts/architecture.md) and
+[origins and design](concepts/origins.md).
 
-### 3. Columnar Storage
+## Project status
 
-Attributes are stored **separately** from graph structure:
-- **GraphSpace**: Which nodes/edges are alive (topology)
-- **GraphPool**: Where attributes are stored (columnar data)
-
-This separation enables:
-- Efficient bulk attribute operations
-- Time-series tracking of graph changes
-- Memory-efficient storage and versioning
-
-### 4. Three-Tier Architecture
-
-```
-┌──────────────────────────────────────┐
-│        Python API Layer              │  Intuitive, chainable
-│  (Graph, Table, Array, Matrix)       │
-├──────────────────────────────────────┤
-│          FFI Bridge                  │  Pure translation
-│         (PyO3 bindings)              │
-├──────────────────────────────────────┤
-│         Rust Core                    │  High-performance
-│  (Storage, State, Algorithms)        │  algorithms
-└──────────────────────────────────────┘
-```
-
-- **Rust Core**: All algorithms, storage, and performance-critical code
-- **FFI Bridge**: Pure translation layer, no business logic
-- **Python API**: User-facing interface optimized for developer experience
-
-## Design Philosophy
-
-### "Everything is a Graph"
-
-Even Groggy itself is a graph:
-- **Nodes** = Object types (Graph, Subgraph, Table, Array, Matrix)
-- **Edges** = Methods that transform one type into another
-
-This conceptual model makes the library easier to learn and use.
-
-### Performance First, Ergonomics Close Second
-
-- All core operations meet O(1) amortized complexity targets
-- Memory usage scales linearly with data size
-- FFI overhead <100ns per call for simple operations
-- But never at the expense of a confusing API
-
-### Test-Driven Documentation
-
-Every documented feature has a working test that validates it. If it's in the docs, it works. If it works, it's in the docs.
-
-### Columnar Thinking
-
-Optimize for **bulk operations** over single-item loops:
-- Process entire attribute columns at once
-- Cache-friendly data access patterns
-- Leverage SIMD and parallelization where possible
-
-## Project Goals
-
-### Short Term
-- Comprehensive API coverage for core graph operations
-- Solid foundation of graph algorithms
-- Excellent documentation with real-world examples
-- Robust testing and benchmarking
-
-### Medium Term
-- Advanced graph neural network support
-- Integration with PyTorch Geometric and DGL
-- Distributed graph processing capabilities
-- Rich visualization ecosystem
-
-### Long Term
-- Industry-standard graph analytics platform
-- Reference implementation for graph data structures
-- Foundation for graph machine learning research
-- Community-driven algorithm library
-
-## Project Status
-
-Groggy is under active development. The core architecture is stable, but the API is still evolving based on user feedback and real-world usage patterns.
-
-Current version: **0.5.1**
-
-See the [changelog](https://github.com/rollingstorms/groggy/releases) for recent updates and the [roadmap](https://github.com/rollingstorms/groggy/milestones) for planned features.
+Check the [current release qualification](releases/status.md) for published
+versions and what was tested. The [capability matrix](api/capability-matrix.md)
+distinguishes supported paths from partial, experimental, and deferred work;
+the [roadmap](roadmap/checklist.md) tracks what remains. The embedded engine is
+not a distributed graph service.
 
 ## Community
 
-Groggy is open source (MIT License) and welcomes contributions:
-
-- **Code**: Bug fixes, new features, performance improvements
-- **Documentation**: Tutorials, examples, typo fixes
-- **Testing**: Edge cases, performance benchmarks, real-world use cases
-- **Ideas**: Feature requests, API design discussions, architectural feedback
-
-Join the community:
-
-- **GitHub**: [rollingstorms/groggy](https://github.com/rollingstorms/groggy)
-- **Issues**: [Bug reports and feature requests](https://github.com/rollingstorms/groggy/issues)
-- **Discussions**: [Questions and ideas](https://github.com/rollingstorms/groggy/discussions)
+Browse the [repository](https://github.com/rollingstorms/groggy), open an
+[issue](https://github.com/rollingstorms/groggy/issues), or see the
+[documentation maintenance guide](contributing/documentation.md).
 
 ## License
 
-Groggy is released under the **MIT License**.
-
-See [LICENSE](https://github.com/rollingstorms/groggy/blob/main/LICENSE) for full text.
-
----
-
-Ready to get started? Check out the [Installation Guide](install.md) or jump straight to the [Quickstart](quickstart.md).
+Groggy is released under the [MIT License](https://github.com/rollingstorms/groggy/blob/main/LICENSE).
