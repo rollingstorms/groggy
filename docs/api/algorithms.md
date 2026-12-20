@@ -6,11 +6,11 @@ represented as lightweight handles that describe the Rust implementation to run.
 ## Structure
 
 ```python
-import groggy.algorithms as alg
+import groggy.algorithms as algos
 
-pagerank = alg.centrality.pagerank(max_iter=50, output_attr="pr")
-bfs = alg.pathfinding.bfs(start_attr="is_start", output_attr="dist")
-lpa = alg.community.lpa(output_attr="community")
+pagerank = algos.centrality.pagerank(max_iter=50, output_attr="pr")
+bfs = algos.pathfinding.bfs(start_attr="is_start", output_attr="dist")
+lpa = algos.community.lpa(output_attr="community")
 ```
 
 Each handle implements `AlgorithmHandle` and can be:
@@ -31,15 +31,15 @@ parameters and defaults.
 ## Metadata & Discovery
 
 ```python
-import groggy.algorithms as alg
+import groggy.algorithms as algos
 
-for algo_id in alg.list():
+for algo_id in algos.list():
     print(algo_id)
 
-info = alg.info("centrality.pagerank")
+info = algos.info("centrality.pagerank")
 print(info["description"])
 
-results = alg.search("community")
+results = algos.search("community")
 print(results)
 ```
 

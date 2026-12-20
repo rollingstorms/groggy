@@ -39,11 +39,11 @@ fit i64. Start-equals-goal returns one row and zero cost.
 
 ```python
 from groggy.pipeline import apply
-from groggy import algorithms
+import groggy.algorithms as algos
 
 result, profile = apply(
     selection,
-    algorithms.pathfinding.astar("start", "goal", weight_attr="length"),
+    algos.pathfinding.astar("start", "goal", weight_attr="length"),
     persist=False, return_profile=True,
 )
 path_rows = profile["outputs"]["pathfinding.astar.path"]
@@ -88,14 +88,15 @@ The local CSR stores edge-instance indices in both orientations. Equal-cost para
 The default modularity stopping threshold is 0.0001. An explicit threshold must be finite and nonnegative; execution stops when the visited score falls below the best by more than that amount. Negative level budgets reject before unsigned conversion. The result is the best visited partition under this stopping rule, not a global modularity optimum or an exported dendrogram. Empty graphs, one-node graphs, isolates and disconnected selections are valid. Cancellation is checked before work and within shortest-path processing.
 
 ```python
-from groggy import Graph, algorithms
+from groggy import Graph
+import groggy.algorithms as algos
 
 graph = Graph()
 nodes = [graph.add_node() for _ in range(6)]
 for u, v in [(0, 1), (1, 2), (2, 0), (2, 3), (3, 4), (4, 5), (5, 3)]:
     graph.add_edge(nodes[u], nodes[v])
 graph.induced_subgraph(nodes).apply(
-    algorithms.community.girvan_newman(num_levels=1)
+    algos.community.girvan_newman(num_levels=1)
 )
 assert graph.get_node_attr(nodes[0], "community") != graph.get_node_attr(nodes[3], "community")
 ```

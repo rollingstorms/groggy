@@ -33,12 +33,13 @@ Python.
 ## Basic Example
 
 ```python
+import groggy.algorithms as algos
 import groggy as gr
 
 # Build a reusable pipeline that runs PageRank followed by BFS
 pipe = gr.pipeline([
-    gr.algorithms.centrality.pagerank(max_iter=40, output_attr="pr"),
-    gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
+    algos.centrality.pagerank(max_iter=40, output_attr="pr"),
+    algos.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
 ])
 
 G = gr.generators.karate_club()
@@ -52,16 +53,18 @@ for node in list(result.nodes)[:3]:
 You can achieve the same outcome with:
 
 ```python
+import groggy.algorithms as algos
 result = gr.apply(G.view(), [
-    gr.algorithms.centrality.pagerank(max_iter=40, output_attr="pr"),
-    gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
+    algos.centrality.pagerank(max_iter=40, output_attr="pr"),
+    algos.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
 ])
 ```
 
 And for quick one-offs:
 
 ```python
-result = G.view().apply(gr.algorithms.community.lpa(output_attr="community"))
+import groggy.algorithms as algos
+result = G.view().apply(algos.community.lpa(output_attr="community"))
 ```
 
 ---
@@ -69,9 +72,10 @@ result = G.view().apply(gr.algorithms.community.lpa(output_attr="community"))
 ## Inspecting Pipelines
 
 ```python
+import groggy.algorithms as algos
 pipe = gr.pipeline([
-    gr.algorithms.centrality.pagerank(output_attr="score"),
-    gr.algorithms.community.lpa(output_attr="community"),
+    algos.centrality.pagerank(output_attr="score"),
+    algos.community.lpa(output_attr="community"),
 ])
 
 print(pipe)          # Human-readable summary

@@ -1,5 +1,10 @@
 # 0.6.0 human-review packet — 18 December 2026
 
+**Post-review update:** [PR #1](https://github.com/rollingstorms/groggy/pull/1)
+was merged at `1b0bb3eb`. Post-merge qualification and documentation deployment
+passed; see [current status](../../RELEASE_STATUS.md). The dated review below is
+retained as recorded and does not imply package publication.
+
 **Disposition: steps 1–3 complete; ready for human review.** No known blocking
 failure remains in the reviewed supported paths. No merge, tag, documentation
 deployment, package upload or release publication has been performed.

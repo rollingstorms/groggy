@@ -4,7 +4,7 @@ The owner approved a dependable implemented core in **0.6.0**, followed by
 compatible hardening in **0.6.1**. The original vision and checklist states remain
 unchanged. The [current status](../../RELEASE_STATUS.md) and
 [human-review packet](release-060-human-review-2026-12-18.md) record the completed
-bounded gates; the candidate remains unpublished pending human review.
+bounded gates and completed merge; package publication remains a separate step.
 
 The tables below preserve the agreed allocation. Historical progress updates and
 initial time estimates are available in Git history, rather than a competing

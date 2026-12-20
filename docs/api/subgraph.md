@@ -20,77 +20,85 @@ An immutable view into a subset of a Graph without copying data.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `Subgraph` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `adj()` | `GraphMatrix` | ✓ |
-| `adjacency_list()` | `dict` | ✓ |
-| `adjacency_matrix()` | `GraphMatrix` | ✓ |
-| `bfs()` | `?` | ✗ |
-| `calculate_similarity()` | `?` | ✗ |
-| `child_meta_nodes()` | `list` | ✓ |
-| `clustering_coefficient()` | `?` | ✗ |
-| `collapse()` | `?` | ✗ |
-| `connected_components()` | `ComponentsArray` | ✓ |
-| `contains_edge()` | `?` | ✗ |
-| `contains_node()` | `?` | ✗ |
-| `degree()` | `NumArray` | ✓ |
-| `density()` | `float` | ✓ |
-| `dfs()` | `?` | ✗ |
-| `edge_count()` | `int` | ✓ |
-| `edge_endpoints()` | `?` | ✗ |
-| `edge_ids()` | `NumArray` | ✓ |
-| `edges()` | `EdgesAccessor` | ✓ |
-| `edges_table()` | `EdgesTable` | ✓ |
-| `entity_type()` | `str` | ✓ |
-| `filter_edges()` | `?` | ✗ |
-| `filter_nodes()` | `?` | ✗ |
-| `get_edge_attribute()` | `?` | ✗ |
-| `get_node_attribute()` | `?` | ✗ |
-| `group_by()` | `?` | ✗ |
-| `has_edge()` | `?` | ✗ |
-| `has_edge_between()` | `?` | ✗ |
-| `has_meta_nodes()` | `bool` | ✓ |
-| `has_node()` | `?` | ✗ |
-| `has_path()` | `?` | ✗ |
-| `hierarchy_level()` | `int` | ✓ |
-| `in_degree()` | `NumArray` | ✓ |
-| `induced_subgraph()` | `?` | ✗ |
-| `intersect_with()` | `?` | ✗ |
-| `is_connected()` | `bool` | ✓ |
-| `is_empty()` | `bool` | ✓ |
-| `merge_with()` | `?` | ✗ |
-| `meta_nodes()` | `list` | ✓ |
-| `neighborhood()` | `SubgraphArray` | ✓ |
-| `neighbors()` | `?` | ✗ |
-| `node_count()` | `int` | ✓ |
-| `node_ids()` | `NumArray` | ✓ |
-| `nodes()` | `NodesAccessor` | ✓ |
-| `out_degree()` | `NumArray` | ✓ |
-| `parent_meta_node()` | `?` | ✓ |
-| `sample()` | `Subgraph` | ✓ |
-| `set_edge_attrs()` | `?` | ✗ |
-| `set_node_attrs()` | `?` | ✗ |
-| `shortest_path_subgraph()` | `?` | ✗ |
-| `subgraph_from_edges()` | `?` | ✗ |
-| `subtract_from()` | `?` | ✗ |
-| `summary()` | `str` | ✓ |
-| `table()` | `GraphTable` | ✓ |
-| `to_edges()` | `EdgesAccessor` | ✓ |
-| `to_graph()` | `Graph` | ✓ |
-| `to_matrix()` | `GraphMatrix` | ✓ |
-| `to_networkx()` | `?` | ✗ |
-| `to_nodes()` | `NodesAccessor` | ✓ |
-| `transitivity()` | `?` | ✗ |
-| `viz()` | `VizAccessor` | ✓ |
+**Behavior and limits:** [Default immutable graph selections](default-immutable-views.md) · [Checked subgraph bulk writes](subgraph-writes.md) · [Specialized graph selections](specialized-selections.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `adj(self, /, *, sparse=False, weight_attr=None)` | Method | Exposed |
+| `adjacency_list(self, /)` | Method | Exposed |
+| `adjacency_matrix(self, /, *, sparse=False, weight_attr=None)` | Method | Exposed |
+| `apply(self, algorithm_or_pipeline, persist=True, return_profile=False, *, atomic=False)` | Method | Exposed |
+| `bfs(self, /, start, max_depth=None)` | Method | Exposed |
+| `build_group_index(self, /)` | Method | Exposed |
+| `build_index(self, /, *, node_properties=Ellipsis, edge_properties=Ellipsis, topology=True)` | Method | Exposed |
+| `calculate_similarity(self, /, other, metric='jaccard')` | Method | Exposed |
+| `child_meta_nodes(self, /)` | Method | Exposed |
+| `clustering_coefficient(self, /, node_id=None)` | Method | Exposed |
+| `collapse(self, /, node_aggs=None, edge_aggs=None, edge_strategy=None, node_strategy='extract', preset=None, include_edge_count=None, mark_entity_type=None, entity_type=None, allow_missing_attributes=True, meta_targets=None)` | Method | Exposed |
+| `connected_components(self, /)` | Method | Exposed |
+| `contains_edge(self, /, edge_id)` | Method | Exposed |
+| `contains_node(self, /, node_id)` | Method | Exposed |
+| `degree(self, /, nodes=None, *, full_graph=False)` | Method | Exposed |
+| `density(self, /)` | Method | Exposed |
+| `dfs(self, /, start, max_depth=None)` | Method | Exposed |
+| `edge_count(self, /)` | Method | Exposed |
+| `edge_endpoints(self, /, edge_id)` | Method | Exposed |
+| `edge_ids` | Property | Exposed |
+| `edges` | Property | Exposed |
+| `edges_table(self, /)` | Method | Exposed |
+| `entity_type(self, /)` | Method | Exposed |
+| `filter_edges(self, /, filter)` | Method | Exposed |
+| `filter_nodes(self, /, filter)` | Method | Exposed |
+| `get_edge_attribute(self, /, edge_id, attr_name)` | Method | Exposed |
+| `get_node_attribute(self, /, node_id, attr_name)` | Method | Exposed |
+| `group_by(self, /, attr_name, element_type)` | Method | Exposed |
+| `has_edge(self, /, edge_id)` | Method | Exposed |
+| `has_edge_between(self, /, source, target)` | Method | Exposed |
+| `has_meta_nodes(self, /)` | Method | Exposed |
+| `has_node(self, /, node_id)` | Method | Exposed |
+| `has_path(self, /, node1_id, node2_id)` | Method | Exposed |
+| `hierarchy_level` | Property | Exposed |
+| `in_degree(self, /, nodes=None, full_graph=False)` | Method | Exposed |
+| `induced_subgraph(self, /, nodes)` | Method | Exposed |
+| `intersect_with(self, /, other)` | Method | Exposed |
+| `is_connected(self, /)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `merge_with(self, /, other)` | Method | Exposed |
+| `meta_nodes(self, /)` | Method | Exposed |
+| `neighborhood(self, /, center_nodes=None, hops=1)` | Method | Exposed |
+| `neighbors(self, /, node_id)` | Method | Exposed |
+| `node_count(self, /)` | Method | Exposed |
+| `node_ids` | Property | Exposed |
+| `nodes` | Property | Exposed |
+| `out_degree(self, /, nodes=None, full_graph=False)` | Method | Exposed |
+| `parent_meta_node(self, /)` | Method | Exposed |
+| `pin_view(self, /)` | Method | Exposed |
+| `query(self, /)` | Method | Exposed |
+| `sample(self, /, sampler_or_k, *, seed=None)` | Method | Exposed |
+| `sample_k(self, /, k)` | Method | Exposed |
+| `set_edge_attrs(self, /, attrs_dict)` | Method | Exposed |
+| `set_node_attrs(self, /, attrs_dict)` | Method | Exposed |
+| `shortest_path_subgraph(self, /, source, target)` | Method | Exposed |
+| `subgraph_from_edges(self, /, edges)` | Method | Exposed |
+| `subtract_from(self, /, other)` | Method | Exposed |
+| `summary(self, /)` | Method | Exposed |
+| `table(self, /)` | Method | Exposed |
+| `to_edges(self, /)` | Method | Exposed |
+| `to_graph(self, /)` | Method | Exposed |
+| `to_matrix(self, /)` | Method | Exposed |
+| `to_networkx(self, /, directed=None, include_attributes=True, node_attr_prefix='', edge_attr_prefix='')` | Method | Exposed |
+| `to_nodes(self, /)` | Method | Exposed |
+| `transitivity(self, /)` | Method | Exposed |
+| `viz` | Property | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

@@ -13,9 +13,9 @@ Cancellation rejects before final property writes.
 Python preserves the original first three positional arguments and adds options:
 
 ```python
-from groggy import algorithms
+import groggy.algorithms as algos
 
-labels = algorithms.community.lpa(
+labels = algos.community.lpa(
     max_iter=100, seed=42, output_attr="community",
     tolerance=0.0, seed_attr="initial_label",
 )

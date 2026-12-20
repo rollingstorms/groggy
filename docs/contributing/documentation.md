@@ -57,6 +57,33 @@ Short descriptions missing from thin bindings can be supplied in `notes/document
 
 Date historical inventories and reviews. A symbol's presence at runtime, a `pub` declaration, a copied docstring or an old completion percentage does not establish current correctness. Keep implementation status in the capability matrix and the detailed contracts, and place development reports under `notes/`.
 
+## Current class references and algorithm examples
+
+Refresh the class member tables from the same in-tree API used by the flat
+inventory. The generator preserves the manually written explanations and links
+each class to its behavioral contracts:
+
+```sh
+python-groggy/.venv/bin/python notes/scripts/build_class_api_reference.py
+python-groggy/.venv/bin/python notes/scripts/build_class_api_reference.py --check
+```
+
+Availability identifies exposed members and explicit unsupported entry points.
+Support claims require the capability matrix, method contracts and correctness
+tests; a successful no-argument probe is not a general support verdict.
+
+Use this namespace convention in algorithm examples:
+
+```python
+import groggy.algorithms as algos
+
+ranking = algos.centrality.pagerank(output_attr="rank")
+```
+
+Use `algos.community` and `algos.pathfinding` for the corresponding factories.
+Keep native registry identifiers and profile-output keys as their documented
+strings; the Python import alias does not change them.
+
 ## Keep the website synchronized
 
 MkDocs reads **all Markdown documentation under `docs/` directly**: API reference,

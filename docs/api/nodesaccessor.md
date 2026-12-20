@@ -1,6 +1,6 @@
 # NodesAccessor API Reference
 
-**Type**: `groggy.NodesAccessor`
+**Type**: `NodesAccessor`, returned by `graph.nodes`
 
 ---
 
@@ -21,32 +21,39 @@ Accessor for node-level operations and filtering on graphs and subgraphs.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `NodesAccessor` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `all()` | `Subgraph` | ✓ |
-| `array()` | `NodesArray` | ✓ |
-| `attribute_names()` | `list` | ✓ |
-| `attributes()` | `list` | ✓ |
-| `base()` | `NodesAccessor` | ✓ |
-| `filter()` | `?` | ✗ |
-| `get_meta_node()` | `?` | ✗ |
-| `group_by()` | `SubgraphArray` | ✓ |
-| `ids()` | `NumArray` | ✓ |
-| `matrix()` | `GraphMatrix` | ✓ |
-| `meta()` | `NodesAccessor` | ✓ |
-| `set_attrs()` | `?` | ✗ |
-| `subgraphs()` | `NumArray` | ✓ |
-| `table()` | `NodesTable` | ✓ |
-| `viz()` | `VizAccessor` | ✓ |
+**Behavior and limits:** [Accessor column assignment](accessor-column-writes.md) · [Publishing writes](publishing-writes.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `all(self, /)` | Method | Exposed |
+| `append(self, /, attrs_dict)` | Method | Exposed |
+| `array(self, /)` | Method | Exposed |
+| `attribute_names(self, /)` | Method | Exposed |
+| `attributes` | Property | Exposed |
+| `base` | Property | Exposed |
+| `extend(self, /, rows_data)` | Method | Exposed |
+| `filter(self, /, filter)` | Method | Exposed |
+| `get_meta_node(self, /, node_id)` | Method | Exposed |
+| `group_by(self, /, attr_names)` | Method | Exposed |
+| `ids(self, /)` | Method | Exposed |
+| `matrix(self, /)` | Method | Exposed |
+| `meta` | Property | Exposed |
+| `set_attrs(self, /, attrs_dict)` | Method | Exposed |
+| `subgraphs` | Property | Exposed |
+| `table(self, /)` | Method | Exposed |
+| `viz` | Property | Exposed |
+
+Obtain this accessor through `graph.nodes`. `NodesAccessor` is not a root `groggy` export.
+
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

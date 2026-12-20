@@ -16,11 +16,12 @@ executor used by `Subgraph.apply()`.
 ## `Pipeline`
 
 ```python
-from groggy import pipeline, algorithms
+from groggy import pipeline
+import groggy.algorithms as algos
 
 pipe = pipeline([
-    algorithms.centrality.pagerank(output_attr="pr"),
-    algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
+    algos.centrality.pagerank(output_attr="pr"),
+    algos.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
 ])
 
 result = pipe(subgraph)

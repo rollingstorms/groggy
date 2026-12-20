@@ -1,6 +1,6 @@
 # Graph Algorithms
 
-Groggy ships 11 native algorithms implemented in Rust, exposed through the Python API. Everything runs on subgraphs (views of your graph), writes results back as attributes, and works with the Batch Executor for the heavy iterative cases.
+Groggy exposes native algorithms through Python. The handles below run on a graph selection and return a result selection. Read result attributes from that returned selection. Effect and input rules depend on the entry point; see the [algorithm contracts](../api/topics/algorithms.md).
 
 - Centrality: PageRank, Betweenness, Closeness
 - Community: Label Propagation (LPA), Louvain, Leiden, Connected Components
@@ -11,32 +11,35 @@ Groggy ships 11 native algorithms implemented in Rust, exposed through the Pytho
 Use the algorithm handles from `groggy.algorithms.*` and apply them to a graph view or subgraph:
 
 ```python
-from groggy.algorithms import centrality, community, pathfinding
+from math import isclose
+from groggy import Graph
+import groggy.algorithms as algos
 
-sg = graph.view()  # or any Subgraph
-result = sg.apply(centrality.pagerank(damping=0.9, max_iter=50))
+graph = Graph(directed=True)
+a, b = graph.add_nodes(2)
+graph.add_edge(a, b)
+original = graph.view()
+result = original.apply(algos.centrality.pagerank(damping=0.85, output_attr="rank"))
 
-# Results are written as node attributes on the returned Subgraph
-scores = result.nodes["pagerank"]
+scores = result.pin_view()
+assert scores.node_attr(b, "rank") > scores.node_attr(a, "rank")
+assert isclose(sum(result.nodes["rank"].to_list()), 1.0, abs_tol=1e-9)
+assert original.pin_view().node_attr(a, "rank") is None
 ```
 
 Patterns:
 - One-off run: `subgraph.apply(algo_handle)`
-- Pipelines: `graph.pipeline([algo1, algo2])(subgraph)`
-- Builder DSL: use `builder.iterate()` for custom loops; native algorithms already use the Batch Executor when applicable.
+- Pipelines: `groggy.pipeline([algo1, algo2])(subgraph)`
+- Builder DSL: use `builder.iterate()` for supported custom loops; built-in algorithms have their own native implementations.
 
 ## Performance Snapshot
 
-| Algorithm | Notes | Batch Executor effect |
-|-----------|-------|-----------------------|
-| PageRank | Iterative centrality | ~100x faster (1000 nodes, 100 iters) |
-| LPA | Iterative community | ~40x faster (10000 nodes) |
-| Louvain / Leiden | Iterative refinement | Benefit from batched steps |
-| BFS / DFS | Single-pass traversal | Linear in V+E |
-| Dijkstra | Weighted shortest paths | O((V+E) log V) |
-| A* | Goal-directed shortest paths | Faster than Dijkstra with a good heuristic |
-
-Known drift: PageRank can show ~5–6% numerical drift after 100+ iterations; practical usage (10–20 iterations) is stable.
+Use the [maintained benchmarks](../benchmarks/index.md) for measured results
+on named inputs and versions. For your own runs, record graph size, edge
+direction, weight use, iteration limits, convergence criteria, and whether
+capture or result publication is included. A speedup for one builder workload
+does not establish the same speedup, or the same numerical behavior, for a
+native algorithm.
 
 ## When to Use What
 
@@ -45,13 +48,31 @@ Known drift: PageRank can show ~5–6% numerical drift after 100+ iterations; pr
 - Closeness: favor nodes that are on average near all others (per connected component).
 - LPA: fast, parameter-light community detection; good for exploratory clustering.
 - Louvain: modularity-optimizing communities; balanced speed and quality.
-- Leiden: higher-quality, well-connected communities; better for production clustering.
+- Leiden: community detection with refinement. Compare partitions on your graph rather than assuming one method is always best.
 - Connected Components: quickly partition or label disconnected regions (undirected, weak, or strong).
-- BFS / DFS: traversals and unweighted distances; BFS for shortest paths, DFS for deep exploration/cycle detection.
+- BFS / DFS: BFS finds unweighted shortest-path distances; DFS explores a branch before moving on. DFS depth is not shortest-path distance.
 - Dijkstra: weighted single-source shortest paths; use when you have edge weights.
 - A*: weighted paths with a heuristic and explicit goals; use when you know sources and goals.
 
 ---
+
+## Reusable example graph
+
+Run this setup before the individual algorithm sections. It supplies a small
+weighted chain for traversal and ranking, with a straight-line heuristic for
+A*. Each section captures the graph again for its own computation.
+
+```python
+import groggy as gr
+import groggy.algorithms as algos
+
+graph = gr.Graph()
+nodes = graph.add_nodes(10)
+for left, right in zip(nodes, nodes[1:]):
+    graph.add_edge(left, right, weight=1.0)
+graph.set_node_attrs({"h_score": {node: float(9 - index)
+                                 for index, node in enumerate(nodes)}})
+```
 
 ## Centrality
 
@@ -61,11 +82,11 @@ Importance based on incoming links with damping.
 
 **Usage**
 ```python
-from groggy.algorithms import centrality
+import groggy.algorithms as algos
 
 sg = graph.view()
 result = sg.apply(
-    centrality.pagerank(
+    algos.centrality.pagerank(
         damping=0.85,
         max_iter=100,
         tolerance=1e-6,
@@ -77,7 +98,7 @@ scores = result.nodes["pagerank"]
 ```
 
 **Parameters**
-- `damping` (float, default 0.85): random jump probability.
+- `damping` (float, default 0.85): probability of following links. The reset probability is `1 - damping` (15% when `damping=0.85`).
 - `max_iter` (int, default 100): iteration cap.
 - `tolerance` (float, default 1e-6): convergence threshold.
 - `personalization_attr` (str | None): node attribute for personalized PageRank.
@@ -87,7 +108,7 @@ scores = result.nodes["pagerank"]
 
 **Use cases**: ranking pages or users, surfacing authorities, ordering recommendations.
 
-**Notes**: Batch Executor accelerates iterations; small drift may appear beyond 100 iterations.
+**Notes**: See the [PageRank contract](../api/pagerank.md) for dangling nodes, normalization, stopping, and the limits of the convergence test.
 
 ### Betweenness {#betweenness}
 
@@ -95,10 +116,10 @@ Shortest-path load centrality.
 
 **Usage**
 ```python
-from groggy.algorithms import centrality
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    centrality.betweenness(
+    algos.centrality.betweenness(
         normalized=True,
         # weight_attr="weight",  # optional
         output_attr="betweenness",
@@ -122,10 +143,10 @@ Average distance centrality.
 
 **Usage**
 ```python
-from groggy.algorithms import centrality
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    centrality.closeness(
+    algos.centrality.closeness(
         # weight_attr="latency",  # optional
         output_attr="closeness",
     )
@@ -151,10 +172,10 @@ Fast, parameter-free-ish community labels via neighbor majority voting.
 
 **Usage**
 ```python
-from groggy.algorithms import community
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    community.lpa(
+    algos.community.lpa(
         max_iter=100,
         # seed=42,  # optional
         output_attr="community",
@@ -178,10 +199,10 @@ Modularity-maximizing communities with iterative refinement.
 
 **Usage**
 ```python
-from groggy.algorithms import community
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    community.louvain(
+    algos.community.louvain(
         resolution=1.0,
         max_iter=100,
         output_attr="community",
@@ -205,10 +226,10 @@ Leiden refinement for well-connected, higher-quality communities.
 
 **Usage**
 ```python
-from groggy.algorithms import community
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    community.leiden(
+    algos.community.leiden(
         resolution=1.0,
         max_iter=20,
         max_phases=10,
@@ -236,10 +257,10 @@ Partition nodes by reachability.
 
 **Usage**
 ```python
-from groggy.algorithms import community
+import groggy.algorithms as algos
 
 result = graph.view().apply(
-    community.connected_components(
+    algos.community.connected_components(
         mode="undirected",  # "undirected" | "weak" | "strong"
         output_attr="component",
     )
@@ -265,13 +286,13 @@ Layered traversal for hop distances.
 
 **Usage**
 ```python
-from groggy.algorithms import pathfinding
+import groggy.algorithms as algos
 
-# Mark sources
-graph.nodes["is_source"] = graph.nodes.ids() == 0
+# Mark one source: the property must be absent on other selected nodes.
+graph.set_node_attr(nodes[0], "is_source", True)
 
 result = graph.view().apply(
-    pathfinding.bfs(
+    algos.pathfinding.bfs(
         start_attr="is_source",
         output_attr="distance",
     )
@@ -280,7 +301,7 @@ distances = result.nodes["distance"]
 ```
 
 **Parameters**
-- `start_attr` (str): node attribute flagging sources (truthy values).
+- `start_attr` (str): property present on exactly one selected source. Its value is ignored.
 - `output_attr` (str, default "distance"): hop distance attribute.
 
 **Returns**: Subgraph with hop distances; unreachable nodes may remain unset/null.
@@ -293,11 +314,11 @@ Depth-first discovery order.
 
 **Usage**
 ```python
-from groggy.algorithms import pathfinding
+import groggy.algorithms as algos
 
-graph.nodes["is_root"] = graph.nodes.ids() == 0
+graph.set_node_attr(nodes[0], "is_root", True)
 result = graph.view().apply(
-    pathfinding.dfs(
+    algos.pathfinding.dfs(
         start_attr="is_root",
         output_attr="discovery_time",
     )
@@ -306,7 +327,7 @@ order = result.nodes["discovery_time"]
 ```
 
 **Parameters**
-- `start_attr` (str): node attribute flagging roots.
+- `start_attr` (str): property present on exactly one selected root.
 - `output_attr` (str, default "discovery_time"): discovery order attribute.
 
 **Returns**: Subgraph with discovery times.
@@ -319,11 +340,11 @@ Single-source weighted shortest paths.
 
 **Usage**
 ```python
-from groggy.algorithms import pathfinding
+import groggy.algorithms as algos
 
-graph.nodes["is_source"] = graph.nodes.ids() == 0
+graph.set_node_attr(nodes[0], "is_source", True)
 result = graph.view().apply(
-    pathfinding.dijkstra(
+    algos.pathfinding.dijkstra(
         start_attr="is_source",
         weight_attr="weight",  # optional for weighted graphs
         output_attr="distance",
@@ -333,7 +354,7 @@ distances = result.nodes["distance"]
 ```
 
 **Parameters**
-- `start_attr` (str): node attribute flagging sources.
+- `start_attr` (str): property present on exactly one selected source.
 - `weight_attr` (str | None): edge weight attribute; omit for unweighted cost 1.
 - `output_attr` (str, default "distance"): distance attribute.
 
@@ -347,13 +368,13 @@ Heuristic-guided shortest paths to explicit goals.
 
 **Usage**
 ```python
-from groggy.algorithms import pathfinding
+import groggy.algorithms as algos
 
-graph.nodes["is_start"] = graph.nodes.ids() == 0
-graph.nodes["is_goal"] = graph.nodes.ids() == 9
+graph.set_node_attr(nodes[0], "is_start", True)
+graph.set_node_attr(nodes[-1], "is_goal", True)
 
 result = graph.view().apply(
-    pathfinding.astar(
+    algos.pathfinding.astar(
         start_attr="is_start",
         goal_attr="is_goal",
         heuristic_attr="h_score",  # optional, per-node heuristic
@@ -365,8 +386,8 @@ distances = result.nodes["distance"]
 ```
 
 **Parameters**
-- `start_attr` (str): node attribute flagging sources.
-- `goal_attr` (str): node attribute flagging targets.
+- `start_attr` (str): property present on exactly one selected source.
+- `goal_attr` (str): property identifying the selected goal nodes.
 - `heuristic_attr` (str | None): node heuristic estimates to goal.
 - `weight_attr` (str | None): edge weights.
 - `output_attr` (str, default "distance"): distance attribute.
@@ -380,7 +401,7 @@ distances = result.nodes["distance"]
 ## Quick Selection Guide
 
 - Need rankings: PageRank for link-based importance; Betweenness for bridges; Closeness for global proximity.
-- Need communities: LPA for speed; Louvain for modularity with good speed; Leiden for highest quality/connectedness.
+- Need communities: LPA for speed; Louvain for modularity with good speed; Leiden for refinement; compare partition quality on your graph.
 - Need reachability: Connected Components for partitioning; BFS/DFS for traversal; Dijkstra/A* for weighted routes.
 - Iterative workloads: prefer native algorithms or Builder DSL with `builder.iterate()` to leverage the Batch Executor.
 

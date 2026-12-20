@@ -20,34 +20,41 @@ Numeric array with mathematical operations and statistics.
 
 ---
 
+<!-- BEGIN GENERATED CURRENT MEMBERS -->
 ## Complete Method Reference
 
-The following methods are available on `NumArray` objects. This reference is generated from comprehensive API testing and shows all empirically validated methods.
+This table lists current public members and their inspected or binding-supplied signatures. **Exposed** means the member exists; it does not certify every input, execution route or differentiation domain. Properties are read without parentheses unless a documented callable compatibility value is intended.
 
-| Method | Returns | Status |
-|--------|---------|--------|
-| `contains()` | `?` | ✗ |
-| `count()` | `int` | ✓ |
-| `dtype()` | `str` | ✓ |
-| `first()` | `int` | ✓ |
-| `is_empty()` | `bool` | ✓ |
-| `last()` | `int` | ✓ |
-| `max()` | `float` | ✓ |
-| `mean()` | `float` | ✓ |
-| `min()` | `float` | ✓ |
-| `nunique()` | `int` | ✓ |
-| `reshape()` | `?` | ✗ |
-| `std()` | `float` | ✓ |
-| `sum()` | `float` | ✓ |
-| `to_list()` | `list` | ✓ |
-| `to_type()` | `?` | ✗ |
-| `unique()` | `NumArray` | ✓ |
-| `var()` | `float` | ✓ |
+**Behavior and limits:** [Typed numerical vectors and conversions](numarray-arithmetic.md) · [Shared NumArray reduction kernels](numarray-reductions.md) · [Checked logical-column reductions](array-reductions.md).
 
-**Legend:**
-- ✓ = Method tested and working
-- ✗ = Method failed in testing or not yet validated
-- `?` = Return type not yet determined
+Use the [capability matrix](capability-matrix.md) for verified support and test evidence, and the linked contracts for returns, effects and restrictions.
+
+| Member and parameters | Kind | Availability |
+| --- | --- | --- |
+| `contains(self, /, item)` | Method | Exposed |
+| `count(self, /)` | Method | Exposed |
+| `dot(self, /, other)` | Method | Exposed |
+| `dtype` | Property | Exposed |
+| `first(self, /)` | Method | Exposed |
+| `is_empty(self, /)` | Method | Exposed |
+| `isna(self, /)` | Method | Exposed |
+| `last(self, /)` | Method | Exposed |
+| `max(self, /)` | Method | Exposed |
+| `mean(self, /)` | Method | Exposed |
+| `median(self, /)` | Method | Exposed |
+| `min(self, /)` | Method | Exposed |
+| `norm(self, /)` | Method | Exposed |
+| `notna(self, /)` | Method | Exposed |
+| `nunique(self, /)` | Method | Exposed |
+| `reshape(self, /, rows, cols)` | Method | Exposed |
+| `std(self, /)` | Method | Exposed |
+| `sum(self, /)` | Method | Exposed |
+| `to_list(self, /)` | Method | Exposed |
+| `to_type(self, /, dtype, *, exact=False)` | Method | Exposed |
+| `unique(self, /)` | Method | Exposed |
+| `var(self, /)` | Method | Exposed |
+
+<!-- END GENERATED CURRENT MEMBERS -->
 
 ---
 

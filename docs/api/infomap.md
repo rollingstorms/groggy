@@ -3,13 +3,14 @@
 `algorithms.community.infomap` now minimizes a two-level map-equation objective. The previous implementation voted on neighboring labels and ignored teleportation and trial count; that placeholder has been replaced. This is Groggy's in-house bounded greedy implementation, not a claim of parity with the external Infomap optimizer or its default flow model.
 
 ```python
-from groggy import Graph, algorithms
+from groggy import Graph
+import groggy.algorithms as algos
 
 graph = Graph(directed=True)
 a, b = graph.add_node(), graph.add_node()
 graph.add_edge(a, b)
 graph.induced_subgraph([a, b]).apply(
-    algorithms.community.infomap(
+    algos.community.infomap(
         teleportation=0.15, num_trials=10, max_iter=100,
         seed=42, flow_max_iter=10000,
     )

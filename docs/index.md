@@ -100,8 +100,7 @@ Groggy takes this further: every node and edge can have attributes stored in an 
 # Remember: everything is a graph.
 
 import groggy as gr
-from groggy.algorithms.centrality import pagerank
-from groggy.algorithms.community import label_propagation
+import groggy.algorithms as algos
 
 # ───────────────────────────────────────────────
 # 1. Build a tiny graph
@@ -148,10 +147,10 @@ print(f"\nConnected components: {num_components}")
 # ───────────────────────────────────────────────
 # 5. Pipeline algorithms with g.apply()
 # ───────────────────────────────────────────────
-g.apply(pagerank(max_iter=10, output_attr="score"))
+g.apply(algos.centrality.pagerank(max_iter=10, output_attr="score"))
 print(g.nodes.table().sort_by("score").tail(10))
 
-g.apply(label_propagation(output_attr="label"))
+g.apply(algos.community.lpa(output_attr="label"))
 
 # ───────────────────────────────────────────────
 # 6. Views → Array → Matrix

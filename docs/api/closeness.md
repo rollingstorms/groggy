@@ -3,9 +3,9 @@
 The existing Rust constructor and first two Python positional arguments remain:
 
 ```python
-from groggy import algorithms
+import groggy.algorithms as algos
 
-algorithm = algorithms.centrality.closeness(
+algorithm = algos.centrality.closeness(
     weight_attr="length", output_attr="centrality",
     harmonic=False, direction="incoming", normalized=True,
 )
