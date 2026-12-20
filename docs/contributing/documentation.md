@@ -9,7 +9,7 @@ Groggy's documentation has four entry points: [learning guides](../NAVIGATION.md
 | A tutorial or complete workflow | `docs/guide/`, `docs/builder/tutorials/` | Teach a task with executable examples. |
 | A concept and its relationships | `docs/concepts/` | Explain the model, especially ownership and effects. |
 | Class reference or behavior contract | `docs/api/` | Specify signatures, return values, domains, mutation, history and restrictions. |
-| Flat API reference | `docs/appendices/current-public-api-inventory.md` | Generated single-page lookup for exports, methods, parameters, descriptions and source links. |
+| Flat API reference | `docs/appendices/current-public-api-inventory.md` | Complete generated inventory; MkDocs serves a lightweight index, smaller browser pages and an unchanged full download. |
 | Topic overview | `docs/api/topics/` | Generated navigation to the contracts. |
 | Capability status and evidence | `docs/api/capabilities.json` | Maintained evidence rendered into the capability matrix. |
 | An executable feature demonstration | `docs/reviews/` | Show verified examples and record the execution context. |

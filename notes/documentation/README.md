@@ -34,3 +34,10 @@ PYTHONPATH=python-groggy/python python-groggy/.venv/bin/python notes/scripts/bui
 ```
 
 Its generator refreshes the reference independently of historical notebooks. It records runtime signatures and source definitions without treating discovery as correctness certification.
+
+The full inventory Markdown remains the canonical generated source. During site
+builds, `mkdocs_mirrors.py` renders its URL as a lightweight index and creates
+bounded reference pages and a byte-identical download in memory. These files are
+not duplicated in the checkout. Site search includes every generated reference
+page, and old `#export-...` bookmarks route to their new page. Add rendering
+coverage to `test_mkdocs_mirrors.py` when changing that split or link routing.

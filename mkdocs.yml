@@ -47,6 +47,11 @@ theme:
     - content.code.copy
     - content.code.annotate
 
+extra_css:
+  - stylesheets/api-reference.css
+extra_javascript:
+  - javascripts/api-reference.js
+
 plugins:
   - search
   - mkdocstrings:
