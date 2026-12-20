@@ -24,8 +24,8 @@ their observations. Larger timing runs remain separately scoped, without CI
 performance thresholds or an additional release gate.
 
 This runbook qualifies the bounded scope in [the release notes](../../RELEASE_NOTES_0.6.0.md).
-The [current status](../../RELEASE_STATUS.md) separates executed local checks from
-pending CI evidence. The [owner-approved release split](../../notes/planning/release-split-2026-12-15.md)
+The [current release checklist](../../RELEASE_STATUS.md) separates completed
+qualification from pending sign-off, publication and post-publication verification. The [owner-approved release split](../../notes/planning/release-split-2026-12-15.md)
 defines four finite gates rather than requiring every broad original-vision row:
 supported reads; mutation/execution/ownership; storage/workflow; final docs/artifacts.
 The [read inventory](../../notes/planning/release-read-inventory-2026-12-16.md) and

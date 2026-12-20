@@ -1,19 +1,32 @@
 # Groggy
 
-**A graph analytics library for Python with a Rust core**
+**An embedded graph engine for Python, built in Rust.**
 
 ---
 
 ## Welcome
 
-Groggy is a modern graph analytics library that combines **graph topology** with **tabular data operations**. Built with a high-performance Rust core and intuitive Python API, Groggy lets you seamlessly work with graph data using familiar table-like operations.
+Groggy lets you store connected data, query it, and work with it as **graphs,
+tables, arrays and matrices**. Start with a few nodes and edges in memory. Add
+persistent storage, retained history and analytical workflows as you need them,
+in the same Python process.
+
+The Rust core handles graph storage, columnar property operations, transactional
+writes, temporal queries, and graph and numerical computation. The Python API
+connects these capabilities through immutable views and explicit updates.
+
+!!! info "0.6.0 documentation"
+    This site documents the merged 0.6.0 development line. Release qualification
+    has passed; package publication is still pending. See the
+    [release checklist](releases/status.md), [release notes](releases/0.6.0.md)
+    and [upgrade guide](releases/upgrade-0.6.0.md).
 
 ## Current support
 
-The [capability matrix](api/capability-matrix.md) separates verified bounded
-features, native-only/partial support, persistence and unimplemented/deferred
-work, with source and correctness evidence. A public method or old completion
-report is not proof that its full contract is implemented.
+The [capability matrix](api/capability-matrix.md) describes the supported surface
+and its limits, including Python and Rust availability, persistence support,
+correctness evidence and planned work. Use it alongside the API contracts when
+choosing features for an application.
 
 ## Find your way
 
