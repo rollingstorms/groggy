@@ -1,110 +1,75 @@
 # Pipeline API
 
-Groggy's pipeline tooling lets you compose multiple algorithms and run them as a single unit.
-Pipelines are executed entirely in Rust, so chaining additional work does not sacrifice
-performance.
-
----
-
-## Why Pipelines?
-
-- Batch several algorithms together and run them in one pass
-- Reuse the same sequence across different subgraphs
-- Keep Python code declarative while the heavy lifting happens in Rust
-
-Use the pipeline API when you need more than one algorithm result at a time, or when you want to
-package an analysis for teammates to reuse.
-
----
+A pipeline is a reusable sequence of native algorithms. Use it when the same
+analysis has several named outputs, or when a later step uses an earlier result.
+A sequence is not necessarily one scan or one publication.
 
 ## Three Ways to Run Algorithms
 
-| Usage                    | When to choose it                             |
-|-------------------------|-----------------------------------------------|
-| `sg.apply(algo)`        | Quick runs with a single algorithm            |
-| `sg.apply([...])`       | A short list of algorithms in order           |
-| `pipeline([...])(sg)`   | Reuse the same pipeline across many subgraphs |
-
-All three options call into the same Rust pipeline engine, so pick whichever feels most natural in
-Python.
-
----
+| Form | Use it for |
+| --- | --- |
+| `selection.apply(handle)` | One algorithm |
+| `groggy.apply(selection, [first, second])` | A short one-off sequence |
+| `pipe = groggy.pipeline([first, second]); pipe(selection)` | A reusable sequence |
 
 ## Basic Example
+
+This pipeline records distances from a marked start node, then ranks the same
+selection. Run it on a fresh selection when you want to publish against the
+current graph.
 
 ```python
 import groggy as gr
 
-# Build a reusable pipeline that runs PageRank followed by BFS
+g = gr.Graph(directed=True)
+a, b, c = g.add_nodes([{"is_start": True}, {}, {}])
+g.add_edges([(a, b), (b, c)])
+original = g.view()
+before = g.current_state_id
+
 pipe = gr.pipeline([
-    gr.algorithms.centrality.pagerank(max_iter=40, output_attr="pr"),
-    gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
+    gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="distance"),
+    gr.algorithms.centrality.pagerank(output_attr="rank"),
 ])
+result = pipe(original, atomic=True)
 
-G = gr.generators.karate_club()
-G.nodes.set_attrs({0: {"is_start": True}})
-
-result = pipe(G.view())
-for node in list(result.nodes)[:3]:
-    print(node.id, node.pr, node.dist)
+assert len(pipe) == 2
+assert g.current_state_id == before + 1
+assert result.nodes["distance"].to_list() == [0, 1, 2]
+assert g.get_node_attr(c, "distance") == 2
+assert original.pin_view().node_attr(c, "distance") is None
 ```
 
-You can achieve the same outcome with:
+## Publication and failure
 
-```python
-result = gr.apply(G.view(), [
-    gr.algorithms.centrality.pagerank(max_iter=40, output_attr="pr"),
-    gr.algorithms.pathfinding.bfs(start_attr="is_start", output_attr="dist"),
-])
-```
+Ordinary persistent sequences may publish per algorithm. Use `atomic=True` for
+one checked acceptance when every step supports the atomic execution contract.
+Unsupported effects reject; a failed atomic run does not publish a prefix.
+Even after a successful run, the input selection retains its captured values.
+Use the returned selection for results.
 
-And for quick one-offs:
-
-```python
-result = G.view().apply(gr.algorithms.community.lpa(output_attr="community"))
-```
-
----
+`persist=False` requests transient output on supported routes. It is not the
+same as atomic staged execution: do not assume later steps see transient
+attachments as intermediate graph properties. See
+[atomic pipelines](../api/atomic-pipelines.md) for that boundary, and
+[durable pipelines](../api/durable-pipelines.md) for supported journal-backed
+programs.
 
 ## Inspecting Pipelines
 
-```python
-pipe = gr.pipeline([
-    gr.algorithms.centrality.pagerank(output_attr="score"),
-    gr.algorithms.community.lpa(output_attr="community"),
-])
-
-print(pipe)          # Human-readable summary
-print(len(pipe))     # Step count
-```
-
-To clean up resources, pipelines are dropped automatically, but you can call
-`gr._groggy.pipeline.drop_pipeline(handle)` while debugging.
-
----
+`len(pipe)` is the number of steps and `repr(pipe)` gives a summary. Pipeline
+objects own their native handles and release them when collected; normal code
+does not need a private cleanup API.
 
 ## Interop with the Builder DSL
 
-The Builder DSL compiles custom step pipelines and returns an object that behaves exactly like the
-examples above:
-
-```python
-b = gr.builder("degree_score")
-nodes = b.init_nodes(default=0.0)
-degrees = b.node_degrees(nodes)
-b.attach_as("degree_score", degrees)
-custom_algo = b.build()
-
-# Works with apply() or within a larger pipeline
-result = sg.apply(custom_algo)
-```
-
----
+Builders produce algorithm handles for supported custom steps. Use the
+[Builder DSL guide](builder.md) for construction examples and the [execution
+reference](../api/topics/execution.md) to check which combinations can publish
+atomically.
 
 ## Further Reading
 
-- [Algorithm Catalogue](algorithms.md)
-- [Builder DSL](builder.md)
-- [Architecture Deep Dive](../concepts/architecture.md)
-- [Quickstart Guide](../quickstart.md)
-
+- [Algorithm catalogue](algorithms.md)
+- [Pipeline API reference](../api/pipeline.md)
+- [Views and ownership](../concepts/views-and-ownership.md)

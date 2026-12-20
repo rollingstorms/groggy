@@ -1,6 +1,6 @@
 # Working with SubgraphArrays
 
-A `SubgraphArray` is a collection of `Subgraph` objects, typically returned by algorithms that partition or analyze graphs. Think of it as an array where each element is a subgraph.
+A `SubgraphArray` represents a collection of selected subgraphs. Component results use a specialized collection, but their members still retain the original capture even when a member is first accessed later.
 
 ---
 
@@ -43,8 +43,8 @@ components = g.connected_components()
 print(f"Found {len(components)} component(s)")
 
 # Access individual components
-largest = components[0]  # Subgraph
-print(f"Largest: {largest.node_count()} nodes")
+first = components[0]  # Subgraph; integer position is not a size ranking.
+print(f"First component: {first.node_count()} nodes")
 ```
 
 ### From Grouping
@@ -465,37 +465,30 @@ for comp in components:
 
 ### Memory
 
-```python
-# SubgraphArray holds references to subgraphs
-# Each subgraph is a view into the parent graph
-# Low memory overhead
+Collections can share a captured state across several selections. Lazy access
+does not mean later reads use the latest owner state. Keep the collection only
+as long as you need its capture.
 
+```python
+from groggy import Graph
+
+g = Graph()
+first = g.add_node(status="old")
+g.add_node(status="other")
 components = g.connected_components()
-# ~O(num_components * (overhead per subgraph))
-# Each subgraph stores node/edge IDs only
+g.set_node_attr(first, "status", "new")
+captured_statuses = sorted(
+    status for component in components for status in component.nodes["status"].to_list()
+)
+assert captured_statuses == ["old", "other"]
 ```
 
 ### Iteration
 
-```python
-# Iteration is efficient
-for comp in components:
-    # O(1) to access each component
-    size = comp.node_count()  # O(1)
-```
-
-### Large Arrays
-
-```python
-# For large numbers of components
-components = g.connected_components()
-
-# Sample to reduce processing
-sample = components.sample(100)
-
-# Or filter early
-large_only = [c for c in components if c.node_count() > 10]
-```
+Select or sample before producing owned tables or independent graphs when only
+some components are needed. Read the [collection contracts](../api/subgrapharray.md)
+and [immutable defaults](../api/default-immutable-views.md) for operations
+that preserve the shared capture.
 
 ---
 

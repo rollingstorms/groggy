@@ -1,8 +1,33 @@
 # Working with Matrices
 
-Matrices in Groggy provide **matrix representations** of graph structure and enable matrix-based graph algorithms. Think linear algebra operations on graph topology and attributes.
+Use an adjacency matrix for structure or a feature matrix for numeric node attributes. Both are owned numerical results, not live graph views. Keep axis labels when relating results back to entities.
 
 ---
+
+## Follow the matrix axes
+
+```python
+from groggy import Graph
+
+g = Graph(directed=True)
+a, b = g.add_nodes(2)
+edge = g.add_edge(a, b, weight=1.5)
+g.add_edge(a, b, weight=2.0)
+captured = g.view()
+g.set_edge_attr(edge, "weight", 9.0)
+matrix = captured.adjacency_matrix(weight_attr="weight", sparse=True)
+
+assert matrix.is_sparse
+assert matrix.row_labels == [f"node_{a}", f"node_{b}"]
+assert matrix.get(0, 1) == 3.5  # The two captured parallel weights add.
+assert matrix.get(1, 0) == 0.0
+```
+
+Matrix position 0 is the first row, not a promise that the row's entity ID
+is 0. Parallel edges are combined in matrix entries. Preserve an edge table
+or adjacency list when individual occurrences matter. See [matrix construction](../api/graph-matrix-construction.md),
+[selected adjacency lists](../api/view-adjacency-export.md), and
+[feature conversion](../api/matrix-feature-conversion.md).
 
 ## What are GraphMatrices?
 
@@ -122,7 +147,7 @@ dtype = A.dtype()
 print(f"Type: {dtype}")
 
 # Sparsity
-if A.is_sparse():
+if A.is_sparse:
     print("Sparse matrix")
 else:
     print("Dense matrix")
@@ -261,7 +286,7 @@ cols = A.columns()
 ```python
 A = g.adjacency_matrix()
 
-if A.is_sparse():
+if A.is_sparse:
     print("Stored as sparse matrix")
     # Efficient for large graphs with few edges
 else:
@@ -427,7 +452,7 @@ g = gr.generators.erdos_renyi(n=10000, p=0.001)
 # Adjacency is sparse
 A = g.adjacency_matrix()
 
-if A.is_sparse():
+if A.is_sparse:
     # Efficient storage and operations
     print("Using sparse representation")
 ```
@@ -500,7 +525,7 @@ I = gr.GraphMatrix.identity(n)  # Identity matrix
 
 ```python
 shape = A.shape()         # (rows, cols)
-is_sparse = A.is_sparse() # True/False
+is_sparse = A.is_sparse # True/False
 is_square = A.is_square() # True/False
 is_sym = A.is_symmetric() # True/False
 dtype = A.dtype()         # "float", "int", etc.

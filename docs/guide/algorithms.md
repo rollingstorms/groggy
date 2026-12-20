@@ -1,6 +1,6 @@
 # Graph Algorithms
 
-Groggy ships 11 native algorithms implemented in Rust, exposed through the Python API. Everything runs on subgraphs (views of your graph), writes results back as attributes, and works with the Batch Executor for the heavy iterative cases.
+Groggy exposes native algorithms through Python. The handles below run on a graph selection and return a result selection. Read result attributes from that returned selection. Effect and input rules depend on the entry point; see the [algorithm contracts](../api/topics/algorithms.md).
 
 - Centrality: PageRank, Betweenness, Closeness
 - Community: Label Propagation (LPA), Louvain, Leiden, Connected Components
@@ -11,32 +11,35 @@ Groggy ships 11 native algorithms implemented in Rust, exposed through the Pytho
 Use the algorithm handles from `groggy.algorithms.*` and apply them to a graph view or subgraph:
 
 ```python
-from groggy.algorithms import centrality, community, pathfinding
+from math import isclose
+from groggy import Graph
+from groggy.algorithms import centrality
 
-sg = graph.view()  # or any Subgraph
-result = sg.apply(centrality.pagerank(damping=0.9, max_iter=50))
+graph = Graph(directed=True)
+a, b = graph.add_nodes(2)
+graph.add_edge(a, b)
+original = graph.view()
+result = original.apply(centrality.pagerank(damping=0.85, output_attr="rank"))
 
-# Results are written as node attributes on the returned Subgraph
-scores = result.nodes["pagerank"]
+scores = result.pin_view()
+assert scores.node_attr(b, "rank") > scores.node_attr(a, "rank")
+assert isclose(sum(result.nodes["rank"].to_list()), 1.0, abs_tol=1e-9)
+assert original.pin_view().node_attr(a, "rank") is None
 ```
 
 Patterns:
 - One-off run: `subgraph.apply(algo_handle)`
-- Pipelines: `graph.pipeline([algo1, algo2])(subgraph)`
-- Builder DSL: use `builder.iterate()` for custom loops; native algorithms already use the Batch Executor when applicable.
+- Pipelines: `groggy.pipeline([algo1, algo2])(subgraph)`
+- Builder DSL: use `builder.iterate()` for supported custom loops; built-in algorithms have their own native implementations.
 
 ## Performance Snapshot
 
-| Algorithm | Notes | Batch Executor effect |
-|-----------|-------|-----------------------|
-| PageRank | Iterative centrality | ~100x faster (1000 nodes, 100 iters) |
-| LPA | Iterative community | ~40x faster (10000 nodes) |
-| Louvain / Leiden | Iterative refinement | Benefit from batched steps |
-| BFS / DFS | Single-pass traversal | Linear in V+E |
-| Dijkstra | Weighted shortest paths | O((V+E) log V) |
-| A* | Goal-directed shortest paths | Faster than Dijkstra with a good heuristic |
-
-Known drift: PageRank can show ~5–6% numerical drift after 100+ iterations; practical usage (10–20 iterations) is stable.
+Use the [maintained benchmarks](../benchmarks/index.md) for measured results
+on named inputs and versions. For your own runs, record graph size, edge
+direction, weight use, iteration limits, convergence criteria, and whether
+capture or result publication is included. A speedup for one builder workload
+does not establish the same speedup, or the same numerical behavior, for a
+native algorithm.
 
 ## When to Use What
 
@@ -45,9 +48,9 @@ Known drift: PageRank can show ~5–6% numerical drift after 100+ iterations; pr
 - Closeness: favor nodes that are on average near all others (per connected component).
 - LPA: fast, parameter-light community detection; good for exploratory clustering.
 - Louvain: modularity-optimizing communities; balanced speed and quality.
-- Leiden: higher-quality, well-connected communities; better for production clustering.
+- Leiden: community detection with refinement. Compare partitions on your graph rather than assuming one method is always best.
 - Connected Components: quickly partition or label disconnected regions (undirected, weak, or strong).
-- BFS / DFS: traversals and unweighted distances; BFS for shortest paths, DFS for deep exploration/cycle detection.
+- BFS / DFS: BFS finds unweighted shortest-path distances; DFS explores a branch before moving on. DFS depth is not shortest-path distance.
 - Dijkstra: weighted single-source shortest paths; use when you have edge weights.
 - A*: weighted paths with a heuristic and explicit goals; use when you know sources and goals.
 
@@ -77,7 +80,7 @@ scores = result.nodes["pagerank"]
 ```
 
 **Parameters**
-- `damping` (float, default 0.85): random jump probability.
+- `damping` (float, default 0.85): probability of following links. The reset probability is `1 - damping` (15% when `damping=0.85`).
 - `max_iter` (int, default 100): iteration cap.
 - `tolerance` (float, default 1e-6): convergence threshold.
 - `personalization_attr` (str | None): node attribute for personalized PageRank.
@@ -87,7 +90,7 @@ scores = result.nodes["pagerank"]
 
 **Use cases**: ranking pages or users, surfacing authorities, ordering recommendations.
 
-**Notes**: Batch Executor accelerates iterations; small drift may appear beyond 100 iterations.
+**Notes**: See the [PageRank contract](../api/pagerank.md) for dangling nodes, normalization, stopping, and the limits of the convergence test.
 
 ### Betweenness {#betweenness}
 

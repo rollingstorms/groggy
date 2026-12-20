@@ -1,6 +1,6 @@
 # Working with Subgraphs
 
-A `Subgraph` is an **immutable view** into a portion of a Graph. It doesn't copy data—it just tracks which nodes and edges belong to the view.
+A default `Subgraph` selects nodes and edges from a **captured graph state**. Later changes to the working graph do not change what the selection reads.
 
 ---
 
@@ -15,17 +15,16 @@ import groggy as gr
 g = gr.generators.karate_club()
 print(f"Full graph: {g.node_count()} nodes")
 
-# Subgraph - just a view
+# Capture a selection
 sub = g.nodes[:10]  # First 10 nodes
 print(f"Subgraph: {sub.node_count()} nodes")
-# No data was copied!
+
 ```
 
 **Key characteristics:**
-- **View, not copy**: References parent graph, no data duplication
-- **Immutable**: Cannot modify the subgraph view directly
-- **Cheap to create**: O(1) to create, stores only node/edge IDs
-- **Transformable**: Can convert to Graph, Table, Array, or Matrix
+- **Stable reads:** Captured membership, values and endpoints stay readable.
+- **Explicit writes:** Supported setters can write to the owning graph after source validation; the original selection stays unchanged.
+- **Separate ownership:** Convert to a graph if you want an independently editable graph, or export a table or matrix for analysis.
 
 ---
 
@@ -70,15 +69,10 @@ older = g.nodes[g.nodes["age"] > 30]
 print(f"Over 30: {older.node_count()}")  # 2
 ```
 
-**Boolean operations:**
+**Multiple conditions:** Use the query expression for Boolean combinations.
 
 ```python
-# Combine conditions with & (and) or | (or)
-young_engineers = g.nodes[
-    (g.nodes["role"] == "Engineer") & (g.nodes["age"] < 30)
-]
-
-# Note: Use & and | for boolean arrays, not 'and'/'or'
+young_engineers = g.query().filter_nodes('role == "Engineer" AND age < 30')
 ```
 
 ### Via Specific IDs
@@ -197,7 +191,7 @@ new_graph = sub.to_graph()
 
 # Now you can modify it
 new_graph.add_node(name="NewPerson")
-new_graph.commit("Added new person")
+assert new_graph.node_count() == sub.node_count() + 1
 ```
 
 **When to materialize:**
@@ -335,19 +329,9 @@ expanded = seed_nodes.neighborhood(depth=2)
 ### Pattern 3: Chain Multiple Filters
 
 ```python
-# Progressive filtering
-result = (
-    g.nodes[g.nodes["active"] == True]   # Filter 1
-     .nodes[g.nodes["age"] > 25]         # Filter 2 (Note: re-filter on g.nodes)
-     .nodes[g.nodes["role"] == "Engineer"]  # Filter 3
-)
-
-# Alternative: combine conditions
-result = g.nodes[
-    (g.nodes["active"] == True) &
-    (g.nodes["age"] > 25) &
-    (g.nodes["role"] == "Engineer")
-]
+# Apply both filters to the same captured source.
+active = g.query().filter_nodes("active == true")
+result = active.filter_nodes('age > 25 AND role == "Engineer"')
 ```
 
 ### Pattern 4: Compare Subgraphs
@@ -384,114 +368,54 @@ density = temp.density()
 
 ## Performance Considerations
 
-### Time Complexity
-
-| Operation | Complexity | Notes |
-|-----------|------------|-------|
-| Create subgraph | O(1) | Just stores node/edge IDs |
-| `node_count()` | O(1) | BitSet count |
-| `contains_node()` | O(1) | BitSet lookup |
-| `to_graph()` | O(V + E + A) | Full copy, expensive |
-| `table()` | O(1) | Creates view |
-| Access attributes | O(1) per access | Via parent graph |
-
-### Memory
-
-- **Subgraph storage**: ~40 bytes + 2 BitSets
-- **BitSet overhead**: ~(num_entities / 8) bytes
-- **No attribute duplication**: Attributes stay in parent GraphPool
-- **Materialization**: `to_graph()` creates full copy
-
-### Optimization Tips
-
-**1. Delay materialization:**
-
-```python
-# ✓ Stay as view
-sub = g.nodes[:1000]
-result = sub.table().agg({"age": "mean"})
-
-# ✗ Unnecessary copy
-graph = sub.to_graph()
-result = graph.table().agg({"age": "mean"})
-```
-
-**2. Chain filters efficiently:**
-
-```python
-# Efficient - single filtered view
-result = g.nodes[cond1].nodes[cond2].nodes[cond3]
-
-# Better - combine conditions
-result = g.nodes[cond1 & cond2 & cond3]
-```
-
-**3. Bulk operations over loops:**
-
-```python
-# ✓ Fast
-ages = sub.nodes["age"]
-mean_age = ages.mean()
-
-# ✗ Slow
-total = sum(sub.nodes[n]["age"] for n in sub.node_ids())
-```
+A capture may retain the full read state used by the selection. Repeated
+reads can share a capture, but neither capture creation nor `table()` is a
+constant-cost promise. Tables own projected cell buffers. Put filters before
+materialization when you only need part of the data, and use `to_graph()` when
+you actually need a new owner. See [current read sharing](../api/current-read-sharing.md)
+and [table export costs](../api/legacy-table-exports.md#costs).
 
 ---
 
 ## Subgraph Limitations
 
-### Cannot Modify Directly
-
-Subgraphs are immutable views:
+### Reads stay fixed; explicit writes can publish
 
 ```python
-sub = g.nodes[:10]
+from groggy import Graph
 
-# ✗ Cannot modify subgraph
-# sub.add_node()  # No such method
-
-# ✓ Materialize first, then modify
-new_graph = sub.to_graph()
-new_graph.add_node(name="NewPerson")
+g = Graph()
+node = g.add_node(score=1)
+selected = g.view()
+selected.set_node_attrs({"score": {node: 2}})
+assert selected.pin_view().node_attr(node, "score") == 1
+assert g.read_view().node_attr(node, "score") == 2
 ```
 
-### Must Access Parent Graph for Modifications
+A write through a captured selection requires the correct owner and a still-valid
+source. After publishing, get a new selection for another write. To change
+topology, use the owning graph's documented mutation APIs or materialize a new
+graph with `to_graph()`.
 
-To modify nodes in a subgraph, work through the parent:
+### Keep a read without keeping the owner
+
+Use `pin_view()` to retain the exact read as an owner-free `GraphView`:
 
 ```python
-sub = g.nodes[g.nodes["active"] == True]
+from groggy import Graph
 
-# Get IDs from subgraph
-node_ids = sub.node_ids()
+def capture():
+    owner = Graph()
+    node = owner.add_node(name="Alice")
+    return owner.view().pin_view(), node
 
-# Modify via parent graph
-for nid in node_ids:
-    g.nodes.set_attrs({nid: {"processed": True}})
-
-# Or use bulk operations
-g.nodes.set_attrs({nid: {"processed": True} for nid in node_ids})
+view, node = capture()
+assert view.node_attr(node, "name") == "Alice"
 ```
 
-### Parent Graph Must Stay Alive
-
-The parent graph must not be deleted while subgraph exists:
-
-```python
-def create_subgraph():
-    g = gr.Graph()
-    g.add_node(name="Alice")
-    return g.nodes[:1]  # Returns subgraph
-
-# ✗ Dangerous - g goes out of scope
-# sub = create_subgraph()  # Parent graph deleted!
-
-# ✓ Keep parent alive
-g = gr.Graph()
-g.add_node(name="Alice")
-sub = g.nodes[:1]  # Safe - g still in scope
-```
+For code that intentionally needs a live compatibility view, choose
+`graph.connected_view()` explicitly. See the
+[immutable-selection contract](../api/default-immutable-views.md).
 
 ---
 

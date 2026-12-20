@@ -1,6 +1,6 @@
 # Working with Tables
 
-Tables provide a **tabular view** of graph data. Think pandas DataFrames for graphs - you get rectangular data that's easy to export, analyze, and transform.
+Tables provide an **owned tabular projection** of graph data. Rows can retain their graph source and IDs for explicit writeback; a table does not automatically follow updates to the graph.
 
 ---
 
@@ -29,9 +29,8 @@ base_table = nodes_table.into_base_table()
 **Hierarchy:**
 ```
 GraphTable (nodes + edges)
-├── NodesTable (inherits from BaseTable)
-└── EdgesTable (inherits from BaseTable)
-    └── BaseTable (core table operations)
+├── NodesTable (wraps a BaseTable)
+└── EdgesTable (wraps a BaseTable)
 ```
 
 ---
@@ -64,11 +63,11 @@ GraphTable has separate nodes and edges tables:
 table = g.table()
 
 # Get nodes table
-nodes = table.nodes()  # NodesTable
+nodes = table.nodes  # NodesTable
 print(f"Nodes shape: {nodes.shape()}")
 
 # Get edges table
-edges = table.edges()  # EdgesTable
+edges = table.edges  # EdgesTable
 print(f"Edges shape: {edges.shape()}")
 ```
 
@@ -78,7 +77,7 @@ print(f"Edges shape: {edges.shape()}")
 table = g.table()
 
 # Shape
-print(table.shape())  # (num_nodes, num_node_cols, num_edges, num_edge_cols)
+print(table.shape())  # {"nodes": (rows, cols), "edges": (rows, cols)}
 
 # Row/column counts
 print(f"Rows: {table.nrows()}, Cols: {table.ncols()}")
@@ -98,7 +97,7 @@ tail = table.tail(5)     # Last 5 rows
 
 ### Converting Back to Graph
 
-Materialize table as a graph:
+Materialize table as a graph. IDs in the new graph are allocated in table row order; provide `directed=True` if required. Use an archive, not a table conversion, to recover retained graph history:
 
 ```python
 table = g.table()
@@ -331,34 +330,33 @@ g.edges.table().to_parquet("edges.parquet")
 
 ### Saving Complete Graphs
 
-Bundle format saves entire graph (structure + attributes):
+Use a bundle for **node and edge table interchange**, not as a complete graph
+backup. It preserves the tables' typed cells and structural columns, but not
+graph history, branch state or captured writeback authority.
 
 ```python
-# Save as bundle
-g.save_bundle("my_graph.bundle")
+from tempfile import TemporaryDirectory
+from groggy import Graph, GraphTable
 
-# Later...
-loaded_table = gr.GraphTable.load_bundle("my_graph.bundle")
-restored_graph = loaded_table.to_graph()
+g = Graph()
+alice = g.add_node(name="Alice")
+bob = g.add_node(name="Bob")
+g.add_edge(alice, bob, weight=2.0)
+with TemporaryDirectory() as directory:
+    g.table().save_bundle(directory)
+    assert GraphTable.verify_bundle(directory)["checksum_verified"]
+    loaded = GraphTable.load_bundle(directory)
+    assert loaded.nodes.base_table()["name"].to_list() == ["Alice", "Bob"]
 ```
-
-**Bundle advantages:**
-- Single file for complete graph
-- Preserves all structure and attributes
-- Fast to save/load
-- Compressed storage
 
 ### Bundle Operations
 
-```python
-# Check bundle info
-# info = gr.GraphTable.get_bundle_info("my_graph.bundle")
-
-# Validate bundle
-loaded = gr.GraphTable.load_bundle("my_graph.bundle")
-validation = loaded.validate()
-print(validation)  # "valid" or error message
-```
+A v3 bundle writes `bundle.cbor` inside the supplied directory. Use
+`GraphTable.get_bundle_info(directory)` for format metadata and
+`GraphTable.verify_bundle(directory)` for integrity; verification is distinct
+from the graph validation policy. Read the [bundle contract](../api/graph-table-bundles.md)
+for legacy compatibility and value restrictions, and the
+[storage guide](../api/topics/storage.md) for recoverable formats.
 
 ---
 
@@ -399,7 +397,7 @@ components = g.connected_components()
 largest = components[0]
 
 # Convert to table and pandas
-df = largest.table().nodes().to_pandas()
+df = largest.table().nodes.to_pandas()
 
 # Analyze with pandas
 stats = {
@@ -512,7 +510,7 @@ table = g.table()
 
 # Table is independent of graph
 g.add_node(name="New")
-print(len(table.nodes()))  # Unchanged - table is snapshot
+print(len(table.nodes))  # Unchanged - table is snapshot
 ```
 
 ### When to Use Tables
@@ -525,7 +523,7 @@ print(len(table.nodes()))  # Unchanged - table is snapshot
 
 **Avoid tables when:**
 - ❌ Just want to filter (use subgraphs - they're views)
-- ❌ Need to modify graph (tables are immutable)
+- ❌ Need a live mutable graph handle (use the owner, or explicitly [write a result back](../api/table-writeback.md))
 - ❌ Memory constrained (tables copy data)
 
 ### Optimization Tips
@@ -606,8 +604,8 @@ preview = nodes.head(100).to_pandas()
 
 | Operation | Method | Returns |
 |-----------|--------|---------|
-| Nodes | `table.nodes()` | `NodesTable` |
-| Edges | `table.edges()` | `EdgesTable` |
+| Nodes | `table.nodes` | `NodesTable` |
+| Edges | `table.edges` | `EdgesTable` |
 | Shape | `table.shape()` | `tuple` |
 | Head | `table.head(n)` | `GraphTable` |
 | To Graph | `table.to_graph()` | `Graph` |

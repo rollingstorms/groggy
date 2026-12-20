@@ -1,6 +1,6 @@
 # Working with Arrays
 
-Arrays in Groggy provide **columnar access** to graph attributes. Think of them as single columns from a table, optimized for bulk operations and statistical analysis.
+Arrays provide columnar access to graph properties. Ordinary property indexing returns a `BaseArray` even if its values are numeric; numerical operations can also return a typed `NumArray`. Entity IDs are not offsets into arbitrary columns.
 
 ---
 
@@ -11,29 +11,24 @@ Groggy has several array types:
 ```python
 import groggy as gr
 
-g = gr.generators.karate_club()
+g = gr.Graph()
+g.add_nodes([{"age": 29, "name": "Alice"}, {"age": 55, "name": "Bob"}])
 
-# NumArray - numeric data with statistics
-ages = g.nodes["age"]  # NumArray (if age is numeric)
+# BaseArray can hold numeric values, too
+ages = g.nodes["age"]  # BaseArray with numeric values
 print(type(ages))
 
 # BaseArray - generic attributes
 names = g.nodes["name"]  # BaseArray
 
-# NodesArray - node IDs
-node_ids = g.nodes.ids()  # NodesArray
-
-# EdgesArray - edge IDs
-edge_ids = g.edges.ids()  # EdgesArray
+# Numeric arrays of entity IDs
+node_ids = g.nodes.ids()  # NumArray
+edge_ids = g.edges.ids()  # NumArray
 ```
 
-**Type hierarchy:**
-```
-BaseArray (generic attributes)
-├── NumArray (numeric with stats)
-├── NodesArray (node IDs)
-└── EdgesArray (edge IDs)
-```
+A property column and an ID list serve different purposes. Keep the IDs when
+you need to associate a derived result with a graph entity. For typed numerical
+construction and output rules, see [NumArray](../api/numarray.md).
 
 ---
 
@@ -123,7 +118,7 @@ print(type(names_list))  # list
 
 ### Getting NumArrays
 
-Numeric attributes return NumArray:
+Graph property reads return BaseArray. Numeric BaseArray values support reductions:
 
 ```python
 g = gr.Graph()
@@ -131,8 +126,8 @@ g.add_node(name="Alice", age=29)
 g.add_node(name="Bob", age=55)
 g.add_node(name="Carol", age=31)
 
-# Numeric column → NumArray
-ages = g.nodes["age"]  # NumArray
+# Numeric property column
+ages = g.nodes["age"]  # BaseArray with numeric values
 print(type(ages))
 ```
 
@@ -176,7 +171,7 @@ g.add_edge(n0, n1, weight=5.0)
 g.add_edge(n0, n2, weight=2.5)
 g.add_edge(n1, n2, weight=1.0)
 
-# Get weights as NumArray
+# Get the edge property column
 weights = g.edges["weight"]
 
 # Statistics
@@ -189,18 +184,18 @@ print(f"Max weight: {weights.max()}")
 
 ## NodesArray: Node IDs
 
-### Getting NodesArray
+### Getting node IDs
 
 ```python
 g = gr.generators.karate_club()
 
 # Get all node IDs
-node_ids = g.nodes.ids()  # NodesArray
+node_ids = g.nodes.ids()  # NumArray
 print(type(node_ids))
 
 # From subgraph
 sub = g.nodes[:10]
-sub_ids = sub.node_ids()  # NumArray or NodesArray
+sub_ids = sub.nodes.ids    # Captured adapter's NumArray
 ```
 
 ### Operations
@@ -235,13 +230,13 @@ selected = g.nodes[young_ids.to_list()]
 
 ## EdgesArray: Edge IDs
 
-### Getting EdgesArray
+### Getting edge IDs
 
 ```python
 g = gr.generators.karate_club()
 
 # Get all edge IDs
-edge_ids = g.edges.ids()  # EdgesArray
+edge_ids = g.edges.ids()  # NumArray
 
 # From subgraph
 heavy = g.edges[g.edges["weight"] > 3]
@@ -416,7 +411,7 @@ for node_id, count in most_active:
 
 ```python
 # Array - single column
-ages = g.nodes["age"]  # NumArray
+ages = g.nodes["age"]  # BaseArray with numeric values
 mean = ages.mean()
 
 # Table - multiple columns
@@ -434,14 +429,20 @@ count = young.node_count()
 
 ### Memory
 
-Arrays are **views** into the attribute pool:
+A property read returns the values available to that read; it does not
+track subsequent writes. Captured selections keep their source state, while
+result arrays represent the requested values. Do not assume either operation
+is zero-copy.
 
 ```python
-# Get array - creates view, not copy
-ages = g.nodes["age"]  # View into GraphPool
+from groggy import Graph
 
-# Low memory overhead
-# Arrays only store references to columns
+g = Graph()
+node = g.add_node(age=29)
+ages = g.nodes["age"]
+g.set_node_attr(node, "age", 30)
+assert ages.to_list() == [29]
+assert g.nodes["age"].to_list() == [30]
 ```
 
 ### Operations
@@ -515,14 +516,14 @@ Same as BaseArray, specialized for node/edge IDs.
 
 ```python
 # From graph
-ages = g.nodes["age"]          # NumArray (numeric attr)
+ages = g.nodes["age"]          # BaseArray with numeric values
 names = g.nodes["name"]        # BaseArray (any attr)
-node_ids = g.nodes.ids()       # NodesArray
-edge_ids = g.edges.ids()       # EdgesArray
+node_ids = g.nodes.ids()       # NumArray
+edge_ids = g.edges.ids()       # NumArray
 
 # From subgraph
 sub = g.nodes[:10]
-sub_ages = sub.nodes["age"]    # NumArray
+sub_ages = sub.nodes["age"]    # BaseArray with numeric values
 sub_ids = sub.node_ids()       # NumArray
 
 # From accessor
