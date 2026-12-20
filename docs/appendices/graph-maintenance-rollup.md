@@ -1,6 +1,6 @@
 # Architecture Maintenance Notes
 
-This appendix tracks structural updates that affect the overall architecture documentation.
+This dated note records an early Builder integration. For the current model, see [Architecture](../concepts/architecture.md) and [Builders and atomic execution](../api/topics/execution.md). For graph storage maintenance, see [Persistence and reclamation](../api/topics/storage.md).
 
 ## October 2024
 
@@ -15,4 +15,3 @@ This appendix tracks structural updates that affect the overall architecture doc
 - Updated homepage quick links, navigation, and algorithm guide to surface the three execution paths (`apply`, list, pipeline).
 - Concept and roadmap documents refreshed to mark Phase 5.1 and related Phase 6 tasks as complete.
 
-Keep this section updated when major architectural surfaces evolve (e.g., new step primitives, FFI changes, or execution flows).

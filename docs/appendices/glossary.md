@@ -1,6 +1,6 @@
 # Appendix A: Glossary
 
-**Complete reference of Groggy terminology and concepts**
+A vocabulary guide for the public graph model, analysis tools and retained history.
 
 ---
 
@@ -24,24 +24,24 @@ A connection between two nodes. Edges can be directed or undirected and can have
 ### NodeId
 Integer identifier for a node. Used to reference nodes when creating edges and querying the graph.
 
-**Type:** Integer (Rust: u32 or u64)
+**Type:** Python integer (Rust: `usize`). IDs belong to their graph, not to a global namespace.
 
 ### EdgeId
 Integer identifier for an edge. Used to reference edges in queries and operations.
 
-**Type:** Integer (Rust: u32 or u64)
+**Type:** Python integer (Rust: `usize`). IDs belong to their graph, not to a global namespace.
 
 ---
 
 ## Graph Types
 
 ### Directed Graph
-A graph where edges have direction - they go from a source node to a target node. The default in Groggy.
+A graph where edges go from a source node to a target node. Request it with `Graph(directed=True)`.
 
 **Example:** Social network following relationships, web page links, dependency graphs
 
 ### Undirected Graph
-A graph where edges have no direction - the connection is bidirectional.
+A graph where edges have no direction. This is the default for `Graph()`.
 
 **Example:** Friendships, physical proximity, collaboration networks
 
@@ -51,14 +51,14 @@ A graph where edges (or nodes) have numerical weights representing strength, cos
 **Related:** Attribute, NumArray
 
 ### Multigraph
-A graph that allows multiple edges between the same pair of nodes. Supported through edge attributes in Groggy.
+A graph that allows distinct edge instances between the same pair of nodes. Parallel edges have distinct IDs and can hold different properties.
 
 ---
 
 ## Views and Substructures
 
 ### Subgraph
-A view into a Graph containing a subset of nodes and/or edges. Subgraphs are **immutable views** that reference the parent graph without copying data. Created through filtering operations.
+A selection of nodes and/or edges. Default subgraphs read their captured topology and properties. The capture does not follow later edits, and its readable data does not depend on keeping the working owner alive. Explicit checked writeback, where supported, targets the owner without changing the captured selection.
 
 **See:** [Subgraph API](../api/subgraph.md), [Subgraphs Guide](../guide/subgraphs.md)
 
@@ -69,14 +69,14 @@ A subgraph containing a specified set of nodes and all edges between those nodes
 
 **Example:**
 ```python
-nodes_to_keep = [0, 1, 2, 5]
-induced = g.nodes[nodes_to_keep]  # Subgraph with all edges between these nodes
+nodes_to_keep = [0, 1]
+induced = g.nodes[nodes_to_keep]  # Existing node IDs, with their internal edges
 ```
 
 ### View
-An immutable, lightweight reference to graph data that doesn't copy the underlying structure. Most Groggy operations return views rather than copies for performance.
+A read of graph data at a captured source. Derived selections preserve that source. Holding a view can keep backing data alive; a view is not a promise of zero allocations. An explicit connected view has different behavior.
 
-**Examples:** Subgraph, Array slice, Table view
+**See:** [Views and ownership](../concepts/views-and-ownership.md) and [default immutable selections](../api/default-immutable-views.md).
 
 **Related:** Materialization, Lazy Evaluation
 
@@ -227,12 +227,7 @@ Diagonal matrix D where D[i,i] equals the degree (number of connections) of node
 ### Spectral Embedding
 Low-dimensional representation of graph structure derived from eigenvectors of the Laplacian matrix.
 
-**Example:**
-```python
-embedding = g.spectral().compute(dims=128)
-```
-
-**Related:** Laplacian Matrix, Embedding
+This is a numerical technique, not an assertion that `Graph.spectral()` is a public method. See [matrix algorithms and supported decompositions](../api/topics/matrices.md).
 
 ---
 
@@ -282,11 +277,7 @@ Pattern where objects forward method calls to related objects, enabling chainabl
 
 **Example:**
 ```python
-result = (g.connected_components()
-          .sample(5)
-          .neighborhood(depth=2)
-          .table()
-          .agg({"weight": "mean"}))
+adult_rows = g.query().filter_nodes("age >= 18").nodes_table()
 ```
 
 **See:** [Connected Views](../concepts/connected-views.md)
@@ -306,11 +297,11 @@ heavy_edges = g.edges[g.edges["weight"] > 5.0]
 ```
 
 ### Materialization
-Converting a lazy view into concrete data. Most operations in Groggy are lazy until materialized.
+Producing a concrete output from an input selection, for example an independent graph or a pandas DataFrame. The cost and ownership depend on the conversion.
 
 **Example:**
 ```python
-df = subgraph.table().to_pandas()  # Materializes as DataFrame
+independent_graph = g.table().to_graph()
 ```
 
 **Related:** View, Lazy Evaluation
@@ -320,7 +311,7 @@ Computing summary statistics across groups or the entire graph.
 
 **Example:**
 ```python
-result = g.table().agg({"weight": ["mean", "sum", "count"]})
+average_age = g.nodes["age"].mean()
 ```
 
 ---
@@ -344,9 +335,7 @@ The PyO3-based bridge between Rust and Python. Contains pure translation code wi
 Rust framework for creating Python extensions. Used to expose Rust core to Python.
 
 ### Method Forwarding
-Technique where one object type delegates method calls to another type it can transform into.
-
-**Example:** SubgraphArray forwards `table()` method which returns GraphTable
+Technique where one object type delegates an operation to an underlying representation. The public method still has the contract of the object you called; similar wrappers do not necessarily expose the same methods or return types.
 
 ---
 
@@ -355,7 +344,7 @@ Technique where one object type delegates method calls to another type it can tr
 ### State
 A snapshot of the graph at a point in time, including which nodes/edges are alive and their attributes.
 
-**Related:** GraphSpace, StateId
+**Related:** GraphSpace, StateId. See [history, time and branches](../api/topics/history.md).
 
 ### StateId
 Identifier for a specific graph state in the history system.
@@ -369,15 +358,14 @@ Named sequence of graph states, similar to Git branches. Enables parallel develo
 String identifier for a branch in the history system.
 
 ### Commit
-Saving the current graph state to history. Creates a new StateId.
+An explicit graph checkpoint in the default publishing mode. Ordinary accepted writes already create a new state, and labeling that state with `commit()` does not create a second mutation version. Explicit manual mode can use `commit()` to publish pending changes.
 
 ### Inplace Operation
-Operation that modifies the graph in place rather than returning a new object.
+An explicit operation option that publishes supported effects to the working graph. On a captured input it does not replace the old values that the input sees. Check the operation for supported targets and return values.
 
 **Example:**
 ```python
-g.connected_components(inplace=True, label="component")
-# Writes 'component' attribute to nodes
+g.set_node_attr(0, "reviewed", True)  # Updates the working graph
 ```
 
 ---
@@ -385,15 +373,16 @@ g.connected_components(inplace=True, label="component")
 ## Data Interchange
 
 ### Bundle
-Serialized graph format containing both structure and attributes. Used for save/load operations.
+A serialized graph-table interchange format for node and edge rows. It does not preserve the original owner, IDs after graph materialization, or retained history. For graph history use an archive or journal, not a table bundle.
 
 **Example:**
 ```python
-g.save_bundle("graph.bundle")
-g2 = gr.GraphTable.load_bundle("graph.bundle")
+table = gr.GraphTable(nodes=g.nodes.table(), edges=g.edges.table())
+table.save_bundle("graph.bundle")
+loaded = gr.GraphTable.load_bundle("graph.bundle")
 ```
 
-**Related:** GraphTable, Serialization
+**See:** [Table interchange](../api/topics/tables.md) and [storage formats](../api/topics/storage.md).
 
 ### Parquet
 Apache Parquet format for efficient columnar storage. Used for table export/import.
@@ -435,7 +424,7 @@ Ability to convert between Groggy and NetworkX graph formats.
 **See:** [Integration Guide](../guide/integration.md)
 
 ### Pandas Integration
-Converting Groggy tables to/from pandas DataFrames.
+Converting supported Groggy tables to or from pandas DataFrames. These helpers require pandas.
 
 **Example:**
 ```python
@@ -443,11 +432,13 @@ df = g.nodes.table().to_pandas()
 ```
 
 ### NumPy Interop
-Converting Groggy arrays and matrices to/from NumPy arrays.
+Explicit conversion between Groggy and NumPy arrays. This example copies values and lets NumPy infer its dtype; check conversion requirements for nullable or typed data.
 
 **Example:**
 ```python
-np_array = num_array.to_numpy()
+import numpy as np
+
+np_array = np.asarray(g.nodes["age"].to_list())
 ```
 
 ---
@@ -481,9 +472,9 @@ Graph → Subgraph → SubgraphArray → GraphTable → NodesTable/EdgesTable
 ### Access Patterns
 
 ```python
-g.nodes[condition]          # Filter → Subgraph
+g.nodes[g.nodes["age"] > 30]      # Node filter → Subgraph
 g.nodes["attribute"]        # Column → BaseArray
-g.edges[condition]          # Filter → Subgraph
+g.edges[g.edges["weight"] > 5.0]  # Edge filter → Subgraph
 g["attribute"]              # Alias for g.nodes["attribute"]
 g.table()                   # Graph → GraphTable
 g.adjacency_matrix()        # Graph → GraphMatrix
