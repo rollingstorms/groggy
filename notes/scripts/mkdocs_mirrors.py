@@ -12,6 +12,14 @@ from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+INVENTORY = "appendices/current-public-api-inventory.md"
+INVENTORY_LIMIT = 48 * 1024
+INVENTORY_DOWNLOAD = "appendices/api-inventory/full-reference.txt"
+INVENTORY_LANDING_HTML_LIMIT = 200 * 1024
+INVENTORY_PAGE_HTML_LIMIT = 300 * 1024
+_inventory_pages = {}
+_inventory_anchors = {}
+_inventory_outputs = {}
 MIRRORS = {
     "releases/status.md": "RELEASE_STATUS.md",
     "releases/0.6.0.md": "RELEASE_NOTES_0.6.0.md",
@@ -40,6 +48,19 @@ def rewrite_target(
     angled = target.startswith("<") and target.endswith(">")
     raw = target[1:-1] if angled else target
     url = urlsplit(raw)
+    if (
+        not url.scheme
+        and not url.netloc
+        and not url.path
+        and url.fragment in _inventory_anchors
+        and source == ROOT / "docs" / INVENTORY
+    ):
+        output = ROOT / "docs" / _inventory_anchors[url.fragment]
+        if output != destination:
+            path = quote(
+                Path(os.path.relpath(output, destination.parent)).as_posix(), safe="/"
+            )
+            return urlunsplit(("", "", path, url.query, url.fragment))
     if url.scheme or url.netloc or not url.path or url.path.startswith("/"):
         return target
     resolved = (source.parent / unquote(url.path)).resolve()
@@ -47,7 +68,8 @@ def rewrite_target(
         relative = resolved.relative_to(ROOT).as_posix()
     except ValueError:
         return target
-    if not resolved.exists():
+    virtual = relative.startswith("docs/") and relative[5:] in _inventory_pages
+    if not resolved.exists() and not virtual:
         if strict:
             raise ValueError(f"Missing canonical document link in {source}: {target}")
         return target
@@ -173,13 +195,194 @@ def check_sources():
 def on_pre_build(config):
     # A live preview can rebuild after HEAD changes without reloading this module.
     revision.cache_clear()
+    _inventory_pages.clear()
+    _inventory_anchors.clear()
+    _inventory_outputs.clear()
     check_sources()
+
+
+def inventory_pages(text):
+    """Keep the complete source inventory while bounding each rendered page."""
+    sections = [
+        ("Python exports", "Python module definitions", "python-api"),
+        ("Python module definitions", "Rust source declarations", "python-source"),
+        ("Rust source declarations", "Regeneration", "rust-source"),
+    ]
+    pages = {INVENTORY_DOWNLOAD: text}
+    anchors = {
+        name: INVENTORY
+        for name in [
+            "python-exports",
+            "python-module-definitions",
+            "rust-source-declarations",
+            "regeneration",
+        ]
+    }
+    groups = []
+    exports = []
+    for heading, end, slug in sections:
+        section = text.split(f"## {heading}\n", 1)[1].split(f"## {end}\n", 1)[0]
+        pattern = r'(?=^<a id="export-)' if slug == "python-api" else r"(?=^### `)"
+        # The section preamble is represented on the lightweight index instead.
+        blocks = re.split(pattern, section, flags=re.M)[1:]
+        if not blocks:
+            raise ValueError(f"Inventory section has no entries: {heading}")
+        batches, current, size = [], [], 0
+        for block in blocks:
+            amount = len(block.encode("utf-8"))
+            if amount > INVENTORY_LIMIT:
+                raise ValueError(
+                    f"Split oversized inventory entry before publishing: {block[:100]}"
+                )
+            if current and size + amount > INVENTORY_LIMIT:
+                batches.append(current)
+                current, size = [], 0
+            current.append(block)
+            size += amount
+        if current:
+            batches.append(current)
+        entries = []
+        for index, batch in enumerate(batches, 1):
+            uri = f"appendices/api-inventory/{slug}-{index:02}.md"
+            names = [
+                re.search(r"^### `([^`]+)`", block, re.M).group(1) for block in batch
+            ]
+            label = names[0] if len(names) == 1 else f"{names[0]} – {names[-1]}"
+            entries.append((uri, label))
+            navigation = ["[Reference index](current-public-api-inventory.md)"]
+            if index > 1:
+                navigation.append(f"[Previous](api-inventory/{slug}-{index - 1:02}.md)")
+            if index < len(batches):
+                navigation.append(f"[Next](api-inventory/{slug}-{index + 1:02}.md)")
+            links = " · ".join(navigation)
+            pages[uri] = (
+                f"---\nhide: [toc]\n---\n\n# {heading} — {index} of {len(batches)}\n\n"
+                f'{links}\n\n<div class="api-reference" markdown="1">\n\n'
+                + "".join(batch).rstrip()
+                + f"\n\n</div>\n\n{links}\n"
+            )
+            for block in batch:
+                match = re.search(r'<a id="(export-[^"]+)"', block)
+                if match:
+                    anchor = match.group(1)
+                    anchors[anchor] = uri
+                    exports.append(
+                        (
+                            anchor,
+                            re.search(r"^### `([^`]+)`", block, re.M).group(1),
+                            uri,
+                        )
+                    )
+        groups.append((heading, entries))
+    coverage = next(
+        line for line in text.splitlines() if line.startswith("**Coverage:**")
+    )
+    reviewed = next(line for line in text.splitlines() if line.startswith("Updated "))
+    landing = [
+        "# Flat API reference",
+        "",
+        reviewed,
+        "",
+        "Browse every entry in smaller pages, or use the site search to find a name. "
+        "Each page includes signatures, descriptions and source links.",
+        "",
+        coverage,
+        "",
+        "[Download the complete flat reference (Markdown)](api-inventory/full-reference.txt)"
+        '{ download="groggy-api-reference.md" } '
+        "· [Browse by topic](../api/index.md) · [Support and restrictions](../api/capability-matrix.md)",
+        "",
+        "The complete inventory remains available in one download; the browser view is "
+        "divided into smaller pages so it also works on phones. Presence in the inventory "
+        "is not a correctness or support guarantee.",
+        "",
+        '<div class="api-reference" markdown="1">',
+        "",
+    ]
+    for heading, entries in groups:
+        landing.extend([f"## {heading}", ""])
+        for uri, label in entries:
+            landing.append(f"- [{label}](api-inventory/{Path(uri).name})")
+        landing.append("")
+        if heading == "Python exports":
+            landing.extend(["### Find a Python export", ""])
+            for anchor, name, uri in exports:
+                landing.append(
+                    f"- [{name}](api-inventory/{Path(uri).name}#{anchor})"
+                    f"{{ #{anchor} .api-reference-link }}"
+                )
+            landing.append("")
+    landing.extend(
+        [
+            "## Regeneration",
+            "",
+            "The browser pages and download are built from the same "
+            "[maintained inventory](../contributing/documentation.md).",
+            "",
+            "</div>",
+            "",
+        ]
+    )
+    pages[INVENTORY] = "\n".join(landing)
+    return pages, anchors, groups
+
+
+def on_files(files, config):
+    from mkdocs.structure.files import File
+
+    pages, anchors, groups = inventory_pages((ROOT / "docs" / INVENTORY).read_text())
+    _inventory_pages.update(pages)
+    _inventory_anchors.update(anchors)
+    _inventory_outputs[INVENTORY] = files.get_file_from_path(INVENTORY)
+    for uri, content in pages.items():
+        if uri != INVENTORY:
+            generated = File.generated(config, uri, content=content)
+            files.append(generated)
+            _inventory_outputs[uri] = generated
+
+    def navigation(items):
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            for key, value in item.items():
+                if value == INVENTORY or key == "Flat API reference":
+                    item[key] = [{"Overview": INVENTORY}] + [
+                        {heading: [{label: uri} for uri, label in entries]}
+                        for heading, entries in groups
+                    ]
+                elif isinstance(value, list):
+                    navigation(value)
+
+    navigation(config.nav)
+    return files
+
+
+def on_post_build(config):
+    """Fail visibly if the rendered inventory grows back into a huge page."""
+    for uri, file in _inventory_outputs.items():
+        if not uri.endswith(".md"):
+            continue
+        limit = (
+            INVENTORY_LANDING_HTML_LIMIT
+            if uri == INVENTORY
+            else INVENTORY_PAGE_HTML_LIMIT
+        )
+        actual = Path(file.abs_dest_path).stat().st_size
+        if actual > limit:
+            raise ValueError(
+                f"Inventory page exceeds mobile HTML budget: {uri} ({actual} > {limit} bytes)"
+            )
 
 
 def on_page_markdown(markdown, page, config, files, **kwargs):
     uri = Path(page.file.src_path).as_posix()
     origin = MIRRORS.get(uri)
-    source = ROOT / origin if origin else Path(page.file.abs_src_path)
+    if uri in _inventory_pages:
+        if uri == INVENTORY:
+            markdown = _inventory_pages[uri]
+        source = ROOT / "docs" / INVENTORY
+    else:
+        source = ROOT / origin if origin else Path(page.file.abs_src_path)
     destination = ROOT / "docs" / uri
     ref = config.get("extra", {}).get("documentation_ref") or revision()
     repo_url = config["repo_url"]

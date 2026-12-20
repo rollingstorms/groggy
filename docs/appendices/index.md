@@ -4,7 +4,7 @@ Use the [API reference](../api/index.md) to find classes and contracts, the [lan
 
 | Reference | Purpose |
 | --- | --- |
-| [Flat API reference](current-public-api-inventory.md) | Current Python exports, class members, parameters and descriptions, followed by Python module definitions and a separate Rust source index, all on one searchable page. |
+| [Flat API reference](current-public-api-inventory.md) | Current Python exports, class members, signatures and descriptions, Python module definitions and Rust declarations. Browse smaller pages or download the complete flat reference. |
 | [Glossary](glossary.md) | Terminology and cross-references. For current capture behavior, also read [views and ownership](../concepts/views-and-ownership.md). |
 | [Design decisions](design-decisions.md) | Architectural choices, rationale and tradeoffs. |
 | [Performance cookbook](performance-cookbook.md) | Optimization patterns and profiling. Use measured evidence when evaluating scale claims. |

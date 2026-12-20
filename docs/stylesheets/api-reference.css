@@ -1,0 +1,9 @@
+/* Long signatures should wrap within the reference, including on phones. */
+.md-typeset .api-reference code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .api-reference td {
+  vertical-align: top;
+}
