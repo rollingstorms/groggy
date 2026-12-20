@@ -1,15 +1,39 @@
 # Algorithm Builder DSL
 
-The Builder lets you describe a graph computation in Python and run its supported
-steps in Rust. Reach for it when a built-in algorithm is only one part of the job:
-for example, load an attribute, combine it with node degree, then save a score.
-If you only need PageRank, use the [native implementation](../api/pagerank.md).
+Use the Builder when you want to **combine graph operations into a reusable
+computation**. For example, you might count each node's neighbors, combine that
+count with an attribute, and save the resulting score. For a single operation,
+try the [built-in algorithms](../guide/algorithms.md) first.
 
 ## Quick Start
 
-Start with the [Builder Quick Start](QUICKSTART.md) for a complete example.
-For a shorter walkthrough of the same approach, see
-[Hello World](tutorials/01_hello_world.md).
+Run this with [Groggy 0.6](../install.md). On a three-node path, the two
+endpoints have degree 1 and the middle node has degree 2.
+
+```python
+import groggy as gr
+
+graph = gr.Graph()
+left, middle, right = graph.add_nodes(3)
+graph.add_edges([(left, middle), (middle, right)])
+
+builder = gr.builder("save_degree")
+nodes = builder.init_nodes(default=0)
+degree = builder.node_degrees(nodes)
+builder.attach_as("neighbor_count", degree)
+
+result = graph.view().apply(builder.build())
+assert [result.get_node_attribute(node, "neighbor_count")
+        for node in (left, middle, right)] == [1, 2, 1]
+```
+
+The Builder calls above describe the work; `apply()` runs it. The
+`attach_as()` step writes the computed counts back to the graph. Read the
+returned selection to see those counts: views captured before the write do
+not change.
+
+Next, [normalize the degree scores](QUICKSTART.md), or
+[combine topology with node attributes](tutorials/04_custom_metrics.md).
 
 ## Key Concepts
 
