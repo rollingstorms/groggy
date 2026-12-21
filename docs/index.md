@@ -16,8 +16,8 @@ writes, temporal queries, and graph and numerical computation. The Python API
 connects these capabilities through immutable views and explicit updates.
 
 !!! info "0.6.0 documentation"
-    This site documents the merged 0.6.0 development line. Release qualification
-    has passed; package publication is still pending. See the
+    Groggy 0.6.0 is available on [PyPI](https://pypi.org/project/groggy/0.6.0/).
+    This site documents its supported features and compatibility changes. See the
     [release checklist](releases/status.md), [release notes](releases/0.6.0.md)
     and [upgrade guide](releases/upgrade-0.6.0.md).
 

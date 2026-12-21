@@ -1,20 +1,32 @@
 # Groggy 0.6.0 release qualification
 
-## Current disposition: qualified on main; publication pending
+## Current disposition: published on GitHub and PyPI
 
-The merged candidate is **5764a2f310bb53d9049f96bda2917886016424a4**.
-[Release qualification](https://github.com/rollingstorms/groggy/actions/runs/50631267506)
-passes all **21 required jobs: native gates, 19 wheels and source rebuild**.
-[Documentation build and deployment](https://github.com/rollingstorms/groggy/actions/runs/50631267530)
-also pass. The macOS Intel / CPython 3.11 job initially failed during checkout
-because the runner could not resolve `github.com`; rerunning that failed job on
-the same commit succeeded. No code change or rollback was needed.
+[Groggy 0.6.0](https://github.com/rollingstorms/groggy/releases/tag/v0.6.0)
+was published on **21 December 2026 UTC** (20 December in the project owner's
+local timezone), with tag `v0.6.0` fixed at
+**b7c82aa9d1ec4cfae4f5f254462e93d319f95e52**.
+The [tagged release workflow](https://github.com/rollingstorms/groggy/actions/runs/50698412943)
+passed all **21 qualification jobs plus the PyPI upload job**. The
+[PyPI release](https://pypi.org/project/groggy/0.6.0/) contains **19 wheels and one
+source distribution**; all 20 SHA-256 values match that workflow's qualified
+artifacts. Successful upload exercised the configured publishing authorization.
 
-This checklist records the verified merged candidate, not a published package.
-At this update, **no `v0.6.0` tag or GitHub release exists**; the latest GitHub
-release is `v0.5.2`. Main-push qualification correctly skipped package publication.
-Later commits need their own applicable checks, and the release workflow must
-qualify the exact tagged commit before uploading its newly built artifacts.
+A fresh **macOS arm64 / CPython 3.12.10** environment installed the published
+wheel directly from PyPI. Immutable held views, properties/endpoints, connected
+components, adjacency matrix construction and fresh-process archive reopen
+passed. A copy of the retained v2 fixture converted to a directed graph and
+reopened from a new archive without changing its input bundle. This supplements,
+rather than replaces, the independently supplied Linux 0.5.2 smoke; it does not
+certify general legacy JSON, meta-node or retained-history migration.
+[Publication and smoke receipt](notes/benchmarks/release-publication-0.6.0.json).
+
+[PR #4](https://github.com/rollingstorms/groggy/pull/4) merged the final release
+checklist and introductory wording. Its [post-merge qualification](https://github.com/rollingstorms/groggy/actions/runs/50696063096)
+and [documentation deployment](https://github.com/rollingstorms/groggy/actions/runs/50696063117)
+passed before tagging. The publication-status documentation changes in this
+follow-up still need merging and deployment; they do not change the tagged
+package or its runtime qualification.
 
 ## 1. Scope, implementation and compatibility — complete
 
@@ -35,7 +47,7 @@ qualify the exact tagged commit before uploading its newly built artifacts.
   provenance. Its Linux smoke covers a small v2 bundle and fresh-process reopen;
   it does not certify legacy JSON, meta-node or retained-history migration.
 
-## 2. Artifact and platform qualification — complete for the merged candidate
+## 2. Artifact and platform qualification — complete for the tagged release
 
 - [x] Native tests, strict all-target Clippy and explicit serial process-kill
   checkpoint/merge/tracked-restore recovery checks pass in CI.
@@ -57,7 +69,7 @@ The [artifact runbook](docs/api/release-qualification.md) defines these checks
 and their platform boundaries. CPython 3.13+, PyPy and a native CPython 3.8
 macOS arm64 wheel are outside this qualified matrix.
 
-## 3. Review, merges and public documentation — complete for the merged candidate
+## 3. Review, merges and public documentation — complete for the tagged release
 
 - [x] Merge [PR #1](https://github.com/rollingstorms/groggy/pull/1): core release
   work, reviewed at merge `1b0bb3eb`; post-merge qualification and docs passed.
@@ -66,6 +78,9 @@ macOS arm64 wheel are outside this qualified matrix.
 - [x] Merge [PR #3](https://github.com/rollingstorms/groggy/pull/3): current API
   availability tables, algorithm examples and release wording at `5764a2f3`;
   post-merge qualification and docs passed, including the checkout retry above.
+- [x] Merge [PR #4](https://github.com/rollingstorms/groggy/pull/4): detailed release
+  checklist, docs introduction and README wording at `b7c82aa9`; post-merge
+  qualification and documentation deployment passed.
 - [x] Build the complete MkDocs documentation with strict validation and mirror
   the canonical release, roadmap, benchmark and reference documents.
 - [x] Split the large API inventory into generated detail pages, retaining a
@@ -88,46 +103,39 @@ retains the original pre-merge findings and qualification limits. It is not a
 current publication receipt. The separate reader-guide-refresh branch was not
 merged wholesale; a broader editorial rewrite is not an added release gate.
 
-## 4. Final sign-off and release publication — pending
+## 4. Final sign-off and release publication — complete
 
-These are the remaining release actions, in order. Merging the PRs did not
-publish the package.
+- [x] Obtain owner approval to publish 0.6.0 after the draft and post-merge
+  qualification review.
+- [x] Merge final release-document corrections in PR #4, verify its main checks
+  and freeze `b7c82aa9d1ec4cfae4f5f254462e93d319f95e52` as the release source.
+- [x] Confirm the tag was unused, both crate versions and package metadata agree
+  on `0.6.0`, and the release-build tag validation passes.
+- [x] Review the GitHub `pypi` environment and OIDC workflow; confirm actual
+  publishing authorization through the successful upload job.
+- [x] Create `v0.6.0` at the approved commit and publish the reviewed GitHub
+  release. The tag points to the same source as the release workflow.
+- [x] Pass all 21 qualification jobs on the tagged source before uploading.
+  Preserve the release run and distribution hashes in the publication receipt.
+- [x] Publish the intended 19 wheels and source distribution to PyPI. No tag
+  movement, failed upload retry or replacement of qualified artifacts was needed.
 
-- [ ] Confirm owner approval to publish 0.6.0 after reviewing the release notes,
-  migration boundaries, supported matrix and current deployed documentation.
-- [ ] Merge any final release-document corrections and verify their checks.
-  Freeze and record the exact main commit selected for the tag; if it differs
-  from the candidate above, review the difference and its qualification evidence.
-- [ ] Check that `v0.6.0` remains unused and that both crate versions, Python
-  runtime/package metadata and the intended release tag agree at `0.6.0`.
-  Existing artifact checks enforce this again on the release build.
-- [ ] Review the GitHub `pypi` environment and PyPI publishing authorization for
-  this repository/workflow. Successful builds and skipped publish jobs do not
-  demonstrate successful upload authorization.
-- [ ] Create `v0.6.0` at the approved frozen commit and prepare the GitHub release
-  using the reviewed notes and migration links.
-- [ ] Publish the GitHub release to trigger the release-event workflow. A tag
-  alone, a main push or a manual qualification run does not upload packages.
-- [ ] Require all 21 qualification jobs to pass on the exact tagged source.
-  Retain that run's receipts and artifact hashes; use its artifacts rather than
-  earlier manual-run or main-push wheels.
-- [ ] Confirm the dependent PyPI upload job succeeds and the intended 19 wheels
-  and source distribution are available for 0.6.0. If upload fails, inspect its
-  actual state before retrying; do not move the tag to conceal a source change.
+## 5. Post-publication verification — package checks complete; docs deployment pending
 
-## 5. Post-publication verification — pending
-
-- [ ] Verify the GitHub release points to the approved tag/commit and links to
-  the correct notes, upgrade guide and documentation.
-- [ ] Check official PyPI 0.6.0 metadata, Python constraints and distribution
-  hashes against the successful release run's artifacts.
-- [ ] Install the published package in a fresh external or CI environment and
-  run a small graph/property/algorithm example plus save/reopen. Keep local
-  development on the in-tree build; do not replace its installed extension.
-- [ ] Exercise the documented 0.5.2 v2 bundle conversion/reopen path against the
-  published package, retaining the existing migration limitations.
-- [ ] Update release status and notes from publication-pending to published,
-  link the final release run/receipts, and verify documentation deployment.
+- [x] Verify the GitHub release's tag/source and links to the release notes,
+  upgrade guide and documentation.
+- [x] Check official PyPI 0.6.0 metadata, `>=3.8,<3.13` constraints, filenames and
+  all 20 distribution hashes against the successful release run's artifacts.
+- [x] Install the published Mac arm64 wheel in a fresh CPython 3.12 environment;
+  verify properties, immutable captures, connected components, a matrix and
+  fresh-process save/reopen. The local development extension was not replaced.
+- [x] Exercise the retained legacy v2 fixture's directed conversion and
+  fresh-process archive reopen using the published wheel, preserving the input
+  copy. The original independent 0.5.2 smoke remains separate evidence.
+- [x] Prepare publication-status updates and link the final release run and
+  receipt in the canonical documentation.
+- [ ] Merge this documentation follow-up and verify its deployment. The tagged
+  package is already published; this remaining item updates website wording.
 
 ## Follow-up roadmap — unchanged
 
