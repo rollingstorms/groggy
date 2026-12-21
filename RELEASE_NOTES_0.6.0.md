@@ -1,9 +1,9 @@
-# Groggy 0.6.0 — release preparation
+# Groggy 0.6.0
 
-**Merged into main; package publication pending.** Start with the scope and migration
+**Published on [GitHub](https://github.com/rollingstorms/groggy/releases/tag/v0.6.0) and [PyPI](https://pypi.org/project/groggy/0.6.0/).** Start with the scope and migration
 changes below. [Qualification status](RELEASE_STATUS.md) and the
 [human-review packet](notes/planning/release-060-human-review-2026-12-18.md)
-record what has passed and what remains before publication.
+record qualification, publication and post-publication verification.
 
 Earlier versions and unreleased drafts are indexed under
 [historical releases](notes/releases/README.md).
@@ -336,7 +336,7 @@ and invalidating a later child's required input rolls back the operation. See
 
 Automatic batch fusion now preserves runtime integer arithmetic instead of silently rounding through float-only fused kernels. Proven float fusion remains available; shape guards and in-place use tracking prevent unsafe substitutions. See [verification and bounded controls](https://github.com/rollingstorms/groggy/blob/b7ea8771f636517acb3fc8f8915bf16d8985855c/notes/planning/history/2026-12/typed-batch-fusion-2026-12-02.md).
 
-Status: unreleased. The [owner-approved 0.6.0 / 0.6.1 split](notes/planning/release-split-2026-12-15.md)
+Status: published. The [owner-approved 0.6.0 / 0.6.1 split](notes/planning/release-split-2026-12-15.md)
 is the current release allocation: a dependable implemented core and finite
 supported-path gates for 0.6.0; compatible hardening, wider coverage and internal/
 performance work for 0.6.1. Larger new capabilities remain later-feature work.
